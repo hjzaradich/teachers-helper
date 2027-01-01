@@ -79,6 +79,15 @@ If it still does not open, ask the person who helps you with this app to put a c
 
 Your Mac may ask if Teacher's Helper can use your **Documents** folder. Choose **Allow**. The app keeps its backup copies there.
 
+If you chose **Don't Allow**, the app cannot make backups there. To change it:
+
+1. Click the Apple menu and choose **System Settings**.
+2. Click **Privacy & Security**, then **Files and Folders**.
+3. Find **Teacher's Helper** and turn on **Documents**.
+4. Quit the app and open it again.
+
+Your Mac may ask again after you install a newer version. Choose **Allow** again.
+
 ## Installing a newer version
 
 1. Quit the app. Click its icon in the menu bar at the top of the screen and choose **Quit**. If there is no icon there, click the app, then press the **Command** and **Q** keys together.
@@ -95,6 +104,14 @@ Your data stays on your Mac. It is not inside the app, so replacing the app keep
 
 - The main data file is in your Library folder, at `Library/Application Support/Teacher's Helper`.
 - Backup copies and other files are in **Documents**, in the folder **Teacher's Helper**.
+
+At first, your backups are on the same Mac as your data. If the Mac is lost or breaks, both can be gone. To be safe, choose a folder somewhere else:
+
+1. In the app, choose **Settings**.
+2. Under **Folders**, click **Change…** next to **Backups**.
+3. Pick a folder on an external drive, or one that is synced, such as iCloud Drive.
+
+Backups are encrypted. Nobody can read them without your passcode or your recovery code, so a synced folder is fine.
 
 ## Removing the app
 
