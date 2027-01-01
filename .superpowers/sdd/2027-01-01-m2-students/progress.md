@@ -33,3 +33,13 @@ Each task against itself: N3's sums, N4's group sizes, N5's dates and heights an
 
 ## Tasks
 
+- Task N2: Ruling: a lone `a` or `i` without a dot is not an initial, and a near miss on a first name also reads the last name after it — `jordan a bit late` must not go to Jordan Adams by itself, and dictation writes `Jorden K.` — costs an extra choice now and then.
+- Task N2: Ruling: `ana lab was messy` stays tagged Lab skills — the box shows the tag before she saves — costs a word in the text if wrong.
+- Task F1: for P1 and P5: renaming or deleting a student must announce `task` as changed too, because Today shows the linked name.
+- The migration stays version 3 unless Milestone 1 takes that number (told by its joining session 2027-01-01).
+- The project owner chose "Leave a gap and list it separately" for missing work on the grade chart (2027-01-01).
+- Tasks N3, N5: complete (commits 86900fb..cf73e46 on wave-b, review clean)
+- Task N5: minor (deferred to S3): sentence cut can stop at "e.g."; comments without a topic never make a goal; `sources` can repeat, so no React keys from them.
+- Task F1: review of 86900fb..e7abe05 approved, four minors. Ruling: a level must belong to its criterion in the schema itself; no CHECK lists, because a new value would need a table rebuild and the main process validates — costs nothing if wrong. The other two minors are fixed in the same round, since the version freezes at F5.
+- For Track Q: `keep_apart`, `picked` and `group_member` are not tied to enrolment; leave out students who have left. For Track G: saving a rubric keeps the ids of its criteria and levels.
+- Task N4: review found one Important: a single role never passes on. Ruling: students without a role last time come first — otherwise some never get one — costs nothing if wrong.
