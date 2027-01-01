@@ -80,7 +80,7 @@
         "unit": "g",
         "per": "group",
         "sds": false,
-        "note": "Makes 25 mL of yeast mixture. 20 mL is used."
+        "note": "For the teacher to weigh and mix. Makes 25 mL of yeast mixture. 20 mL is used."
       },
       {
         "name": "Glucose (dextrose)",
@@ -88,7 +88,7 @@
         "unit": "g",
         "per": "group",
         "sds": false,
-        "note": "Makes 5 mL of 10% solution. 4 mL is used."
+        "note": "For the teacher to weigh and mix. Makes 5 mL of 10% solution. 4 mL is used."
       },
       {
         "name": "Sucrose (table sugar)",
@@ -96,7 +96,7 @@
         "unit": "g",
         "per": "group",
         "sds": false,
-        "note": "Makes 5 mL of 10% solution. 4 mL is used."
+        "note": "For the teacher to weigh and mix. Makes 5 mL of 10% solution. 4 mL is used."
       },
       {
         "name": "Fructose",
@@ -104,7 +104,7 @@
         "unit": "g",
         "per": "group",
         "sds": false,
-        "note": "Makes 5 mL of 10% solution. 4 mL is used."
+        "note": "For the teacher to weigh and mix. Makes 5 mL of 10% solution. 4 mL is used."
       },
       {
         "name": "Lactose",
@@ -112,7 +112,7 @@
         "unit": "g",
         "per": "group",
         "sds": false,
-        "note": "Makes 5 mL of 10% solution. 4 mL is used. Powdered milk is not a substitute."
+        "note": "For the teacher to weigh and mix. Makes 5 mL of 10% solution. 4 mL is used. Powdered milk is not a substitute."
       },
       {
         "name": "Small paper or plastic cup",
