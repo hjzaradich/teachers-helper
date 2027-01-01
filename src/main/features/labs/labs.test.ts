@@ -40,7 +40,6 @@ describe('saveLab', () => {
     ['title', 'New', false],
     ['topic', 'x', false],
     ['drivingQuestion', 'x', false],
-    ['prepSteps', [], false],
     ['analysisQuestions', [], false],
     ['dataTables', [], false],
     ['costPerGroup', null, false],
@@ -48,6 +47,7 @@ describe('saveLab', () => {
     ['equipment', [], true],
     ['procedures', blankLab('x').procedures, true],
     ['hazards', [], true],
+    ['prepSteps', [], true],
   ] as const)('a change to %s resets the check: %s', (field, value, reset) => {
     const id = addLab(db);
     confirmAll(db, id);
@@ -66,6 +66,22 @@ describe('saveLab', () => {
     content.materials[0]!.amount += 1;
     expect(saveLab(db, { id, content, unitId: null }, now).safetyReset).toBe(true);
     expect(listLabs(db)[0]!.safetyDone).toBe(0);
+  });
+
+  it('resets for the words of a prep step, not for its day or its place', () => {
+    const [mix, fill] = [{ text: 'Mix', daysBefore: 1 }, { text: 'Fill', daysBefore: 0 }];
+    const id = addLab(db, { ...enzymes.lab, prepSteps: [mix, fill] });
+    const resets = (prepSteps: LabContent['prepSteps']) => {
+      saveLab(db, { id, content: { ...enzymes.lab, prepSteps: [mix, fill] }, unitId: null }, now);
+      confirmAll(db, id);
+      return saveLab(db, { id, content: { ...enzymes.lab, prepSteps }, unitId: null }, now).safetyReset;
+    };
+    expect(resets([{ ...mix, daysBefore: 3 }, fill])).toBe(false);
+    expect(resets([fill, mix])).toBe(false);
+    expect(resets([mix, fill, { text: '', daysBefore: 0 }])).toBe(false); // nothing is written in it
+    expect(resets([mix, { ...fill, text: 'Fill the baths' }])).toBe(true);
+    expect(resets([mix])).toBe(true);
+    expect(resets([mix, fill, mix])).toBe(true);
   });
 
   it('says that the check starts over only if something was confirmed', () => {

@@ -8,11 +8,15 @@ import {
   daysBeforeText,
   DRAFT_NOTE,
   groupsText,
+  isForTeacher,
+  isWritten,
   LEVELS,
   longDate,
+  PER_TEXT,
   ROUNDED_NOTE,
   SDS_NOTE,
   sectionsText,
+  TEACHER_LIST,
   writtenPrepSteps,
 } from '../../../shared/labs/words';
 import { html, lines, type SafeHtml } from '../../printing/html';
@@ -57,6 +61,7 @@ export function teacherNotes({ content, verified }: Lab): PrintDoc {
       ${verified ? null : html`<p class="notice">${DRAFT_NOTE}</p>`}
       <h1>${content.title}</h1>
       <p><strong>Teacher notes.</strong> The answers are in here, so this is not for students.</p>
+      ${neededForOneGroup(content)}
       ${LEVELS.map(({ level, label }) =>
         part(level === 'full' ? 'Steps' : `Steps: ${label.toLowerCase()}`, steps(content, level)),
       )}
@@ -72,7 +77,7 @@ export function teacherNotes({ content, verified }: Lab): PrintDoc {
 
 /** Dates are counted from the day of the run, also if that puts one in the past. */
 export function prepSheet(lab: LabContent, run: LabRun): PrintDoc {
-  const materials = scaleMaterials(lab, run).filter(({ name, note, sds }) => isWritten(name + note) || sds);
+  const materials = scaleMaterials(lab, run);
   const equipment = equipmentFor(lab, run.groupsPerSection).filter(({ name, note }) => isWritten(name + note));
   return {
     title: `${lab.title} - prep sheet, ${run.date}`,
@@ -87,8 +92,8 @@ export function prepSheet(lab: LabContent, run: LabRun): PrintDoc {
           ['Material', 'Amount', 'Note'],
           materials.map(({ name, text, note, sds }) => [
             named(name),
-            html`<span style="white-space: nowrap">${text}</span>`,
-            html`${sds ? html`<strong>${SDS_NOTE}</strong> ` : null}${typed(note)}`,
+            unbroken(text),
+            materialNote({ sds, note }),
           ]),
         ),
         ...(materials.length > 0 ? [html`<p>${ROUNDED_NOTE}</p>`] : []),
@@ -114,8 +119,8 @@ export function prepSheet(lab: LabContent, run: LabRun): PrintDoc {
 }
 
 /**
- * Amounts only where they are for one group. What groups share is named without one: the number in the
- * lab is for the whole class, or a part of a thing. What is for the teacher is left out.
+ * Every item with a name is in one of the three lists. Amounts are given only where they are for one
+ * group: for what groups share, the number in the lab is for the whole class, or a part of a thing.
  */
 function whatToCollect(lab: LabContent): SafeHtml {
   const items = [
@@ -124,13 +129,47 @@ function whatToCollect(lab: LabContent): SafeHtml {
       ...item,
       amount: Number.isInteger(item.perGroup) ? String(item.perGroup) : null,
     })),
-  ].filter(({ name, note }) => isWritten(name) && !/^for the teacher\b/i.test(note.trim()));
-  const own = items.filter(({ amount }) => amount !== null).map(({ name, amount }) => `${name}: ${amount}`);
-  const shared = items.filter(({ amount }) => amount === null).map(({ name }) => name);
+  ].filter(({ name }) => isWritten(name));
+  const forTeacher = items.filter(isForTeacher);
+  const forStudents = items.filter((item) => !isForTeacher(item));
+  const own = forStudents.filter(({ amount }) => amount !== null).map(({ name, amount }) => `${name}: ${amount}`);
+  const shared = forStudents.filter(({ amount }) => amount === null);
   return html`
     ${part('Materials for one group', bullets(own, 2))}
-    ${part('Shared by the class', bullets(shared, 2))}`;
+    ${inOneLine('Shared by the class', shared)}
+    ${inOneLine(TEACHER_LIST, forTeacher)}`;
 }
+
+/** Short, so that the questions do not spill onto another page. Names have commas in them. */
+const inOneLine = (title: string, items: { name: string }[]): SafeHtml =>
+  items.length > 0 ? html`<p><strong>${title}:</strong> ${items.map(({ name }) => name.trim()).join('; ')}</p>` : html``;
+
+/** For the trial run, so with everything the lab says about each item. */
+function neededForOneGroup({ materials, equipment }: LabContent): SafeHtml {
+  const materialRows = materials.map((item) => [
+    named(item.name),
+    html`${unbroken(amountText(item))}${item.per === 'group' ? null : ` ${PER_TEXT[item.per]}`}`,
+    materialNote(item),
+  ]);
+  const equipmentRows = equipment
+    .filter(({ name, note }) => isWritten(name + note))
+    .map(({ name, perGroup, note }) => [named(name), html`${perGroupText(perGroup)}`, typed(note)]);
+  return html`
+    ${part('Materials for one group', table(['Material', 'Amount', 'Note'], materialRows))}
+    ${part('Equipment for one group', table(['Equipment', 'How many', 'Note'], equipmentRows))}`;
+}
+
+/** "2", or "1 for 8 groups" for an eighth. */
+function perGroupText(perGroup: number): string {
+  const groups = 1 / perGroup;
+  return groups > 1 && Number.isInteger(groups) ? `1 for ${groups} groups` : String(perGroup);
+}
+
+/** A lab never leaves out that a Safety Data Sheet must be read. */
+const materialNote = ({ sds, note }: { sds: boolean; note: string }): SafeHtml =>
+  html`${sds ? html`<strong>${SDS_NOTE}</strong> ` : null}${typed(note)}`;
+
+const unbroken = (text: string): SafeHtml => html`<span style="white-space: nowrap">${text}</span>`;
 
 const WIDE = 7;
 const ROWS_TO_ADD = 5;
@@ -139,18 +178,16 @@ const ROWS_TO_ADD = 5;
 function tableToFill({ title, columns, rows }: LabContent['dataTables'][number]): SafeHtml[] {
   if (![...columns, ...rows.flat()].some(isWritten)) return [];
   const filled = rows.length > 0 ? rows : Array.from({ length: ROWS_TO_ADD }, () => columns.map(() => ''));
-  const table = html`
+  const grid = html`
     <table class="fill">
       <thead><tr>${columns.map((column) => html`<th>${column}</th>`)}</tr></thead>
       <tbody>${filled.map((cells) => html`<tr>${cells.map((cell) => html`<td>${cell}</td>`)}</tr>`)}</tbody>
     </table>`;
   return [
     html`${isWritten(title) ? html`<h3>${title}</h3>` : null}
-      ${columns.length >= WIDE ? html`<div style="font-size: 8pt">${table}</div>` : table}`,
+      ${columns.length >= WIDE ? html`<div style="font-size: 8pt">${grid}</div>` : grid}`,
   ];
 }
-
-const isWritten = (text: string): boolean => text.trim() !== '';
 
 /** Keeps the lines she typed. */
 const typed = (text: string): SafeHtml =>
@@ -186,17 +223,18 @@ const askedQuestions = (lab: LabContent) => lab.analysisQuestions.filter(({ ques
 
 const prepInOrder = (lab: LabContent) => writtenPrepSteps(lab).sort((a, b) => b.daysBefore - a.daysBefore);
 
-/** A table with a box to tick in front of each row. */
-function tickTable(columns: string[], rows: SafeHtml[][]): SafeHtml[] {
+/** Nothing if there are no rows. */
+function table(columns: string[], rows: SafeHtml[][]): SafeHtml[] {
   if (rows.length === 0) return [];
-  const body = rows.map(
-    (cells) => html`<tr><td><span class="tick"></span></td>${cells.map((cell) => html`<td>${cell}</td>`)}</tr>`,
-  );
   return [
     html`
       <table>
-        <thead><tr><th>Done</th>${columns.map((column) => html`<th>${column}</th>`)}</tr></thead>
-        <tbody>${body}</tbody>
+        <thead><tr>${columns.map((column) => html`<th>${column}</th>`)}</tr></thead>
+        <tbody>${rows.map((cells) => html`<tr>${cells.map((cell) => html`<td>${cell}</td>`)}</tr>`)}</tbody>
       </table>`,
   ];
 }
+
+/** A table with a box to tick in front of each row. */
+const tickTable = (columns: string[], rows: SafeHtml[][]): SafeHtml[] =>
+  table(['Done', ...columns], rows.map((cells) => [html`<span class="tick"></span>`, ...cells]));

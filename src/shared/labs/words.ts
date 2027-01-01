@@ -3,6 +3,8 @@ import type { LabContent } from '../content-formats';
 import type { InquiryLevel, LabRun, LabSummary } from '../contract/labs';
 import type { SafetyStep } from '../types';
 
+export const isWritten = (text: string): boolean => text.trim() !== '';
+
 export const DRAFT_NOTE = 'Draft, not yet verified by you.';
 
 // Written as a record so that a step left out is a compile error.
@@ -58,7 +60,31 @@ export const groupsText = (groups: number): string => `${groups} ${groups === 1 
 
 /** The steps that become tasks when a run is planned. One that is still empty does not. */
 export const writtenPrepSteps = ({ prepSteps }: LabContent): LabContent['prepSteps'] =>
-  prepSteps.filter(({ text }) => text.trim() !== '');
+  prepSteps.filter(({ text }) => isWritten(text));
+
+const TEACHER_PREFIX = 'For the teacher';
+
+/** True for a material or piece of equipment that students do not collect themselves, by how its note starts. */
+export const isForTeacher = ({ note }: Pick<Material, 'note'>): boolean =>
+  new RegExp(`^${TEACHER_PREFIX}\\b`, 'i').test(note.trim());
+
+/** What the handout calls the list of those. */
+export const TEACHER_LIST = 'Your teacher handles';
+
+export const TEACHER_HELP = `If a note starts with “${TEACHER_PREFIX}”, the handout lists that item under “${TEACHER_LIST}”, without an amount.`;
+
+/** The parts that a handout will not have because nothing is written for them, each as a sentence. */
+export function handoutGaps({ hazards, procedures }: LabContent, level: InquiryLevel): string[] {
+  const { intro, steps } = procedures[level];
+  const gaps: string[] = [];
+  if (!hazards.some(({ hazard, precaution }) => isWritten(hazard + precaution))) {
+    gaps.push('No hazards are written in this lab, so the handout has no “Stay safe” part.');
+  }
+  if (![intro, ...steps].some(isWritten)) {
+    gaps.push('This version has no introduction and no steps, so the handout has no “What to do” part.');
+  }
+  return gaps;
+}
 
 /** "Thursday, January 14", with the year if it is not the year of `today`, and always without `today`. */
 export function longDate(date: string, today?: string): string {

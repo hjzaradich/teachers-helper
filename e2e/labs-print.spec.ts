@@ -132,6 +132,27 @@ test('the teacher notes print at any time, marked as a draft until she has read 
   await expect(page.getByRole('alert')).toHaveText('Printing did not work. Please try again.');
 });
 
+test('the panel says which parts of the handout a half-written lab leaves out, and still prints it', async ({ launchApp }) => {
+  const ctx = await launchApp(); await completeFirstRun(ctx, 'correct horse'); const { app, page } = ctx;
+  await goTo(page, 'Teaching');
+  await page.getByRole('link', { name: 'Labs', exact: true }).click();
+  await button(page, 'New lab').click();
+  await expect(page.getByRole('region', { name: 'Equipment' })).toContainText('Your teacher handles');
+  await expect(page.getByRole('region', { name: 'Materials' })).toContainText('Your teacher handles');
+  await page.getByLabel('Title', { exact: true }).fill('Pond water');
+  await page.getByRole('group', { name: 'Question only' }).getByLabel('What students read first').fill('Plan it.');
+  await button(page, 'Save').click();
+  const noHazards = panel(page).getByText('No hazards are written in this lab');
+  const nothingToDo = panel(page).getByText('This version has no introduction and no steps');
+  await expect(noHazards).toBeVisible();
+  await expect(nothingToDo).toBeVisible();
+  await page.getByLabel('Version of the handout').selectOption('Question only');
+  await expect(nothingToDo).toHaveCount(0);
+  for (const step of STEPS) { await box(page, step).check(); await expect(box(page, step)).toBeChecked(); }
+  await button(page, 'Print handout').click();
+  await expect.poll(() => pdfs(app)).toHaveLength(1);
+});
+
 test('a long title and a table with ten columns stay on the paper', async ({ launchApp }) => {
   const ctx = await launchApp(); await completeFirstRun(ctx, 'correct horse'); const { app, page } = ctx;
   const { id: first } = (await invoke(page, 'labs:list')).find((lab: any) => lab.title === ENZYMES);

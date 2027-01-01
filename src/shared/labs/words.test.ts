@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { amountText, costText, daysBeforeText, labLabels, longDate, periodsText, runLabels } from './words';
+import { blankLab } from '../lab-record';
+import { amountText, costText, daysBeforeText, handoutGaps, isForTeacher, labLabels, longDate, periodsText, runLabels } from './words';
 
 it('writes amounts the way they are read', () => {
   const text = (amount: number, unit: Parameters<typeof amountText>[0]['unit']) => amountText({ amount, unit });
@@ -59,4 +60,20 @@ it('tells runs on one day apart, by their size and then by a number', () => {
     ['c', 'Friday, January 15 (5 sections, 1 group in each)'],
     ['d', 'Friday, January 15 (1 section, 8 groups in each, run 2)'],
   ]);
+});
+
+it('knows what the teacher handles by how the note starts', () => {
+  for (const note of ['For the teacher.', 'for the teacher, to mix', '  For the teacher']) expect(isForTeacher({ note }), note).toBe(true);
+  for (const note of ['', 'Not for the teacher', 'For the teachers’ room', 'For students']) expect(isForTeacher({ note }), note).toBe(false);
+});
+
+it('says which parts a handout will not have', () => {
+  const lab = blankLab('Pond water');
+  const noHazards = 'No hazards are written in this lab, so the handout has no “Stay safe” part.';
+  const nothingToDo = 'This version has no introduction and no steps, so the handout has no “What to do” part.';
+  expect(handoutGaps(lab, 'full')).toEqual([noHazards, nothingToDo]);
+  const procedures = { ...lab.procedures, questionOnly: { intro: ' ', steps: ['', 'Look'] } };
+  const hazards = [{ hazard: '', precaution: 'Stay back.' }];
+  expect(handoutGaps({ ...lab, procedures, hazards }, 'questionOnly')).toEqual([]);
+  expect(handoutGaps({ ...lab, procedures, hazards }, 'studentDesigned')).toEqual([nothingToDo]);
 });

@@ -2,13 +2,16 @@ import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import type { LabContent, StarterLab } from '../../../shared/content-formats';
 import type { Lab, LabRun, LabSummary } from '../../../shared/contract/labs';
-import { SAFETY_STEPS } from '../../../shared/labs/words';
+import { SAFETY_STEPS, writtenPrepSteps } from '../../../shared/labs/words';
 import type { SafetyStep } from '../../../shared/types';
 import { PlainError } from '../../plain-error';
 import type { Db } from '../../vault/db';
 
-/** A change to one of these can make a lab less safe, so the safety check starts over. */
+/** A change to one of these can make a lab less safe, so the safety check starts over. See also `prepTexts`. */
 const SAFETY_FIELDS = ['materials', 'equipment', 'procedures', 'hazards'] as const satisfies (keyof LabContent)[];
+
+/** What prep is done counts for the safety check too, but not on which day or in which order. */
+const prepTexts = (lab: LabContent) => writtenPrepSteps(lab).map(({ text }) => text).sort();
 
 interface LabRow {
   id: string;
@@ -88,7 +91,9 @@ export function saveLab(
     id,
   ]);
   // Not by comparing the stored texts: the same content can have its keys in another order.
-  const mayBeLessSafe = SAFETY_FIELDS.some((field) => !isDeepStrictEqual(content[field], before[field]));
+  const mayBeLessSafe =
+    SAFETY_FIELDS.some((field) => !isDeepStrictEqual(content[field], before[field])) ||
+    !isDeepStrictEqual(prepTexts(content), prepTexts(before));
   const safetyReset = mayBeLessSafe && Object.values(safetyOf(db, id)).some(Boolean);
   if (mayBeLessSafe) db.run('DELETE FROM lab_safety WHERE lab_id = ?', [id]);
   return { id, safetyReset };

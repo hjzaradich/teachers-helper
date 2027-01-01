@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { LabContent } from '../../../shared/content-formats';
 import type { Lab, LabRun } from '../../../shared/contract/labs';
 import { blankLab } from '../../../shared/lab-record';
-import { DRAFT_NOTE, LEVELS, ROUNDED_NOTE } from '../../../shared/labs/words';
+import { DRAFT_NOTE, handoutGaps, LEVELS, ROUNDED_NOTE } from '../../../shared/labs/words';
 import { starterLabs } from '../../content';
 import type { PrintDoc } from '../../printing/printer';
 import { handout, prepSheet, teacherNotes } from './documents';
@@ -62,25 +62,29 @@ describe('the handout', () => {
     expect(textOf(doc)).toContain('Your plan');
   });
 
-  it('gives amounts only for what one group gets, and names what is shared', () => {
-    const text = textOf(handout(enzymes, 'full'));
-    expect(text).toContain('Hydrogen peroxide, 3%: 30 mL');
-    expect(text).toContain('Dish soap: 5 drops');
-    expect(text).toContain('Paper towels: 6');
-    expect(text).toContain('Test tube (16 × 150 mm): 10');
-    expect(text).toContain('Shared by the class Masking tape for labels');
-    expect(text).not.toContain('Masking tape for labels:');
-    expect(text).not.toContain('hair developer'); // the note is for who buys it
+  it.each(levels)('%s: names every material and every piece of equipment of each starter lab', (level) => {
+    for (const { lab } of starterLabs) {
+      const text = textOf(handout(lab, level));
+      for (const { name } of [...lab.materials, ...lab.equipment]) expect(text, lab.title).toContain(flat(name));
+    }
   });
 
-  it('leaves out what is for the teacher, and gives no part of a thing as an amount', () => {
-    expect(textOf(handout(enzymes, 'full'))).not.toContain('Hot plate');
+  it('gives amounts only for what one group gets, and sets apart what is shared and what the teacher handles', () => {
+    const material = (name: string, per: 'group' | 'section' | 'run', note = '') =>
+      ({ name, amount: 7, unit: 'mL', per, sds: false, note }) as const;
     const item = (name: string, perGroup: number, note = '') => ({ name, perGroup, note });
-    const equipment = [item('Scale', 0.5), item('Spoon', 1.5), item('Hood', 1, 'for the teacher.'), item('Lens', 2)];
-    const text = textOf(handout(blank({ equipment }), 'full'));
-    expect(text).toContain('Lens: 2');
-    expect(text).toContain('Shared by the class Scale Spoon');
-    expect(text).not.toMatch(/0\.5|1\.5|Hood/);
+    const text = textOf(handout(blank({
+      materials: [
+        material('Water', 'group', 'Buy it. Not for the teacher.'), material('Dye', 'section'), material('Salt', 'run'),
+        material('Acid', 'group', 'For the teacher, to mix.'), material('Base', 'run', ' for the teacher'),
+      ],
+      equipment: [item('Lens', 2), item('Scale', 0.5), item('Spoon', 1.5), item('Hood', 1, 'For the teacher.')],
+    }), 'full'));
+    expect(text).toContain(
+      'Materials for one group Water: 7 mL Lens: 2 Shared by the class: Dye; Salt; Scale; Spoon Your teacher handles: Acid; Base; Hood',
+    );
+    expect(text.match(/\d/g)).toEqual(['7', '2']);
+    expect(text).not.toContain('Buy it');
   });
 
   it('prints the hazard itself if it has no precaution yet', () => {
@@ -93,6 +97,19 @@ describe('the handout', () => {
       const doc = handout(blank({ hazards }), level);
       expect(textOf(doc)).toContain('Stay safe The water can hold germs. Stay on the path.');
       expect(doc.body.text).not.toMatch(/<li>\s*<\/li>/);
+    }
+  });
+
+  it('has no part that the panel says is missing, and every other one', () => {
+    const procedures = { ...blankLab('x').procedures, questionOnly: { intro: 'Plan it.', steps: [] } };
+    for (const hazards of [[], [{ hazard: '', precaution: ' ' }], [{ hazard: 'Glass', precaution: '' }]]) {
+      for (const level of levels) {
+        const lab = blank({ hazards, procedures });
+        const gaps = handoutGaps(lab, level).join(' ');
+        const text = textOf(handout(lab, level));
+        expect(gaps.includes('Stay safe')).toBe(!text.includes('Stay safe'));
+        expect(gaps.includes('What to do')).toBe(!text.includes('What to do'));
+      }
     }
   });
 
@@ -147,6 +164,21 @@ describe('the teacher notes', () => {
     }
   });
 
+  it('list what one group needs, with what an amount is for if it is not for a group', () => {
+    const material = (name: string, per: 'group' | 'section' | 'run', sds = false) =>
+      ({ name, amount: 7, unit: 'mL', per, sds, note: `About ${name}.` }) as const;
+    const text = textOf(teacherNotes(labOf(blank({
+      materials: [material('Water', 'group'), material('Dye', 'section', true), material('Salt', 'run')],
+      equipment: [
+        { name: 'Lens', perGroup: 2, note: 'Plastic.' }, { name: 'Scale', perGroup: 0.125, note: '' },
+        { name: 'Jug', perGroup: 0.4, note: '' },
+      ],
+    }))));
+    expect(text).toContain('Water 7 mL About Water. Dye 7 mL per class section Read its Safety Data Sheet. About Dye.');
+    expect(text).toContain('Salt 7 mL for all sections together About Salt.');
+    expect(text).toContain('Lens 2 Plastic. Scale 1 for 8 groups Jug 0.4');
+  });
+
   it('say that the lab is a draft until she has read it', () => {
     expect(textOf(teacherNotes(labOf(enzymes, false))).startsWith(DRAFT_NOTE)).toBe(true);
     expect(textOf(teacherNotes(labOf(enzymes)))).not.toContain(DRAFT_NOTE);
@@ -168,9 +200,9 @@ describe('the prep sheet', () => {
     expect(text).toContain('5 sections');
     expect(text).toContain('9 groups in each');
     expect(text).toContain('10% spare');
-    expect(text).toContain('Hydrogen peroxide, 3% 1.49 L Read its Safety Data Sheet. Ordinary drugstore');
+    expect(text).toContain('Hydrogen peroxide, 3% 1.49 L Read its Safety Data Sheet.');
     expect(text).toContain(ROUNDED_NOTE);
-    expect(text).toContain('Hot plate 2 For the teacher only');
+    expect(text).toContain('Hot plate 2');
     // Across the end of a short month.
     expect(text).toContain('Tuesday, February 23, 2027 Check supplies');
     expect(text).toContain('Sunday, February 28, 2027 Do a full trial run');
@@ -184,9 +216,10 @@ describe('the prep sheet', () => {
     expect(text).toMatch(/Order.*Mix.*Fill/);
   });
 
-  it('keeps a material that has no name yet', () => {
-    const materials = [{ name: '', amount: 2, unit: 'g', per: 'run', sds: true, note: '' } as const];
-    expect(textOf(prepSheet(blank({ materials }), run))).toContain('No name yet 2.2 g Read its Safety Data Sheet.');
+  it.each([true, false])('keeps a material that has only an amount, also if it is marked: %s', (sds) => {
+    const materials = [{ name: '', amount: 2, unit: 'g', per: 'run', sds, note: '' } as const];
+    expect(textOf(prepSheet(blank({ materials }), run))).toContain('No name yet 2.2 g');
+    expect(textOf(teacherNotes(labOf(blank({ materials }))))).toContain('No name yet 2 g for all sections together');
   });
 });
 

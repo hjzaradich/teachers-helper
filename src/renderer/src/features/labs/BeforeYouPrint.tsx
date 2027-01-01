@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import type { InquiryLevel, Lab } from '../../../../shared/contract/labs';
-import { LEVELS } from '../../../../shared/labs/words';
+import { handoutGaps, LEVELS } from '../../../../shared/labs/words';
 import { invoke } from '../../api';
 import { ErrorText } from '../../components/ErrorText';
 import { useQuery } from '../../hooks/useQuery';
@@ -69,6 +69,13 @@ export function BeforeYouPrint({ lab }: { lab: Lab }) {
           ask={(to) => ({ labId: lab.id, what: 'handout', level, to })}
           notYet={printable ? undefined : leftId}
         />
+      </div>
+      <div role="status">
+        {handoutGaps(lab.content, level).map((gap) => (
+          <p key={gap} className="help">
+            {gap}
+          </p>
+        ))}
       </div>
       <div className="lab-print">
         <PrintButtons what="teacher notes" ask={(to) => ({ labId: lab.id, what: 'notes', to })} />

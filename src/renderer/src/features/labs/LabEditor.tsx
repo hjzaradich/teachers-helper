@@ -5,7 +5,7 @@ import { LAB_UNITS } from '../../../../shared/content-formats';
 import type { Lab } from '../../../../shared/contract/labs';
 import { blankLab } from '../../../../shared/lab-record';
 import { fromDraft, problemIn, toDraft, type LabDraft, type Problem } from '../../../../shared/labs/draft';
-import { PER_TEXT } from '../../../../shared/labs/words';
+import { PER_TEXT, TEACHER_HELP } from '../../../../shared/labs/words';
 import { invoke } from '../../api';
 import { ErrorText } from '../../components/ErrorText';
 import { useAction } from '../../hooks/useAction';
@@ -158,7 +158,7 @@ function Editor({ lab }: { lab: Lab | null }) {
           </div>
         </Section>
 
-        <Section title="Equipment" help="Things that are used again, such as a balance.">
+        <Section title="Equipment" help={`Things that are used again, such as a balance. ${TEACHER_HELP}`}>
           <Rows
             {...listOf(draft.equipment, set('equipment'), BLANK_EQUIPMENT)}
             name="Equipment"
@@ -194,7 +194,7 @@ function Editor({ lab }: { lab: Lab | null }) {
           </Rows>
         </Section>
 
-        <Section title="Materials" help="Things that are used up.">
+        <Section title="Materials" help={`Things that are used up. ${TEACHER_HELP}`}>
           <Rows {...listOf(draft.materials, set('materials'), BLANK_MATERIAL)} name="Material" path="materials" max={60}>
             {(item, { change, path }) => <MaterialFields item={item} change={change} path={path} />}
           </Rows>
