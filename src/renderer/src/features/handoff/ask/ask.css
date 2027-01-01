@@ -58,7 +58,7 @@
   flex: 0 1 140px;
 }
 
-.ask-equipment {
+.ask-ticks {
   min-width: 0;
   margin: 0;
   padding: 0;
@@ -66,17 +66,17 @@
 }
 
 /* Given focus only to be read out. */
-.ask-equipment:focus,
+.ask-ticks:focus,
 .ask-heading:focus {
   outline: none;
 }
 
-.ask-equipment legend {
+.ask-ticks legend {
   padding: 0;
   font-weight: 500;
 }
 
-.ask-equipment ul {
+.ask-ticks ul {
   margin: var(--space-3) 0 0;
   padding: 0;
   columns: 2 260px;
@@ -84,23 +84,55 @@
   list-style: none;
 }
 
-.ask-equipment li {
+.ask-ticks li {
   padding: var(--space-1) 0;
   break-inside: avoid;
 }
 
-.ask-equipment .check {
+.ask-ticks .check {
   align-items: baseline;
   margin: 0;
 }
 
-.ask-equipment .check span {
+.ask-ticks .check span {
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
-.ask-equipment > [role='alert'] {
+.ask-ticks > [role='alert'] {
   margin: var(--space-2) 0 0;
+}
+
+.ask-files {
+  margin-bottom: var(--space-4);
+}
+
+.ask-files > .help p {
+  margin: 0;
+}
+
+/* The warning. */
+.ask-files > .help p:first-child,
+.ask-files .ask-nothing {
+  color: var(--ink);
+}
+
+.ask-files .ask-nothing {
+  margin: var(--space-3) 0 0;
+}
+
+/* One below the other, because some have a line about them. */
+.ask-files ul {
+  columns: auto;
+}
+
+.ask-files :is(.quiet, .check:has(:disabled)) {
+  color: var(--ink-quiet);
+}
+
+/* Under the name, beside the box. */
+.ask-files li .help {
+  margin: 0 0 0 calc(13px + var(--space-2));
 }
 
 .ask-add {

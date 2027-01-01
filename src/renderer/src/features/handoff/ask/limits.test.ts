@@ -1,16 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import { labDraftInputSchema } from '../../../../../main/handoff/lab-draft';
-import { EQUIPMENT_LIMITS, firstProblem, LAB_LIMITS, limitText, problemWith, type Limit } from './limits';
+import { lessonOutlineInputSchema } from '../../../../../main/handoff/lesson-outline';
+import { EQUIPMENT_LIMITS, FILE_LIMITS, firstProblem, LAB_LIMITS, limitText, OUTLINE_LIMITS, problemWith, type Limit } from './limits';
 
 const input = {
   unit: 'Enzymes', idea: 'Foam', classMinutes: 50, periods: 1, groupsPerSection: 8, studentsPerGroup: 4,
   equipment: [] as string[], budgetPerGroup: null, notes: '',
 };
+const outline = { topic: 'Osmosis', unit: '', classMinutes: 50, days: 1, materials: [] as unknown[], misconceptions: [], notes: '' };
 const fits = (patch: object) => labDraftInputSchema.safeParse({ ...input, ...patch }).success;
+const fitsOutline = (patch: object) => lessonOutlineInputSchema.safeParse({ ...outline, ...patch }).success;
 const long = (length: number) => 'x'.repeat(length);
 
-describe('the limits of the lab form', () => {
-  it.each(Object.entries(LAB_LIMITS) as [string, Limit][])('are those of the job: %s', (field, limit) => {
+describe.each([
+  ['lab', LAB_LIMITS, fits],
+  ['outline', OUTLINE_LIMITS, fitsOutline],
+] as [string, Record<string, Limit>, typeof fits][])('the limits of the %s form', (_, limits, fits) => {
+  it.each(Object.entries(limits))('are those of the job: %s', (field, limit) => {
     const step = 'max' in limit || limit.whole ? 1 : 0.01;
     const [edges, beyond] = 'max' in limit
       ? [[long(limit.max)], [long(limit.max + 1)]]
@@ -20,8 +26,18 @@ describe('the limits of the lab form', () => {
     const empty = 'max' in limit ? '' : limit.optional ? null : undefined;
     expect(fits({ [field]: empty })).toBe(problemWith('', limit) === null);
   });
+});
 
-  it('cover every field but the equipment, which has its own', () => {
+describe('the limits of the forms', () => {
+  it('cover every field of an outline but the files, which have their own, and the misconceptions', () => {
+    expect([...Object.keys(OUTLINE_LIMITS), 'materials', 'misconceptions'].sort()).toEqual(Object.keys(lessonOutlineInputSchema.shape).sort());
+    const { files, each } = FILE_LIMITS;
+    const file = (length = 1) => ({ title: 'Notes.txt', text: long(length), complete: true });
+    expect([files, files + 1].map((count) => fitsOutline({ materials: Array(count).fill(file()) }))).toEqual([true, false]);
+    expect([each, each + 1].map((length) => fitsOutline({ materials: [file(length)] }))).toEqual([true, false]);
+  });
+
+  it('cover every field of a lab but the equipment, which has its own', () => {
     expect([...Object.keys(LAB_LIMITS), 'equipment'].sort()).toEqual(Object.keys(labDraftInputSchema.shape).sort());
     const { things, name } = EQUIPMENT_LIMITS;
     expect([fits({ equipment: Array(things).fill('Tray') }), fits({ equipment: Array(things + 1).fill('Tray') })]).toEqual([true, false]);

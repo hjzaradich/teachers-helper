@@ -179,7 +179,7 @@ function Equipment({ ticks, noneOwned, newThing, onTick, onType, onAdd }: Equipm
   };
   return (
     <fieldset
-      className="ask-equipment"
+      className="ask-ticks"
       tabIndex={-1}
       data-field="equipment"
       aria-describedby={[helpId, errorId].filter(Boolean).join(' ')}

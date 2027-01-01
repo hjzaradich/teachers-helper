@@ -80,13 +80,15 @@ const outline = { topic: 'Osmosis', unit: '', classMinutes: 50, days: 1, misconc
 const questions = { unit: 'Cells', topic: '', hooks: 3, checkIns: 8, notes: '' };
 const slides = { type: 'slide-deck', unitId: null, outlineId: 'o', day: null, maxSlides: null, notes: '' };
 
-it.each([
-  ['an outline', { type: 'lesson-outline', unitId: null, input: outline, materialIds: ['m'] }],
+it.each<[string, object, object?]>([
+  ['an outline', { type: 'lesson-outline', unitId: null, input: outline, materialIds: ['m'] }, {
+    ok: false, message: 'A file that you ticked is no longer in this unit. Ask without it, or put the file back and tick it again.',
+  }],
   ['questions', { type: 'question-set', unitId: null, input: questions }],
   ['slides', slides],
   ['a rubric', rubric],
-])('understands what is asked for %s', async (_, form) => {
-  expect(await ask('handoff:ask', { jobId: null, ask: form })).toEqual(NOT_READY);
+])('understands what is asked for %s', async (_, form, answer = NOT_READY) => {
+  expect(await ask('handoff:ask', { jobId: null, ask: form })).toEqual(answer);
 });
 
 it.each([

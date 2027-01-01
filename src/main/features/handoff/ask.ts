@@ -3,18 +3,19 @@ import type { Ask } from '../../../shared/contract/handoff';
 import { requestSchema } from '../../handoff/formats';
 import type { JobTypeName } from '../../handoff/job-types';
 import { labDraftInputSchema, labDraftJob } from '../../handoff/lab-draft';
-import { lessonOutlineInputSchema } from '../../handoff/lesson-outline';
+import { lessonOutlineInputSchema, lessonOutlineJob } from '../../handoff/lesson-outline';
 import { questionSetInputSchema } from '../../handoff/question-set';
 import { rubricDraftInputSchema } from '../../handoff/rubric-draft';
 import { slideDeckInputSchema } from '../../handoff/slide-deck';
 import { handle } from '../../ipc/register';
 import { PlainError } from '../../plain-error';
 import type { FeatureContext } from '../context';
+import { namesBefore, readMaterials } from './ask-materials';
 import { openOwnFile, showFolder, showRequest } from './ask-open';
 import { previewOf } from './ask-preview';
 import type { HandoffEngine } from './engine';
 import { notReady } from './not-ready';
-import { addJob, changeJob, getJob, listBatches, markJob, newJobId, removeJob, type NewJob } from './store';
+import { addJob, changeJob, getJob, listBatches, markJob, newJobId, removeJob, type NewJob, type StoredJob } from './store';
 import type { HandoffParts } from '.';
 
 // From a form to a job, and everything she does with a job until its answer comes.
@@ -55,7 +56,11 @@ const askSchema: z.ZodType<Ask> = z.discriminatedUnion('type', [
 ]);
 
 /** What a job can be made from, besides the form. */
-type Sources = Pick<FeatureContext, 'vault'> & Pick<HandoffParts, 'files'>;
+type Sources = Pick<FeatureContext, 'vault'> &
+  Pick<HandoffParts, 'files'> & {
+    /** The request that is changed, or asked for again. */
+    before?: StoredJob;
+  };
 
 type Builders = {
   [T in JobTypeName]: (ask: Extract<Ask, { type: T }>, jobId: string, from: Sources) => NewJob | Promise<NewJob>;
@@ -63,7 +68,10 @@ type Builders = {
 
 const BUILDERS: Builders = {
   'lab-draft': (ask, jobId) => ({ ask, job: labDraftJob(jobId, titleFrom(ask.input.idea), ask.input), files: [] }),
-  'lesson-outline': notReady,
+  'lesson-outline': async (ask, jobId, { vault, files, before }) => {
+    const materials = await readMaterials(ask, { vault, files, names: namesBefore(before) });
+    return { ask, job: lessonOutlineJob(jobId, titleFrom(ask.input.topic), { ...ask.input, materials }), files: [] };
+  },
   'question-set': notReady,
   'slide-deck': notReady,
   'rubric-draft': notReady,
@@ -94,7 +102,8 @@ export function registerAsk({ vault, clock, settings }: FeatureContext, { files 
     z.strictObject({ jobId: idSchema.nullable(), ask: askSchema }),
     async ({ jobId, ask }) => {
       const id = jobId ?? newJobId();
-      const made = await buildJob(ask, id, sources);
+      const before = jobId === null ? undefined : vault.read((db) => getJob(db, jobId));
+      const made = await buildJob(ask, id, { ...sources, before });
       vault.write((db) => (jobId === null ? void addJob(db, made, clock.now()) : changeJob(db, id, made)), ['handoff_job']);
       return { jobId: id };
     },
@@ -105,8 +114,8 @@ export function registerAsk({ vault, clock, settings }: FeatureContext, { files 
     'handoff:askAgain',
     jobSchema,
     async ({ jobId }) => {
-      const { ask } = vault.read((db) => getJob(db, jobId));
-      const made = await buildJob(ask, newJobId(), sources);
+      const before = vault.read((db) => getJob(db, jobId));
+      const made = await buildJob(before.ask, newJobId(), { ...sources, before });
       vault.write(
         (db) => {
           const { state } = getJob(db, jobId);

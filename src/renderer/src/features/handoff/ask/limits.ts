@@ -21,7 +21,18 @@ export const LAB_LIMITS = {
 
 export const EQUIPMENT_LIMITS = { things: 100, name: { max: 200, needed: true } };
 
-const inWords = (n: number) => n.toLocaleString('en-US');
+export const OUTLINE_LIMITS = {
+  unit: { max: 200, needed: false },
+  topic: { max: 500, needed: true },
+  classMinutes: { from: 10, to: 300, whole: true },
+  days: { from: 1, to: 10, whole: true },
+  notes: { max: 2000, needed: false },
+} satisfies Record<string, Limit>;
+
+/** How many files, and how many characters of their text. The main process holds each and all of them to these. */
+export const FILE_LIMITS = { files: 20, each: 20_000, together: 100_000 };
+
+export const inWords = (n: number) => n.toLocaleString('en-US');
 
 /** Goes beside the field. */
 export const limitText = (limit: Limit): string =>
