@@ -1,10 +1,11 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { Link } from 'react-router';
 import { addDays } from '../../../../shared/dates';
-import type { Task } from '../../../../shared/types';
+import type { Task, TaskLink } from '../../../../shared/types';
 import { invoke } from '../../api';
 import { ErrorText } from '../../components/ErrorText';
+import { Question } from '../../components/Question';
 import { useAction } from '../../hooks/useAction';
-import { Question } from '../labs/Question';
 
 interface TaskRowProps {
   task: Task;
@@ -24,7 +25,7 @@ export function TaskRow({ task, today, prep, editor, onToggleEditor }: TaskRowPr
   const { error, run } = useAction();
   const dueId = useId();
   const done = chosen ?? task.done;
-  const name = prep && task.link?.kind === 'lab' ? `${task.link.title}: ${task.title}` : task.title;
+  const labFirst = prep && task.link?.kind === 'lab';
 
   useEffect(() => setChosen((current) => (current === task.done ? null : current)), [task]);
 
@@ -64,9 +65,21 @@ export function TaskRow({ task, today, prep, editor, onToggleEditor }: TaskRowPr
             {task.dueDate && prepDay(task.dueDate, today)}
           </span>
         )}
-        <button type="button" className="task-title" data-control="title" aria-expanded={!!editor} onClick={onToggleEditor}>
-          {name}
-        </button>
+        <div className="task-text">
+          {task.link && labFirst && (
+            <div className="task-about">
+              <AboutLink link={task.link} />:{' '}
+            </div>
+          )}
+          <button type="button" className="task-title" data-control="title" aria-expanded={!!editor} onClick={onToggleEditor}>
+            {task.title}
+          </button>
+          {task.link && !labFirst && (
+            <div className="task-about">
+              <AboutLink link={task.link} />
+            </div>
+          )}
+        </div>
         {!prep && task.dueDate && (
           <span className="due" id={dueId}>
             Due {shortDate(task.dueDate, today)}
@@ -109,6 +122,15 @@ export function TaskRow({ task, today, prep, editor, onToggleEditor }: TaskRowPr
       <ErrorText text={error} />
       {editor}
     </li>
+  );
+}
+
+/** Opens the unit or lab that the task is about. */
+function AboutLink({ link: { kind, id, title } }: { link: TaskLink }) {
+  return (
+    <Link data-control="link" to={`/teaching/${kind === 'unit' ? 'units' : 'labs'}/${id}`}>
+      {title}
+    </Link>
   );
 }
 

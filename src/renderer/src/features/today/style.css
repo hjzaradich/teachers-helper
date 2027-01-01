@@ -21,9 +21,14 @@
   font-weight: inherit;
 }
 
-.task .task-title {
+.task-text {
   flex: 1;
   min-width: 0;
+}
+
+.task .task-title {
+  display: block; /* or the checkbox would be level with the last line */
+  width: 100%;
   padding: 0;
   border: 0;
   background: none;
@@ -35,6 +40,16 @@
 .task.done .task-title {
   color: var(--ink-quiet);
   text-decoration: line-through;
+}
+
+/* On a line of its own, so that a long name takes no room from the title. */
+.task-about {
+  color: var(--ink-quiet);
+  overflow-wrap: anywhere;
+}
+
+.task-about a {
+  color: inherit;
 }
 
 .task .weekday {
@@ -133,6 +148,10 @@
 .checklist {
   padding-top: var(--space-4);
   border-top: 1px solid var(--line);
+}
+
+.checklist h2 {
+  scroll-margin-top: var(--space-4);
 }
 
 .checklist h2,
