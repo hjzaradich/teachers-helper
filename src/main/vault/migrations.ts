@@ -68,6 +68,7 @@ export const MIGRATIONS: Migration[] = [
       // A student who leaves a class gets enrolment.left_on and keeps everything; coming back clears it.
       // comment_use keeps its own kind, topic and text, so that changing the bank never changes what a student was told.
       // rubric.assignment_id is null for a template and set for the copy that an assignment uses.
+      // A score names its level together with the criterion, so that a level of another criterion is refused.
       // comment.unit is a plain word, not a link to a unit folder.
       // A task about a student goes with them, because its title can hold their name.
       // app_value holds 'school-ok', 'unnoticed-days' and 'group-roles'.
@@ -93,11 +94,12 @@ export const MIGRATIONS: Migration[] = [
         CREATE TABLE rubric(id TEXT PRIMARY KEY, starter_key TEXT UNIQUE, assignment_id TEXT UNIQUE REFERENCES assignment(id) ON DELETE CASCADE, title TEXT NOT NULL,
           draft INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL);
         CREATE TABLE criterion(id TEXT PRIMARY KEY, rubric_id TEXT NOT NULL REFERENCES rubric(id) ON DELETE CASCADE, name TEXT NOT NULL, weight REAL NOT NULL, position INTEGER NOT NULL);
-        CREATE TABLE level(id TEXT PRIMARY KEY, criterion_id TEXT NOT NULL REFERENCES criterion(id) ON DELETE CASCADE, points REAL NOT NULL, description TEXT NOT NULL);
+        CREATE TABLE level(id TEXT PRIMARY KEY, criterion_id TEXT NOT NULL REFERENCES criterion(id) ON DELETE CASCADE, points REAL NOT NULL, description TEXT NOT NULL,
+          UNIQUE(criterion_id, id));
         CREATE TABLE score(assignment_id TEXT NOT NULL REFERENCES assignment(id) ON DELETE CASCADE, student_id TEXT NOT NULL REFERENCES student(id) ON DELETE CASCADE,
           status TEXT NOT NULL, late INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL, PRIMARY KEY(assignment_id, student_id));
-        CREATE TABLE criterion_score(student_id TEXT NOT NULL REFERENCES student(id) ON DELETE CASCADE, criterion_id TEXT NOT NULL REFERENCES criterion(id) ON DELETE CASCADE,
-          level_id TEXT NOT NULL REFERENCES level(id) ON DELETE CASCADE, PRIMARY KEY(student_id, criterion_id));
+        CREATE TABLE criterion_score(student_id TEXT NOT NULL REFERENCES student(id) ON DELETE CASCADE, criterion_id TEXT NOT NULL,
+          level_id TEXT NOT NULL, PRIMARY KEY(student_id, criterion_id), FOREIGN KEY(criterion_id, level_id) REFERENCES level(criterion_id, id) ON DELETE CASCADE);
         CREATE TABLE comment(id TEXT PRIMARY KEY, kind TEXT NOT NULL, topic TEXT NOT NULL, text TEXT NOT NULL, unit TEXT NOT NULL DEFAULT '', draft INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL);
         CREATE TABLE comment_use(id TEXT PRIMARY KEY, student_id TEXT NOT NULL REFERENCES student(id) ON DELETE CASCADE, assignment_id TEXT NOT NULL REFERENCES assignment(id) ON DELETE CASCADE,
           criterion_id TEXT REFERENCES criterion(id) ON DELETE SET NULL, comment_id TEXT REFERENCES comment(id) ON DELETE SET NULL, kind TEXT, topic TEXT, text TEXT NOT NULL, at TEXT NOT NULL);

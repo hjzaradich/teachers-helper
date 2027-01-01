@@ -88,10 +88,50 @@ describe('migrate', () => {
     }
   });
 
-  it('has a cascade or a set-null on every reference', async () => {
+  it('has a cascade or a set-null on every reference, and a set-null only where the row outlives what it names', async () => {
     const db = await Db.create();
     migrate(db);
-    for (const ref of allReferences(db)) expect(ref.on_delete, `${ref.table}.${ref.from}`).toMatch(/CASCADE|SET NULL/);
+    const references = allReferences(db);
+    for (const ref of references) expect(ref.on_delete, `${ref.table}.${ref.from}`).toMatch(/^(CASCADE|SET NULL)$/);
+    const setNull = references.filter((ref) => ref.on_delete === 'SET NULL').map((ref) => `${ref.table}.${ref.from}`);
+    expect(setNull.sort()).toEqual([
+      'checklist.template_id',
+      'comment_use.comment_id',
+      'comment_use.criterion_id',
+      'lab.unit_id',
+      'note.tag_id',
+      'note_draft.tag_id',
+      'sample.assignment_id',
+      'task.lab_id',
+      'task.unit_id',
+    ]);
+  });
+
+  it('refuses a score with the level of another criterion', async () => {
+    const db = await Db.create();
+    migrate(db);
+    seedOneOfEverything(db, 'student-1');
+    db.run(`
+      INSERT INTO criterion(id, rubric_id, name, weight, position) VALUES('cr2', 'r', 'Results', 1, 1);
+      INSERT INTO level(id, criterion_id, points, description) VALUES('lv2', 'cr2', 4, 'Clear');
+    `);
+    expect(() => db.run("INSERT INTO criterion_score(student_id, criterion_id, level_id) VALUES('student-1', 'cr2', 'lv')")).toThrow('FOREIGN KEY');
+    expect(() => db.run("UPDATE criterion_score SET level_id = 'lv2' WHERE criterion_id = 'cr'")).toThrow('FOREIGN KEY');
+    db.run("INSERT INTO criterion_score(student_id, criterion_id, level_id) VALUES('student-1', 'cr2', 'lv2')");
+    expect(count(db, 'SELECT count(*) n FROM criterion_score')).toBe(2);
+  });
+
+  it('clears the scores of a criterion that is deleted, and no others', async () => {
+    const db = await Db.create();
+    migrate(db);
+    seedOneOfEverything(db, 'student-1');
+    db.run(`
+      INSERT INTO criterion(id, rubric_id, name, weight, position) VALUES('cr2', 'r', 'Results', 1, 1);
+      INSERT INTO level(id, criterion_id, points, description) VALUES('lv2', 'cr2', 4, 'Clear');
+      INSERT INTO criterion_score(student_id, criterion_id, level_id) VALUES('student-1', 'cr2', 'lv2');
+    `);
+    db.run("DELETE FROM criterion WHERE id = 'cr'");
+    expect(db.all('SELECT criterion_id, level_id FROM criterion_score')).toEqual([{ criterion_id: 'cr2', level_id: 'lv2' }]);
   });
 });
 

@@ -52,6 +52,7 @@ describe('exportAll', () => {
     const readme = readFileSync(join(path, 'README.txt'), 'utf8');
     expect(readme).toContain('database.sqlite is an exact copy');
     expect(readme).toContain('apostrophe');
+    expect(readme).toContain('only a number gets no apostrophe');
   });
 
   it('writes a header line for a table without rows, and leaves out the tables SQLite keeps for itself', async () => {
