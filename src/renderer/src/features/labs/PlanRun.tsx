@@ -11,6 +11,7 @@ import {
   ROUNDED_NOTE,
   runLabels,
   sectionsText,
+  spareText,
   writtenPrepSteps,
 } from '../../../../shared/labs/words';
 import { invoke } from '../../api';
@@ -235,7 +236,7 @@ function PlannedRun({ run: planned, label, content, printable, onChanged }: Plan
         <div>
           <strong>{written(planned.date)}</strong>
           <p className="lab-quiet">
-            {sectionsText(sections)} · {groupsText(groupsPerSection)} · {sparePercent}% spare
+            {sectionsText(sections)} · {groupsText(groupsPerSection)} · {spareText(sparePercent)}
           </p>
         </div>
         <div className="lab-buttons">

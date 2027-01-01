@@ -16,6 +16,7 @@ import {
   ROUNDED_NOTE,
   SDS_NOTE,
   sectionsText,
+  spareText,
   TEACHER_LIST,
   writtenPrepSteps,
 } from '../../../shared/labs/words';
@@ -85,7 +86,7 @@ export function prepSheet(lab: LabContent, run: LabRun): PrintDoc {
       <h1>${lab.title}</h1>
       <p>
         <strong>Prep sheet for ${longDate(run.date)}</strong><br>
-        ${sectionsText(run.sections)}, ${groupsText(run.groupsPerSection)}, ${run.sparePercent}% spare
+        ${sectionsText(run.sections)}, ${groupsText(run.groupsPerSection)}, ${spareText(run.sparePercent)}
       </p>
       ${part('Materials for all sections, with the spare', [
         ...tickTable(

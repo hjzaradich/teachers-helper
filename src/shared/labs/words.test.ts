@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { blankLab } from '../lab-record';
-import { amountText, costText, daysBeforeText, handoutGaps, isForTeacher, labLabels, longDate, periodsText, runLabels } from './words';
+import { amountText, costText, daysBeforeText, handoutGaps, isForTeacher, labLabels, longDate, perGroupText, periodsText, runLabels } from './words';
 
 it('writes amounts the way they are read', () => {
   const text = (amount: number, unit: Parameters<typeof amountText>[0]['unit']) => amountText({ amount, unit });
@@ -10,6 +10,16 @@ it('writes amounts the way they are read', () => {
   expect(text(1, 'drop')).toBe('1 drop');
   expect(text(0.5, 'cup')).toBe('0.5 cup');
   expect(text(2, 'cup')).toBe('2 cups');
+  expect(text(1500, 'mL')).toBe('1500 mL');
+});
+
+it('writes very small numbers in full, and never calls a cost nothing that is not', () => {
+  expect(amountText({ amount: 1e-7, unit: 'g' })).toBe('0.0000001 g');
+  expect(amountText({ amount: 1e-25, unit: 'each' })).toBe(`0.${'0'.repeat(24)}1`);
+  expect(perGroupText(3e-7)).toBe('0.0000003 per group');
+  expect(costText(0)).toBe('$0.00');
+  for (const cost of [0.004, 0.009, 1e-7]) expect(costText(cost)).toBe('less than $0.01');
+  expect(costText(0.01)).toBe('$0.01');
 });
 
 it('writes class periods, costs and lead times', () => {

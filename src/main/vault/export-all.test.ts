@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { blankLab } from '../../shared/lab-record';
 import { saveLab } from '../features/labs/labs';
 import { Db } from './db';
@@ -94,7 +94,7 @@ describe('exportAll', () => {
     addLab('Enzymes');
     const { path, fileCount } = await exportAll(db, tmp, now, '0.1.0');
     expect(readdirSync(join(path, 'labs')).sort()).toEqual(['A B test.md', 'Enzymes.md']);
-    expect(readFileSync(join(path, 'labs/Enzymes.md'), 'utf8')).toMatch(/^# Enzymes\n/);
+    expect(readFileSync(join(path, 'labs/Enzymes.md'), 'utf8')).toMatch(/^\ufeff# Enzymes\n/);
     expect(fileCount).toBe(TABLES.length + 4);
     expect(readFileSync(join(path, 'README.txt'), 'utf8')).toMatch(/^labs\/ {2}- {2}one page for each lab/m);
   });
@@ -107,6 +107,54 @@ describe('exportAll', () => {
     expect(new Set(names.map((name) => name.normalize('NFC').toUpperCase())).size).toBe(8);
     expect(names).toEqual(expect.arrayContaining(['Yeast.md', 'Yeast 2.md', 'YEAST 3.md']));
     expect(fileCount).toBe(TABLES.length + 2 + 8);
+  });
+
+  it.each([
+    ['STRASSE', 'STRA\u1e9eE'],
+    ['Stra\u00dfe', 'STRA\u1e9eE'],
+    ['Yeast', 'Ye\u00adast'],
+    ['Yeast', 'Yeast\u200b'],
+    ['Heart \u2764', 'Heart \u2764\ufe0f'],
+  ])('writes both %j and %j, which are one name to a Mac', async (first, second) => {
+    addLab(first);
+    addLab(second);
+    const { path } = await exportAll(db, tmp, now, '0.1.0');
+    const names = readdirSync(join(path, 'labs'));
+    expect(names).toHaveLength(2);
+    expect(names.filter((name) => name.endsWith(' 2.md'))).toHaveLength(1);
+  });
+
+  it('writes everything else if labs cannot be read, and says which ones', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    addLab('Enzymes');
+    addLab('Osmosis');
+    const { id } = addLab('Secret yeast');
+    const { id: half } = addLab('Secret pond');
+    const missing = { ...blankLab('Secret pond'), prepSteps: undefined };
+    db.run('UPDATE lab SET content = ? WHERE id = ?', ['{"title": "Secret yeast", "topic', id]);
+    db.run('UPDATE lab SET content = ? WHERE id = ?', [JSON.stringify(missing), half]);
+    const { path, fileCount } = await exportAll(db, tmp, now, '0.1.0');
+    expect(readdirSync(join(path, 'labs')).sort()).toEqual(['Enzymes.md', 'Osmosis.md', 'Secret pond.md', 'Secret yeast.md']);
+    expect(fileCount).toBe(TABLES.length + 2 + 4);
+    expect(existsSync(join(path, 'database.sqlite'))).toBe(true);
+    expect(readdirSync(join(path, 'tables'))).toHaveLength(TABLES.length);
+    const page = readFileSync(join(path, 'labs/Secret yeast.md'), 'utf8');
+    expect(page).toMatch(/^\ufeffThis lab could not be read/);
+    expect(page).toContain('\n{"title": "Secret yeast", "topic\n');
+    expect(readFileSync(join(path, 'labs/Secret pond.md'), 'utf8')).toContain(JSON.stringify(missing));
+    const readme = readFileSync(join(path, 'README.txt'), 'utf8');
+    expect(readme).toContain('could not be read');
+    expect(readme).toMatch(/^labs\/Secret pond\.md\nlabs\/Secret yeast\.md$/m);
+    expect(readme).not.toContain('Enzymes');
+    expect(logged).toHaveBeenCalled();
+    expect(logged.mock.calls.flat().map(String).join()).not.toMatch(/secret|topic|pond/i);
+    logged.mockRestore();
+  });
+
+  it('says nothing of unreadable labs if there are none', async () => {
+    addLab('Enzymes');
+    const { path } = await exportAll(db, tmp, now, '0.1.0');
+    expect(readFileSync(join(path, 'README.txt'), 'utf8')).not.toContain('could not be read');
   });
 
   it('makes no folder for labs, and does not name one, if there are none', async () => {

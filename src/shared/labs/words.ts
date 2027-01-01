@@ -29,16 +29,20 @@ export const PER_TEXT: Record<Material['per'], string> = {
 
 const PLURALS: Partial<Record<Material['unit'], string>> = { drop: 'drops', cup: 'cups' };
 
+/** In full, where String() would write a very small number as "5e-7". */
+export const numberText = (n: number): string =>
+  n.toLocaleString('en-US', { useGrouping: false, maximumFractionDigits: 100 });
+
 /** "30 mL", or "5" for whole things. */
 export function amountText({ amount, unit }: Pick<Material, 'amount' | 'unit'>): string {
-  if (unit === 'each') return String(amount);
-  return `${amount} ${unitText(amount, unit)}`;
+  if (unit === 'each') return numberText(amount);
+  return `${numberText(amount)} ${unitText(amount, unit)}`;
 }
 
 /** "2 per group", or "1 for 8 groups" for an eighth. */
 export function perGroupText(perGroup: number): string {
   const groups = 1 / perGroup;
-  return groups > 1 && Number.isInteger(groups) ? `1 for ${groups} groups` : `${perGroup} per group`;
+  return groups > 1 && Number.isInteger(groups) ? `1 for ${groups} groups` : `${numberText(perGroup)} per group`;
 }
 
 /** The unit as it follows an amount: "1 drop", "2 drops". */
@@ -50,7 +54,10 @@ export function periodsText({ min, max }: LabContent['periods']): string {
   return `${count} class ${max === 1 ? 'period' : 'periods'}`;
 }
 
-export const costText = (cost: number | null): string => (cost === null ? 'not known' : `$${cost.toFixed(2)}`);
+export function costText(cost: number | null): string {
+  if (cost === null) return 'not known';
+  return cost > 0 && cost < 0.01 ? 'less than $0.01' : `$${cost.toFixed(2)}`;
+}
 
 export function daysBeforeText(days: number): string {
   if (days === 0) return 'On the day';
@@ -63,6 +70,8 @@ export const ROUNDED_NOTE = 'Amounts are rounded up a little. Things you count a
 export const sectionsText = (sections: number): string => `${sections} ${sections === 1 ? 'section' : 'sections'}`;
 
 export const groupsText = (groups: number): string => `${groups} ${groups === 1 ? 'group' : 'groups'} in each`;
+
+export const spareText = (percent: number): string => `${numberText(percent)}% spare`;
 
 /** The steps that become tasks when a run is planned. One that is still empty does not. */
 export const writtenPrepSteps = ({ prepSteps }: LabContent): LabContent['prepSteps'] =>

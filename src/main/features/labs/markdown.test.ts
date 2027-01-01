@@ -4,7 +4,7 @@ import type { Lab } from '../../../shared/contract/labs';
 import { blankLab } from '../../../shared/lab-record';
 import { DRAFT_NOTE } from '../../../shared/labs/words';
 import { safetySteps, starterLabs } from '../../content';
-import { labMarkdown } from './markdown';
+import { labMarkdown, unreadableLab } from './markdown';
 
 const DONE = '2027-01-04T12:00:00Z';
 const labOf = (content: LabContent, change: Partial<Lab> = {}): Lab => ({
@@ -152,7 +152,6 @@ Keep it cool.
     expect(textOf({})).not.toMatch(/Topic|Cost/);
     const empty = { intro: ' ', steps: [' '] };
     const text = textOf({
-      equipment: [{ name: '', perGroup: 1, note: '' }],
       procedures: { full: empty, questionOnly: empty, studentDesigned: empty },
       dataTables: [{ title: '', columns: ['', ''], rows: [['', '']] }],
       analysisQuestions: [{ question: '', answer: '' }],
@@ -169,6 +168,7 @@ Keep it cool.
     expect(textOf({ materials: [{ name: '', amount: 3, unit: 'g', per: 'run', sds: false, note: '' }] })).toContain(
       '- No name yet: 3 g for all sections together\n',
     );
+    expect(textOf({ equipment: [{ name: ' ', perGroup: 2, note: '' }] })).toContain('- No name yet: 2 per group\n');
   });
 
   it('begins with the draft note only until she has verified it', () => {
@@ -188,7 +188,8 @@ Keep it cool.
 describe('what she typed', () => {
   it.each([
     ['# Not a heading', '\\# Not a heading'],
-    ['- not a list', '\\- not a list'],
+    ['-', '\\-'],
+    ['- - -', '\\- - -'],
     ['+ 5 mL', '\\+ 5 mL'],
     ['* see below', '\\* see below'],
     ['1. Not a step', '1\\. Not a step'],
@@ -221,11 +222,27 @@ describe('what she typed', () => {
     expect(notes('one\r\ntwo\n\n\nthree')).toBe('one  \ntwo\n\nthree');
   });
 
+  it.each([
+    ['a list under a line', 'Tips\n- Cold.\n- Dry.', 'Tips\n- Cold.\n- Dry.'],
+    ['a list in a list', '- a\n  - b\n      - c\n  - d\n- e', '- a\n  - b\n    - c\n  - d\n- e'],
+    ['one space or a tab further in', '- a\n - b\n\t- c', '- a\n  - b\n    - c'],
+    ['a line after the list, which is not in it', '- a\n  - b\nAfter.', '- a\n  - b\n\nAfter.'],
+    ['a line of an item', '- a\n  more\n- b', '- a  \n  more\n- b'],
+    ['a line of the outer item', '- a\n  - b\n  more', '- a\n  - b\n\n  more'],
+    ['empty lines', '- a\n\n  more\n\n\n- b\n\nAfter.', '- a\n\n  more\n\n- b\n\nAfter.'],
+    ['what an item holds', '- # a\n- - b\n- 1. c\n- *d*\n  > e', '- \\# a\n- \\- b\n- 1\\. c\n- \\*d\\*  \n  \\> e'],
+    ['a line that is further in, without a list', 'a\n      b', 'a  \nb'],
+  ])('keeps her lists: %s', (_, typed, written) => expect(notes(typed)).toBe(written));
+
+  it('does not run a list of hers into the one after it', () => {
+    expect(textOf({ summary: 'First:\n- Look' })).toContain('First:\n- Look\n\n<!-- -->\n\n- Time: ');
+  });
+
   it('stays inside its list item', () => {
     const procedures = blank().procedures;
     const steps = [...Array.from({ length: 9 }, () => 'Stir.'), 'Wait.\n- Stir.\n\nPour.'];
     expect(textOf({ procedures: { ...procedures, full: { intro: '', steps } } })).toContain(
-      '10. Wait.  \n    \\- Stir.\n\n    Pour.\n',
+      '10. Wait.\n    - Stir.\n\n    Pour.\n',
     );
   });
 
@@ -257,10 +274,25 @@ describe('the file name', () => {
   it('is short enough, and not cut inside an accent or emoji', () => {
     for (const letter of ['e\u0301', '👩🏽‍🔬', '水']) {
       const name = nameOf(letter.repeat(200));
-      expect(Buffer.byteLength(name)).toBeLessThanOrEqual(240);
-      expect(Buffer.byteLength(name)).toBeGreaterThan(200);
+      expect(Buffer.byteLength(name)).toBeLessThanOrEqual(103);
+      expect(Buffer.byteLength(name)).toBeGreaterThan(85);
       expect(name.slice(0, -3).replaceAll(letter, '')).toBe('');
     }
-    expect(nameOf(`${'a'.repeat(236)}. b`)).toBe(`${'a'.repeat(236)}.md`);
+    expect(nameOf(`${'a'.repeat(99)}. b`)).toBe(`${'a'.repeat(99)}.md`);
+    expect(nameOf('a'.repeat(101))).toBe(`${'a'.repeat(100)}.md`);
   });
+});
+
+it('gives a lab that cannot be read a page with its text as it is', () => {
+  const { fileName, text } = unreadableLab('A/B *test*', '{"title": "```"\n broken');
+  expect(fileName).toBe('A B test.md');
+  expect(text).toBe(`This lab could not be read, so this page holds its text as it is stored.
+
+# A/B \\*test\\*
+
+\`\`\`\`
+{"title": "\`\`\`"
+ broken
+\`\`\`\`
+`);
 });
