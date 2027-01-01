@@ -8,7 +8,7 @@ import type { Task } from '../../../shared/types';
 import { PlainError } from '../../plain-error';
 import { addTask } from '../../repos/tasks';
 import type { Db } from '../../vault/db';
-import { getSchoolDates } from './school';
+import { getSchoolDates } from './school-dates';
 
 /**
  * A start by a school date this soon after the newest one is the same one, with its date corrected or

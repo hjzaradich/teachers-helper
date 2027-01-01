@@ -249,3 +249,54 @@
 .school-dates {
   margin-top: var(--space-3);
 }
+
+/* School setup */
+
+.school-setup {
+  overflow-wrap: anywhere;
+}
+
+.questions {
+  max-width: 640px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.questions li {
+  padding: var(--space-4) 0 var(--space-5);
+  border-top: 1px solid var(--line);
+}
+
+.questions h2 {
+  margin-bottom: var(--space-2);
+}
+
+.questions dl {
+  margin: 0 0 var(--space-2);
+}
+
+.questions dt {
+  font-weight: 500;
+}
+
+.questions dd {
+  margin: 0 0 var(--space-2);
+  color: var(--ink-quiet);
+}
+
+/* Grows with a long answer, so that all of it can be read. */
+.questions textarea {
+  display: block;
+  width: 100%;
+  max-height: 20lh;
+  field-sizing: content;
+  min-height: 4lh;
+  padding: var(--space-2);
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius);
+  background: var(--field);
+  color: inherit;
+  font: inherit;
+  resize: vertical;
+}

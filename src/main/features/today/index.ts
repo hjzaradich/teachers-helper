@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { repeatRuleSchema } from '../../../shared/content-formats';
+import { repeatRuleSchema, SCHOOL_QUESTION_KEYS } from '../../../shared/content-formats';
 import { localDate } from '../../../shared/dates';
 import { starterChecklists } from '../../content';
 import { broadcast, handle } from '../../ipc/register';
@@ -16,7 +16,8 @@ import {
   startNow,
   startOfDay,
 } from './checklists';
-import { getSchoolDates, setSchoolDates } from './school';
+import { getSchoolAnswers, setSchoolAnswer } from './school';
+import { getSchoolDates, setSchoolDates } from './school-dates';
 import { todayView } from './today';
 
 const UNLOCKED = { requiresUnlocked: true };
@@ -48,6 +49,18 @@ export function registerToday({ vault, clock, backups, onDay }: FeatureContext):
     }
   });
   registerChecklists(vault, clock);
+  registerSchool(vault, clock);
+}
+
+function registerSchool(vault: FeatureContext['vault'], clock: FeatureContext['clock']): void {
+  handle('school:get', z.void(), () => vault.read(getSchoolAnswers), UNLOCKED);
+  handle(
+    'school:setAnswer',
+    // No length limit here: one that is too long must be told so in words, which saving does.
+    z.strictObject({ key: z.enum(SCHOOL_QUESTION_KEYS), answer: z.string() }),
+    ({ key, answer }) => vault.write((db) => setSchoolAnswer(db, key, answer, clock.now()), ['school_answer']),
+    UNLOCKED,
+  );
 }
 
 function registerChecklists(vault: FeatureContext['vault'], clock: FeatureContext['clock']): void {

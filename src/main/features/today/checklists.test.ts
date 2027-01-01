@@ -18,7 +18,7 @@ import {
   startNow,
   startOfDay,
 } from './checklists';
-import { getSchoolDates, setSchoolDates } from './school';
+import { getSchoolDates, setSchoolDates } from './school-dates';
 
 const now = new Date('2027-01-06T08:00:00Z');
 const weekly = { id: null, title: 'Mondays', repeat: { kind: 'weekly', weekday: 1 }, items: ['one', 'two'] } as const;
