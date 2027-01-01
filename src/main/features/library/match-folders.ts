@@ -33,8 +33,9 @@ export interface Matches<K, F> {
 }
 
 /**
- * A folder is recognised by its files: a known one is where more than half of its files are. Where the
- * files say nothing, or nothing clear, the name decides. Empty folders all look alike, so one that is
+ * A folder is recognised by its files: a known one is where more than half of its files are. But it keeps its
+ * name for as long as the folder there is empty or holds mostly its own files: the others were moved out of it.
+ * Where the files say nothing, or nothing clear, the name decides. Empty folders all look alike, so one that is
  * renamed is followed only if `followEmpty`: the library folder was being followed until just now.
  */
 export function matchFolders<K extends KnownFolder, F extends FoundFolder>(
@@ -56,8 +57,8 @@ export function matchFolders<K extends KnownFolder, F extends FoundFolder>(
   const named = pairByName(known, found);
   pair(
     named.filter(([k, f]) => {
-      const { most, silent } = evidence(k, f);
-      return most || silent;
+      const { most, silent, left } = evidence(k, f);
+      return most || silent || left;
     }),
   );
   // The same files, if there is only one such folder, and it holds those of no other.
@@ -138,6 +139,8 @@ interface Evidence {
   most: boolean;
   /** No known file could be looked for. */
   silent: boolean;
+  /** What is there could be what is left of it: nothing, or mostly files that are known. */
+  left: boolean;
   /** It could turn out to be most, once all of it can be read. */
   possible: boolean;
 }
@@ -157,6 +160,7 @@ function compareFiles<K extends KnownFolder, F extends FoundFolder>(): (known: K
     return {
       most: shared * 2 > all - hidden,
       silent: all === hidden,
+      left: shared * 2 >= found.files.length,
       possible: partly && (shared + hidden) * 2 > all,
     };
   };

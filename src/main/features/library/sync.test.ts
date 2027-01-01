@@ -404,3 +404,39 @@ it('keeps every folder name its own, and comes to rest, whatever moves', () => {
     expect(planSync(db, found), `round ${round}`).toEqual([]);
   }
 });
+
+it('leaves the id with the name when most files are moved out into a new folder', () => {
+  const all = Array.from({ length: 50 }, (_, i) => file(`${i}.pdf`, 100 + i, 100 + i));
+  sync({ Biology: { 'Old stuff': all } });
+  const before = ids();
+  setKind('3.pdf', 'reading');
+  sync({ Biology: { 'Old stuff': all.slice(30), Enzymes: all.slice(0, 30) } });
+  expect(units()).toMatchObject([{ id: before['Old stuff'], folder: 'Old stuff', missing: 0 }, { folder: 'Enzymes', missing: 0 }]);
+  expect(materials()).toHaveLength(50);
+  expect(kind('3.pdf')).toBe('other'); // guessed anew
+
+  // And when the rest follows, into another.
+  sync({ Biology: { 'Old stuff': [], Enzymes: all.slice(0, 30), Cells: all.slice(30) } });
+  expect(ids()).toMatchObject(before);
+  expect(units().map((u) => [u.folder, u.missing])).toEqual([['Old stuff', 0], ['Enzymes', 0], ['Cells', 0]]);
+});
+
+it('leaves the id with the name of a course, too', () => {
+  const some = (from: string) => ['1', '2', '3'].map((n) => `${from}${n}.pdf`);
+  sync({ Old: { A: some('a'), B: some('bb'), C: some('ccc') } });
+  const [{ id }] = courses();
+  const before = ids();
+  sync({ Old: { C: some('ccc') }, New: { A: some('a'), B: some('bb') } });
+  expect(courses()).toMatchObject([{ id, folder: 'Old' }, { folder: 'New' }]);
+  expect(ids().C).toBe(before.C);
+  sync({ Old: {}, New: { A: some('a'), B: some('bb') }, Newer: { C: some('ccc') } });
+  expect(courses()).toMatchObject([{ id, folder: 'Old' }, { folder: 'New' }, { folder: 'Newer' }]);
+});
+
+it('still follows a unit when other files are now under its old name', () => {
+  sync({ Biology: { 'Unit 3': ['a.pdf', 'b.pdf', 'c.pdf'], 'Unit 4': ['dd.pdf', 'ee.pdf', 'ff.pdf'] } });
+  const before = ids();
+  // One file stayed behind, which is not enough to keep the name.
+  sync({ Biology: { 'Unit 4': ['a.pdf', 'b.pdf', 'new.pdf', 'dd.pdf'], 'Unit 5': ['ee.pdf', 'ff.pdf', 'newer.pdf'] } });
+  expect(ids()).toEqual({ 'Unit 4': before['Unit 3'], 'Unit 5': before['Unit 4'] });
+});
