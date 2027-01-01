@@ -30,9 +30,9 @@ test('closing the window keeps the app running', async ({ launchApp }) => {
 });
 test('the window reopens at its last size', async ({ launchApp, relaunch }) => {
   const { app } = await launchApp();
-  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(900, 700));
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(850, 620));
   const again = await relaunch();
-  expect(await again.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getSize())).toEqual([900, 700]);
+  expect(await again.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getSize())).toEqual([850, 620]);
 });
 test('colors follow light and dark', async ({ launchApp }) => {
   const { page } = await launchApp();
@@ -164,6 +164,6 @@ test('the window size is kept without waiting for a quit, and only once it chang
   const file = `${userDataDir}/settings.json`;
   await page.waitForTimeout(1000);
   expect(existsSync(file)).toBe(false);
-  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(900, 700));
-  await expect.poll(() => existsSync(file) && JSON.parse(readFileSync(file, 'utf8')).windowBounds).toMatchObject({ width: 900, height: 700 });
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(850, 620));
+  await expect.poll(() => existsSync(file) && JSON.parse(readFileSync(file, 'utf8')).windowBounds).toMatchObject({ width: 850, height: 620 });
 });

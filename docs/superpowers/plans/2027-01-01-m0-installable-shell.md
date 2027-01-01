@@ -1075,9 +1075,9 @@ test('closing the window keeps the app running', async ({ launchApp }) => {
 });
 test('the window reopens at its last size', async ({ launchApp, relaunch }) => {
   const { app } = await launchApp();
-  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(900, 700));
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(850, 620));
   const again = await relaunch();
-  expect(await again.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getSize())).toEqual([900, 700]);
+  expect(await again.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getSize())).toEqual([850, 620]);
 });
 test('colors follow light and dark', async ({ launchApp }) => {
   const { page } = await launchApp();
