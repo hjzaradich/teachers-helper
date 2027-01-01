@@ -1,4 +1,5 @@
 import type { TodayView } from '../../../shared/contract/today';
+import { localDate } from '../../../shared/dates';
 import type { Task } from '../../../shared/types';
 import { schoolQuestions } from '../../content';
 import { listTasks } from '../../repos/tasks';
@@ -8,6 +9,13 @@ const TOP = 3;
 const PREP_SHOWN = 5;
 const DONE_SHOWN = 20;
 const BACKUP_OLD_MS = 72 * 3_600_000;
+
+/** Today as it stands now, with what is known about backups. */
+export function todayView(db: Db, now: Date, backup: { lastOkAt: string | null; lastError: string | null }): TodayView {
+  const view = buildToday(db, { today: localDate(now), now, lastBackupOkAt: backup.lastOkAt });
+  // Neither is set until the backup folder has been looked at after an unlock, so there is no warning to give yet.
+  return backup.lastOkAt === null && backup.lastError === null ? { ...view, backup: null } : view;
+}
 
 /** What Today shows. Every open task is in exactly one of the lists. */
 export function buildToday(db: Db, o: { today: string; now: Date; lastBackupOkAt: string | null }): TodayView {

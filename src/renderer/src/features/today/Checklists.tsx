@@ -430,14 +430,13 @@ const onEscape = (close: () => void) => (event: KeyboardEvent) => {
 
 const progress = (list: Checklist) => `${list.items.filter((item) => item.done).length} of ${list.items.length} done`;
 
-/** "Monday, January 4", with the year if it is not this one. A date has no time, so no time zone may move it. */
+/** "Monday, January 4, 2027". A date has no time, so no time zone may move it. */
 function longDate(date: string): string {
-  const thisYear = date.startsWith(`${new Date().getFullYear()}-`);
   return new Date(`${date}T00:00:00Z`).toLocaleDateString('en-US', {
     weekday: 'long',
     month: 'long',
     day: 'numeric',
-    year: thisYear ? undefined : 'numeric',
+    year: 'numeric',
     timeZone: 'UTC',
   });
 }

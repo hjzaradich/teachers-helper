@@ -1,4 +1,6 @@
 import { beforeEach, expect, it } from 'vitest';
+import type { SchoolDates } from '../../../shared/contract/today';
+import type { RepeatRule } from '../../../shared/content-formats';
 import { starterChecklists as starters } from '../../content';
 import { listTasks } from '../../repos/tasks';
 import { Db } from '../../vault/db';
@@ -14,6 +16,7 @@ import {
   setItemDone,
   startDueChecklists,
   startNow,
+  startOfDay,
 } from './checklists';
 import { getSchoolDates, setSchoolDates } from './school';
 
@@ -38,6 +41,15 @@ const templates = (d: Db) => listChecklists(d, '2027-01-06').templates;
 const first = (d: Db) => templates(d).find((t) => t.draft)!.id;
 const history = (_: Db, id = weeklyOnMonday) => historyOf(db, id);
 const tickFirstItem = () => setItemDone(db, open()[0]!.items[0]!.id, true, now);
+/** Both steps of saving the school dates, as the handler takes them. */
+const setDates = (dates: Partial<SchoolDates>, today: string) => {
+  setSchoolDates(db, { firstDay: null, lastDay: null, gradingPeriods: [], ...dates });
+  startDueChecklists(db, today, now);
+};
+const saveAs = (repeat: RepeatRule) => save({ ...weekly, repeat });
+const startedOn = () => open().map((c) => c.startedOn);
+const ticked = () => open()[0]!.items.map((i) => i.done);
+const waitingOf = (id: string, today: string) => all(today).templates.find((t) => t.id === id)!.waiting;
 
 it('starts one checklist after weeks away, and keeps the old one', () => {
   activate(weeklyOnMonday, '2027-01-06'); tickFirstItem();
@@ -114,16 +126,16 @@ it('waits for its date, and says when that is', () => {
   activate(id, '2027-01-06');
   expect(open()).toEqual([]);
   expect(waiting()).toEqual({ next: null, passed: false });
-  setSchoolDates(db, { firstDay: null, lastDay: '2027-06-11', gradingPeriods: [] }, '2027-01-06', now);
+  setDates({ lastDay: '2027-06-11' }, '2027-01-06');
   expect(waiting()).toEqual({ next: '2027-05-28', passed: false });
-  setSchoolDates(db, { firstDay: null, lastDay: '2027-01-08', gradingPeriods: [] }, '2027-01-06', now);
+  setDates({ lastDay: '2027-01-08' }, '2027-01-06');
   expect(waiting()).toEqual({ next: null, passed: true });
 });
 
 it('starts what is due as soon as the school dates say so', () => {
   const id = save({ ...weekly, repeat: { kind: 'year-end' } });
   activate(id, '2027-01-06');
-  setSchoolDates(db, { firstDay: null, lastDay: '2027-01-20', gradingPeriods: [] }, '2027-01-07', now);
+  setDates({ lastDay: '2027-01-20' }, '2027-01-07');
   expect(open().map((c) => c.startedOn)).toEqual(['2027-01-06']);
 });
 
@@ -160,12 +172,89 @@ it('refuses to tick what has been replaced', () => {
 
 it('keeps school dates in order, and refuses ones that cannot be', () => {
   const dates = { firstDay: '2026-08-17', lastDay: '2027-06-11', gradingPeriods: ['2027-01-25', '2026-11-02'] };
-  setSchoolDates(db, dates, '2027-01-06', now);
+  setSchoolDates(db, dates);
   expect(getSchoolDates(db)).toEqual({ ...dates, gradingPeriods: ['2026-11-02', '2027-01-25'] });
   const refuse = (change: object, sentence: string) =>
-    expect(() => setSchoolDates(db, { ...dates, ...change }, '2027-01-06', now)).toThrow(sentence);
+    expect(() => setSchoolDates(db, { ...dates, ...change })).toThrow(sentence);
   refuse({ lastDay: '2026-08-16' }, 'The last day of school cannot be before the first day.');
   refuse({ gradingPeriods: ['2027-01-25', '2027-01-25'] }, 'Two grading periods start on the same day.');
   refuse({ firstDay: '2027-02-30' }, 'One of those dates is not a real date.');
   expect(getSchoolDates(db).firstDay).toBe('2026-08-17');
+});
+
+it.each<['grading-period' | 'year-start' | 'year-end', Partial<SchoolDates>, string]>([
+  ['grading-period', { gradingPeriods: ['2027-01-25'] }, '2027-01-25'],
+  ['year-start', { firstDay: '2027-02-08' }, '2027-01-25'],
+  ['year-end', { lastDay: '2027-02-08' }, '2027-01-25'],
+])('starts a %s one turned on on the day it is due', (kind, dates, today) => {
+  setDates(dates, '2027-01-06');
+  const id = saveAs({ kind });
+  activate(id, today);
+  expect(startedOn()).toEqual([today]);
+  expect(waitingOf(id, today)).toBeNull();
+});
+
+it('starts at once what a changed repeat makes due, dated as an unlock would date it', () => {
+  const id = saveAs({ kind: 'year-end' });
+  activate(id, '2027-01-06');
+  saveTemplate(db, { ...weekly, id, items: ['one', 'two'] }, new Date(2027, 0, 12, 9));
+  expect(startedOn()).toEqual(['2027-01-11']);
+  expect(waitingOf(id, '2027-01-12')).toBeNull();
+  expect(startDueChecklists(db, '2027-01-12', now)).toBe(0);
+});
+
+it('leaves the one in use alone when an edit makes nothing due', () => {
+  activate(weeklyOnMonday, '2027-01-06'); tickFirstItem();
+  const before = open();
+  // Other words and the same repeat, then a repeat with no start since the one in use.
+  save({ ...weekly, id: weeklyOnMonday, title: 'Renamed', items: ['three'] });
+  save({ ...weekly, id: weeklyOnMonday, repeat: { kind: 'monthly', day: 1 } });
+  expect(open()).toEqual(before);
+});
+
+it('keeps the ticks when the first day of a grading period is corrected, and starts the next period', () => {
+  setDates({ gradingPeriods: ['2027-01-25', '2027-03-29'] }, '2027-01-06');
+  const id = saveAs({ kind: 'grading-period' });
+  activate(id, '2027-01-06');
+  expect(startDueChecklists(db, '2027-01-25', now)).toBe(1);
+  tickFirstItem();
+  setDates({ gradingPeriods: ['2027-01-26', '2027-03-29'] }, '2027-01-26');
+  expect(startDueChecklists(db, '2027-01-27', now)).toBe(0);
+  expect(startedOn()).toEqual(['2027-01-25']);
+  expect(ticked()).toEqual([true, false]);
+  expect(startDueChecklists(db, '2027-03-29', now)).toBe(1);
+  expect(startedOn()).toEqual(['2027-03-29']);
+});
+
+it('keeps the end-of-year one when the last day moves, and starts the next school year', () => {
+  setDates({ lastDay: '2027-06-11' }, '2027-01-06');
+  const id = saveAs({ kind: 'year-end' });
+  activate(id, '2027-01-06');
+  expect(startDueChecklists(db, '2027-05-28', now)).toBe(1);
+  tickFirstItem();
+  setDates({ lastDay: '2027-06-18' }, '2027-06-07');
+  expect(startDueChecklists(db, '2027-06-08', now)).toBe(0);
+  expect(ticked()).toEqual([true, false]);
+  setDates({ lastDay: '2028-06-09' }, '2027-08-20');
+  expect(startDueChecklists(db, '2028-05-26', now)).toBe(1);
+  expect(startedOn()).toEqual(['2028-05-26']);
+});
+
+it('keeps a start-of-year one begun early by hand when its date comes', () => {
+  setDates({ firstDay: '2027-08-16' }, '2027-01-06');
+  const id = saveAs({ kind: 'year-start' });
+  activate(id, '2027-01-06');
+  startNow(db, id, '2027-07-20', now); tickFirstItem();
+  expect(startDueChecklists(db, '2027-08-02', now)).toBe(0);
+  expect(ticked()).toEqual([true, false]);
+});
+
+it('has something to do at a first unlock and in a new week, and otherwise nothing', () => {
+  const needed = (day: number) => startOfDay(new Date(2027, 0, day, 9), starters).needed(db);
+  expect(needed(6)).toBe(true);
+  startOfDay(new Date(2027, 0, 6, 9), starters).run(db);
+  expect(needed(6)).toBe(false);
+  activate(weeklyOnMonday, '2027-01-06');
+  expect(needed(10)).toBe(false);
+  expect(needed(11)).toBe(true);
 });

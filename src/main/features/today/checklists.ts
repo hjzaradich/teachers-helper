@@ -2,13 +2,23 @@
 import { randomUUID } from 'node:crypto';
 import type { Checklist, ChecklistTemplate } from '../../../shared/contract/today';
 import { starterChecklistSchema, type RepeatRule, type StarterChecklist } from '../../../shared/content-formats';
-import { localDate } from '../../../shared/dates';
+import { addDays, localDate } from '../../../shared/dates';
 import { latestStart, nextStart } from '../../../shared/today/repeat';
 import type { Task } from '../../../shared/types';
 import { PlainError } from '../../plain-error';
 import { addTask } from '../../repos/tasks';
 import type { Db } from '../../vault/db';
 import { getSchoolDates } from './school';
+
+/**
+ * A start by a school date this soon after the newest one is the same one, with its date corrected or
+ * begun early by hand. A new one would take the ticks out of use.
+ */
+const SAME_START_DAYS: Partial<Record<RepeatRule['kind'], number>> = {
+  'grading-period': 21,
+  'year-start': 180,
+  'year-end': 180,
+};
 
 interface TemplateRow {
   id: string;
@@ -46,7 +56,10 @@ export function history(db: Db, templateId: string): Checklist[] {
   ]);
 }
 
-/** Hers are saved turned off, like a starter. An edit changes the next one started, and ends the draft. */
+/**
+ * Hers are saved turned off, like a starter. An edit changes the next one started, and ends the draft.
+ * A new repeat that makes one due, while it is on, starts it at once.
+ */
 export function saveTemplate(
   db: Db,
   input: { id: string | null; title: string; repeat: RepeatRule; items: string[] },
@@ -62,8 +75,9 @@ export function saveTemplate(
       repeat,
       now.toISOString(),
     ]);
-  } else {
-    templateRow(db, id);
+  }
+  const before = input.id === null ? null : templateRow(db, id).repeat;
+  if (before !== null) {
     db.run(
       `UPDATE checklist_template SET title = ?, repeat = ?, draft = 0,
          active_since = CASE WHEN ? THEN NULL ELSE active_since END WHERE id = ?`,
@@ -72,6 +86,7 @@ export function saveTemplate(
     db.run('DELETE FROM checklist_template_item WHERE template_id = ?', [id]);
   }
   addTemplateItems(db, id, items);
+  if (before !== null && before !== repeat) startDueChecklists(db, localDate(now), now, id);
   return id;
 }
 
@@ -81,14 +96,21 @@ export function deleteTemplate(db: Db, id: string, now: Date): void {
   db.run('DELETE FROM checklist_template WHERE id = ?', [id]);
 }
 
-/** A weekly or monthly one starts at once, unless this week's or month's is in use already. */
+/**
+ * A weekly or monthly one starts at once, unless this week's or month's is in use already.
+ * The others start at once if they are due.
+ */
 export function setActive(db: Db, id: string, active: boolean, today: string, now: Date): void {
   const row = templateRow(db, id);
   const rule = JSON.parse(row.repeat) as RepeatRule;
   if (rule.kind === 'manual') throw new PlainError('That checklist does not repeat. Use Start now.');
   if (active === (row.active_since !== null)) return;
   db.run('UPDATE checklist_template SET active_since = ? WHERE id = ?', [active ? today : null, id]);
-  if (!active || (rule.kind !== 'weekly' && rule.kind !== 'monthly')) return;
+  if (!active) return;
+  if (rule.kind !== 'weekly' && rule.kind !== 'monthly') {
+    startDueChecklists(db, today, now, id);
+    return;
+  }
   const periodStart = latestStart(rule, today, getSchoolDates(db))!;
   const inUse = db.get('SELECT 1 FROM checklist WHERE template_id = ? AND closed_at IS NULL AND started_on >= ?', [
     id,
@@ -165,16 +187,20 @@ export function dueStarts(db: Db, today: string): { templateId: string; start: s
        FROM checklist_template WHERE active_since IS NOT NULL ORDER BY created_at, rowid`,
     )
     .flatMap(({ id, repeat, active_since, newest }) => {
-      const start = latestStart(JSON.parse(repeat) as RepeatRule, today, dates);
+      const rule = JSON.parse(repeat) as RepeatRule;
+      const start = latestStart(rule, today, dates);
       // Nothing is started for the time before it was turned on, or while it was off.
-      const due = start !== null && start >= active_since && (newest === null || start > newest);
+      const due =
+        start !== null &&
+        start >= active_since &&
+        (newest === null || start > addDays(newest, SAME_START_DAYS[rule.kind] ?? 0));
       return due ? [{ templateId: id, start }] : [];
     });
 }
 
 /** Only one for each template, however long the app was closed. Says how many. */
-export function startDueChecklists(db: Db, today: string, now: Date): number {
-  const due = dueStarts(db, today);
+export function startDueChecklists(db: Db, today: string, now: Date, onlyTemplate?: string): number {
+  const due = dueStarts(db, today).filter(({ templateId }) => !onlyTemplate || templateId === onlyTemplate);
   for (const { templateId, start } of due) startNow(db, templateId, start, now);
   return due.length;
 }

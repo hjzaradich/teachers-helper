@@ -17,7 +17,7 @@ test('a starter is turned on, ticked, started again next week, and an item made 
   await expect(list).toContainText('Draft, not yet verified by you.');
   await expect(list).toContainText('Every Monday');
   await list.getByRole('checkbox', { name: 'Repeat automatically' }).click();
-  await expect(list).toContainText('Started Monday, January 4');
+  await expect(list).toContainText('Started Monday, January 4, 2027');
 
   await goTo(page, 'Today');
   await expect(page.getByRole('link', { name: `${STARTER} 0 of 5` })).toBeVisible();
@@ -30,7 +30,7 @@ test('a starter is turned on, ticked, started again next week, and an item made 
   await expect(list.getByRole('checkbox', { name: FIRST_ITEM })).toBeChecked();
 
   await setNow(app, '2027-01-11T09:00');
-  await expect(list).toContainText('Started Monday, January 11');
+  await expect(list).toContainText('Started Monday, January 11, 2027');
   await expect(list.getByRole('checkbox', { name: FIRST_ITEM })).not.toBeChecked();
   await list.getByText('Earlier', { exact: true }).click();
   await expect(list.getByRole('group')).toContainText('January 4');

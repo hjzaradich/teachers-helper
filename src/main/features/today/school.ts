@@ -3,7 +3,6 @@ import type { SchoolDates } from '../../../shared/contract/today';
 import { isRealDate } from '../../../shared/dates';
 import { PlainError } from '../../plain-error';
 import type { Db } from '../../vault/db';
-import { startDueChecklists } from './checklists';
 
 export function getSchoolDates(db: Db): SchoolDates {
   const rows = db.all<{ kind: string; date: string }>('SELECT kind, date FROM school_date ORDER BY date');
@@ -15,8 +14,8 @@ export function getSchoolDates(db: Db): SchoolDates {
   };
 }
 
-/** Takes the place of all the dates. Whatever is due by them starts at once. */
-export function setSchoolDates(db: Db, dates: SchoolDates, today: string, now: Date): void {
+/** Takes the place of all the dates. The caller starts whatever is due by them. */
+export function setSchoolDates(db: Db, dates: SchoolDates): void {
   const { firstDay, lastDay, gradingPeriods } = dates;
   if ([firstDay, lastDay, ...gradingPeriods].some((date) => date !== null && !isRealDate(date))) {
     throw new PlainError('One of those dates is not a real date.');
@@ -34,5 +33,4 @@ export function setSchoolDates(db: Db, dates: SchoolDates, today: string, now: D
   add('first-day', firstDay);
   add('last-day', lastDay);
   for (const date of gradingPeriods) add('grading-period', date);
-  startDueChecklists(db, today, now);
 }

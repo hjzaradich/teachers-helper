@@ -12,11 +12,12 @@ import {
   saveTemplate,
   setActive,
   setItemDone,
+  startDueChecklists,
   startNow,
   startOfDay,
 } from './checklists';
 import { getSchoolDates, setSchoolDates } from './school';
-import { buildToday } from './today';
+import { todayView } from './today';
 
 const UNLOCKED = { requiresUnlocked: true };
 // What the announcements below name. The lengths she is told about are checked where they are saved.
@@ -32,17 +33,19 @@ export function registerToday({ vault, clock, backups, onDay }: FeatureContext):
     z.void(),
     () => {
       const now = clock.now();
-      const { lastOkAt } = backups.status();
-      return vault.read((db) => buildToday(db, { today: localDate(now), now, lastBackupOkAt: lastOkAt }));
+      return vault.read((db) => todayView(db, now, backups.status()));
     },
     UNLOCKED,
   );
   // Only a real change is written, so that an unlock alone is not one.
   onDay(() => {
     const work = startOfDay(clock.now(), starterChecklists);
-    if (vault.read(work.needed)) vault.write(work.run, LISTS);
-    // What is due changes with the date, though nothing in the data may.
-    broadcast('data:changed', { tables: ['day'] });
+    try {
+      if (vault.read(work.needed)) vault.write(work.run, LISTS);
+    } finally {
+      // What is due changes with the date, though nothing in the data may, or the write failed.
+      broadcast('data:changed', { tables: ['day'] });
+    }
   });
   registerChecklists(vault, clock);
 }
@@ -103,7 +106,14 @@ function registerChecklists(vault: FeatureContext['vault'], clock: FeatureContex
     'schoolDates:set',
     z.strictObject({ firstDay: dateSchema, lastDay: dateSchema, gradingPeriods: z.array(z.string().max(10)).max(20) }),
     // Dates can make a checklist due, so that is announced too.
-    (dates) => vault.write((db) => setSchoolDates(db, dates, today(), clock.now()), ['school_date', ...LISTS]),
+    (dates) =>
+      vault.write(
+        (db) => {
+          setSchoolDates(db, dates);
+          startDueChecklists(db, today(), clock.now());
+        },
+        ['school_date', ...LISTS],
+      ),
     UNLOCKED,
   );
 }
