@@ -12,6 +12,8 @@ vi.mock('../../ipc/register', () => ({
   handle: (channel: string, _schema: unknown, fn: (req?: unknown) => unknown) => ipc.handlers.set(channel, fn),
   broadcast: ipc.broadcast,
 }));
+// Its timer and notifications need Electron. It has tests of its own.
+vi.mock('./reminders', () => ({ registerReminders: () => {} }));
 
 let db: Db;
 let newDay: () => void;

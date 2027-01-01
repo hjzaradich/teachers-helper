@@ -18,6 +18,7 @@ import {
   startOfDay,
 } from './checklists';
 import { dataSummary } from './data-summary';
+import { registerReminders } from './reminders';
 import { getSchoolAnswers, setSchoolAnswer } from './school';
 import { getSchoolDates, setSchoolDates } from './school-dates';
 import { todayView } from './today';
@@ -30,7 +31,8 @@ const textSchema = z.string().max(100_000);
 const dateSchema = z.string().max(10).nullable();
 
 // Called once, at start-up.
-export function registerToday({ vault, clock, backups, printer, onDay }: FeatureContext): void {
+export function registerToday(context: FeatureContext): void {
+  const { vault, clock, backups, printer, onDay } = context;
   handle(
     'today:get',
     z.void(),
@@ -52,6 +54,7 @@ export function registerToday({ vault, clock, backups, printer, onDay }: Feature
   });
   registerChecklists(vault, clock);
   registerSchool(vault, clock);
+  registerReminders(context);
   // It holds nothing from the vault, so there is nothing to read before the print window.
   handle(
     'dataSummary:print',
