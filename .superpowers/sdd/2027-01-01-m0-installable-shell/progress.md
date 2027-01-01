@@ -106,3 +106,5 @@ Briefs, reports and review packages sit beside this file and are not versioned.
 - Task 8: review of c5f5820..205798b approved; seven minors. Ruling: fix the ones a person would notice now (a hint when the two passcodes differ or are short, a message when the status cannot be read, logged settings read errors, print error hiding a later error, errors tied to their fields) — later screens copy these patterns — costs one short round.
 - Task 8: Ruling: added copy: `The two passcodes do not match yet.`, and `At least 6 characters.` on the recovery form — the spec gives no text for either — costs a wording change if wrong.
 - Task 8: for the Mac checklist (Task 15): the real print window, including Cancel, and the folder window.
+- Task 8: polish round (7 minors, 0 open; commit 7c7ecf9, diff read by the managing session)
+- Task 8: complete (commits c5f5820..7c7ecf9, review clean)
