@@ -83,7 +83,7 @@ A track edits only its own row. Anything else goes to the joining session as a r
 
 ### Database migrations
 
-F1 adds version 4, with every table of this milestone. Version 3 belongs to Milestone 2. The gap does no harm while Milestone 2 is not on `main`, because nobody's data meets version 4 before F4. Until F4 this version may be renumbered and edited. After F4 it is never edited.
+F1 adds version 5, with every table of this milestone. Version 4 belongs to Milestone 2. The gap does no harm while Milestone 2 is not on `main`, because nobody's data meets version 5 before F4. Milestone 1 already has a table `draft`, for unfinished edits, so this one is `claude_draft`. Until F4 this version may be renumbered and edited. After F4 it is never edited.
 
 ### Joining, and the ledgers
 
@@ -276,7 +276,7 @@ Each day of an outline starts on a new page and takes about two: one column, a h
 
 **Files:** Create `scripts/build-skill.js`. Modify `package.json` (script `skill`), `scripts/build-trial-kit.js` (use it), `.github/workflows/ci.yml`, `docs/handoff.md` ("Publishing a build" expects three files), `docs/install.md` (a part `Adding the Claude skill`, taken from `trial-kit/start-here.html`, which worked). Test: `src/main/handoff/skill.test.ts`.
 
-`npm run skill` makes `dist/teachers-helper-skill.zip`. The release job attaches it. The script uses `fflate`, so that it runs on every machine. The install page says that a teacher who added the skill from the trial kit need not do it again, unless N6 changed it. It also names the privacy setting above, for plans that have it.
+`npm run skill` makes `dist/claude-skill.zip`, which holds `teachers-helper-skill.zip`, the one Claude gets: Safari unpacks a download by itself, and so the inner one stays whole. The release job attaches `claude-skill.zip`. The script uses `fflate`, so that it runs on every machine. The install page says that a teacher who added the skill from the trial kit need not do it again, unless N6 changed it. It also names the privacy setting above, for plans that have it.
 
 - [ ] **Step 1: Write the failing test:** the zip holds `teachers-helper/SKILL.md` and `teachers-helper/scripts/check_result.py` and nothing else, and `python3` runs the checker out of it on a sample.
 - [ ] **Step 2: Run to see it fail.** Expected: FAIL.
@@ -309,7 +309,7 @@ CREATE TABLE handoff_batch(id TEXT PRIMARY KEY, sent_at TEXT NOT NULL, written_a
 CREATE TABLE handoff_job(id TEXT PRIMARY KEY, batch_id TEXT REFERENCES handoff_batch(id) ON DELETE SET NULL, type TEXT NOT NULL, title TEXT NOT NULL,
   unit_id TEXT REFERENCES unit(id) ON DELETE SET NULL, ask TEXT NOT NULL, job TEXT NOT NULL, files TEXT NOT NULL DEFAULT '[]',
   state TEXT NOT NULL CHECK(state IN ('outbox','sent','answered','failed','closed')), reason TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL);
-CREATE TABLE draft(id TEXT PRIMARY KEY, job_id TEXT NOT NULL REFERENCES handoff_job(id), type TEXT NOT NULL, unit_id TEXT REFERENCES unit(id) ON DELETE SET NULL,
+CREATE TABLE claude_draft(id TEXT PRIMARY KEY, job_id TEXT NOT NULL REFERENCES handoff_job(id), type TEXT NOT NULL, unit_id TEXT REFERENCES unit(id) ON DELETE SET NULL,
   title TEXT NOT NULL, received TEXT NOT NULL, content TEXT NOT NULL, note TEXT NOT NULL, left_out TEXT NOT NULL DEFAULT '[]',
   state TEXT NOT NULL CHECK(state IN ('waiting','approved','discarded','replaced')), received_at TEXT NOT NULL, decided_at TEXT, became_id TEXT);
 CREATE TABLE lesson_outline(id TEXT PRIMARY KEY, unit_id TEXT REFERENCES unit(id) ON DELETE SET NULL, title TEXT NOT NULL, content TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
@@ -434,7 +434,7 @@ it('keeps the draft when its unit is gone', () => { db.run('DELETE FROM unit'); 
 
 ### Task F4: Open the milestone branch (after Milestone 2 is on `main` and A1 to A3 are joined)
 
-- [ ] Merge `origin/main`, and check that version 4 follows Milestone 2's last version; renumber it if not. Read this plan against what Milestones 1 and 2 changed while being joined, and correct it in the same commit.
+- [ ] Merge `origin/main`, and check that version 5 follows Milestone 2's last version; renumber it if not. Read this plan against what Milestones 1 and 2 changed while being joined, and correct it in the same commit.
 - [ ] Put `AskLinks` on Rubrics. Add `addClaudeRubric(db, content: RubricDraft, now): string` in `features/grading/rubrics.ts`: sorts levels from most to fewest points, drops `basis`, and refuses two levels with equal points with `Two levels of “…” are worth the same points. Change one first.`
 - [ ] **The no-student-data test,** `src/main/features/handoff/no-student-data.test.ts`. Load the practice class, add a unit, files and comments, and ask for every job type with everything ticked; until A4 is there, the rubric job is made with `rubricDraftJob` directly. Look at all bytes that `send` writes: no full name, no code, and no preferred name as a whole word, apart from words that are in the fixed instructions themselves. A second test takes from the schema every table with a foreign key that leads to `student`, except `task`, and fails if `features/handoff/**` or `features/plans/**` has one of them after `FROM`, `JOIN`, `INTO`, `UPDATE` or `DELETE FROM`, or imports anything from the features people, capture, grading, samples or conference. The one import allowed is `addClaudeRubric` in `approve-rubric.ts`. `topic-labels.ts` may read `topic`, `kind` and `unit` of `comment`.
 - [ ] Run the whole suite and the packaged app. Push `m3-claude-handoff` and `mac-test/m3`, and expect both runs green. Tell A4 and B3 to start.
