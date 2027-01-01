@@ -93,7 +93,7 @@ describe('an outline on paper', () => {
 
   it('gives each segment its start and length', () => {
     const o = outlineOf({}, [segment(), segment({ minutes: 12, kind: 'check-in' })]);
-    expect(textOf(outlineDoc(o).body.text)).toContain('Minute 5 12 min Check-in');
+    expect(textOf(outlineDoc(o).body.text)).toContain('5–17 min · Check-in · Talk');
     expect(outlineMarkdown(o)).toContain('### Minute 5: Talk\n\nCheck-in, 12 min');
   });
 
@@ -103,10 +103,10 @@ describe('an outline on paper', () => {
     expect(outlineMarkdown(o) + outlineDoc(o).body.text).not.toContain('Day 1: Day 1');
   });
 
-  it('starts every day after the first on a new page', () => {
+  it('starts every day on a new page, also the first', () => {
     const day = { title: 'D', segments: [segment()] };
     const { body } = outlineDoc(outlineOf({ days: [day, day, day] }));
-    expect(body.text.match(/break-before: page/g)).toHaveLength(2);
+    expect(body.text.match(/break-before: page/g)).toHaveLength(3);
   });
 });
 
@@ -132,6 +132,24 @@ describe('questions on paper', () => {
     }
   });
 
+  it('gives students lines to write on for opening and open questions, and none under choices', () => {
+    const [chosen, open] = secrets().checkIns;
+    const linesOn = (change: Partial<QuestionSet>) =>
+      questionsDoc({ ...secrets(), hooks: [], checkIns: [], ...change }, { answers: false }).body.text.includes('class="line"');
+    expect(linesOn({ hooks: secrets().hooks })).toBe(true);
+    expect(linesOn({ checkIns: [open!] })).toBe(true);
+    expect(linesOn({ checkIns: [chosen!] })).toBe(false);
+  });
+
+  // The one choice would be the answer.
+  it('asks a question with a single choice as an open question on the copy for students', () => {
+    const one = { question: 'Which one?', choices: ['ONLY'], answer: 'ONLY', explanation: 'Because.' };
+    const { body } = questionsDoc({ ...secrets(), hooks: [], checkIns: [one] }, { answers: false });
+    expect(body.text).not.toContain('ONLY');
+    expect(body.text).not.toContain('<ol type="A">');
+    expect(body.text).toContain('class="line"');
+  });
+
   it('gives the teacher the answers, with the letter of the right choice', () => {
     const doc = questionsDoc(secrets(), { answers: true });
     const text = textOf(doc.body.text);
@@ -143,6 +161,7 @@ describe('questions on paper', () => {
 
   it('letters the choices in Markdown, and keeps the answers', () => {
     const markdown = questionsMarkdown(secrets());
+    expect(markdown).toContain('\n\nYour copy, with answers. Do not hand it out.\n\n');
     expect(markdown).toContain('- A. Salt\n- B. Water');
     expect(markdown).toContain('Answer: B. Water');
     for (const shown of ['HOWTO', 'LISTEN', 'EXPLAIN', 'SECRET']) expect(markdown).toContain(shown);

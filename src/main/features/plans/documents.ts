@@ -36,37 +36,34 @@ const asTyped = (text: string): SafeHtml => html`<span style="white-space: pre-l
 const dayName = (title: string, index: number): string =>
   /^day\s*\d/i.test(title) ? title : `Day ${index + 1}: ${title}`;
 
+// Small type and full width: a day is about two pages, which can be followed while teaching.
+const SMALL = 'font-size: 10pt; line-height: 1.3';
+const PARAGRAPH = 'margin: 0 0 3pt';
+
 /**
- * One row, so that it stays on one page where it fits. What is said and done has the whole width: side by
- * side in columns, the longest one leaves the others mostly empty and a day runs to many more pages.
+ * A row may break across pages, so that no page is left half empty. Its heading stays with what follows,
+ * and each question is kept whole.
  */
 function segmentRow(segment: Segment, start: number): SafeHtml {
-  return html`<tr>
-    <td>Minute ${start}<br>${segment.minutes} min<br>${SEGMENT_WORDS[segment.kind]}</td>
-    <td>
-      <p><strong>${segment.title}</strong></p>
-      <p><strong>You do:</strong> ${asTyped(segment.teacherDoes)}</p>
-      <p><strong>Students do:</strong> ${asTyped(segment.studentsDo)}</p>
-      ${segment.uses.length > 0 ? html`<p><strong>Needed:</strong> ${segment.uses.join(', ')}</p>` : ''}
-      ${segment.checkIns.map(
-        ({ question, answer, misconception }) => html`<p>
-          <strong>Check-in:</strong> ${asTyped(question)}<br><strong>Answer:</strong> ${asTyped(answer)}
-          ${misconception ? html`<br><em>Brings out: ${misconception}</em>` : ''}</p>`,
-      )}
-    </td>
-  </tr>`;
+  return html`<tr style="break-inside: auto"><td style="border: 0; border-top: 0.75pt solid #000; padding: 3pt 0">
+    <h3 style="margin: 0 0 2pt">${start}–${start + segment.minutes} min · ${SEGMENT_WORDS[segment.kind]} · ${segment.title}</h3>
+    <p style="${PARAGRAPH}"><strong>You do:</strong> ${asTyped(segment.teacherDoes)}</p>
+    <p style="${PARAGRAPH}"><strong>Students do:</strong> ${asTyped(segment.studentsDo)}</p>
+    ${segment.uses.length > 0 ? html`<p style="${PARAGRAPH}"><strong>Needed:</strong> ${segment.uses.join(', ')}</p>` : ''}
+    ${segment.checkIns.map(
+      ({ question, answer, misconception }) => html`<p style="margin: 0 0 3pt 8pt; padding-left: 5pt; border-left: 2pt solid #000; break-inside: avoid">
+        <strong>Check-in:</strong> ${asTyped(question)}<br><strong>Answer:</strong> ${asTyped(answer)}
+        ${misconception ? html`<em>(Brings out: ${misconception})</em>` : ''}</p>`,
+    )}
+  </td></tr>`;
 }
 
 function dayPage({ title, segments }: Day, index: number): SafeHtml {
   const starts = startTimes(segments);
-  // The day is in the headings of the table, so that it is repeated on a second page.
-  return html`<section style="${index > 0 ? 'break-before: page' : ''}">
-    <table style="table-layout: fixed; font-size: 10pt">
-      <colgroup><col style="width: 14%"><col></colgroup>
-      <thead>
-        <tr><th colspan="2" style="font-size: 13pt">${dayName(title, index)}</th></tr>
-        <tr><th>Time</th><th>What happens</th></tr>
-      </thead>
+  // The day is the heading of the table, so that it is repeated on a second page.
+  return html`<section style="break-before: page">
+    <table style="${SMALL}">
+      <thead><tr><th style="border: 0; border-bottom: 1.5pt solid #000; padding: 0 0 2pt; font-size: 12pt">${dayName(title, index)}</th></tr></thead>
       <tbody>${segments.map((segment, i) => segmentRow(segment, starts[i]!))}</tbody>
     </table>
   </section>`;
@@ -77,15 +74,21 @@ export function outlineDoc(outline: LessonOutline): PrintDoc {
   return {
     title: outline.title,
     body: html`
-      <h1>${outline.title}</h1>
-      <p>Topic: ${outline.topic}</p>
-      <p>${asTyped(outline.summary)}</p>
-      <h2>Students will be able to</h2>
-      <ul>${outline.objectives.map((objective) => html`<li>${objective}</li>`)}</ul>
-      ${needed.length > 0 ? html`<h2>To prepare</h2><ul class="ticks" style="columns: 2">${needed.map((name) => html`<li>${name}</li>`)}</ul>` : ''}
+      <div style="${SMALL}">
+        <h1 style="font-size: 14pt">${outline.title}</h1>
+        <p>Topic: ${outline.topic}</p>
+        <p>${asTyped(outline.summary)}</p>
+        <h2>Students will be able to</h2>
+        <ul>${outline.objectives.map((objective) => html`<li>${objective}</li>`)}</ul>
+        ${needed.length > 0
+          ? html`<h2>To prepare</h2><ul class="ticks" style="columns: 2">${needed.map((name) => html`<li style="margin-bottom: 2pt">${name}</li>`)}</ul>`
+          : ''}
+      </div>
       ${outline.days.map(dayPage)}`,
   };
 }
+
+const TEACHER_ONLY = 'Your copy, with answers. Do not hand it out.';
 
 /** Without answers, nothing on the page says or hints what is right, so it can go to students. */
 export function questionsDoc(set: QuestionSet, { answers }: { answers: boolean }): PrintDoc {
@@ -97,10 +100,11 @@ export function questionsDoc(set: QuestionSet, { answers }: { answers: boolean }
           : lines(3)}
       </div></li>`,
   );
+  // On the copy for students a single choice would be the answer, so that question is an open one.
   const checkIns = set.checkIns.map(
     (checkIn) => html`<li>
       <div style="break-inside: avoid">${asTyped(checkIn.question)}
-        ${checkIn.choices.length > 0
+        ${checkIn.choices.length >= (answers ? 1 : 2)
           ? html`<ol type="A">${checkIn.choices.map((choice) => html`<li>${choice}</li>`)}</ol>`
           : answers
             ? ''
@@ -114,7 +118,7 @@ export function questionsDoc(set: QuestionSet, { answers }: { answers: boolean }
     // Two copies of a set are two files.
     title: answers ? `${set.title} (answers)` : set.title,
     body: html`
-      ${answers ? html`<p class="notice">Your copy, with answers. Do not hand it out.</p>` : ''}
+      ${answers ? html`<p class="notice">${TEACHER_ONLY}</p>` : ''}
       <h1>${set.title}</h1>
       ${answers ? '' : html`<p>Name: ____________________</p>`}
       ${hooks.length > 0 ? html`<h2>Opening questions</h2><ol class="steps">${hooks}</ol>` : ''}
@@ -172,6 +176,7 @@ export function questionsMarkdown(set: QuestionSet): string {
   ]);
   return page([
     `# ${heading(set.title)}`,
+    TEACHER_ONLY,
     ...part('Opening questions', hooks),
     ...part('Check-in questions', checkIns),
   ]);
