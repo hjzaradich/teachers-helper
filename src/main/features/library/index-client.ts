@@ -29,6 +29,13 @@ interface Answer {
   incomplete: boolean;
 }
 
+/**
+ * Why there is no answer to what a file says. `gaveUp`: it is too large, took too long, or ended the process.
+ * `unreachable`: the disk did not give it. `busy`: it has not been read yet. `gone`: it is not in the list.
+ * `down`: the process does not run.
+ */
+export type NoText = 'gaveUp' | 'unreachable' | 'busy' | 'gone' | 'down';
+
 /** For one file, and for the start of the process. */
 const TIMEOUT_MS = 30_000;
 /** After this a search is answered from the names, because the process is busy with a file. */
@@ -48,7 +55,7 @@ const MINUTE = 60_000;
 /** Raise this when more or other text is read from files, so that all are read again. */
 const FORMAT = 2;
 
-/** `new`: what was kept earlier has not been looked at. `gaveUp`: reading it ended the process, or took too long. */
+/** `new`: what was kept earlier has not been looked at. `gaveUp`: it is too large, reading it ended the process, or took too long. */
 type State = 'new' | 'unread' | 'done' | 'unreachable' | 'gaveUp';
 
 interface Entry {
@@ -153,10 +160,9 @@ export class LibraryIndex {
 
   /**
    * The text of a file as it was written, or its beginning if it is longer than `max`. Null if no text can be read
-   * from it. A file that has not been read yet is read before all others. 'notYet': the disk did not give it, it
-   * takes long, or the process does not run.
+   * from it. A file that has not been read yet is read before all others.
    */
-  async textOf(key: string, max: number, waitMs = TEXT_MS): Promise<Beginning | null | 'notYet'> {
+  async textOf(key: string, max: number, waitMs = TEXT_MS): Promise<Beginning | null | NoText> {
     const id = ++this.searchId;
     const reader: Reader = { key, asked: false, go: () => {} };
     let late = false;
@@ -171,9 +177,11 @@ export class LibraryIndex {
       this.next();
       for (;;) {
         const entry = this.entries.get(key);
-        if (late || this.stopped || this.isDown() || !entry) return 'notYet';
-        if (entry.state === 'gaveUp') return null;
-        if (entry.state === 'unreachable' || (entry.state === 'unread' && entry.missing)) return 'notYet';
+        if (this.stopped || this.isDown()) return 'down';
+        if (!entry) return 'gone';
+        if (entry.state === 'gaveUp') return 'gaveUp';
+        if (entry.state === 'unreachable' || (entry.state === 'unread' && entry.missing)) return 'unreachable';
+        if (late) return 'busy';
         reader.asked = entry.state === 'done';
         const answer = await new Promise<Beginning | null | undefined>((resolve) => {
           reader.go = resolve;

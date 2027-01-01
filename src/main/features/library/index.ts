@@ -12,7 +12,7 @@ import type { FeatureContext, TeachingFiles } from '../context';
 import { addBytes, addFiles } from './add-files';
 import { canRead } from './extract';
 import { findOnDisk, folderName, makeFolder } from './folders';
-import { LibraryIndex } from './index-client';
+import { LibraryIndex, type NoText } from './index-client';
 import { forkIndexWorker } from './index-process';
 import { LibraryFolder } from './library-folder';
 import {
@@ -32,8 +32,15 @@ const NOT_OPENED = {
   away: 'This file still has to be downloaded, and its name does not say what it is. It is shown in Finder instead.',
 };
 const NOT_HERE_YET = 'This file cannot be read yet. It may still have to be downloaded, such as from iCloud. Try again in a while.';
-const NO_READER = "The text in your files cannot be read just now. Quit and reopen Teacher's Helper, then try again.";
-const LOCKED = "Teacher's Helper is locked.";
+const NOT_IN_UNIT = 'That file is no longer in this unit.';
+const STILL_LOOKING = 'Your library is still being looked through. Try again in a minute.';
+const NO_TEXT: Record<NoText, string> = {
+  gaveUp: 'This file could not be read, because it is very large or reading it took too long. Save the part you need as a smaller file and use that.',
+  unreachable: NOT_HERE_YET,
+  busy: 'This file is still being read. Try again in a minute.',
+  gone: NOT_IN_UNIT,
+  down: "The text in your files cannot be read just now. Quit and reopen Teacher's Helper, then try again.",
+};
 
 // How long a quit waits while a half-made copy is taken away.
 const CLEAN_UP_MS = 2000;
@@ -93,10 +100,15 @@ export function registerLibrary(
     if (quitting.signal.aborted || folder.hangs()) app.once('quit', () => process.kill(process.pid, 'SIGKILL'));
   });
 
+  /** For after a wait, in which anything can have happened. */
+  const checkUnlocked = () => {
+    if (vault.state() !== 'unlocked') throw new PlainError("Teacher's Helper is locked.");
+  };
+
   /** Throws a PlainError if the file is no longer in the list. */
   const placeOf = (materialId: string) => {
     const place = vault.read((db) => materialPlace(db, materialId));
-    if (!place) throw new PlainError('That file is no longer in this unit.');
+    if (!place) throw new PlainError(NOT_IN_UNIT);
     return place;
   };
 
@@ -290,7 +302,7 @@ export function registerLibrary(
       // The first scan can take long, or never end. What was read earlier is found without it.
       if (!indexed) updateIndex(libraryDir(), null);
       const { hits, incomplete } = await index.search(text, MOST_HITS + 1);
-      if (vault.state() !== 'unlocked') throw new PlainError(LOCKED);
+      checkUnlocked();
       return {
         hits: vault.read((db) => searchHits(db, hits.slice(0, MOST_HITS))),
         more: hits.length > MOST_HITS,
@@ -305,17 +317,30 @@ export function registerLibrary(
   );
 
   const ready = (path: string) => folder.answer(inLibrary(libraryDir(), () => readyToRead(path)), NOT_HERE_YET);
+  const lookAgain = async () => {
+    try {
+      await folder.answer(folder.rescan(), STILL_LOOKING);
+    } catch (error) {
+      if (error instanceof PlainError) throw error;
+      throw new PlainError('Your library could not be looked through just now. Please try again.'); // it has been logged
+    }
+  };
 
   return {
     async textOf(materialId, max) {
       const path = await findMaterial(materialId);
       if (!canRead(path)) return null;
-      const now = await ready(path);
       // The index reads what the last look at the disk gave it.
-      if (!index.isUpToDate({ key: materialId, path, ...now })) await folder.answer(folder.rescan(), NOT_HERE_YET);
+      const isKnown = async () => index.isUpToDate({ key: materialId, path, ...(await ready(path)) });
+      if (!(await isKnown())) {
+        await lookAgain();
+        checkUnlocked();
+        placeOf(materialId); // says so if it has left the list
+        if (!(await isKnown())) throw new PlainError('This file is changing just now. Try again in a moment.');
+      }
       const text = await index.textOf(materialId, max);
-      if (vault.state() !== 'unlocked') throw new PlainError(LOCKED);
-      if (text === 'notYet') throw new PlainError(index.isDown() ? NO_READER : NOT_HERE_YET);
+      checkUnlocked();
+      if (typeof text === 'string') throw new PlainError(NO_TEXT[text]);
       return text;
     },
     async pathOf(materialId) {

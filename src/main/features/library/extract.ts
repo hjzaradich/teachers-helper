@@ -5,6 +5,9 @@ import { unzipSync } from 'fflate';
 
 /** As much of one file's text as is kept. */
 export const MAX_TEXT = 2_000_000;
+/** The file may well have text, but is more than is looked into. */
+export class TooLargeError extends Error {}
+
 /** As much as is unpacked from one Word or PowerPoint file. Its text is a small part of this. */
 const MAX_UNPACKED = 100 * 1024 * 1024;
 
@@ -85,7 +88,7 @@ function unzip(file: Uint8Array, wanted: RegExp): [string, Uint8Array][] {
       if (!wanted.test(name)) return false;
       // A part that is stored as it is comes out in its own size, whatever is stated.
       unpacked += Math.max(originalSize, size);
-      if (unpacked > MAX_UNPACKED) throw new Error('Too large to unpack');
+      if (unpacked > MAX_UNPACKED) throw new TooLargeError('Too large to unpack');
       return true;
     },
   });

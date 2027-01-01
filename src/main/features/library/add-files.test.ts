@@ -324,15 +324,37 @@ it.each([
   ['a name that would be hidden', '.~$Cells.pptx', '_~$Cells.pptx'],
   ['a dot that is no ending', '1. Cells and membranes', '1. Cells and membranes'],
   ['a name that a Mac takes for a document before the ending', 'Notes.key.pptx', 'Notes.key.pptx'],
+  ['a name with nothing to read in it', '???.pptx', 'Slides.pptx'],
+  ['another kind of file without a name', '… !.pdf', 'File.pdf'],
+  ['text that runs backwards', 'lab\u202efdp\u200b.pptx', 'labfdp.pptx'],
+  ['a hidden sign in the ending', 'lab.pp\u200dtx', 'lab.pptx'],
+  ['an emoji made of several', 'DNA 👩🏽\u200d🔬\u200d.pptx', 'DNA 👩🏽\u200d🔬.pptx'],
+  ['an emoji that is cut', `a${'👩\u200d🔬'.repeat(40)}.pptx`, `a${'👩\u200d🔬'.repeat(21)}👩.pptx`],
   ['a long title', `${'é'.repeat(300)}.pptx`, `${'é'.repeat(80)}.pptx`],
 ])('makes the name of a new file safe: %s', async (_, wanted, name) => {
   expect(await addBytes(unitDir, wanted, bytes('x'))).toBe(join(unitDir, name));
   expect(inUnit()).toEqual([name]);
 });
 
-it('asks for another name if nothing is left of it', async () => {
-  await expect(addBytes(unitDir, '???.pptx', bytes('x'))).rejects.toBeInstanceOf(PlainError);
-  expect(inUnit()).toEqual([]);
+it('removes what a crash left more than a day ago, and nothing else', async () => {
+  const left = '.adding-0b0c7a3e-5d0e-4a8e-9a53-3c1f3a5e7d11';
+  const others = ['.adding-', '.adding-mine', '.DS_Store'];
+  write(src, 'notes.pdf');
+  const addings = [() => addFiles(unitDir, [join(src, 'notes.pdf')]), () => addBytes(unitDir, 'a.pptx', bytes('x'))];
+  for (const add of addings) {
+    write(unitDir, `${left}/part.pdf`);
+    for (const other of others) write(unitDir, other);
+    // The time of the original says nothing about when the copy was made.
+    utimesSync(join(unitDir, left), 1000, 1000);
+    await add();
+    expect(inUnit()).toContain(left);
+    const soon = Date.now() + 25 * 60 * 60 * 1000;
+    vi.spyOn(Date, 'now').mockReturnValue(soon);
+    await add();
+    vi.mocked(Date.now).mockRestore();
+    expect(inUnit()).not.toContain(left);
+    expect(inUnit()).toEqual(expect.arrayContaining(others));
+  }
 });
 
 it('leaves no half file when the disk is full, and says so without logging the name', async () => {

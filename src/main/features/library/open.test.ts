@@ -67,6 +67,32 @@ it('will not follow a link out of the library', async () => {
   await expect(materialPath(libraryDir, at('notes.pdf'))).rejects.toThrow(PlainError);
 });
 
+it('will not follow a link to something else in the library either', async () => {
+  put('notes.txt');
+  put('other.txt');
+  put('NOTES 2.txt');
+  rmSync(join(unitDir, 'notes.txt'));
+  for (const to of ['other.txt', join(unitDir, 'other.txt')]) {
+    symlinkSync(to, join(unitDir, 'notes.txt'));
+    await expect(materialPath(libraryDir, at('notes.txt'))).rejects.toThrow(/link to something else/);
+    rmSync(join(unitDir, 'notes.txt'));
+  }
+  // Names that differ only in capitals can be two files.
+  symlinkSync('NOTES 2.txt', join(unitDir, 'notes 2.txt'));
+  await expect(materialPath(libraryDir, at('notes 2.txt'))).rejects.toThrow(PlainError);
+
+  for (const folder of ['Biology/Enzymes', 'Biology']) {
+    mkdirSync(join(libraryDir, 'Chemistry', 'Enzymes'), { recursive: true });
+    writeFileSync(join(libraryDir, 'Chemistry', 'notes.txt'), 'x');
+    writeFileSync(join(libraryDir, 'Chemistry', 'Enzymes', 'notes.txt'), 'x');
+    rmSync(join(libraryDir, folder), { recursive: true });
+    symlinkSync(join(libraryDir, 'Chemistry'), join(libraryDir, folder));
+    await expect(materialPath(libraryDir, at('notes.txt')), folder).rejects.toThrow(/link to something else/);
+    rmSync(join(libraryDir, folder));
+    mkdirSync(join(libraryDir, folder), { recursive: true });
+  }
+});
+
 it('says so if a file, or a folder on the way to it, is gone', async () => {
   for (const path of ['notes.pdf', 'week 2/notes.pdf', '../Enzymes', '..']) {
     await expect(materialPath(libraryDir, at(path)), path).rejects.toThrow(/cannot be found/);
