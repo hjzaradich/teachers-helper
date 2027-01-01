@@ -23,7 +23,7 @@ Each task against itself: N1, N2 and N4 agree. N3 left open how the base file is
 
 ### Rulings
 
-- R1: version 4 is this milestone's, 3 is Milestone 2's — the migration runner allows a gap — costs a renumbering if Milestone 2 needs a second version.
+- R1 (numbers moved on 2027-01-01 when Milestone 1 took 3): version 5 is this milestone's, 4 is Milestone 2's — the migration runner allows a gap — costs a renumbering if Milestone 2 needs a second version.
 - R2: N5 is built on this branch and joined after Milestone 1, so v0.2.0 is published with two files as now — the skill is already with the teacher — costs nothing.
 - R3: the PowerPoint base is a base64 module and not a file — code in `src/main/handoff` reads no files, and it works the same in tests, in development and packaged — costs about 40 KB in the bundle.
 - R4: N1 to N4 are built at the same time, each in a worktree of its own, because they are new files only and share none.
@@ -38,3 +38,11 @@ Each task against itself: N1, N2 and N4 agree. N3 left open how the base file is
 - R6: `clear` says `'away'` when the hand-off folder itself cannot be found, and the engine tries again at each unlock while it keeps the batch — an unplugged disk would otherwise keep her files for good — changes the plan's "counts as cleared".
 - R7: an outline prints about two pages a day, one column, starting each day on a new page — one page cannot hold what Claude writes at a readable size — she may find it long.
 - R8: between the last look and the delete in `clear`, a result replaced within one system call would be lost. Accepted.
+- Task N1: complete (7e52f40, 9377235; fix round 1, clean). A read can be `ok` with no answers and every job unanswered: F3 handles that.
+- Task N2: complete (059f5d6, 38ba00d, 029afd6; fix rounds 2, the last one checked by its own failing tests only). For F3: `onResult` must not await `lookNow`; `clear` gives `'cleared'` or `'away'`, or throws and is then tried again, quietly and not without end; a request that she put a link in place of is never cleared. Not run on macOS or Windows.
+- Task N3: complete (190b3a4, 7d42489, 2e924fa; approved, polished). Minor (deferred): eight bold characters in a table's header are a little wider than planned. Not opened in PowerPoint in its final form.
+- Task N4: complete (c96c252, c7d3ec8; fix round 1, clean). Minor (deferred): paper says `5–17 min` where Markdown says `Minute 5`; the heading of a split segment does not repeat. The Markdown escaping is a second copy of the one in the lab export: F1 makes it one.
+- Task N5: complete (8ede96a, df5c134; fix round 1, clean; last two doc points put right by the joining session). The release job is only seen working at the next release; nested zip tried in the trial kit, not as a release file.
+- Task N6: measured, nothing changed: `docs/handoff-timing.md`. R9: the plan asked for 15 runs and a blind comparison; six runs of the lab answered the question, and the one change saved 30 seconds in 4 minutes, so the rest was left out. The skill stays as it is and she need not add it again.
+- All five joined; 752 unit tests passed before N5 came in.
+- R10: F1 starts before Milestone 1 is on `main`, from `m1-day-one-tools` with Today and the lab kit joined, since only the library is missing there. F2 waits for the library. `main` still gets nothing of this before Milestones 1 and 2.
