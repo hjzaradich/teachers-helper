@@ -77,3 +77,8 @@ Branch: `claude/project-thread-63wskd`, from `m1-day-one-tools` at 0dff59e. Befo
 - Track C joined at a806d4d. The joining session added migration 3 (`draft`) and asked for the lab side of keeping an unfinished edit: task C6.
 - Task C6: Ruling: `Leave without saving` still asks and then drops the edit — she has said that she does not want it — costs nothing if wrong.
 - Task C6: Ruling: the lab page and the Labs list say that an unfinished edit is waiting — after an unlock she lands on Today and could print the old version unaware — costs two lines of text if wrong.
+- Task C6: fix round 1/5 (4 addressed, 0 open; commits 6b2fbbc..2dfda37)
+- Task C6: complete (commits 3fdeaa2..2dfda37, review clean)
+- Task C6: Ruling: what she types while a save is on its way becomes an unfinished edit of the saved lab, and its page says so — nothing typed is lost — costs nothing if wrong.
+- Task C6: minor (deferred): within one round trip after a save, leaving or taking text back can leave an unfinished edit that she did not want; it is shown, and she can discard it. A change that saving would trim anyway can also be offered as unfinished.
+- Task C6: minor (deferred): if units cannot be listed and the unit she picked is gone, she has to wait for the list before she can save; her edit stays.
