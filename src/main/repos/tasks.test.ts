@@ -71,6 +71,8 @@ const addUnit = (id: string, name: string) => {
   db.run("INSERT INTO course(id,name,folder,position) VALUES('c','Biology','Biology',0)");
   db.run("INSERT INTO unit(id,course_id,name,folder,position) VALUES(?,'c',?,?,0)", [id, name, name]);
 };
+const addStudent = (id: string, name: string) =>
+  db.run("INSERT INTO student(id,code,name,sort_name,created_at) VALUES(?,?,?,?,'')", [id, id, name, name]);
 const only = () => listTasks(db)[0]!;
 
 it('keeps tasks from version 1 and gives them the new fields', async () => {
@@ -134,6 +136,30 @@ it('changes only the fields it is given, and null clears a date or a link', () =
   expect(only().link).toEqual({ kind: 'unit', id: 'u', title: 'Cells' });
   updateTask(db, added.id, { dueDate: null, link: null, notes: '' });
   expect(only()).toEqual({ ...added, title: 'Stir', dueDate: null, notes: '', link: null });
+});
+
+it('links a task to a student by name', () => {
+  addStudent('s', 'Ana Ruiz');
+  const t = addTask(db, { title: 'Call back', link: { kind: 'student', id: 's' } }, now);
+  expect(t.link).toEqual({ kind: 'student', id: 's', title: 'Ana Ruiz' });
+  expect(only()).toEqual(t);
+});
+
+it('moves a link between a student and a lab, holding one at a time', () => {
+  addStudent('s', 'Ana Ruiz');
+  addLab('l', 'Enzymes');
+  const { id } = addTask(db, { title: 'Call back', link: { kind: 'lab', id: 'l' } }, now);
+  updateTask(db, id, { link: { kind: 'student', id: 's' } });
+  expect(db.all('SELECT unit_id, lab_id, student_id FROM task')).toEqual([{ unit_id: null, lab_id: null, student_id: 's' }]);
+  updateTask(db, id, { link: { kind: 'lab', id: 'l' } });
+  expect(db.all('SELECT unit_id, lab_id, student_id FROM task')).toEqual([{ unit_id: null, lab_id: 'l', student_id: null }]);
+});
+
+it('refuses a link to a student who is not there', () => {
+  expect(() => addTask(db, { title: 'Call back', link: { kind: 'student', id: 'no' } }, now)).toThrow(
+    'The student for this task is no longer there.',
+  );
+  expect(listTasks(db)).toEqual([]);
 });
 
 it('refuses a link to a unit or lab that is not there, and changes nothing', () => {

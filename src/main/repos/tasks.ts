@@ -7,6 +7,7 @@ import type { Db, SqlValue } from '../vault/db';
 const MAX_TITLE_LENGTH = 500;
 const MAX_NOTES_LENGTH = 5000;
 const MAX_STARRED = 3;
+const LINK_TABLES: Record<TaskLink['kind'], string> = { unit: 'unit', lab: 'lab', student: 'student' };
 
 type LinkTarget = Pick<TaskLink, 'kind' | 'id'>;
 
@@ -33,12 +34,15 @@ interface TaskRow {
   source: TaskSource;
   unit_id: string | null;
   lab_id: string | null;
+  student_id: string | null;
   unit_name: string | null;
   lab_title: string | null;
+  student_name: string | null;
 }
 
-const SELECT_TASKS = `SELECT task.*, unit.name AS unit_name, lab.title AS lab_title
-  FROM task LEFT JOIN unit ON unit.id = task.unit_id LEFT JOIN lab ON lab.id = task.lab_id`;
+const SELECT_TASKS = `SELECT task.*, unit.name AS unit_name, lab.title AS lab_title, student.name AS student_name
+  FROM task LEFT JOIN unit ON unit.id = task.unit_id LEFT JOIN lab ON lab.id = task.lab_id
+  LEFT JOIN student ON student.id = task.student_id`;
 
 /** Not done first, then by due date with no date last, then in the order they were added. */
 export function listTasks(db: Db): Task[] {
@@ -52,13 +56,13 @@ export function addTask(db: Db, input: NewTask, now: Date): Task {
   const title = checkTitle(input.title);
   const dueDate = checkDueDate(input.dueDate ?? null);
   const notes = checkNotes(input.notes ?? '');
-  const { unitId, labId } = checkLink(db, input.link ?? null);
+  const { unitId, labId, studentId } = checkLink(db, input.link ?? null);
   db.run(
-    `INSERT INTO task(id, title, due_date, created_at, notes, source, unit_id, lab_id, lab_run_id, prep_days_before)
-     VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO task(id, title, due_date, created_at, notes, source, unit_id, lab_id, student_id, lab_run_id, prep_days_before)
+     VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       id, title, dueDate, now.toISOString(), notes, input.source ?? 'own',
-      unitId, labId, input.labRunId ?? null, input.prepDaysBefore ?? null,
+      unitId, labId, studentId, input.labRunId ?? null, input.prepDaysBefore ?? null,
     ],
   );
   return toTask(db.get<TaskRow>(`${SELECT_TASKS} WHERE task.id = ?`, [id])!);
@@ -77,8 +81,8 @@ export function updateTask(
   if (patch.dueDate !== undefined) changes.push(['due_date', checkDueDate(patch.dueDate)]);
   if (patch.notes !== undefined) changes.push(['notes', checkNotes(patch.notes)]);
   if (patch.link !== undefined) {
-    const { unitId, labId } = checkLink(db, patch.link);
-    changes.push(['unit_id', unitId], ['lab_id', labId]);
+    const { unitId, labId, studentId } = checkLink(db, patch.link);
+    changes.push(['unit_id', unitId], ['lab_id', labId], ['student_id', studentId]);
   }
   if (changes.length === 0) return;
   db.run(`UPDATE task SET ${changes.map(([column]) => `${column} = ?`).join(', ')} WHERE id = ?`, [
@@ -132,10 +136,11 @@ function toTask(row: TaskRow): Task {
   };
 }
 
-// The database clears the id of a unit or lab that is removed, so an id here always has its name.
+// An id here always has its name: the database clears the id of a removed unit or lab, and a removed student takes the task.
 function linkOf(row: TaskRow): TaskLink | null {
   if (row.unit_id !== null) return { kind: 'unit', id: row.unit_id, title: row.unit_name! };
   if (row.lab_id !== null) return { kind: 'lab', id: row.lab_id, title: row.lab_title! };
+  if (row.student_id !== null) return { kind: 'student', id: row.student_id, title: row.student_name! };
   return null;
 }
 
@@ -161,10 +166,18 @@ function checkDueDate(dueDate: string | null): string | null {
   return dueDate;
 }
 
-/** The two columns that hold a link. At most one of them is filled. */
-function checkLink(db: Db, link: LinkTarget | null): { unitId: string | null; labId: string | null } {
-  if (link && !db.get(`SELECT 1 FROM ${link.kind === 'unit' ? 'unit' : 'lab'} WHERE id = ?`, [link.id])) {
-    throw new PlainError('The unit or lab for this task is no longer there.');
+/** The three columns that hold a link. At most one of them is filled. */
+function checkLink(
+  db: Db,
+  link: LinkTarget | null,
+): { unitId: string | null; labId: string | null; studentId: string | null } {
+  if (link && !db.get(`SELECT 1 FROM ${LINK_TABLES[link.kind]} WHERE id = ?`, [link.id])) {
+    const what = link.kind === 'student' ? 'student' : 'unit or lab';
+    throw new PlainError(`The ${what} for this task is no longer there.`);
   }
-  return { unitId: link?.kind === 'unit' ? link.id : null, labId: link?.kind === 'lab' ? link.id : null };
+  return {
+    unitId: link?.kind === 'unit' ? link.id : null,
+    labId: link?.kind === 'lab' ? link.id : null,
+    studentId: link?.kind === 'student' ? link.id : null,
+  };
 }
