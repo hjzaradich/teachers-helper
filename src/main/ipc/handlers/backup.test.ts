@@ -300,3 +300,8 @@ it('does not start a restore for a quit that arrives as it is about to', async (
   expect(await restore('correct horse')).toMatchObject({ ok: false, message: expect.stringContaining('is closing') });
   expect(replace).not.toHaveBeenCalled();
 });
+
+it('tells files that did not answer apart from files that are missing', async () => {
+  vi.spyOn(backups, 'restore').mockResolvedValue({ movedAsideTo: '', missing: 1, unanswered: 2 });
+  expect(await restore('correct horse')).toEqual({ ok: true, value: { ok: true, missingFiles: 1, unansweredFiles: 2 } });
+});

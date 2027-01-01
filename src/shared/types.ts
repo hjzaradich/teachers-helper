@@ -4,8 +4,11 @@ export type VaultState = 'none' | 'locked' | 'unlocked';
 export type UnlockFailure = 'wrong-passcode' | 'corrupt' | 'keys-unusable' | 'newer-version';
 
 export type UnlockResult =
-  /** `missingFiles`: after a restore, the attachments that the backup lists and that could not be brought back. */
-  | { ok: true; missingFiles?: number }
+  /**
+   * After a restore, the attachment files that the backup lists and that did not come back:
+   * `missingFiles` are not there or are damaged, `unansweredFiles` the folder did not give in time.
+   */
+  | { ok: true; missingFiles?: number; unansweredFiles?: number }
   | { ok: false; reason: UnlockFailure };
 
 export interface VaultStatus {

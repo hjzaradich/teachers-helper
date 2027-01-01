@@ -13,9 +13,20 @@ export const NO_BACKUPS_HERE =
 
 const WRONG_SECRET = 'That does not open this copy. Type the passcode or recovery code you had when it was made.';
 const STILL_LOCKED = 'Your data is restored. To open it, use your recovery code and choose a new passcode.';
-const missingNote = (count: number) =>
-  `Your data is restored, but ${count === 1 ? '1 work sample file is' : `${count} work sample files are`} missing from the backup. ` +
-  'Check that the folder TH-attachments is complete and beside your backups, then restore again.';
+const sampleFiles = (count: number) => (count === 1 ? '1 work sample file' : `${count} work sample files`);
+
+/** What to say about the work samples that a restore did not bring back, if any. */
+function lostNote({ missingFiles, unansweredFiles }: Extract<UnlockResult, { ok: true }>): string | null {
+  const notes = [
+    unansweredFiles &&
+      `The backup folder did not answer for ${sampleFiles(unansweredFiles)}. The backup has not changed: ` +
+        'restore it again today, when the folder answers. A cloud folder needs to be online.',
+    missingFiles &&
+      `${sampleFiles(missingFiles)} could not be found whole in the backup. ` +
+        'Check that the folder TH-attachments is complete and beside your backups, then restore again.',
+  ].filter(Boolean);
+  return notes.length ? `Your data is restored. ${notes.join(' ')}` : null;
+}
 
 function explain(reason: UnlockFailure): string {
   switch (reason) {
@@ -85,7 +96,8 @@ export function RestoreList({ copies, passcode, onStillLocked }: RestoreListProp
           if (result.reason === 'wrong-passcode') setAsking(copy.key);
           return explain(result.reason);
         }
-        if (result.missingFiles) showBanner('restore-missing', missingNote(result.missingFiles));
+        const lost = lostNote(result);
+        if (lost) showBanner('restore-missing', lost);
       } catch (thrown) {
         if (!wasLocked && (await isLocked())) showBanner('restore', messageOf(thrown));
         throw thrown;

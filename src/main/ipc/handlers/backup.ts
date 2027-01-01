@@ -72,11 +72,15 @@ export function registerBackupHandlers(options: BackupHandlersOptions): void {
     if (wasOpen && hasNewChanges()) await backUpFirst();
     if (isQuitting()) throw new PlainError(CLOSING);
     // Asked again inside: a quit from here on finds the restore there, and abandons it.
-    const { missing } = await vault.whileLocked(async () => {
+    const { missing, unanswered } = await vault.whileLocked(async () => {
       if (isQuitting()) throw new PlainError(CLOSING);
       return backups.restore(req.id, req.dir);
     });
-    const done: UnlockResult = missing ? { ok: true, missingFiles: missing } : { ok: true };
+    const done: UnlockResult = {
+      ok: true,
+      ...(missing > 0 && { missingFiles: missing }),
+      ...(unanswered > 0 && { unansweredFiles: unanswered }),
+    };
     if (firstRun) await makeFolders(settings.get());
     if (isQuitting()) return done; // and stay locked
     if (secretKind === 'passcode') {

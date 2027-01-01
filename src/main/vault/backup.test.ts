@@ -1,17 +1,18 @@
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
-import { open, rm, utimes } from 'node:fs/promises';
+import { open, readdir, rm, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resolvePaths, type Paths } from '../paths';
 import { PlainError } from '../plain-error';
 import { Attachments, newFileKey, whileAttachmentsHeld } from './attachments';
 import { Backups } from './backup';
 
-// Real files throughout; a test can make `open`, `rm` or `utimes` fail.
+// Real files throughout; a test can make a file operation fail or hang.
 vi.mock('node:fs/promises', async (original) => {
   const actual = await original<typeof import('node:fs/promises')>();
-  return { ...actual, open: vi.fn(actual.open), rm: vi.fn(actual.rm), utimes: vi.fn(actual.utimes) };
+  const { open, readdir, rm, utimes, writeFile } = actual;
+  return { ...actual, open: vi.fn(open), readdir: vi.fn(readdir), rm: vi.fn(rm), utimes: vi.fn(utimes), writeFile: vi.fn(writeFile) };
 });
 
 let now: Date;
@@ -651,13 +652,13 @@ describe('attachments in backups', () => {
       return info;
     };
 
-    it('counts a file that never answers as missing, and ends', async () => {
+    it('reports a file that never answers as unanswered, not as missing, and ends', async () => {
       quietly();
       const info = await backedUp('a', 'b', 'c');
       const again = await onRead(shared, (path, real) => (path.endsWith('a.tha') ? never() : real()));
       const restoring = limited(100);
       expect(restoring.leftReading()).toBe(false);
-      expect((await restoring.restore(info.id)).missing).toBe(1);
+      expect(await restoring.restore(info.id)).toMatchObject({ missing: 0, unanswered: 1 });
       expect(restoring.leftReading()).toBe(true);
       await restoring.replaced();
       again();
@@ -671,7 +672,9 @@ describe('attachments in backups', () => {
       const info = await backedUp('a', 'b', 'c', 'd', 'e');
       let asked = 0;
       const again = await onRead(shared, () => (asked++, never()));
-      expect((await limited(50).restore(info.id)).missing).toBe(5);
+      const began = Date.now();
+      expect(await limited(50).restore(info.id)).toMatchObject({ missing: 0, unanswered: 5 });
+      expect(Date.now() - began).toBeLessThan(2000);
       again();
       expect(asked).toBe(2);
       expect(readFileSync(paths.vaultFile, 'utf8')).toBe(VAULT_1);
@@ -683,6 +686,81 @@ describe('attachments in backups', () => {
       expect((await limited(150).restore(info.id)).missing).toBe(0);
       again();
       expect(localNames()).toEqual(['a.tha', 'b.tha', 'c.tha', 'd.tha']);
+    });
+
+    const after = <T>(ms: number, work: () => Promise<T>) => new Promise<T>((done) => setTimeout(() => done(work()), ms));
+    const ten = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j'];
+
+    it.each([
+      ['two files', ['b.tha', 'c.tha']],
+      ['every file', ten.map((id) => `${id}.tha`)],
+    ])('brings everything back when %s answers after the limit', async (_name, slow) => {
+      quietly();
+      const info = await backedUp(...ten);
+      const again = await onRead(shared, (path, real) => (slow.includes(basename(path)) ? after(150, real) : real()));
+      const restoring = limited(100);
+      expect(await restoring.restore(info.id)).toMatchObject({ missing: 0, unanswered: 0 });
+      expect(restoring.leftReading()).toBe(false);
+      again();
+      expect(localNames()).toHaveLength(10);
+    });
+
+    it('ends just as soon when a folder that answers nothing has a great many files', async () => {
+      quietly();
+      const info = await backedUp(...Array.from({ length: 40 }, (_, i) => `f${i}`));
+      const again = await onRead(shared, never);
+      const began = Date.now();
+      expect(await limited(50).restore(info.id)).toMatchObject({ unanswered: 40 });
+      expect(Date.now() - began).toBeLessThan(1500);
+      again();
+    });
+
+    it('asks again at the end for a file that did not answer the first time', async () => {
+      quietly();
+      const info = await backedUp('a', 'b');
+      let asked = 0;
+      const again = await onRead(shared, (path, real) => (path.endsWith('a.tha') && !asked++ ? never() : real()));
+      expect(await limited(80).restore(info.id)).toMatchObject({ missing: 0, unanswered: 0 });
+      again();
+      expect(localNames()).toEqual(['a.tha', 'b.tha']);
+    });
+
+    it('gives a large file more time, as a cloud folder answers only once it has all of it', async () => {
+      await addFile('a', 'x'.repeat(100_000));
+      const info = await run();
+      await files.remove(['a']);
+      const again = await onRead(shared, (_path, real) => after(300, real));
+      const restoring = limited(80); // and a second for the size
+      expect(await restoring.restore(info.id)).toMatchObject({ missing: 0, unanswered: 0 });
+      expect(restoring.leftReading()).toBe(false);
+      again();
+    });
+
+    it('says that the disk is full, and changes nothing', async () => {
+      quietly();
+      const info = await backedUp('a');
+      const actual = await vi.importActual<typeof import('node:fs/promises')>('node:fs/promises');
+      vi.mocked(writeFile).mockImplementation(async () => {
+        throw Object.assign(new Error('full'), { code: 'ENOSPC' });
+      });
+      await expect(backups.restore(info.id)).rejects.toThrow('the disk on this Mac is full. Nothing was changed.');
+      vi.mocked(writeFile).mockImplementation(actual.writeFile);
+      expect(readFileSync(paths.vaultFile, 'utf8')).toBe(VAULT_2);
+    });
+
+    it('ends when a folder of own copies cannot even be listed', async () => {
+      quietly();
+      const old = join(backupDir, 'TH-backup-2027-01-01T120000');
+      seed('TH-backup-2027-01-01T120000', new Date(2027, 0, 1));
+      writeFileSync(join(old, 'vault.thdb'), VAULT_2); writeFileSync(join(old, 'vault.keys.json'), KEYS_2);
+      const actual = await vi.importActual<typeof import('node:fs/promises')>('node:fs/promises');
+      vi.mocked(readdir).mockImplementation(((path: string, options: never) =>
+        path === join(old, 'attachments') ? never() : actual.readdir(path, options)) as typeof readdir);
+      const restoring = limited(80);
+      await expect(restoring.restore('TH-backup-2027-01-01T120000')).rejects.toThrow('does not answer');
+      vi.mocked(readdir).mockImplementation(actual.readdir);
+      expect(restoring.leftReading()).toBe(true);
+      expect(readFileSync(paths.vaultFile, 'utf8')).toBe(VAULT_1);
     });
 
     it('is abandoned by a quit, with nothing changed', async () => {
@@ -713,7 +791,7 @@ describe('attachments in backups', () => {
       mkdirSync(join(old, 'attachments'));
       for (const name of ['a1', 'a2']) writeFileSync(join(old, 'attachments', name), name);
       const again = await onRead(() => join(old, 'attachments'), (path, real) => (path.endsWith('a1') ? never() : real()));
-      expect((await limited(100).restore('TH-backup-2027-01-01T120000')).missing).toBe(1);
+      expect(await limited(100).restore('TH-backup-2027-01-01T120000')).toMatchObject({ missing: 0, unanswered: 1 });
       again();
       expect(localNames()).toEqual(['a2']);
       expect(readFileSync(paths.vaultFile, 'utf8')).toBe(VAULT_2);

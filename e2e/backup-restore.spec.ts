@@ -348,12 +348,12 @@ test('a backup keeps the attachments once, brings them back, and says when one i
   };
   await restoreNewest();
   await expect.poll(() => existsSync(file) && readFileSync(file, 'utf8')).toBe(bytes);
-  await expect(ctx.page.getByText(/missing from the backup/)).toHaveCount(0);
+  await expect(ctx.page.getByText(/could not be found whole/)).toHaveCount(0);
 
   // The backup made before that restore did not have the file. The one before it does.
   rmSync(file); rmSync(`${backups}/TH-attachments/made-up.tha`);
   await ctx.page.getByRole('link', { name: 'Settings' }).click();
   await ctx.page.getByRole('button', { name: 'Restore…' }).nth(1).click();
   await ctx.page.getByRole('region', { name: 'Backups' }).getByLabel('Passcode').fill('correct horse'); await ctx.page.getByRole('button', { name: 'Restore', exact: true }).click();
-  await expect(ctx.page.getByText('Your data is restored, but 1 work sample file is missing from the backup.', { exact: false })).toBeVisible();
+  await expect(ctx.page.getByText('Your data is restored. 1 work sample file could not be found whole in the backup.', { exact: false })).toBeVisible();
 });
