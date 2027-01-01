@@ -37,7 +37,7 @@ export const slidesApprover = ({ files }: HandoffParts): Approver => ({
     const deck = content as SlideDeck;
     return files.addFile(unitId, `${deck.title}.pptx`, buildSlides(deck));
   },
-  takeBack: (prepared) => rm((prepared as { path: string }).path, { force: true, maxRetries: 3 }),
+  takeBack: (prepared) => rm((prepared as { path: string }).path, { force: true }),
   // Inside the library folder a file of a unit is always at course/unit/file, each spelled as on the disk.
   approve: ({ prepared }) => (prepared as { path: string }).path.split(sep).slice(-3).join('/'),
 });
