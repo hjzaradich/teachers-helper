@@ -69,3 +69,8 @@ Spec: docs/superpowers/specs/2027-01-01-teachers-helper-design.md (read). Branch
 - Task B3: fix round 1/5 done in ef4275f. For the Mac checklist: adding a file that is locked in Finder (steps in the report: lock a PDF, drop it on a unit, look for a leftover `.adding-` file).
 - Task B4: fix round 2/5 done on track-b4, merged here.
 - Task B4: parked — with dozens of files that hang while downloading, the reader restarts up to about 120 times in the first hour. Ruling: files never tried go first, so nothing is lost, and it takes a dead connection and many undownloaded files.
+- Task B3: fix round 1/5 (8 addressed, 1 new — looking inside a file that is still in iCloud holds a file thread, and four of them stop all saving)
+- R20 Ruling: a file not downloaded yet is not read before opening. One with an ordinary document extension is opened, and macOS downloads it; any other is shown in Finder.
+- Task B4: complete (commits 9e737d7..51e098e on track-b4, merged at 49164e4; 1 parked)
+- Task B4: minor (deferred): a file that timed out several times and then gives a disk error keeps its long wait.
+- Task B5: Ruling: `library:search` also returns `more`, and a hit names its course, because units in two courses can share a name.
