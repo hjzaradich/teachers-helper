@@ -39,10 +39,14 @@ export function amountText({ amount, unit }: Pick<Material, 'amount' | 'unit'>):
   return `${numberText(amount)} ${unitText(amount, unit)}`;
 }
 
+/** What stands in for the name of a material or a piece of equipment that has none. */
+export const named = (name: string): string => (isWritten(name) ? name.trim() : 'No name yet');
+
 /** "2 per group", or "1 for 8 groups" for an eighth. */
 export function perGroupText(perGroup: number): string {
-  const groups = 1 / perGroup;
-  return groups > 1 && Number.isInteger(groups) ? `1 for ${groups} groups` : `${numberText(perGroup)} per group`;
+  const groups = Math.round(1 / perGroup);
+  // Not by asking if 1 / perGroup is whole: for a 49th, a computer gets a little more than 49.
+  return groups > 1 && perGroup === 1 / groups ? `1 for ${groups} groups` : `${numberText(perGroup)} per group`;
 }
 
 /** The unit as it follows an amount: "1 drop", "2 drops". */
@@ -73,9 +77,21 @@ export const groupsText = (groups: number): string => `${groups} ${groups === 1 
 
 export const spareText = (percent: number): string => `${numberText(percent)}% spare`;
 
-/** The steps that become tasks when a run is planned. One that is still empty does not. */
+/** The steps that become tasks when a run is planned, the first to be done first. One that is still empty does not. */
 export const writtenPrepSteps = ({ prepSteps }: LabContent): LabContent['prepSteps'] =>
-  prepSteps.filter(({ text }) => isWritten(text));
+  prepSteps.filter(({ text }) => isWritten(text)).sort((a, b) => b.daysBefore - a.daysBefore);
+
+/** Numbered the same wherever they are shown. */
+export const askedQuestions = ({ analysisQuestions }: LabContent): LabContent['analysisQuestions'] =>
+  analysisQuestions.filter(({ question }) => isWritten(question));
+
+/** Answers whose question is not written yet. They follow the questions, each after `UNASKED_LABEL`. */
+export const unaskedAnswers = ({ analysisQuestions }: LabContent): string[] =>
+  analysisQuestions
+    .filter(({ question, answer }) => !isWritten(question) && isWritten(answer))
+    .map(({ answer }) => answer);
+
+export const UNASKED_LABEL = 'An answer that has no question yet:';
 
 const TEACHER_PREFIX = 'For the teacher';
 

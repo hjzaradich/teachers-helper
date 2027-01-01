@@ -134,7 +134,6 @@ describe('the handout', () => {
 
 it('leaves the empty parts of a half-written lab out, with their headings', () => {
   const empty = {
-    equipment: [{ name: '', perGroup: 1, note: '' }],
     materials: [],
     analysisQuestions: [{ question: ' ', answer: '' }],
     hazards: [{ hazard: '', precaution: '' }],
@@ -176,7 +175,7 @@ describe('the teacher notes', () => {
     }))));
     expect(text).toContain('Water 7 mL About Water. Dye 7 mL per class section Read its Safety Data Sheet. About Dye.');
     expect(text).toContain('Salt 7 mL for all sections together About Salt.');
-    expect(text).toContain('Lens 2 Plastic. Scale 1 for 8 groups Jug 0.4');
+    expect(text).toContain('Lens 2 per group Plastic. Scale 1 for 8 groups Jug 0.4 per group');
   });
 
   it('say that the lab is a draft until she has read it', () => {
@@ -214,6 +213,13 @@ describe('the prep sheet', () => {
     const prepSteps = [{ text: 'Fill', daysBefore: 0 }, { text: 'Order', daysBefore: 9 }, { text: 'Mix', daysBefore: 1 }];
     const text = textOf(prepSheet(blank({ prepSteps }), run));
     expect(text).toMatch(/Order.*Mix.*Fill/);
+  });
+
+  it('keeps equipment that has only a count, as the teacher notes do', () => {
+    const equipment = [{ name: '', perGroup: 2, note: '' }];
+    expect(textOf(prepSheet(blank({ equipment }), run))).toContain('No name yet 18');
+    expect(textOf(teacherNotes(labOf(blank({ equipment }))))).toContain('No name yet 2 per group');
+    expect(textOf(handout(blank({ equipment }), 'full'))).not.toContain('No name yet');
   });
 
   it.each([true, false])('keeps a material that has only an amount, also if it is marked: %s', (sds) => {

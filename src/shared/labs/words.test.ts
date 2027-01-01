@@ -1,6 +1,9 @@
 import { expect, it } from 'vitest';
 import { blankLab } from '../lab-record';
-import { amountText, costText, daysBeforeText, handoutGaps, isForTeacher, labLabels, longDate, perGroupText, periodsText, runLabels } from './words';
+import {
+  amountText, askedQuestions, costText, daysBeforeText, handoutGaps, isForTeacher, labLabels, longDate, named, perGroupText,
+  periodsText, runLabels, unaskedAnswers, writtenPrepSteps,
+} from './words';
 
 it('writes amounts the way they are read', () => {
   const text = (amount: number, unit: Parameters<typeof amountText>[0]['unit']) => amountText({ amount, unit });
@@ -20,6 +23,27 @@ it('writes very small numbers in full, and never calls a cost nothing that is no
   expect(costText(0)).toBe('$0.00');
   for (const cost of [0.004, 0.009, 1e-7]) expect(costText(cost)).toBe('less than $0.01');
   expect(costText(0.01)).toBe('$0.01');
+});
+
+it('writes how many one group gets, or how many groups share one', () => {
+  const cases: [number, string][] = [
+    [1, '1 per group'], [2, '2 per group'], [0.5, '1 for 2 groups'], [0.125, '1 for 8 groups'], [0.4, '0.4 per group'],
+  ];
+  for (const [perGroup, text] of cases) expect(perGroupText(perGroup)).toBe(text);
+  for (let groups = 2; groups <= 100; groups++) expect(perGroupText(1 / groups)).toBe(`1 for ${groups} groups`);
+});
+
+it('has the written prep steps in the order they are done, and questions apart from answers without one', () => {
+  const lab = {
+    ...blankLab('x'),
+    prepSteps: [{ text: 'Fill', daysBefore: 0 }, { text: ' ', daysBefore: 3 }, { text: 'Order', daysBefore: 9 }, { text: 'Mix', daysBefore: 0 }],
+    analysisQuestions: [{ question: 'Why?', answer: '' }, { question: ' ', answer: 'Algae' }, { question: '', answer: '' }],
+  };
+  expect(writtenPrepSteps(lab).map(({ text }) => text)).toEqual(['Order', 'Fill', 'Mix']);
+  expect(lab.prepSteps[0]!.text).toBe('Fill');
+  expect(askedQuestions(lab)).toEqual([{ question: 'Why?', answer: '' }]);
+  expect(unaskedAnswers(lab)).toEqual(['Algae']);
+  expect([named(' Yeast '), named(' ')]).toEqual(['Yeast', 'No name yet']);
 });
 
 it('writes class periods, costs and lead times', () => {

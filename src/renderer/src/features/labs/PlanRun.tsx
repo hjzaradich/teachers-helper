@@ -4,10 +4,12 @@ import type { LabContent } from '../../../../shared/content-formats';
 import type { Lab, LabRun } from '../../../../shared/contract/labs';
 import { localDate } from '../../../../shared/dates';
 import { firstProblem, toNumber, type Problem } from '../../../../shared/labs/draft';
+import { prepDay } from '../../../../shared/labs/prep';
 import { equipmentFor, runSizeSchema, scaleMaterials, type RunSize } from '../../../../shared/labs/scale';
 import {
   groupsText,
   longDate,
+  named,
   ROUNDED_NOTE,
   runLabels,
   sectionsText,
@@ -127,7 +129,7 @@ function Planner({ lab, onPlanned, onCancel }: PlannerProps) {
       setProblem(found);
       if (found) return;
       await invoke('labs:planRun', { labId: lab.id, date, ...size });
-      onPlanned(`Planned for ${written(date)}. ${tasksText(writtenPrepSteps(lab.content).length)}`);
+      onPlanned(`Planned for ${written(date)}. ${tasksText(lab.content, date)}`);
     });
   };
 
@@ -186,9 +188,14 @@ function Planner({ lab, onPlanned, onCancel }: PlannerProps) {
   );
 }
 
-function tasksText(count: number): string {
-  if (count === 0) return 'The lab has no prep steps, so there are no prep tasks.';
-  return count === 1 ? 'Its 1 prep task is on Today.' : `Its ${count} prep tasks are on Today.`;
+function tasksText(content: LabContent, date: string): string {
+  const steps = writtenPrepSteps(content);
+  if (steps.length === 0) return 'The lab has no prep steps, so there are no prep tasks.';
+  const late = steps.filter(({ daysBefore }) => prepDay(date, daysBefore, today()).late).length;
+  const all = steps.length === 1 ? 'Its 1 prep task is on Today.' : `Its ${steps.length} prep tasks are on Today.`;
+  if (late === 0) return all;
+  if (late > 1) return `${all} ${late} of them are due today, because their day has passed.`;
+  return `${all} ${steps.length === 1 ? 'It' : '1 of them'} is due today, because its day has passed.`;
 }
 
 /** What keeps a form from being saved. The field it is about gets the focus. */
@@ -360,10 +367,10 @@ function Amounts({ content, size }: { content: LabContent; size: RunSize }) {
       {materials.length > 0 ? (
         <>
           <p className="help">{ROUNDED_NOTE}</p>
-          <Table caption="Materials for all sections, with the spare" columns={['Name', 'Amount', 'Note']}>
+          <Table items caption="Materials for all sections, with the spare" columns={['Name', 'Amount', 'Note']}>
             {materials.map((item, i) => (
               <tr key={i}>
-                <th scope="row">{item.name}</th>
+                <th scope="row">{named(item.name)}</th>
                 <td>{item.text}</td>
                 <td>
                   <MaterialNote {...item} />
@@ -376,10 +383,10 @@ function Amounts({ content, size }: { content: LabContent; size: RunSize }) {
         <p className="help">This lab has no materials yet.</p>
       )}
       {equipment.length > 0 && (
-        <Table caption="Equipment, used again by each section" columns={['Name', 'How many', 'Note']}>
+        <Table items caption="Equipment, used again by each section" columns={['Name', 'How many', 'Note']}>
           {equipment.map((item, i) => (
             <tr key={i}>
-              <th scope="row">{item.name}</th>
+              <th scope="row">{named(item.name)}</th>
               <td>{item.count}</td>
               <td>{item.note}</td>
             </tr>

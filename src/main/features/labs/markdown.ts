@@ -4,6 +4,7 @@ import type { Lab, LabRun } from '../../../shared/contract/labs';
 import { localDate } from '../../../shared/dates';
 import {
   amountText,
+  askedQuestions,
   costText,
   daysBeforeText,
   DRAFT_NOTE,
@@ -11,6 +12,7 @@ import {
   isWritten,
   LEVELS,
   longDate,
+  named,
   PER_TEXT,
   perGroupText,
   periodsText,
@@ -18,6 +20,8 @@ import {
   SDS_NOTE,
   sectionsText,
   spareText,
+  UNASKED_LABEL,
+  unaskedAnswers,
   writtenPrepSteps,
 } from '../../../shared/labs/words';
 import { safetySteps } from '../../content';
@@ -88,11 +92,8 @@ const materialText = (item: LabContent['materials'][number]): string =>
 const equipmentText = ({ name, perGroup, note }: LabContent['equipment'][number]): string =>
   written(`${named(name)}: ${perGroupText(perGroup)}`, note);
 
-/** The first to be done comes first. */
 const prepTexts = (lab: LabContent): string[] =>
-  writtenPrepSteps(lab)
-    .sort((a, b) => b.daysBefore - a.daysBefore)
-    .map(({ text, daysBefore }) => `${daysBeforeText(daysBefore)}: ${text}`);
+  writtenPrepSteps(lab).map(({ text, daysBefore }) => `${daysBeforeText(daysBefore)}: ${text}`);
 
 const procedures = (lab: LabContent): string[] =>
   LEVELS.flatMap(({ level, label }) => {
@@ -100,25 +101,20 @@ const procedures = (lab: LabContent): string[] =>
     return part(label, [...paragraphs(intro), ...numbered(steps)], 3);
   });
 
-/** Numbered as on the handout, so an answer without a question comes after the list. */
-function questions({ analysisQuestions }: LabContent): string[] {
-  const asked = analysisQuestions.filter(({ question }) => isWritten(question));
-  const unasked = analysisQuestions.filter(({ question, answer }) => !isWritten(question) && isWritten(answer));
-  return [
-    ...numbered(asked.map(({ question, answer }) => written(question, isWritten(answer) && `Answer: ${answer}`))),
-    ...paragraphs(...unasked.map(({ answer }) => `An answer that has no question yet: ${answer}`)),
-  ];
-}
+const questions = (lab: LabContent): string[] => [
+  ...numbered(
+    askedQuestions(lab).map(({ question, answer }) => written(question, isWritten(answer) && `Answer: ${answer}`)),
+  ),
+  ...paragraphs(...unaskedAnswers(lab).map((answer) => `${UNASKED_LABEL} ${answer}`)),
+];
 
 function dataTable({ title, columns, rows }: LabContent['dataTables'][number]): string[] {
-  const named = isWritten(title) ? [`### ${heading(title)}`] : [];
-  return [columns, ...rows].flat().some(isWritten) ? [...named, table([columns, ...rows])] : named;
+  const name = isWritten(title) ? [`### ${heading(title)}`] : [];
+  return [columns, ...rows].flat().some(isWritten) ? [...name, table([columns, ...rows])] : name;
 }
 
 const runText = ({ date, sections, groupsPerSection, sparePercent }: LabRun): string =>
   `${longDate(date)}: ${sectionsText(sections)}, ${groupsText(groupsPerSection)}, ${spareText(sparePercent)}`;
-
-const named = (name: string): string => (isWritten(name) ? name.trim() : 'No name yet');
 
 /** Those that say something, each on a line of its own. */
 const written = (...texts: (string | false)[]): string => texts.filter((text) => text && isWritten(text)).join('\n');

@@ -11,9 +11,17 @@ export function Part({ title, empty, children }: { title: string; empty?: boolea
   );
 }
 
-export function Table({ caption, columns, children }: { caption?: string; columns: string[]; children: ReactNode }) {
+interface TableProps {
+  caption?: string;
+  columns: string[];
+  /** For a list of things: a name, an amount and a note. */
+  items?: boolean;
+  children: ReactNode;
+}
+
+export function Table({ caption, columns, items, children }: TableProps) {
   return (
-    <table className="lab-table">
+    <table className={items ? 'lab-table lab-items' : 'lab-table'}>
       {caption && <caption>{caption}</caption>}
       <thead>
         <tr>

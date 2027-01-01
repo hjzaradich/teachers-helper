@@ -93,6 +93,26 @@ describe('saveLab', () => {
     expect(save({ ...enzymes.lab, hazards: [] })).toBe(false);
   });
 
+  it('says that planned runs keep their prep tasks, only if prep changed and a run is still to come', () => {
+    const [mix, fill] = [{ text: 'Mix', daysBefore: 1 }, { text: 'Fill', daysBefore: 0 }];
+    const lab = { ...enzymes.lab, prepSteps: [mix, fill] };
+    const id = addLab(db, lab);
+    const addRun = (labId: string, date: string) =>
+      db.run('INSERT INTO lab_run VALUES(?, ?, ?, 5, 8, 10, ?)', [date, labId, date, now.toISOString()]);
+    const keeps = (prepSteps: LabContent['prepSteps']) => {
+      saveLab(db, { id, content: lab, unitId: null }, now);
+      return saveLab(db, { id, content: { ...lab, prepSteps }, unitId: null }, now).runsKeepOldPrep;
+    };
+    addRun(id, '2027-01-07');
+    addRun(addLab(db), '2027-01-20');
+    expect(keeps([mix])).toBe(false);
+    addRun(id, '2027-01-08'); // today
+    expect(keeps([mix])).toBe(true);
+    expect(keeps([{ ...mix, daysBefore: 2 }, fill])).toBe(true);
+    expect(keeps([fill, mix])).toBe(false);
+    expect(saveLab(db, { id, content: { ...lab, prepSteps: [fill, mix], hazards: [] }, unitId: null }, now).runsKeepOldPrep).toBe(false);
+  });
+
   it('leaves the check of another lab alone', () => {
     const [id, other] = [addLab(db), addLab(db)];
     confirmAll(db, other);

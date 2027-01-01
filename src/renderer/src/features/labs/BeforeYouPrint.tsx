@@ -1,16 +1,22 @@
-import { useId, useState } from 'react';
+import { useId } from 'react';
 import type { InquiryLevel, Lab } from '../../../../shared/contract/labs';
-import { handoutGaps, LEVELS } from '../../../../shared/labs/words';
+import { handoutGaps, LEVELS, named } from '../../../../shared/labs/words';
 import { invoke } from '../../api';
 import { ErrorText } from '../../components/ErrorText';
 import { useQuery } from '../../hooks/useQuery';
 import { isPrintable, PrintButtons } from './print';
 import { SavedCheck } from './SavedCheck';
 
+interface BeforeYouPrintProps {
+  lab: Lab;
+  /** The version of the handout. */
+  level: InquiryLevel;
+  onLevel(level: InquiryLevel): void;
+}
+
 /** The reading step and the safety check, with what they hold back. */
-export function BeforeYouPrint({ lab }: { lab: Lab }) {
+export function BeforeYouPrint({ lab, level, onLevel }: BeforeYouPrintProps) {
   const { data: steps = [], error } = useQuery('labs:safetySteps', undefined, []);
-  const [level, setLevel] = useState<InquiryLevel>('full');
   const headingId = useId();
   const leftId = useId();
   const levelId = useId();
@@ -56,7 +62,7 @@ export function BeforeYouPrint({ lab }: { lab: Lab }) {
       <div className="lab-print">
         <div className="field">
           <label htmlFor={levelId}>Version of the handout</label>
-          <select id={levelId} value={level} onChange={(event) => setLevel(event.target.value as InquiryLevel)}>
+          <select id={levelId} value={level} onChange={(event) => onLevel(event.target.value as InquiryLevel)}>
             {LEVELS.map((each) => (
               <option key={each.level} value={each.level}>
                 {each.label}
@@ -86,7 +92,7 @@ export function BeforeYouPrint({ lab }: { lab: Lab }) {
 }
 
 function ToLookUp({ lab }: { lab: Lab }) {
-  const names = lab.content.materials.filter(({ sds }) => sds).map(({ name }) => name || 'A material without a name');
+  const names = lab.content.materials.filter(({ sds }) => sds).map(({ name }) => named(name));
   if (names.length === 0) return <p>No material in this lab is marked as having a Safety Data Sheet to read.</p>;
   return (
     <>

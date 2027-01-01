@@ -4,12 +4,18 @@ import type { LabContent } from '../../../../shared/content-formats';
 import type { InquiryLevel, Lab } from '../../../../shared/contract/labs';
 import {
   amountText,
+  askedQuestions,
   costText,
   daysBeforeText,
   DRAFT_NOTE,
   LEVELS,
+  named,
   PER_TEXT,
+  perGroupText,
   periodsText,
+  UNASKED_LABEL,
+  unaskedAnswers,
+  writtenPrepSteps,
 } from '../../../../shared/labs/words';
 import { invoke } from '../../api';
 import { ErrorText } from '../../components/ErrorText';
@@ -24,6 +30,7 @@ import { useUnits } from './useUnits';
 /** What the editor hands over when it has saved. */
 export interface JustSaved {
   safetyStartsOver: boolean;
+  runsKeepOldPrep: boolean;
 }
 
 export function LabPage() {
@@ -42,6 +49,8 @@ function LabView({ lab }: { lab: Lab }) {
   const unit = useUnits().find((each) => each.id === lab.unitId);
   const heading = useRef<HTMLHeadingElement>(null);
   const savedId = useId();
+  // One choice for what the page shows and what the handout has.
+  const [level, setLevel] = useState<InquiryLevel>('full');
   const justSaved = useJustSaved();
   useEffect(() => {
     if (justSaved) heading.current?.focus();
@@ -55,6 +64,8 @@ function LabView({ lab }: { lab: Lab }) {
       {justSaved && (
         <p className="lab-notice" id={savedId}>
           Saved.{justSaved.safetyStartsOver && ' The safety check starts over, because the lab changed.'}
+          {justSaved.runsKeepOldPrep &&
+            ' Planned runs keep the prep tasks they have. To get the new ones, delete the run and plan it again.'}
         </p>
       )}
       {!lab.verified && <p className="lab-draft">{DRAFT_NOTE}</p>}
@@ -69,9 +80,9 @@ function LabView({ lab }: { lab: Lab }) {
         <Fact name="Students per group">{content.studentsPerGroup}</Fact>
         <Fact name="Cost per group">{costText(content.costPerGroup)}</Fact>
       </dl>
-      <BeforeYouPrint lab={lab} />
+      <BeforeYouPrint lab={lab} level={level} onLevel={setLevel} />
       <PlannedRuns lab={lab} />
-      <Content content={content} />
+      <Content content={content} level={level} onLevel={setLevel} />
     </>
   );
 }
@@ -136,18 +147,26 @@ function Fact({ name, children }: { name: string; children: ReactNode }) {
   );
 }
 
-function Content({ content }: { content: LabContent }) {
-  const [level, setLevel] = useState<InquiryLevel>('full');
+interface ContentProps {
+  content: LabContent;
+  level: InquiryLevel;
+  onLevel(level: InquiryLevel): void;
+}
+
+function Content({ content, level, onLevel }: ContentProps) {
   const procedure = content.procedures[level];
+  const questions = askedQuestions(content);
+  const unasked = unaskedAnswers(content);
+  const prepSteps = writtenPrepSteps(content);
   const levelName = useId();
   return (
     <>
       <Part title="Equipment" empty={content.equipment.length === 0}>
-        <Table columns={['Name', 'Per group', 'Note']}>
+        <Table items columns={['Name', 'How many', 'Note']}>
           {content.equipment.map((item, i) => (
             <tr key={i}>
-              <th scope="row">{item.name}</th>
-              <td>{item.perGroup}</td>
+              <th scope="row">{named(item.name)}</th>
+              <td>{perGroupText(item.perGroup)}</td>
               <td>{item.note}</td>
             </tr>
           ))}
@@ -155,10 +174,10 @@ function Content({ content }: { content: LabContent }) {
       </Part>
 
       <Part title="Materials" empty={content.materials.length === 0}>
-        <Table columns={['Name', 'Amount', 'Note']}>
+        <Table items columns={['Name', 'Amount', 'Note']}>
           {content.materials.map((item, i) => (
             <tr key={i}>
-              <th scope="row">{item.name}</th>
+              <th scope="row">{named(item.name)}</th>
               <td>
                 {amountText(item)} {PER_TEXT[item.per]}
               </td>
@@ -179,7 +198,7 @@ function Content({ content }: { content: LabContent }) {
                 type="radio"
                 name={levelName}
                 checked={level === each.level}
-                onChange={() => setLevel(each.level)}
+                onChange={() => onLevel(each.level)}
               />
               {each.label}
             </label>
@@ -213,15 +232,22 @@ function Content({ content }: { content: LabContent }) {
         ))}
       </Part>
 
-      <Part title="Analysis questions" empty={content.analysisQuestions.length === 0}>
-        <ol>
-          {content.analysisQuestions.map(({ question, answer }, i) => (
-            <li key={i}>
-              <p className="lab-written">{question}</p>
-              {answer && <p className="lab-written lab-quiet">Answer: {answer}</p>}
-            </li>
-          ))}
-        </ol>
+      <Part title="Analysis questions" empty={questions.length + unasked.length === 0}>
+        {questions.length > 0 && (
+          <ol>
+            {questions.map(({ question, answer }, i) => (
+              <li key={i}>
+                <p className="lab-written">{question}</p>
+                {answer && <p className="lab-written lab-quiet">Answer: {answer}</p>}
+              </li>
+            ))}
+          </ol>
+        )}
+        {unasked.map((answer, i) => (
+          <p key={i} className="lab-written lab-quiet">
+            {UNASKED_LABEL} {answer}
+          </p>
+        ))}
       </Part>
 
       <Part title="Hazards" empty={content.hazards.length === 0}>
@@ -235,9 +261,9 @@ function Content({ content }: { content: LabContent }) {
         </ul>
       </Part>
 
-      <Part title="Prep steps" empty={content.prepSteps.length === 0}>
+      <Part title="Prep steps" empty={prepSteps.length === 0}>
         <ul>
-          {content.prepSteps.map(({ text, daysBefore }, i) => (
+          {prepSteps.map(({ text, daysBefore }, i) => (
             <li key={i} className="lab-written">
               <strong>{daysBeforeText(daysBefore)}:</strong> {text}
             </li>

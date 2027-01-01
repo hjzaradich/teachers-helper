@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Lab, LabRun } from '../../../shared/contract/labs';
-import { addDays, isRealDate } from '../../../shared/dates';
+import { isRealDate } from '../../../shared/dates';
+import { prepDay } from '../../../shared/labs/prep';
 import { writtenPrepSteps } from '../../../shared/labs/words';
 import { PlainError } from '../../plain-error';
 import { addTask } from '../../repos/tasks';
@@ -25,7 +26,7 @@ export function planRun(db: Db, input: Omit<LabRun, 'id'>, today: string, now: D
       db,
       {
         title: text,
-        dueDate: prepDate(date, daysBefore, today),
+        dueDate: prepDay(date, daysBefore, today).date,
         link: { kind: 'lab', id: labId },
         source: 'lab-prep',
         labRunId: id,
@@ -47,7 +48,7 @@ export function moveRun(db: Db, runId: string, date: string, today: string): voi
     [runId],
   );
   for (const task of open) {
-    db.run('UPDATE task SET due_date = ? WHERE id = ?', [prepDate(date, task.prep_days_before, today), task.id]);
+    db.run('UPDATE task SET due_date = ? WHERE id = ?', [prepDay(date, task.prep_days_before, today).date, task.id]);
   }
 }
 
@@ -64,12 +65,6 @@ export function getRun(db: Db, runId: string): { lab: Lab; run: LabRun } {
   const run = lab?.runs.find(({ id }) => id === runId);
   if (!lab || !run) throw new PlainError(GONE);
   return { lab, run };
-}
-
-/** Dates are compared as texts, which puts them in order. */
-function prepDate(date: string, daysBefore: number, today: string): string {
-  const due = addDays(date, -daysBefore);
-  return due < today ? today : due;
 }
 
 function checkDate(date: string, today: string): void {

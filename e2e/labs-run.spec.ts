@@ -111,6 +111,46 @@ test('she moves a run, then deletes it after being asked, and its tasks follow',
   expect(await prepDates(page)).toEqual([23, 23, 28, 29, 30, 30, 30].map(inDays));
 });
 
+test('planning late says how many prep tasks were put on today for that', async ({ launchApp }) => {
+  const ctx = await launchApp(); await completeFirstRun(ctx, 'correct horse'); const { page } = ctx;
+  await openEnzymes(page);
+  await plan(page, inDays(3));
+  await expect(notice(page)).toHaveText(
+    `Planned for ${written(inDays(3))}. Its 7 prep tasks are on Today. 2 of them are due today, because their day has passed.`,
+  );
+  expect(await prepDates(page)).toEqual([0, 0, 1, 2, 3, 3, 3].map(inDays));
+});
+
+test('after prep steps change, she is told that planned runs keep their tasks', async ({ launchApp }) => {
+  const ctx = await launchApp(); await completeFirstRun(ctx, 'correct horse'); const { page } = ctx;
+  const stays = page.getByText('Planned runs keep the prep tasks they have. To get the new ones, delete the run and plan it again.');
+  const step = page.getByRole('group', { name: 'Prep step 1', exact: true });
+  await openEnzymes(page);
+  await button(page, 'Edit').click();
+  await step.getByLabel('Days before the lab').fill('8');
+  await button(page, 'Save').click();
+  await expect(page.getByText('Saved.')).toBeVisible();
+  await expect(stays).toHaveCount(0); // nothing is planned
+
+  await plan(page, inDays(10));
+  await expect(runs(page)).toHaveCount(1);
+  await button(page, 'Edit').click();
+  await page.getByLabel('Topic').fill('Something else');
+  await button(page, 'Save').click();
+  await expect(page.getByText('Saved.')).toBeVisible();
+  await expect(stays).toHaveCount(0);
+
+  for (const [label, text] of [['What to do', 'Order the yeast'], ['Days before the lab', '9']] as const) {
+    const before = await prepDates(page);
+    await button(page, 'Edit').click();
+    await step.getByLabel(label).fill(text);
+    await button(page, 'Save').click();
+    await expect(stays).toBeVisible();
+    await expect(page.getByRole('heading', { name: ENZYMES, level: 1 })).toHaveAccessibleDescription(/Planned runs keep the prep tasks/);
+    expect(await prepDates(page)).toEqual(before);
+  }
+});
+
 test('two runs on one day can be told apart before one is deleted', async ({ launchApp }) => {
   const ctx = await launchApp(); await completeFirstRun(ctx, 'correct horse'); const { page } = ctx;
   await openEnzymes(page);

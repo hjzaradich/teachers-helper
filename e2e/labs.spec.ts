@@ -1,9 +1,10 @@
 import type { ElectronApplication, Page } from '@playwright/test';
-import { completeFirstRun, expect, goTo, test, unlock } from './fixtures';
+import { completeFirstRun, expect, failWith, goTo, test, unlock } from './fixtures';
 
 const DRAFT = 'Draft, not yet verified by you.';
 const STARTS_OVER = 'The safety check starts over, because the lab changed.';
 const ENZYMES = 'Enzymes and temperature';
+const WILL_START_OVER = 'Saving this starts the safety check over.';
 const UNSAVED = 'You have changes that are not saved.';
 
 const openLabs = async (page: Page) => {
@@ -115,6 +116,7 @@ test('a change to a hazard starts the safety check over and says so, and a new t
   const precaution = group(page, 'Hazard 1').getByLabel('What students do about it');
   await button(page, 'Edit').click();
   await precaution.fill('Wear goggles.');
+  await expect(page.getByText(WILL_START_OVER)).toHaveCount(0);
   await button(page, 'Save').click();
   await expect(page.getByText('Saved.')).toBeVisible();
   await expect(page.getByText(STARTS_OVER)).toHaveCount(0);
@@ -122,7 +124,16 @@ test('a change to a hazard starts the safety check over and says so, and a new t
   await page.getByRole('checkbox', { name: 'Assess the risks' }).check();
   await expect.poll(async () => (await invoke(page, 'labs:get', { id })).safety.risks).not.toBeNull();
   await button(page, 'Edit').click();
+  await expect(page.getByText(WILL_START_OVER)).toHaveCount(0);
   await precaution.fill('Wear goggles and gloves.');
+  await expect(page.getByText(WILL_START_OVER)).toBeVisible();
+  await expect(button(page, 'Save')).toHaveAccessibleDescription(WILL_START_OVER);
+  await precaution.fill('Wear goggles. '); // as it was, because the space is not saved
+  await expect(page.getByText(WILL_START_OVER)).toHaveCount(0);
+  await page.getByLabel('Title', { exact: true }).fill('Another title');
+  await expect(page.getByText(WILL_START_OVER)).toHaveCount(0);
+  await precaution.fill('Wear goggles and gloves.');
+  await expect(page.getByText(WILL_START_OVER)).toBeVisible();
   await button(page, 'Save').click();
   await expect(page.getByText(STARTS_OVER)).toBeVisible();
   await expect(page.getByRole('checkbox', { name: 'Assess the risks' })).not.toBeChecked();
@@ -371,6 +382,66 @@ test('a lab goes in one of her units, and equal names say which course', async (
   await expect(page.getByRole('alert')).toHaveText('Stop here.');
   await expect(page).toHaveURL(/\/edit$/); // what she typed is not lost
   expect(await app.evaluate(() => (globalThis as any).savedLab.unitId)).toBe('u2');
+});
+
+test('a lab keeps its unit when it is saved while the units cannot be listed', async ({ launchApp }) => {
+  const ctx = await launchApp(); await completeFirstRun(ctx, 'correct horse'); const { app, page } = ctx;
+  const { id } = (await invoke(page, 'labs:list')).find((lab: any) => lab.title === ENZYMES);
+  await answerWith(app, 'labs:get', { ...(await invoke(page, 'labs:get', { id })), unitId: 'u1' });
+  await failWith(app, 'library:get', 'The units cannot be listed.');
+  await app.evaluate(({ ipcMain }) => {
+    ipcMain.removeHandler('labs:save');
+    ipcMain.handle('labs:save', (_, request) => { (globalThis as any).savedLab = request; return { ok: false, message: 'Stop here.' }; });
+  });
+  await editLab(page, ENZYMES);
+  await expect(page.getByLabel('Unit')).toHaveCount(0);
+  await page.getByLabel('Topic').fill('Changed');
+  await button(page, 'Save').click();
+  await expect(page.getByRole('alert')).toHaveText('Stop here.');
+  expect(await app.evaluate(() => (globalThis as any).savedLab)).toMatchObject({ unitId: 'u1', content: { topic: 'Changed' } });
+});
+
+test('the page shows a half-written lab the way it prints', async ({ launchApp }) => {
+  const ctx = await launchApp(); await completeFirstRun(ctx, 'correct horse'); const { page } = ctx;
+  const { id: first } = (await invoke(page, 'labs:list')).find((lab: any) => lab.title === ENZYMES);
+  const { content } = await invoke(page, 'labs:get', { id: first });
+  await invoke(page, 'labs:save', {
+    id: null,
+    unitId: null,
+    content: {
+      ...content,
+      title: 'Pond water',
+      equipment: [{ name: 'Lens', perGroup: 0.125, note: '' }, { name: '', perGroup: 2, note: '' }],
+      materials: [{ name: '', amount: 3, unit: 'g', per: 'group', sds: false, note: '' }],
+      prepSteps: [{ text: 'Fill', daysBefore: 0 }, { text: '', daysBefore: 3 }, { text: 'Order', daysBefore: 9 }],
+      analysisQuestions: [{ question: '', answer: 'Algae' }, { question: 'Why?', answer: '' }, { question: '', answer: '' }],
+    },
+  });
+  await openLab(page, 'Pond water');
+  const region = (name: string) => page.getByRole('region', { name, exact: true });
+  await expect(region('Equipment').getByRole('row', { name: 'Lens 1 for 8 groups' })).toBeVisible();
+  await expect(region('Equipment').getByRole('row', { name: 'No name yet 2 per group' })).toBeVisible();
+  await expect(region('Materials').getByRole('row', { name: 'No name yet 3 g per group' })).toBeVisible();
+  await expect(region('Prep steps').getByRole('listitem')).toHaveText(['9 days before: Order', 'On the day: Fill']);
+  await expect(region('Analysis questions').getByRole('listitem')).toHaveText(['Why?']);
+  await expect(region('Analysis questions')).toContainText('An answer that has no question yet: Algae');
+  await button(page, 'Plan a run').click();
+  await expect(page.getByRole('table', { name: /^Equipment, used again/ }).getByRole('row', { name: 'No name yet 16' })).toBeVisible();
+  await expect(page.getByRole('table', { name: /^Materials for all/ }).getByRole('row', { name: 'No name yet 26.4 g' })).toBeVisible();
+});
+
+test('no heading of a table breaks inside a word', async ({ launchApp }) => {
+  const ctx = await launchApp(); await completeFirstRun(ctx, 'correct horse'); const { page } = ctx;
+  await openLab(page, ENZYMES);
+  for (const name of ['Name', 'Amount', 'Note', 'How many']) {
+    const heading = page.getByRole('region', { name: name === 'How many' ? 'Equipment' : 'Materials', exact: true }).getByRole('columnheader', { name });
+    const lines = await heading.evaluate((cell) => {
+      const range = document.createRange();
+      range.selectNodeContents(cell);
+      return new Set([...range.getClientRects()].map(({ top }) => top)).size;
+    });
+    expect(lines, name).toBe(1);
+  }
 });
 
 test('a lab that is not there says so', async ({ launchApp }) => {

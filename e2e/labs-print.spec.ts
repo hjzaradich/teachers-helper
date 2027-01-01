@@ -91,6 +91,17 @@ test('nothing for students prints before the safety check is done, nor after the
   expect(problems).toEqual([]);
 });
 
+test('the version on the page and the version of the handout are one choice', async ({ launchApp }) => {
+  const ctx = await launchApp(); await completeFirstRun(ctx, 'correct horse'); const { page } = ctx;
+  await openEnzymes(page);
+  const version = page.getByLabel('Version of the handout');
+  await version.selectOption('Question only');
+  await expect(page.getByRole('radio', { name: 'Question only' })).toBeChecked();
+  await expect(page.getByText('Plan an experiment that answers this question')).toBeVisible();
+  await page.getByRole('radio', { name: 'Student-designed' }).check();
+  await expect(version).toHaveValue('studentDesigned');
+});
+
 test('unticking a step or the reading takes printing away again, also after a lock', async ({ launchApp }) => {
   const ctx = await launchApp(); await completeFirstRun(ctx, 'correct horse'); const { page } = ctx;
   await openEnzymes(page);

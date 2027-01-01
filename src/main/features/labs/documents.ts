@@ -5,6 +5,7 @@ import { addDays } from '../../../shared/dates';
 import { equipmentFor, scaleMaterials } from '../../../shared/labs/scale';
 import {
   amountText,
+  askedQuestions,
   daysBeforeText,
   DRAFT_NOTE,
   groupsText,
@@ -12,12 +13,16 @@ import {
   isWritten,
   LEVELS,
   longDate,
+  named,
   PER_TEXT,
+  perGroupText,
   ROUNDED_NOTE,
   SDS_NOTE,
   sectionsText,
   spareText,
   TEACHER_LIST,
+  UNASKED_LABEL,
+  unaskedAnswers,
   writtenPrepSteps,
 } from '../../../shared/labs/words';
 import { html, lines, type SafeHtml } from '../../printing/html';
@@ -55,7 +60,6 @@ export function teacherNotes({ content, verified }: Lab): PrintDoc {
   const answers = askedQuestions(content).map(
     ({ question, answer }) => html`<strong>${typed(question)}</strong><br>${typed(answer)}`,
   );
-  const unasked = content.analysisQuestions.filter(({ question, answer }) => !isWritten(question) && isWritten(answer));
   return {
     title: `${content.title} - teacher notes`,
     body: html`
@@ -69,17 +73,17 @@ export function teacherNotes({ content, verified }: Lab): PrintDoc {
       ${part('Hazards', bullets(content.hazards.map(({ hazard, precaution }) => `${hazard}\n${precaution}`)))}
       ${part('Answers', [
         ...numbered(answers),
-        ...unasked.map(({ answer }) => html`<p>An answer that has no question yet: ${typed(answer)}</p>`),
+        ...unaskedAnswers(content).map((answer) => html`<p>${UNASKED_LABEL} ${typed(answer)}</p>`),
       ])}
       ${part('Notes', paragraphs(content.teacherNotes))}
-      ${part('Prep steps', bullets(prepInOrder(content).map((step) => `${daysBeforeText(step.daysBefore)}: ${step.text}`)))}`,
+      ${part('Prep steps', bullets(writtenPrepSteps(content).map((step) => `${daysBeforeText(step.daysBefore)}: ${step.text}`)))}`,
   };
 }
 
 /** Dates are counted from the day of the run, also if that puts one in the past. */
 export function prepSheet(lab: LabContent, run: LabRun): PrintDoc {
   const materials = scaleMaterials(lab, run);
-  const equipment = equipmentFor(lab, run.groupsPerSection).filter(({ name, note }) => isWritten(name + note));
+  const equipment = equipmentFor(lab, run.groupsPerSection);
   return {
     title: `${lab.title} - prep sheet, ${run.date}`,
     body: html`
@@ -92,7 +96,7 @@ export function prepSheet(lab: LabContent, run: LabRun): PrintDoc {
         ...tickTable(
           ['Material', 'Amount', 'Note'],
           materials.map(({ name, text, note, sds }) => [
-            named(name),
+            html`${named(name)}`,
             unbroken(text),
             materialNote({ sds, note }),
           ]),
@@ -103,14 +107,14 @@ export function prepSheet(lab: LabContent, run: LabRun): PrintDoc {
         'Equipment, used again by each section',
         tickTable(
           ['Equipment', 'How many', 'Note'],
-          equipment.map(({ name, count, note }) => [named(name), html`${count}`, typed(note)]),
+          equipment.map(({ name, count, note }) => [html`${named(name)}`, html`${count}`, typed(note)]),
         ),
       )}
       ${part(
         'Prep steps',
         tickTable(
           ['Day', 'What to do'],
-          prepInOrder(lab).map(({ text, daysBefore }) => [
+          writtenPrepSteps(lab).map(({ text, daysBefore }) => [
             html`${longDate(addDays(run.date, -daysBefore))}`,
             typed(text),
           ]),
@@ -148,22 +152,18 @@ const inOneLine = (title: string, items: { name: string }[]): SafeHtml =>
 /** For the trial run, so with everything the lab says about each item. */
 function neededForOneGroup({ materials, equipment }: LabContent): SafeHtml {
   const materialRows = materials.map((item) => [
-    named(item.name),
+    html`${named(item.name)}`,
     html`${unbroken(amountText(item))}${item.per === 'group' ? null : ` ${PER_TEXT[item.per]}`}`,
     materialNote(item),
   ]);
-  const equipmentRows = equipment
-    .filter(({ name, note }) => isWritten(name + note))
-    .map(({ name, perGroup, note }) => [named(name), html`${perGroupText(perGroup)}`, typed(note)]);
+  const equipmentRows = equipment.map(({ name, perGroup, note }) => [
+    html`${named(name)}`,
+    html`${perGroupText(perGroup)}`,
+    typed(note),
+  ]);
   return html`
     ${part('Materials for one group', table(['Material', 'Amount', 'Note'], materialRows))}
     ${part('Equipment for one group', table(['Equipment', 'How many', 'Note'], equipmentRows))}`;
-}
-
-/** "2", or "1 for 8 groups" for an eighth. */
-function perGroupText(perGroup: number): string {
-  const groups = 1 / perGroup;
-  return groups > 1 && Number.isInteger(groups) ? `1 for ${groups} groups` : String(perGroup);
 }
 
 /** A lab never leaves out that a Safety Data Sheet must be read. */
@@ -197,8 +197,6 @@ const typed = (text: string): SafeHtml =>
     .split('\n')
     .map((line, i) => (i === 0 ? html`${line}` : html`<br>${line}`))}`;
 
-const named = (name: string): SafeHtml => html`${isWritten(name) ? name : 'No name yet'}`;
-
 /** One for each block of text between empty lines. */
 const paragraphs = (text: string): SafeHtml[] =>
   text.split(/\n\s*\n/).filter(isWritten).map((block) => html`<p>${typed(block)}</p>`);
@@ -218,11 +216,6 @@ const numbered = (items: SafeHtml[]): SafeHtml[] =>
 
 const steps = (lab: LabContent, level: InquiryLevel): SafeHtml[] =>
   numbered(lab.procedures[level].steps.filter(isWritten).map(typed));
-
-/** Numbered the same on the handout and in the teacher notes. */
-const askedQuestions = (lab: LabContent) => lab.analysisQuestions.filter(({ question }) => isWritten(question));
-
-const prepInOrder = (lab: LabContent) => writtenPrepSteps(lab).sort((a, b) => b.daysBefore - a.daysBefore);
 
 /** Nothing if there are no rows. */
 function table(columns: string[], rows: SafeHtml[][]): SafeHtml[] {

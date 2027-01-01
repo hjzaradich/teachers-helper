@@ -215,6 +215,15 @@
   font-weight: 500;
 }
 
+/* Without these, a long note takes the room of the name and the amount. */
+.lab-items th:nth-child(1) {
+  width: 30%;
+}
+
+.lab-items :is(th, td):nth-child(2) {
+  width: 24%;
+}
+
 /* Before she prints */
 
 .lab .lab-steps {
@@ -477,6 +486,10 @@ fieldset + .lab-insert {
 
 .lab-save-bar .actions {
   margin-top: 0;
+}
+
+.lab-save-bar .actions .help {
+  margin: auto auto auto 0;
 }
 
 .lab-save-bar .lab-question .actions {
