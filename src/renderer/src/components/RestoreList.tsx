@@ -20,10 +20,10 @@ function lostNote({ missingFiles, unansweredFiles }: Extract<UnlockResult, { ok:
   const notes = [
     unansweredFiles &&
       `The backup folder did not answer for ${sampleFiles(unansweredFiles)}. The backup has not changed: ` +
-        'restore it again today, when the folder answers. A cloud folder needs to be online.',
+        'restore it again when the folder answers, before you add anything new. A cloud folder needs to be online.',
     missingFiles &&
       `${sampleFiles(missingFiles)} could not be found whole in the backup. ` +
-        'Check that the folder TH-attachments is complete and beside your backups, then restore again.',
+        'Check that the folder TH-attachments is complete and beside your backups, then restore again, before you add anything new.',
   ].filter(Boolean);
   return notes.length ? `Your data is restored. ${notes.join(' ')}` : null;
 }

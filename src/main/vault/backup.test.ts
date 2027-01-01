@@ -497,7 +497,8 @@ describe('attachments in backups', () => {
   let files: Attachments;
   const shared = () => join(backupDir, 'TH-attachments');
   const sharedNames = () => readdirSync(shared()).sort();
-  const localNames = () => readdirSync(paths.attachmentsDir).sort();
+  /** The attachment files here, without the list of those still to come. */
+  const localNames = () => readdirSync(paths.attachmentsDir).filter((name) => name !== 'owed.json').sort();
   const addFile = (id: string, text = `sample ${id}`) => files.write(id, 'file', key, Buffer.from(text));
   const setThumb = (id: string, text: string) => files.write(id, 'thumb', key, Buffer.from(text));
   const open_ = async (id: string, part: 'file' | 'thumb' = 'file') => (await files.read(id, part, key))?.toString() ?? null;
@@ -761,6 +762,32 @@ describe('attachments in backups', () => {
       again();
     });
 
+    it('asks last for the files that this computer has already', async () => {
+      const info = await backedUp('a', 'b', 'c');
+      await backups.restore(info.id);
+      await files.remove(['c']);
+      const asked: string[] = [];
+      const again = await onRead(shared, (path, real) => (asked.push(basename(path)), real()));
+      await backups.restore(info.id);
+      again();
+      expect(asked).toEqual(['c.tha', 'a.tha', 'b.tha']);
+    });
+
+    it('puts a late file on this computer as soon as it comes, while it asks for the others', async () => {
+      quietly();
+      const info = await backedUp('a', 'b', 'c');
+      let staged: string[] = [];
+      const again = await onRead(shared, (path, real) => {
+        if (path.endsWith('a.tha')) return after(150, real);
+        if (path.endsWith('c.tha')) staged = readdirSync(staging());
+        return after(80, real);
+      });
+      expect(await limited(100).restore(info.id)).toMatchObject({ missing: 0, unanswered: 0 });
+      again();
+      expect(staged).toContain('0');
+      expect(localNames()).toEqual(['a.tha', 'b.tha', 'c.tha']);
+    });
+
     it('asks again at the end for a file that did not answer the first time', async () => {
       quietly();
       const info = await backedUp('a', 'b');
@@ -847,6 +874,66 @@ describe('attachments in backups', () => {
       mkdirSync(staging(), { recursive: true }); writeFileSync(join(staging(), '0'), 'left by a crash');
       await limited(100).settled();
       expect(existsSync(staging())).toBe(false);
+    });
+  });
+
+  describe('files that a restore could not bring back', () => {
+    const listedIn = (id: string) => manifestOf(id).attachments.map((file: { name: string }) => file.name);
+    /** Backs up three files, loses them here, and restores while the folder does not give `a`. */
+    const restoredWithoutA = async (hide: () => void) => {
+      for (const id of ['a', 'b', 'c']) await addFile(id);
+      const info = await run();
+      await files.remove(['a', 'b', 'c']);
+      // Removing is what takes a row's file off every list, so put the shared copies back as they were.
+      hide();
+      await backups.restore(info.id);
+      return info;
+    };
+    const away = () => renameSync(join(shared(), 'a.tha'), join(tmp, 'a.tha'));
+    const back = () => renameSync(join(tmp, 'a.tha'), join(shared(), 'a.tha'));
+
+    it('stay listed by later backups, so that they are not removed with the one restored', async () => {
+      const first = await restoredWithoutA(away);
+      back();
+      rmSync(join(backupDir, first.id), { recursive: true }); // as pruning would, some day
+      tomorrow();
+      const later = await run();
+      expect(listedIn(later.id)).toEqual(['b.tha', 'c.tha', 'a.tha']);
+      expect(sharedNames()).toEqual(['a.tha', 'b.tha', 'c.tha']);
+      expect(await backups.restore(later.id)).toMatchObject({ missing: 0 });
+      expect(await open_('a')).toBe('sample a');
+      tomorrow();
+      expect(listedIn((await run()).id)).toEqual(['a.tha', 'b.tha', 'c.tha']);
+    });
+
+    it('are still listed while the folder does not have them either', async () => {
+      await restoredWithoutA(away);
+      tomorrow();
+      expect(listedIn((await run()).id)).toContain('a.tha');
+    });
+
+    it('are forgotten when their rows are gone', async () => {
+      const first = await restoredWithoutA(away);
+      back();
+      await files.remove(['a']);
+      rmSync(join(backupDir, first.id), { recursive: true });
+      tomorrow();
+      expect(listedIn((await run()).id)).toEqual(['b.tha', 'c.tha']);
+      expect(sharedNames()).toEqual(['b.tha', 'c.tha']);
+      await files.remove(['b', 'c']);
+      expect(localNames()).toEqual([]);
+    });
+
+    it('are not forgotten by a restore that fails', async () => {
+      quietly();
+      const first = await restoredWithoutA(away);
+      back();
+      mkdirSync(`${paths.vaultFile}.tmp`);
+      writeFileSync(paths.vaultFile, VAULT_2);
+      await expect(backups.restore(first.id)).rejects.toThrow('your data is as it was');
+      rmSync(`${paths.vaultFile}.tmp`, { recursive: true });
+      tomorrow();
+      expect(listedIn((await run()).id)).toContain('a.tha');
     });
   });
 

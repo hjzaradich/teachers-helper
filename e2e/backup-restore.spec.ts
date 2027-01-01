@@ -356,4 +356,5 @@ test('a backup keeps the attachments once, brings them back, and says when one i
   await ctx.page.getByRole('button', { name: 'Restore…' }).nth(1).click();
   await ctx.page.getByRole('region', { name: 'Backups' }).getByLabel('Passcode').fill('correct horse'); await ctx.page.getByRole('button', { name: 'Restore', exact: true }).click();
   await expect(ctx.page.getByText('Your data is restored. 1 work sample file could not be found whole in the backup.', { exact: false })).toBeVisible();
+  await expect(ctx.page.getByText(/restore again, before you add anything new/)).toBeVisible();
 });

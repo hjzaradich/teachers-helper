@@ -11,7 +11,18 @@ import { parseKeyFile } from '../crypto/keyfile';
 import type { Paths } from '../paths';
 import { PlainError } from '../plain-error';
 import { removeFile, writeFileAtomic } from './atomic-write';
-import { isAttachmentName, isThumbName, restartStrayClocks, whileAttachmentsHeld } from './attachments';
+import {
+  isAttachmentName,
+  isThumbName,
+  localName,
+  owedBytes,
+  owedFile,
+  readOwed,
+  restartStrayClocks,
+  STORED_NAME,
+  whileAttachmentsHeld,
+  type Owed,
+} from './attachments';
 import type { Clock } from './snapshots';
 
 export type BackupReason = 'daily' | 'quit' | 'manual' | 'pre-migration';
@@ -46,9 +57,6 @@ const KEEP_DAYS = 30;
 const KEEP_MONTHS = 12;
 // Only these are ever deleted.
 const OWN_NAME = /^TH-backup-\d{4}-\d\d-\d\dT\d{6}(-\d+)?$/;
-
-// A file in the shared folder. A thumbnail can be written again, so its name there says which one it is.
-const STORED_NAME = /^[A-Za-z0-9_-]{1,80}(\.thumb\.[0-9a-f]{16})?\.tha$/;
 
 const manifestSchema = z.looseObject({
   createdAt: z.iso.datetime(),
@@ -525,7 +533,10 @@ async function copyFolder(from: string, to: string): Promise<number> {
 async function share(from: string, shared: string): Promise<Listed[]> {
   const names = (await namesIn(from)).filter(isAttachmentName).sort();
   const listed: Listed[] = [];
-  if (names.length === 0) return listed;
+  // What a restore could not bring back is listed as it was, until it is here again.
+  const here = new Set(names);
+  const owed = (await readOwed(from)).filter(({ name }) => !here.has(localName(name)));
+  if (names.length === 0) return owed;
   await mkdir(shared, { recursive: true });
   for (const name of names) {
     const path = join(from, name);
@@ -547,7 +558,7 @@ async function share(from: string, shared: string): Promise<Listed[]> {
   }
   await flushFolder(shared);
   await flushFolder(dirname(shared));
-  return listed;
+  return [...listed, ...owed];
 }
 
 const shortHash = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex').slice(0, 16);
@@ -615,13 +626,15 @@ function stillWaiting(wait: Wait, work: Promise<unknown>): void {
 }
 
 /** A file of a backup being read, which goes on when nobody waits for it any more. */
-interface Reading {
-  bytes: Promise<Buffer>;
+interface Reading<T> {
+  result: Promise<T>;
+  /** Settles when the read does. The same for all who wait for one read, and holds none of its bytes. */
+  asked: Promise<void>;
   onPiece(arrived: () => void): void;
 }
 
 /** Reads in pieces, so that a slow disk is given time as long as pieces arrive. */
-function startReading(path: string): Reading {
+function startReading(path: string): Reading<Buffer> {
   let arrived = () => {};
   const read = async () => {
     const file = await open(path, 'r');
@@ -639,7 +652,11 @@ function startReading(path: string): Reading {
   };
   const bytes = read();
   bytes.catch(() => {}); // handled by whoever waits, if anyone still does
-  return { bytes, onPiece: (fn) => (arrived = fn) };
+  const asked = bytes.then(
+    () => {},
+    () => {},
+  );
+  return { result: bytes, asked, onPiece: (fn) => (arrived = fn) };
 }
 
 interface Wanted {
@@ -648,18 +665,18 @@ interface Wanted {
   size: number;
 }
 
-/** What came of asking for a file: its bytes, a failure to read it, or nothing yet. */
-type Outcome = { bytes: Buffer } | { failed: unknown } | 'unanswered';
+/** What came of asking for a file: what was read, a failure to read it, or nothing yet. */
+type Outcome<T> = { value: T } | { failed: unknown } | 'unanswered';
 
-async function outcomeOf(reading: Reading, { size }: Wanted, wait: Wait): Promise<Outcome> {
+async function outcomeOf<T>(reading: Reading<T>, { size }: Wanted, wait: Wait): Promise<Outcome<T>> {
   try {
     // A cloud folder says nothing until it has the whole file, so a large one is given longer.
     const extraMs = size * MS_PER_BYTE;
-    return { bytes: await answer(reading.bytes, wait, { extraMs, onPiece: reading.onPiece }) };
+    return { value: await answer(reading.result, wait, { extraMs, onPiece: reading.onPiece }) };
   } catch (error) {
     if (error instanceof PlainError) throw error;
     if (!(error instanceof NoAnswer)) return { failed: error };
-    stillWaiting(wait, reading.bytes);
+    stillWaiting(wait, reading.asked);
     console.error('A file in the backup folder did not answer');
     return 'unanswered';
   }
@@ -681,14 +698,25 @@ async function roomToAsk(wait: Wait): Promise<boolean> {
 
 /**
  * Asks the folder for each file in turn, and at the end once more for those that did not answer.
- * `got` is called for each that answered. Returns those that never did.
+ * `got` is called once for each that answered, as soon as it does. Returns those that never did.
  */
 async function askForEach<F extends Wanted>(
   files: F[],
   wait: Wait,
-  got: (file: F, outcome: Exclude<Outcome, 'unanswered'>) => Promise<void>,
+  got: (file: F, outcome: Exclude<Outcome<Buffer>, 'unanswered'>) => Promise<void>,
 ): Promise<F[]> {
-  const later: { file: F; reading?: Reading }[] = [];
+  const handled = new Map<F, Promise<void>>();
+  let closed = false;
+  const handle = (file: F, outcome: Exclude<Outcome<Buffer>, 'unanswered'>) => {
+    let done = handled.get(file);
+    if (!done && !closed) {
+      done = got(file, outcome);
+      done.catch(() => {}); // thrown at the end
+      handled.set(file, done);
+    }
+    return done;
+  };
+  const later: { file: F; late?: Reading<boolean> }[] = [];
   // Once the folder has been given up on, it is not waited for again until something comes after all,
   // or until the second round.
   let silent = false;
@@ -696,28 +724,41 @@ async function askForEach<F extends Wanted>(
     silent = silent ? wait.pending.size >= MOST_UNANSWERED : !(await roomToAsk(wait));
     return !silent;
   };
-  for (const file of files) {
-    if (!(await mayAsk())) {
-      later.push({ file });
-      continue;
-    }
+  const ask = async (file: F) => {
     const reading = startReading(file.from);
     const outcome = await outcomeOf(reading, file, wait);
-    if (outcome === 'unanswered') later.push({ file, reading });
-    else await got(file, outcome);
-  }
-  const never: F[] = [];
-  silent = false;
-  for (const { file, reading } of later) {
-    // What was asked for may have come by now. If not, and there is room, it is asked for afresh.
-    let outcome: Outcome = reading ? await outcomeOf(reading, file, wait) : 'unanswered';
-    if ((outcome === 'unanswered' || 'failed' in outcome) && (await mayAsk())) {
-      outcome = await outcomeOf(startReading(file.from), file, wait);
+    if (outcome !== 'unanswered') {
+      await handle(file, outcome);
+      return { failed: 'failed' in outcome };
     }
-    if (outcome === 'unanswered') never.push(file);
-    else await got(file, outcome);
+    // Handled the moment it comes, so that what comes late does not pile up in memory.
+    const result = reading.result.then((value) => (void handle(file, { value }), true));
+    result.catch(() => {});
+    return { late: { result, asked: reading.asked, onPiece: reading.onPiece } };
+  };
+  try {
+    for (const file of files) {
+      if (!(await mayAsk())) later.push({ file });
+      else {
+        const { late } = await ask(file);
+        if (late) later.push({ file, late });
+      }
+    }
+    silent = false;
+    for (const { file, late } of later) {
+      // What was asked for may have come by now. If not, and there is room, it is asked for afresh.
+      const outcome: Outcome<boolean> = late ? await outcomeOf(late, file, wait) : 'unanswered';
+      if (handled.has(file)) continue;
+      const again = (await mayAsk()) ? await ask(file) : undefined;
+      // With no room to ask again, a failure to read is what there is to report.
+      if (!again && outcome !== 'unanswered' && 'failed' in outcome) await handle(file, outcome);
+    }
+    await Promise.all(handled.values());
+    return files.filter((file) => !handled.has(file));
+  } finally {
+    // What comes from now on is of no use, and the place for it may be another restore's.
+    closed = true;
   }
-  return never;
 }
 
 /** Keeps the bytes on this Mac until it is their turn to be put in place. */
@@ -734,7 +775,8 @@ async function gatherShared(shared: string, listed: Listed[], to: string, stagin
   const wanted = listed.map(({ name, bytes: size }, index) => ({
     from: join(shared, name),
     size,
-    path: join(to, name.replace(/\.thumb\.[0-9a-f]{16}\.tha$/, '.thumb.tha')),
+    name,
+    path: join(to, localName(name)),
     staged: join(staging, String(index)),
   }));
   const incoming: Incoming[] = [];
@@ -743,18 +785,35 @@ async function gatherShared(shared: string, listed: Listed[], to: string, stagin
     const here = await sizeOf(path);
     return here !== undefined && (isThumbName(path) || here === size);
   };
+  // Those that this computer can do without come last, so that a slow folder is asked for the others first.
+  const here = new Set<(typeof wanted)[number]>();
+  for (const file of wanted) if (await isHere(file)) here.add(file);
+  const inTurn = [...wanted].sort((a, b) => Number(here.has(a)) - Number(here.has(b)));
   let missing = 0;
-  const never = await askForEach(wanted, wait, async (file, outcome) => {
+  const lost: Owed[] = [];
+  const isLost = async (file: (typeof wanted)[number]) => {
+    if (await isHere(file)) return false;
+    lost.push({ name: file.name, bytes: file.size });
+    return true;
+  };
+  const never = await askForEach(inTurn, wait, async (file, outcome) => {
     // One that cannot be read must not keep her from the rest of her data.
     if ('failed' in outcome) console.error('An attachment could not be read from a backup', codeOf(outcome.failed));
-    else if (outcome.bytes.length === file.size && isEnvelope(outcome.bytes)) {
-      incoming.push(await stage(file.staged, file.path, outcome.bytes));
+    else if (outcome.value.length === file.size && isEnvelope(outcome.value)) {
+      incoming.push(await stage(file.staged, file.path, outcome.value));
       return;
     }
-    if (!(await isHere(file))) missing++;
+    if (await isLost(file)) missing++;
   });
   let unanswered = 0;
-  for (const file of never) if (!(await isHere(file))) unanswered++;
+  for (const file of never) if (await isLost(file)) unanswered++;
+  if (lost.length > 0) {
+    // With what was owed before: the data being replaced may yet come back.
+    const owed = new Map([...(await readOwed(to)), ...lost].map((file) => [localName(file.name), file]));
+    const bytes = owedBytes([...owed.values()]);
+    // First, so that no crash leaves the data in place without it.
+    incoming.unshift({ path: owedFile(to), load: async () => bytes });
+  }
   return { incoming, missing, unanswered };
 }
 
@@ -776,7 +835,7 @@ async function gatherOwnCopy(from: string, to: string, staging: string, wait: Wa
   const incoming: Incoming[] = [];
   const never = await askForEach(wanted, wait, async (file, outcome) => {
     if ('failed' in outcome) throw outcome.failed;
-    incoming.push(await stage(file.staged, file.path, outcome.bytes));
+    incoming.push(await stage(file.staged, file.path, outcome.value));
   });
   return { incoming, missing: 0, unanswered: never.length };
 }

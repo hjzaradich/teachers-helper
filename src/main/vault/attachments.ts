@@ -4,6 +4,7 @@ import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { mkdir, readdir, readFile, stat, utimes } from 'node:fs/promises';
 import { join } from 'node:path';
+import { z } from 'zod';
 import { decryptBytes, encryptBytes } from '../crypto/envelope';
 import { removeFile, writeFileAtomic } from './atomic-write';
 import type { Vault } from './vault';
@@ -19,6 +20,43 @@ const STRAY_AFTER_MS = 30 * 86_400_000;
 export const newFileKey = (): Buffer => randomBytes(32);
 
 const nameOf = (id: string, part: AttachmentPart) => `${id}${part === 'thumb' ? '.thumb' : ''}.tha`;
+
+/** A file in the folder that backups share. A thumbnail can be written again, so its name says which. */
+export const STORED_NAME = new RegExp(`^${ID}(\\.thumb\\.[0-9a-f]{16})?\\.tha$`);
+
+/** The name on this computer of a file in the shared folder. */
+export const localName = (stored: string): string => stored.replace(/\.thumb\.[0-9a-f]{16}\.tha$/, '.thumb.tha');
+
+// What a restore could not bring back, by its name in the shared folder. Backups go on listing it,
+// so that it is not removed while a row may need it. Beside the files, so that a restore that fails
+// puts it back with them.
+const OWED = 'owed.json';
+const owedSchema = z.array(z.object({ name: z.string().regex(STORED_NAME), bytes: z.int().nonnegative() }));
+
+export type Owed = z.infer<typeof owedSchema>[number];
+
+export const owedFile = (dir: string): string => join(dir, OWED);
+
+export async function readOwed(dir: string): Promise<Owed[]> {
+  try {
+    return owedSchema.parse(JSON.parse(await readFile(owedFile(dir), 'utf8')));
+  } catch (error) {
+    const { code, name } = error as NodeJS.ErrnoException;
+    if (code !== 'ENOENT') console.error('The list of attachments still to come cannot be read', code ?? name);
+    return [];
+  }
+}
+
+export const owedBytes = (owed: Owed[]): Buffer => Buffer.from(JSON.stringify(owed));
+
+/** Their rows are gone, so nothing is to bring them back. */
+async function forgetOwed(dir: string, ids: string[]): Promise<void> {
+  const owed = await readOwed(dir);
+  const gone = new Set(ids);
+  const kept = owed.filter(({ name }) => !gone.has(name.slice(0, name.indexOf('.'))));
+  if (kept.length === owed.length) return;
+  await (kept.length ? writeFileAtomic(owedFile(dir), owedBytes(kept)) : removeFile(owedFile(dir)));
+}
 
 /** True for the name of a whole attachment file. */
 export const isAttachmentName = (name: string): boolean => OWN_FILE.test(name) && !name.endsWith('.tmp');
@@ -88,6 +126,7 @@ export class Attachments {
         await removeFile(path);
         await removeFile(`${path}.tmp`);
       }
+      await forgetOwed(this.options.dir, ids);
     });
   }
 
