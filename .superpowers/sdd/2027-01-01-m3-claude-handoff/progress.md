@@ -56,3 +56,4 @@ Each task against itself: N1, N2 and N4 agree. N3 left open how the base file is
 - Tracks started 2027-01-01 23:17 UTC from 295bf26: A on a branch of its own, B on `claude/project-thread-p3iley`, C on a branch of its own.
 - R17: on Track C's request, in one commit of theirs: `lesson_outline.class_minutes`; the job's `input` in `Approver.approve`, `Draft` and `DraftViewProps`; `unitId` and `becameId` in `DraftViewProps`; unfinished edits of a saved outline or question set go into Milestone 1's `draft` table and the last complete version stays for printing; `PlansPanel` with no unit on the library page.
 - R18: a lab draft's title can be edited on its page, the rest is read only, and `Add and edit` leads to the lab editor (Track B).
+- Mac run of the foundation (295bf26, `mac-test/claude-foundation`): test and mac green.
