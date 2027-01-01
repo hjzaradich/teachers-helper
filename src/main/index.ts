@@ -24,8 +24,11 @@ let quitting = false;
 // True once the data is saved and locked for a quit. Until then, closing the window only hides it.
 let readyToQuit = false;
 
-// True from a save or lock that failed until one that works.
-let saveFailed = false;
+// Why the last save failed, until one works.
+let saveError: Error | null = null;
+
+// True from a lock that failed for another reason, such as the keys file, until a lock works.
+let lockFailed = false;
 
 // Both must happen before the app is ready.
 registerAppScheme();
@@ -45,7 +48,7 @@ async function showMainWindow(settings: SettingsStore) {
   mainWindow.on('closed', () => (mainWindow = null));
   // A page that loads after a failed save was not there to be told.
   mainWindow.webContents.on('did-finish-load', () => {
-    if (saveFailed) tellSaveFailed();
+    if (saveError || lockFailed) tellSaveStatus();
   });
 }
 
@@ -91,7 +94,11 @@ function trayIconFile(): string {
 // Passes what happens to the data on to every window.
 function tellWindows(vault: Vault) {
   vault.on('state', (state) => {
-    if (state === 'locked') tellSaved();
+    if (state === 'locked') {
+      saveError = null;
+      lockFailed = false;
+      tellSaveStatus();
+    }
     // A quit locks first. The unlock screen must not flash up just before the window goes.
     if (quitting && state === 'locked') return;
     broadcast('vault:state', { state });
@@ -99,19 +106,18 @@ function tellWindows(vault: Vault) {
   vault.on('changed', (tables) => broadcast('data:changed', { tables }));
   vault.on('save-error', (error) => {
     console.error('The data file could not be saved', error);
-    tellSaveFailed();
+    saveError = error;
+    tellSaveStatus();
   });
-  vault.on('saved', tellSaved);
+  vault.on('saved', () => {
+    saveError = null;
+    tellSaveStatus();
+  });
 }
 
-function tellSaveFailed() {
-  saveFailed = true;
-  broadcast('save:error', { message: NOT_SAVED });
-}
-
-function tellSaved() {
-  saveFailed = false;
-  broadcast('save:ok', null);
+function tellSaveStatus() {
+  if (saveError || lockFailed) broadcast('save:error', { message: NOT_SAVED });
+  else broadcast('save:ok', null);
 }
 
 /** Every lock goes through here. False if something could not be saved: the vault then stays unlocked. */
@@ -121,8 +127,9 @@ async function lockVault(vault: Vault): Promise<boolean> {
     return true;
   } catch (error) {
     console.error('Not locked, because the data could not be saved', error);
-    // The vault reports a data file it cannot write, but not a keys file.
-    tellSaveFailed();
+    // The data file has been reported already, and the next save puts that right. Nothing else has.
+    if (error !== saveError) lockFailed = true;
+    tellSaveStatus();
     return false;
   }
 }

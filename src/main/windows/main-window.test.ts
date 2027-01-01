@@ -3,7 +3,7 @@ import { EventEmitter } from 'node:events';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Settings } from '../../shared/types';
 import type { SettingsStore } from '../settings';
-import { placeWindow, rememberBounds } from './main-window';
+import { bringForward, hideWindow, placeWindow, rememberBounds } from './main-window';
 
 vi.mock('electron', () => ({ app: { isPackaged: true }, BrowserWindow: {}, protocol: {}, screen: {}, shell: {} }));
 
@@ -33,11 +33,13 @@ describe('placeWindow', () => {
 });
 
 describe('rememberBounds', () => {
+  const elsewhere = { x: -32000, y: -32000, width: 160, height: 28 };
   class FakeWindow extends EventEmitter {
     bounds: Rectangle = { x: 0, y: 0, width: 1200, height: 800 };
     minimized = false;
     fullScreen = false;
-    getBounds = () => ({ ...this.bounds });
+    getBounds = () => (this.minimized || this.fullScreen ? elsewhere : { ...this.bounds });
+    getNormalBounds = () => ({ ...this.bounds });
     isMinimized = () => this.minimized;
     isFullScreen = () => this.fullScreen;
     moveTo(x: number) {
@@ -74,12 +76,14 @@ describe('rememberBounds', () => {
     expect(savedX()).toEqual([5]);
   });
 
-  it.each(['minimized', 'fullScreen'] as const)('writes nothing while %s', (state) => {
-    win[state] = true;
+  it.each(['minimized', 'fullScreen'] as const)('keeps a move made just before it was %s, and not where it is then', (state) => {
     win.moveTo(5);
-    vi.runAllTimers();
+    win[state] = true;
+    win.emit('resize');
     win.emit('close');
-    expect(savedX()).toEqual([]);
+    expect(savedX()).toEqual([5]);
+    vi.runAllTimers();
+    expect(savedX()).toEqual([5]);
   });
 
   it('a settings file that cannot be written does no harm', () => {
@@ -93,5 +97,38 @@ describe('rememberBounds', () => {
     expect(savedX()).toEqual([5, 5]);
     expect(log).toHaveBeenCalledTimes(1);
     log.mockRestore();
+  });
+});
+
+describe('hideWindow', () => {
+  class FakeWindow extends EventEmitter {
+    visible = true;
+    fullScreen = true;
+    isFullScreen = () => this.fullScreen;
+    setFullScreen = (on: boolean) => void (this.fullScreen = on);
+    isMinimized = () => false;
+    hide = () => void (this.visible = false);
+    show = () => void (this.visible = true);
+    focus = () => {};
+  }
+  const make = () => {
+    const fake = new FakeWindow();
+    return { fake, win: fake as unknown as BrowserWindow };
+  };
+
+  it('leaves full screen first, and hides after that', () => {
+    const { fake, win } = make();
+    hideWindow(win);
+    expect([fake.fullScreen, fake.visible]).toEqual([false, true]);
+    fake.emit('leave-full-screen');
+    expect(fake.visible).toBe(false);
+  });
+
+  it('does not hide a window that was brought forward in the meantime', () => {
+    const { fake, win } = make();
+    hideWindow(win);
+    bringForward(win);
+    fake.emit('leave-full-screen');
+    expect(fake.visible).toBe(true);
   });
 });

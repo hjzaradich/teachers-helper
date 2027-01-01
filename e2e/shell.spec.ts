@@ -108,6 +108,9 @@ test('a failed save is shown, also in a window that loads later, until a save wo
   await expect(page.getByText(NOT_SAVED)).toBeVisible();
   await page.reload();
   await expect(page.getByText(NOT_SAVED)).toBeVisible();
+  await page.getByRole('button', { name: 'Lock', exact: true }).click(); // refused for the same reason
+  await page.waitForTimeout(300);
+  await expect(page.getByText(NOT_SAVED)).toBeVisible();
   rmdirSync(inTheWay);
   await addTask(page, 'Label the beakers');
   await expect(page.getByText(NOT_SAVED)).toHaveCount(0);
@@ -132,7 +135,11 @@ test('a lock or quit that cannot write the keys file says so and stays open', as
     await attempt();
     await expect(banner).toBeVisible();
     await expect.poll(() => isVisible(app)).toBe(true);
-    await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible();
+    const dataFile = readFileSync(`${userDataDir}/vault.thdb`);
+    await addTask(page, `Task ${i}`);
+    await expect.poll(() => readFileSync(`${userDataDir}/vault.thdb`).equals(dataFile)).toBe(false);
+    await page.waitForTimeout(200);
+    await expect(banner, 'the data was saved, but the keys file still is not').toBeVisible();
     rmdirSync(inTheWay);
     await clickLockInMenu(app);
     await expect(page.getByRole('heading', { name: "Teacher's Helper is locked" })).toBeVisible();

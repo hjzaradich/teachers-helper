@@ -44,23 +44,30 @@ export function createMainWindow({ settings, mayClose }: MainWindowOptions): Bro
   win.on('close', (event) => {
     if (mayClose()) return;
     event.preventDefault();
-    hide(win);
+    hideWindow(win);
   });
   void win.loadURL(`${APP_ORIGIN}index.html`);
   return win;
 }
 
+// Windows to hide once they have left full screen.
+const waitingToHide = new WeakSet<BrowserWindow>();
+
 /** Shows a window that is hidden, minimized or behind another. */
 export function bringForward(win: BrowserWindow): void {
+  waitingToHide.delete(win);
   if (win.isMinimized()) win.restore();
   win.show();
   win.focus();
 }
 
-// Hiding a full screen window on a Mac leaves an empty black screen behind.
-function hide(win: BrowserWindow): void {
+/** Hiding a full screen window on a Mac leaves an empty black screen behind, so it leaves that first. */
+export function hideWindow(win: BrowserWindow): void {
   if (!win.isFullScreen()) return win.hide();
-  win.once('leave-full-screen', () => win.hide());
+  waitingToHide.add(win);
+  win.once('leave-full-screen', () => {
+    if (waitingToHide.delete(win)) win.hide();
+  });
   win.setFullScreen(false);
 }
 
@@ -94,8 +101,8 @@ export function rememberBounds(win: BrowserWindow, settings: SettingsStore): voi
 
   const save = () => {
     clearTimeout(timer);
-    if (win.isMinimized() || win.isFullScreen()) return;
-    const windowBounds = win.getBounds();
+    // A move made just before either of these must not be lost, nor their own bounds be saved.
+    const windowBounds = win.isMinimized() || win.isFullScreen() ? win.getNormalBounds() : win.getBounds();
     if (isDeepStrictEqual(windowBounds, saved)) return;
     try {
       settings.update({ windowBounds });
