@@ -1,5 +1,7 @@
 /* global __dirname, console, process */
-// Builds dist/teachers-helper-skill.zip, the skill she adds to Claude. Each release carries it.
+// Builds dist/teachers-helper-skill.zip, the skill she adds to Claude, and dist/claude-skill.zip, which
+// holds it and is what each release carries. Safari opens a downloaded zip by itself, so the zip to
+// give Claude is one level down, where it stays whole.
 // Uses fflate and not the `zip` command, so that it runs on every machine.
 const { mkdirSync, readdirSync, readFileSync, writeFileSync } = require('node:fs');
 const { dirname, join, resolve } = require('node:path');
@@ -25,13 +27,23 @@ function filesUnder(folder, inZip) {
   });
 }
 
-function buildSkill(file = join(root, 'dist', 'teachers-helper-skill.zip')) {
-  const files = filesUnder(source, name).sort(([a], [b]) => (a < b ? -1 : 1));
+function writeZip(file, entries) {
   mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(file, zipSync(Object.fromEntries(files), { mtime: DATE }));
+  writeFileSync(file, zipSync(Object.fromEntries(entries), { mtime: DATE }));
   return file;
+}
+
+/** The zip to give to Claude. */
+function buildSkill(file) {
+  return writeZip(file, filesUnder(source, name).sort(([a], [b]) => (a < b ? -1 : 1)));
+}
+
+/** Both zips, in one folder. Returns the one for the release. */
+function buildRelease(folder = join(root, 'dist')) {
+  const skill = buildSkill(join(folder, `${name}-skill.zip`));
+  return writeZip(join(folder, 'claude-skill.zip'), [[`${name}-skill.zip`, readFileSync(skill)]]);
 }
 
 module.exports = { buildSkill };
 
-if (require.main === module) console.log(buildSkill(process.argv[2]));
+if (require.main === module) console.log(buildRelease(process.argv[2]));

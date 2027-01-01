@@ -37,7 +37,7 @@ jobs:
       - uses: actions/upload-artifact@v6
         with:
           name: skill
-          path: dist/teachers-helper-skill.zip
+          path: dist/claude-skill.zip
           if-no-files-found: error
 
   mac:
@@ -105,9 +105,9 @@ jobs:
       - name: Attach the installers and the Claude skill to the release
         run: |
           if gh release view "$GITHUB_REF_NAME" > /dev/null; then
-            gh release upload "$GITHUB_REF_NAME" dmg/*.dmg skill-zip/teachers-helper-skill.zip --clobber
+            gh release upload "$GITHUB_REF_NAME" dmg/*.dmg skill-zip/claude-skill.zip --clobber
           else
             prerelease=()
             if [[ "$GITHUB_REF_NAME" == v0.0.* ]]; then prerelease=(--prerelease); fi
-            gh release create "$GITHUB_REF_NAME" dmg/*.dmg skill-zip/teachers-helper-skill.zip --verify-tag --generate-notes "${prerelease[@]}"
+            gh release create "$GITHUB_REF_NAME" dmg/*.dmg skill-zip/claude-skill.zip --verify-tag --generate-notes "${prerelease[@]}"
           fi

@@ -92,22 +92,29 @@ Your Mac may ask again after you install a newer version. Choose **Allow** again
 
 The Claude skill teaches Claude how to answer requests from Teacher's Helper. You add it once, to your own Claude account. The app works without it.
 
-If you added the skill when you tried the Claude part, you do not need to do it again, unless the person who helps you says that it has changed.
+The app uses the skill from a later version on. Until your app can ask Claude for drafts, there is nothing to do with the skill.
+
+If you added the skill when you tried the Claude part, you can go on using it. You only need to add it again if the person who helps you says that it has changed.
 
 ### Get the file
 
 1. Open the Releases page, as above.
-2. Under **Assets**, download **teachers-helper-skill.zip**.
+2. Under **Assets**, download **claude-skill.zip**. If it is not there, this version has no skill, and you can skip this part.
 3. Open your **Downloads** folder.
-4. If you see a folder called **teachers-helper** instead of the zip file, your Mac has unzipped it. Right-click the folder (or hold **Control** and click it) and choose **Compress**. This makes **teachers-helper.zip**. Use that file.
+4. If you see **claude-skill.zip**, double-click it. If your Mac has already opened it, you do not need to.
+5. You now have **teachers-helper-skill.zip**. This is the file for Claude. Do not open it.
+
+If you opened **teachers-helper-skill.zip** too, and have a folder called **teachers-helper**, download **claude-skill.zip** again.
 
 ### Add it to Claude
 
-1. Open the Claude app on your Mac and sign in.
+1. Open the Claude app on your Mac and sign in. If you only use Claude in a web browser, get the Mac app from <https://claude.com/download>. Claude can only reach a folder on your Mac through the app.
 2. Click **Plugins** in the sidebar. Click **Add**, then **Upload skill**. If you do not see that, choose **Upload plugin**.
    If your sidebar says **Customize** instead: click it, then **Skills**, the **+** button, **Create skill** and **Upload a skill**.
-3. Choose the zip file.
+3. Choose **teachers-helper-skill.zip**.
 4. Check that **teachers-helper** is in your list and turned on.
+
+If you are replacing an older copy of the skill, first remove the old **teachers-helper** under the same menu. Then add the new one.
 
 If Claude says that code execution or file creation is off, open **Settings**, then **Capabilities**, and turn on **Code execution and file creation**. It may be called **Create and edit files**.
 
