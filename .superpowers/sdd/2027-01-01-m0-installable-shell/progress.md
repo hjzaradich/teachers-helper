@@ -108,3 +108,8 @@ Briefs, reports and review packages sit beside this file and are not versioned.
 - Task 8: for the Mac checklist (Task 15): the real print window, including Cancel, and the folder window.
 - Task 8: polish round (7 minors, 0 open; commit 7c7ecf9, diff read by the managing session)
 - Task 8: complete (commits c5f5820..7c7ecf9, review clean)
+- Task 9: complete (commits 7cf06ea..6c74e38, review clean)
+- Task 9: Ruling: `PlainError` lives in `src/main/plain-error.ts`, outside the plan's file list — it keeps Electron out of the repo layer — costs nothing if wrong.
+- Task 9: minor (carried to Task 10): an old query error can outlive its question; a window made after a failed save misses the message; the date on Today goes stale past midnight.
+- Task 9: minor (deferred): a second click on the same row while the first is running is dropped; the kill test's count does not wait for the list (the test's last check still proves the saved task).
+- Task 9: for the Mac checklist (Task 15): shutting down or logging out while the app is open.
