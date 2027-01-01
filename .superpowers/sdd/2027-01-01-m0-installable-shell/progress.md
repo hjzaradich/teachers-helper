@@ -93,3 +93,9 @@ Briefs, reports and review packages sit beside this file and are not versioned.
 - Task 6: Ruling: a change after a failed save retries on a 0 ms timer, not inside the call — the database cannot be exported in the middle of a transaction — costs nothing if wrong.
 - Task 6: minor (carried to Task 7): call `onSaved` without awaiting it, so it can never stall the save queue; clear temporary files a crash left in `snapshots/`.
 - Task 6: minor (deferred): a drive that refuses to fsync a folder would make every save look failed. The data file lives on the Mac's own disk; backups must not use `writeFileAtomic` on the backup folder without thinking of this.
+- Milestone: `v0.0.1` published by the project owner on 2027-01-01 and checked: pre-release, two files. https://github.com/hjzaradich/teachers-helper/actions/runs/53175617412
+- Task 7: review round 1 found one Important: `lock()` drops good data in memory without noticing that the files on disk were damaged or removed meanwhile.
+- Task 7: Ruling (amends R4): before dropping the key, `lock()` checks that the data file decrypts and the keys file is whole, and rewrites them from memory if not — spec section 3 makes losing data a failure — costs about 40 ms per lock.
+- Task 7: Ruling (amends R6): with one of the two files missing the app shows the recovery path, not setup; only an interrupted setup (keys file alone, no snapshots) counts as "none", and its keys file is moved aside — setup over a lost data file would hide snapshots that can still be opened — costs a small edit if wrong.
+- Task 7: Ruling: an altered character inside a wrapped key still reads as a wrong passcode. Accepted without a checksum: the other way in (recovery code or passcode) still works — costs a confusing message in a very rare case.
+- Task 7: minor (deferred): one faulty event listener stops the ones after it; repeated failed upgrades fill the newest-ten snapshots with copies.
