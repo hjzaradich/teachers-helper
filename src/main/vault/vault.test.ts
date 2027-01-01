@@ -240,11 +240,11 @@ describe('Vault lock', () => {
     await v.create('first passcode', code); await v.changePasscode('first passcode', 'correct horse');
     addTask(v, 'kept'); await v.flush();
     damage(); await v.lock();
+    const [newest] = await v.recoverOptions();                         // the one this lock took, after the damage
     const again = new Vault(paths, { kdf: FAST });
     expect(await again.unlock('correct horse')).toEqual({ ok: true }); expect(titles(again)).toEqual(['kept']);
     await again.lock(); rmSync(paths.vaultFile);
-    const oldest = (await again.recoverOptions()).at(-1)!;              // the one taken by the first lock
-    expect(await again.recoverFrom(oldest.id, 'correct horse')).toEqual({ ok: true }); expect(titles(again)).toEqual(['kept']);
+    expect(await again.recoverFrom(newest.id, 'correct horse')).toEqual({ ok: true }); expect(titles(again)).toEqual(['kept']);
   });
 
   it('puts back the passcode set with the recovery code', async () => {
