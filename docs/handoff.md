@@ -15,7 +15,6 @@ The task-by-task record of a running milestone is its ledger, `.superpowers/sdd/
 
 ## Waiting on the project owner
 
-- 2027-01-01: the teacher's answer on the install trial: did `v0.0.1` open, what did the Mac say, and which Mac is it (chip and macOS version). If it does not open after every step of the install page, settle the signing fallback (spec, section 11) before Milestone 0 is released.
 - Optional: the branch `mac-test/v0.0.1` can be deleted now that the release exists.
 - 2027-01-01, optional: the branch `mac-test/probe` is left over from a push test before hand-over. It holds nothing of its own and can be deleted from the repository's Branches page. Sessions cannot delete branches.
 
@@ -25,7 +24,7 @@ When a session needs something from the project owner, it goes here with the dat
 
 Each build passed on goes here: date, version, link, and what came back.
 
-- 2027-01-01, `v0.0.1` (install trial): https://github.com/hjzaradich/teachers-helper/releases/tag/v0.0.1. Links given to the project owner. No answer yet.
+- 2027-01-01, `v0.0.1` (install trial): https://github.com/hjzaradich/teachers-helper/releases/tag/v0.0.1. Installed and opened on the teacher's Mac the same day, showing its window as expected. The signing fallback is not needed.
 
 ## Setting up the Project
 
@@ -160,8 +159,9 @@ GitHub, from a cloud session on this repository:
 - REST reads work for runs, jobs, artifacts, releases, check runs and branches. GraphQL does not, so `gh repo view` and `gh release view` fail.
 - `gh api` fills in `{owner}` and `{repo}` from the checkout, including in the lookup `scripts/wait-for-ci.sh` uses.
 
-Settled by Milestone 0, Task 2, on 2027-01-01:
+Settled during Milestone 0, on 2027-01-01:
 
+- An ad-hoc-signed app downloaded from GitHub opens on the teacher's Mac. It has an Apple chip and a macOS version well past the minimum, so she takes the `arm64` file.
 - A cloud session may push a workflow file.
 - Publishing a release in GitHub runs the `release` job, which attached both installer files to `v0.0.1` in under ten minutes.
 - `mac.identity: "-"` gives an ad-hoc signature, and the packaged app starts on GitHub's Apple silicon Mac. The Intel build is made but not started there.
@@ -174,11 +174,9 @@ The plan:
 
 ## Not checked
 
-- Whether an ad-hoc-signed app downloaded from GitHub opens after "Open Anyway" in System Settings. That needs her Mac. The trial build after Task 2 exists to find out early, and the fallbacks are in section 11 of the spec.
 - Three of the reviewer's points could not be settled by reading and were answered by making the plan stricter: the menu bar image is now checked in every build, the save timer test waits for the real write, and idle time is fixed at 0 under test until a test sets it.
 
 ## Questions still open for the teacher
 
-- Her Mac's chip and macOS version. The app needs macOS 13 or later. The first Mac checklist asks.
 - Whether her Claude for Teachers account has Cowork and file creation turned on. The trial kit in Milestone 1 finds out.
 - The school questions behind the "In a week" list in the spec's appendix.

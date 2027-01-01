@@ -102,3 +102,7 @@ Briefs, reports and review packages sit beside this file and are not versioned.
 - Task 7: fix round 1/5 (3 addressed, 1 open — a test checked the wrong snapshot; commits 07a4027..4e72db9)
 - Task 7: fix round 2/5 (1 addressed, 0 open; commit 8533919, test only, checked by the managing session against the implementer's failing-first proof)
 - Task 7: complete (commits c5ddd1f..8533919, review clean)
+- Milestone: the install trial `v0.0.1` opened on the teacher's Mac on 2027-01-01. The signing fallback is not needed.
+- Task 8: review of c5f5820..205798b approved; seven minors. Ruling: fix the ones a person would notice now (a hint when the two passcodes differ or are short, a message when the status cannot be read, logged settings read errors, print error hiding a later error, errors tied to their fields) — later screens copy these patterns — costs one short round.
+- Task 8: Ruling: added copy: `The two passcodes do not match yet.`, and `At least 6 characters.` on the recovery form — the spec gives no text for either — costs a wording change if wrong.
+- Task 8: for the Mac checklist (Task 15): the real print window, including Cancel, and the folder window.
