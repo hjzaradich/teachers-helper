@@ -16,12 +16,12 @@ export type LabDraft = Typed<LabContent>;
 export function toDraft(lab: LabContent): LabDraft {
   return {
     ...lab,
-    periods: { min: String(lab.periods.min), max: String(lab.periods.max) },
-    studentsPerGroup: String(lab.studentsPerGroup),
-    costPerGroup: lab.costPerGroup === null ? '' : String(lab.costPerGroup),
-    equipment: lab.equipment.map((item) => ({ ...item, perGroup: String(item.perGroup) })),
-    materials: lab.materials.map((item) => ({ ...item, amount: String(item.amount) })),
-    prepSteps: lab.prepSteps.map((step) => ({ ...step, daysBefore: String(step.daysBefore) })),
+    periods: { min: toText(lab.periods.min), max: toText(lab.periods.max) },
+    studentsPerGroup: toText(lab.studentsPerGroup),
+    costPerGroup: lab.costPerGroup === null ? '' : toText(lab.costPerGroup),
+    equipment: lab.equipment.map((item) => ({ ...item, perGroup: toText(item.perGroup) })),
+    materials: lab.materials.map((item) => ({ ...item, amount: toText(item.amount) })),
+    prepSteps: lab.prepSteps.map((step) => ({ ...step, daysBefore: toText(step.daysBefore) })),
   };
 }
 
@@ -38,8 +38,17 @@ export function fromDraft(draft: LabDraft): LabContent {
   };
 }
 
-// Number('') is 0.
-const toNumber = (text: string) => (text.trim() === '' ? NaN : Number(text));
+// String() would write a very small number as "5e-7".
+const toText = (n: number) => n.toLocaleString('en-US', { useGrouping: false, maximumFractionDigits: 20 });
+
+// Commas only where thousands have them: "0,125" is not 125.
+const PLAIN_NUMBER = /^-?((\d+|[1-9]\d{0,2}(,\d{3})+)(\.\d*)?|\.\d+)$/;
+
+/** NaN for what is not a plain number, such as "1e3" or nothing at all. */
+export function toNumber(text: string): number {
+  const typed = text.trim();
+  return PLAIN_NUMBER.test(typed) ? Number(typed.replaceAll(',', '')) : NaN;
+}
 
 /** The first field that keeps a lab from being saved. */
 export interface Problem {

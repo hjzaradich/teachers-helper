@@ -105,24 +105,31 @@ test('she verifies a starter lab by saying that she has read it', async ({ launc
 test('a change to a hazard starts the safety check over and says so, and a new title does not', async ({ launchApp }) => {
   const ctx = await launchApp(); await completeFirstRun(ctx, 'correct horse'); const { app, page } = ctx;
   const { id } = (await invoke(page, 'labs:list')).find((lab: any) => lab.title === ENZYMES);
-  const lab = await invoke(page, 'labs:get', { id });
-  // As it is once two steps are confirmed. The save itself is the real one.
-  await answerWith(app, 'labs:get', { ...lab, safety: { ...lab.safety, sds: '2027-01-08', risks: '2027-01-08' } });
   await editLab(page, ENZYMES);
   await page.getByLabel('Title', { exact: true }).fill('Another title');
   await button(page, 'Save').click();
   await expect(page.getByText('Saved.')).toBeVisible();
   await expect(page.getByText(STARTS_OVER)).toHaveCount(0);
 
+  // Nothing is confirmed yet, so nothing starts over.
+  const precaution = group(page, 'Hazard 1').getByLabel('What students do about it');
   await button(page, 'Edit').click();
-  await group(page, 'Hazard 1').getByLabel('What students do about it').fill('Wear goggles.');
+  await precaution.fill('Wear goggles.');
+  await button(page, 'Save').click();
+  await expect(page.getByText('Saved.')).toBeVisible();
+  await expect(page.getByText(STARTS_OVER)).toHaveCount(0);
+
+  // What saving answers once a step is confirmed.
+  await answerWith(app, 'labs:save', { id, safetyReset: true });
+  await button(page, 'Edit').click();
+  await precaution.fill('Wear goggles and gloves.');
   await button(page, 'Save').click();
   await expect(page.getByText(STARTS_OVER)).toBeVisible();
   // It belongs to that save, so it is gone when she comes back to the page.
   await goTo(page, 'Settings');
   await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible();
   await page.evaluate(() => history.back());
-  await expect(page.getByRole('heading', { name: ENZYMES, level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Another title', level: 1 })).toBeVisible();
   await expect(page.getByText(STARTS_OVER)).toHaveCount(0);
 });
 
@@ -192,6 +199,51 @@ test('every list grows and shrinks by keyboard, and the focus stays with it', as
   const { content } = await invoke(page, 'labs:get', { id });
   expect(content.dataTables).toEqual([{ title: 'Counts', columns: ['Sample', 'Insects'], rows: [['Edge', '5']] }]);
   expect(content.procedures.full.steps).toEqual([]);
+});
+
+test('a forgotten row goes in the middle, by keyboard', async ({ launchApp }) => {
+  const ctx = await launchApp(); await completeFirstRun(ctx, 'correct horse'); const { page } = ctx;
+  await openLabs(page);
+  await button(page, 'New lab').click();
+  await expect(page.getByLabel('Title', { exact: true })).toBeFocused();
+  await page.keyboard.type('Pond water');
+  const full = group(page, 'Full procedure');
+  for (const text of ['Collect', 'Draw']) {
+    await full.getByRole('button', { name: 'Add step' }).press('Enter');
+    await page.keyboard.type(text);
+  }
+  await full.getByRole('textbox', { name: 'Step 1' }).focus();
+  await page.keyboard.press('Tab');
+  await expect(full.getByRole('button', { name: 'Insert below step 1' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(full.getByRole('textbox', { name: 'Step 2' })).toBeFocused();
+  await expect(full.getByRole('textbox', { name: 'Step 2' })).toHaveValue('');
+  await page.keyboard.type('Look');
+
+  await button(page, 'Add data table').press('Enter');
+  const table = group(page, 'Data table 1');
+  await page.keyboard.type('Counts');
+  for (const column of ['Sample', 'Insects']) {
+    await table.getByRole('button', { name: 'Add column' }).press('Enter');
+    await page.keyboard.type(column);
+  }
+  await table.getByRole('button', { name: 'Add row' }).press('Enter');
+  for (const cell of ['Edge', '5']) { await page.keyboard.type(cell); await page.keyboard.press('Tab'); }
+  // A new column has a cell in every row, in the same place.
+  await table.getByRole('button', { name: 'Insert below column 1' }).press('Enter');
+  await page.keyboard.type('Algae');
+  await expect(group(page, 'Row 1').getByLabel('Insects')).toHaveValue('5');
+  await table.getByRole('button', { name: 'Insert below row 1' }).press('Enter');
+  await expect(group(page, 'Row 2').getByLabel('Sample')).toBeFocused();
+  await page.keyboard.type('Middle');
+  await button(page, 'Save').click();
+  await expect(page.getByRole('heading', { name: 'Pond water', level: 1 })).toBeVisible();
+  const { id } = (await invoke(page, 'labs:list')).find((lab: any) => lab.title === 'Pond water');
+  const { content } = await invoke(page, 'labs:get', { id });
+  expect(content.procedures.full.steps).toEqual(['Collect', 'Look', 'Draw']);
+  expect(content.dataTables).toEqual([
+    { title: 'Counts', columns: ['Sample', 'Algae', 'Insects'], rows: [['Edge', '', '5'], ['Middle', '', '']] },
+  ]);
 });
 
 test('leaving with changes asks first, by link, back button, search box and Cancel', async ({ launchApp }) => {

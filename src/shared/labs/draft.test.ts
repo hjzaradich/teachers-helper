@@ -28,6 +28,28 @@ it('finds nothing wrong with a half-written lab', () => {
   expect(problem({ topic: '', costPerGroup: ' ' })).toBeNull();
 });
 
+it('reads plain numbers only, with or without commas between thousands', () => {
+  const amount = (text: string) => {
+    const draft = toDraft(lab);
+    return fromDraft({ ...draft, materials: [{ ...draft.materials[0]!, amount: text }] }).materials[0]!.amount;
+  };
+  const read: [string, number][] = [
+    ['30', 30], [' 0.5 ', 0.5], ['.5', 0.5], ['5.', 5], ['-2', -2], ['007', 7],
+    ['1,000', 1000], ['12,500.25', 12500.25], ['1,000,000', 1_000_000],
+  ];
+  for (const [text, number] of read) expect(amount(text), text).toBe(number);
+  // "0,125" is a decimal comma, so it must not become 125.
+  for (const text of ['0x10', '1e3', 'Infinity', '1,00', '1,0000', '1000,000', ',5', '0,125', '1.000,5', '1 000', '1.2.3', '.', '-', '$5']) {
+    expect(amount(text), text).toBeNaN();
+  }
+});
+
+it('writes a very small number so that it can be read again', () => {
+  const small = { ...lab, materials: [{ ...lab.materials[0]!, amount: 0.0000005 }] };
+  expect(toDraft(small).materials[0]!.amount).toBe('0.0000005');
+  expect(fromDraft(toDraft(small))).toEqual(small);
+});
+
 it('says which field is wrong, and how', () => {
   const draft = toDraft(lab);
   const material = (amount: string) => ({ materials: [draft.materials[0]!, { ...draft.materials[0]!, amount }] });

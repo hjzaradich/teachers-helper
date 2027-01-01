@@ -88,8 +88,9 @@ export function saveLab(
     id,
   ]);
   // Not by comparing the stored texts: the same content can have its keys in another order.
-  const safetyReset = SAFETY_FIELDS.some((field) => !isDeepStrictEqual(content[field], before[field]));
-  if (safetyReset) db.run('DELETE FROM lab_safety WHERE lab_id = ?', [id]);
+  const mayBeLessSafe = SAFETY_FIELDS.some((field) => !isDeepStrictEqual(content[field], before[field]));
+  const safetyReset = mayBeLessSafe && Object.values(safetyOf(db, id)).some(Boolean);
+  if (mayBeLessSafe) db.run('DELETE FROM lab_safety WHERE lab_id = ?', [id]);
   return { id, safetyReset };
 }
 

@@ -68,6 +68,15 @@ describe('saveLab', () => {
     expect(listLabs(db)[0]!.safetyDone).toBe(0);
   });
 
+  it('says that the check starts over only if something was confirmed', () => {
+    const id = addLab(db);
+    const save = (content: LabContent) => saveLab(db, { id, content, unitId: null }, now).safetyReset;
+    expect(save({ ...enzymes.lab, hazards: [] })).toBe(false);
+    confirm(db, id, ['risks']);
+    expect(save(enzymes.lab)).toBe(true);
+    expect(save({ ...enzymes.lab, hazards: [] })).toBe(false);
+  });
+
   it('leaves the check of another lab alone', () => {
     const [id, other] = [addLab(db), addLab(db)];
     confirmAll(db, other);

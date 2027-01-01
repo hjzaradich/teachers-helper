@@ -83,8 +83,7 @@ function Editor({ lab }: { lab: Lab | null }) {
       if (found) return;
       const { id, safetyReset } = await invoke('labs:save', { id: lab?.id ?? null, content, unitId });
       saved.current = true;
-      const wasConfirmed = lab !== null && Object.values(lab.safety).some(Boolean);
-      const state: JustSaved = { safetyStartsOver: safetyReset && wasConfirmed };
+      const state: JustSaved = { safetyStartsOver: safetyReset };
       void navigate(`/teaching/labs/${id}`, { replace: true, state });
     });
 
@@ -396,7 +395,10 @@ function ProcedureFields({ level, legend, draft: { procedures }, onChange }: Pro
 function TableFields({ table, change, path }: Omit<RowFieldsProps<Item<'dataTables'>>, 'item'> & { table: Item<'dataTables'> }) {
   const { columns, rows } = table;
   // Every row has one cell for each column.
-  const addColumn = () => change({ ...table, columns: [...columns, ''], rows: rows.map((cells) => [...cells, '']) });
+  const addColumn = (index: number) => {
+    const withBlank = (cells: string[]) => [...cells.slice(0, index), '', ...cells.slice(index)];
+    change({ ...table, columns: withBlank(columns), rows: rows.map(withBlank) });
+  };
   const removeColumn = (index: number) => {
     const without = (cells: string[]) => cells.filter((_, i) => i !== index);
     change({ ...table, columns: without(columns), rows: columns.length > 1 ? rows.map(without) : [] });
