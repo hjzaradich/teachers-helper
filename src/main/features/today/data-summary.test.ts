@@ -24,7 +24,7 @@ it('names the build it describes', () => {
 });
 
 it.each([
-  'AES-256-GCM, a widely used encryption standard',
+  'The data file is encrypted with AES-256-GCM, a widely used encryption standard',
   'no network connections',
   'no student records',
   'no account, no usage tracking (telemetry) and no update check',
@@ -47,8 +47,9 @@ it.each([
   'teaching materials and topic labels',
   'will not put student records in them',
   'This page will be updated',
-  'Notification Center may keep showing it after the app locks',
+  'it can show the title of a task or checklist, and the app takes it away when it locks',
   'stays in older backups and recovery copies until those are gone',
+  'made before a backup is restored or when the data file was damaged, stay until someone deletes them by hand',
   'source code is public',
 ])('says "%s"', (phrase) => expect(text).toContain(phrase));
 
@@ -81,7 +82,7 @@ it('says how long backups are kept', async () => {
   // The days with no gap between them, counting back from the newest.
   const days = kept.findIndex((day, i) => day !== addDays(kept[0]!, -i));
   expect(text).toContain(`from each of the ${days} most recent days that have one`);
-  expect(text).toContain(`from each of the ${months} most recent months`);
+  expect(text).toContain(`from each of the ${months} most recent months that have one`);
 });
 
 // The name in the text is checked by opening what the app writes with that method, and nothing else of it.

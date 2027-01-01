@@ -27,19 +27,20 @@ export function dataSummary({ version, date }: { version: string; date: string }
         files in a folder she chose, meant for teaching materials and not for student work.</p>
 
       <h2>Encryption and passcode</h2>
-      <p>The data is encrypted with
+      <p>The data file is encrypted with
         <span style="font-variant-ligatures: no-contextual">AES-256-GCM</span>, a widely used encryption standard.
         Opening the app takes a passcode of at least ${MIN_PASSCODE_LENGTH} characters. A recovery code, shown at
         setup and replaceable in Settings, opens it if the passcode is forgotten. Without the passcode or the
-        recovery code, no one can recover the data. The app locks when the Mac sleeps or its screen locks, and when the Mac has not been used for a time set
-        in Settings, from 5 to 60 minutes.</p>
+        recovery code, no one can recover the data. The app locks when the Mac sleeps or its screen locks, and when the
+        Mac has not been used for a time set in Settings, from 5 to 60 minutes.</p>
 
       <h2>Backups</h2>
       <p>Encrypted backups, without the teaching files, go to a folder she chose: on the first unlock of each day,
         and on quitting after a change. The app keeps the last one from each of the 30 most recent days that have
-        one, and from each of the 12 most recent months. Something she deletes stays in older backups and recovery
-        copies until those are gone. An older backup still opens with the passcode or recovery code it was made
-        with.</p>
+        one, and from each of the 12 most recent months that have one. Something she deletes stays in older backups
+        and recovery copies until those are gone. Some recovery copies, made before a backup is restored or when the
+        data file was damaged, stay until someone deletes them by hand. An older backup still opens with the
+        passcode or recovery code it was made with.</p>
 
       <h2>What is not encrypted</h2>
       <ul>
@@ -47,7 +48,7 @@ export function dataSummary({ version, date }: { version: string; date: string }
         <li>A small settings file, with such things as folder places, window size and reminder time.</li>
         <li>An export she makes herself, and any page she saves as a PDF or prints.</li>
         <li>The daily reminder. Sent while the app is unlocked, it can show the title of a task or checklist, and
-          the Mac's Notification Center may keep showing it after the app locks.</li>
+          the app takes it away when it locks.</li>
       </ul>
 
       <h2>Network</h2>
