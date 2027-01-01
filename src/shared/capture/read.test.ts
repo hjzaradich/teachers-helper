@@ -207,6 +207,58 @@ describe('readCapture', () => {
     }
   });
 
+  it.each(['w/ partner today', 'b+ on the quiz', 'c- on the test', 'a+ work', 'b/c of the bus', 'k? not sure', 'w- help', 'w/o goggles'])(
+    'does not take shorthand for an initial: %s',
+    (rest) => {
+      const text = rest[0]!.toUpperCase() + rest.slice(1);
+      const who = jordans('Kim', 'Washington', 'Brown', 'Chen', 'Adams', 'Wo');
+      expect(read(`jordan ${rest}`, who)).toMatchObject({ who: { kind: 'choose' }, text });
+      expect(read(`jorden ${rest}`, who)).toMatchObject({ who: { kind: 'choose' }, text });
+      const two = jordans('Brown', 'Chen');
+      expect(options(`jordan ${rest}`, two)).toEqual(['Jordan Brown', 'Jordan Chen']);
+      expect(read(`jordan ${rest}`, jordans('Brown'))).toMatchObject({ who: one('Jordan Brown'), text });
+      expect(read(`jorden ${rest}`, jordans('Washington'))).toMatchObject({ who: { kind: 'choose' }, text });
+    },
+  );
+
+  it('asks when a short first name and the next word fit someone else', () => {
+    const who = [s('Ana Ruiz'), s('Anna Kim')];
+    expect(options('ana kim was late', who)).toEqual(['Ana Ruiz', 'Anna Kim']);
+    expect(read('ana kim was late', who).text).toBe('Was late');
+    expect(options('ann kim was late', who)).toEqual(['Anna Kim']);
+    expect(options('ana kim praise', [...who, s('Ana Lopez'), s('Ana Diaz')])).toEqual(['Anna Kim', 'Ana Diaz', 'Ana Lopez']);
+    expect(options('sam lee praise', [s('Sam Ott'), s('Samuel Lee')])).toEqual(['Sam Ott', 'Samuel Lee']);
+    // Without that last name, short names are as before.
+    expect(read('ana was late', who)).toMatchObject({ who: one('Ana Ruiz'), text: 'Was late' });
+    expect(read('ana r. praise', who).who).toMatchObject(one('Ana Ruiz'));
+    expect(read('ann was late', who).who).toEqual({ kind: 'none' });
+    expect(read('ana so happy', [s('Ana Ruiz'), s('Anna So')])).toMatchObject({ who: one('Ana Ruiz'), text: 'So happy' });
+  });
+
+  it.each([
+    ['got', 'Gottlieb'], ['off', 'Offerman'], ['out', 'Outlaw'], ['up', 'Upton'], ['too', 'Toomey'], ['very', 'Veryard'],
+    ['just', 'Justice'], ['now', 'Nowak'], ['all', 'Allen'], ['her', 'Herrera'], ['him', 'Himes'], ['ok', 'Okafor'],
+  ])('does not take the word %s for the start of %s', (word, last) => {
+    for (const line of [`jordan ${word} praise`, `jordan ${word}`, `jordan ${word}, then left`]) {
+      expect(options(line, jordans('Kim', last)), line).toHaveLength(2);
+      expect(read(line, jordans('Kim', last)).text.toLowerCase(), line).toContain(word);
+    }
+  });
+
+  it('keeps u and r when they are words', () => {
+    const who = jordans('Kim', 'Underwood', 'Rivera');
+    for (const [line, text] of [['jorden u did great', 'U did great'], ['jorden r u ok', 'R u ok'], ['jordan u did great', 'U did great']] as const) {
+      expect(options(line, who), line).toHaveLength(3);
+      expect(read(line, who).text, line).toBe(text);
+    }
+    expect(read('jorden u did great', jordans('Kim'))).toMatchObject({ who: { kind: 'choose' }, text: 'U did great' });
+    expect(read('jordan u did great', jordans('Underwood'))).toMatchObject({ text: 'U did great' });
+    expect(options('jorden r praise', who)).toHaveLength(3);
+    expect(read('jorden U. praise', who)).toMatchObject({ who: { kind: 'choose' }, tag: { name: 'Praise' }, text: '' });
+    expect(options('jorden U. praise', who)).toEqual(['Jordan Underwood']);
+    expect(read('jordan r praise', who)).toMatchObject({ who: one('Jordan Rivera'), tag: { name: 'Praise' } });
+  });
+
   it('leaves a part in brackets out of the name', () => {
     expect(read('jordan kim praise', [s('Jordan Kim (Jordy)')])).toMatchObject({ who: { kind: 'one' }, text: '' });
   });
