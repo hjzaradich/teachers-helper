@@ -91,3 +91,5 @@ Spec: docs/superpowers/specs/2027-01-01-teachers-helper-design.md (read). Branch
 - The branch `claude/project-thread-8tnv0x-b4` was pushed to keep B4 safe while it was built on its own. It should not have been, since this track has one branch. Everything on it (ad2fc07) is merged here, so the project owner can delete it.
 
 Track B: complete, ready to join.
+- After the join: some library unit tests failed now and then on a busy machine. All were faults of the tests, and each was reproduced first: two requests whose order was left to chance; a stopped clock turned while the stand-in process was still starting; time limits of 50 ms, 1 s and 5 s; a stand-in process that went on writing after its end, beside the next one; scans counted while the watch could add one. After the fixes, 30 runs of the four files with six at a time passed, and so did the whole suite.
+- Known from this: if the reader is ended in the middle of noting a file, that note can be lost. The file is then read once more at the next start.
