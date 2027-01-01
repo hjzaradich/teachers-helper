@@ -12,6 +12,7 @@ import {
   DEFAULT_KDF,
   isWhole,
   parseKeyFile,
+  recoveryIsIntact,
   rewrapPasscode,
   rewrapRecoveryCode,
   unlockWithPasscode,
@@ -145,8 +146,7 @@ export class Vault extends EventEmitter<VaultEvents> {
     return this.inTurn(async () => {
       assertPasscode(newPasscode);
       const unwrapped = await attempt(() => {
-        const keyFile = this.readKeyFile();
-        return { keyFile, key: unlockWithRecoveryCode(keyFile, recoveryCode) };
+        return this.openWithCode(recoveryCode);
       });
       if (!unwrapped.ok) return unwrapped;
       const { keyFile, key } = unwrapped.value;
@@ -304,7 +304,7 @@ export class Vault extends EventEmitter<VaultEvents> {
     const { keyFile, key } = unwrapped.value;
     const loaded = await this.load(key);
     if (!loaded.ok) return loaded;
-    await this.upgradeAndOpen(key, keyFile, loaded.value);
+    await this.upgradeAndOpen(key, this.withRecovery(keyFile, key, passcode), loaded.value);
     return { ok: true };
   }
 
@@ -450,6 +450,51 @@ export class Vault extends EventEmitter<VaultEvents> {
       }
     }
     throw new KeysUnusableError('Neither keys file can be used', { cause: problem });
+  }
+
+  /** True if her recovery code is known not to open the data any more. A new one puts that right. */
+  recoveryCodeBroken(): boolean {
+    return this.session !== undefined && !recoveryIsIntact(this.session.keyFile, this.session.key);
+  }
+
+  /** The copy, if it was made for the same recovery code as `keyFile`. An outdated one was not. */
+  private copyOf({ recoveryCheck }: KeyFile): KeyFile | undefined {
+    try {
+      const copy = parseKeyFile(readFileSync(this.paths.keysCopyFile, 'utf8'));
+      return recoveryCheck !== undefined && copy.recoveryCheck === recoveryCheck && isWhole(copy) ? copy : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
+  /** Uses the copy only if the recovery code opens it and the first file turns out to be damaged. */
+  private openWithCode(recoveryCode: string): { keyFile: KeyFile; key: Buffer } {
+    const keyFile = this.readKeyFile();
+    try {
+      return { keyFile, key: unlockWithRecoveryCode(keyFile, recoveryCode) };
+    } catch (error) {
+      const copy = error instanceof WrongSecretError && this.copyOf(keyFile);
+      if (!copy) throw error;
+      const key = unlockWithRecoveryCode(copy, recoveryCode);
+      if (!recoveryIsIntact(copy, key) || recoveryIsIntact(keyFile, key)) throw error;
+      return { keyFile: copy, key };
+    }
+  }
+
+  /**
+   * The same keys file, or the copy if only that one still opens with the recovery code. The passcode
+   * must open it too, so neither an old passcode nor an old code is ever brought back.
+   */
+  private withRecovery(keyFile: KeyFile, key: Buffer, passcode: string): KeyFile {
+    if (recoveryIsIntact(keyFile, key)) return keyFile;
+    const copy = this.copyOf(keyFile);
+    try {
+      if (copy && unlockWithPasscode(copy, passcode).equals(key) && recoveryIsIntact(copy, key)) return copy;
+    } catch {
+      // No better than the first.
+    }
+    console.error('The recovery code no longer opens the data');
+    return keyFile;
   }
 
   private anyKeysFile(): boolean {

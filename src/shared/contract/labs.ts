@@ -44,11 +44,19 @@ export interface Lab {
   runs: LabRun[];
 }
 
+export interface SavedLab {
+  id: string;
+  /** True if steps of the safety check were confirmed and no longer are. */
+  safetyReset: boolean;
+  /** True if the prep steps changed and a run from today on still has the tasks of the old ones. */
+  runsKeepOldPrep: boolean;
+}
+
 export interface LabsInvoke {
   'labs:list': [void, LabSummary[]];
   'labs:get': [{ id: string }, Lab];
-  /** Without an id, a new one. `safetyReset` is true if steps of the safety check were confirmed and no longer are. */
-  'labs:save': [{ id: string | null; content: LabContent; unitId: string | null }, { id: string; safetyReset: boolean }];
+  /** Without an id, a new one. */
+  'labs:save': [{ id: string | null; content: LabContent; unitId: string | null }, SavedLab];
   'labs:delete': [{ id: string }, void];
   'labs:setVerified': [{ id: string; verified: boolean }, void];
   'labs:confirmSafety': [{ id: string; step: SafetyStep; confirmed: boolean }, void];

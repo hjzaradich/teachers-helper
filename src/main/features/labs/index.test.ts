@@ -1,14 +1,15 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import type { LabSummary } from '../../../shared/contract/labs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Lab, LabSummary } from '../../../shared/contract/labs';
 import { blankLab } from '../../../shared/lab-record';
-import { starterLabs } from '../../content';
+import { safetySteps, starterLabs } from '../../content';
 import { generateRecoveryCode } from '../../crypto/recovery-code';
 import { configureIpc } from '../../ipc/register';
 import { resolvePaths } from '../../paths';
 import { listTasks } from '../../repos/tasks';
+import type { PrintDoc } from '../../printing/printer';
 import { Vault } from '../../vault/vault';
 import type { FeatureContext } from '../context';
 import { registerLabs } from '.';
@@ -24,13 +25,16 @@ vi.mock('electron', () => ({
 
 const CHANNELS = [
   'labs:list', 'labs:get', 'labs:save', 'labs:delete', 'labs:setVerified', 'labs:equipment', 'labs:setOwned',
-  'labs:planRun', 'labs:moveRun', 'labs:deleteRun',
+  'labs:planRun', 'labs:moveRun', 'labs:deleteRun', 'labs:confirmSafety', 'labs:safetySteps', 'labs:print',
 ];
 
 let root: string;
 let vault: Vault;
 let newDay: (today: string) => void;
 let changed: string[][];
+let printed: { title: string; to: string; insideRead: boolean }[];
+let reading: boolean;
+let reads: number;
 
 const ask = (channel: string, payload?: unknown) =>
   listeners.get(channel)!({ senderFrame: { url: 'app://bundle/index.html' } }, payload);
@@ -42,8 +46,27 @@ beforeEach(async () => {
   vault = new Vault(resolvePaths(join(root, 'user'), join(root, 'documents')), {
     kdf: { name: 'scrypt', N: 1024, r: 8, p: 1 },
   });
+  reading = false;
+  const read = vault.read.bind(vault);
+  vi.spyOn(vault, 'read').mockImplementation((fn) => {
+    reads += 1;
+    reading = true;
+    try {
+      return read(fn);
+    } finally {
+      reading = false;
+    }
+  });
   configureIpc({ isUnlocked: () => vault.state() === 'unlocked' });
+  printed = [];
+  const printer = {
+    output: async ({ title }: PrintDoc, to: string) => {
+      printed.push({ title, to, insideRead: reading });
+      return { savedAs: to === 'file' ? '/x.pdf' : null };
+    },
+  };
   const context: Partial<FeatureContext> = {
+    printer: printer as unknown as FeatureContext['printer'],
     vault,
     clock: { now: () => new Date('2027-01-08T15:00:00Z') },
     onDay: (fn) => void (newDay = fn),
@@ -127,6 +150,75 @@ it('plans, moves and deletes a run, and says that runs and tasks changed', async
   expect(await ask('labs:deleteRun', { runId })).toMatchObject({ ok: true });
   expect(tasks()).toEqual([]);
   expect(changed).toEqual([['lab_run', 'task'], ['lab_run', 'task'], ['lab_run', 'task']]);
+});
+
+describe('printing', () => {
+  const REFUSED = { ok: false, message: 'Finish the steps under Before you print first.' };
+  let labId: string;
+  let runId: string;
+  const handout = (change: object = {}) => ({ labId, what: 'handout', level: 'full', to: 'printer', ...change });
+  const finish = async () => {
+    for (const { key } of safetySteps) await ask('labs:confirmSafety', { id: labId, step: key, confirmed: true });
+  };
+
+  beforeEach(async () => {
+    const saved = (await ask('labs:save', { id: null, content: blankLab('My lab'), unitId: null })) as { value: { id: string } };
+    labId = saved.value.id;
+    const size = { sections: 1, groupsPerSection: 8, sparePercent: 10 };
+    runId = ((await ask('labs:planRun', { labId, date: '2027-01-14', ...size })) as { value: { id: string } }).value.id;
+    changed = [];
+  });
+
+  it('refuses the handout and the prep sheet until every step is done', async () => {
+    const requests = () => [handout(), handout({ to: 'file' }), { runId, what: 'prep-sheet', to: 'printer' }];
+    for (const request of requests()) expect(await ask('labs:print', request)).toEqual(REFUSED);
+    await finish();
+    await ask('labs:setVerified', { id: labId, verified: false });
+    for (const request of requests()) expect(await ask('labs:print', request)).toEqual(REFUSED);
+    expect(printed).toEqual([]);
+  });
+
+  it.each([
+    ['the handout', () => handout({ to: 'file' }), 'file', '/x.pdf'],
+    ['the prep sheet', () => ({ runId, what: 'prep-sheet', to: 'printer' }), 'printer', null],
+  ])('prints %s once they are, from one read and outside of it', async (_, request, to, savedAs) => {
+    await finish();
+    expect(changed).toEqual(safetySteps.map(() => ['lab_safety']));
+    reads = 0;
+    expect(await ask('labs:print', request())).toEqual({ ok: true, value: { savedAs } });
+    expect(reads).toBe(1);
+    expect(printed).toMatchObject([{ to, insideRead: false }]);
+    expect(printed[0]!.title).toContain('My lab');
+  });
+
+  it('prints the teacher notes at any time', async () => {
+    await ask('labs:setVerified', { id: labId, verified: false });
+    expect(await ask('labs:print', { labId, what: 'notes', to: 'printer' })).toMatchObject({ ok: true });
+  });
+
+  it('takes no request out of shape, and says what is gone', async () => {
+    await finish();
+    for (const request of [
+      handout({ level: 'other' }), handout({ to: 'fax' }), handout({ extra: 1 }), handout({ runId }),
+      { labId, what: 'prep-sheet', to: 'printer' }, { runId, what: 'handout', level: 'full', to: 'printer' }, undefined,
+    ]) {
+      expect(await ask('labs:print', request), JSON.stringify(request)).toEqual({ ok: false, message: 'That could not be done.' });
+    }
+    expect(await ask('labs:confirmSafety', { id: labId, step: 'other', confirmed: true })).toMatchObject({ ok: false });
+    expect(await ask('labs:print', handout({ labId: 'x' }))).toEqual({ ok: false, message: 'That lab is no longer there.' });
+    expect(await ask('labs:print', { runId: 'x', what: 'prep-sheet', to: 'file' })).toEqual({
+      ok: false,
+      message: 'That planned run is no longer there.',
+    });
+    expect(printed).toEqual([]);
+  });
+
+  it('shows the steps from the starter content, and when each was confirmed', async () => {
+    expect(await ask('labs:safetySteps')).toEqual({ ok: true, value: safetySteps });
+    await ask('labs:confirmSafety', { id: labId, step: 'risks', confirmed: true });
+    const { safety } = ((await ask('labs:get', { id: labId })) as { value: Lab }).value;
+    expect(safety).toEqual({ sds: null, risks: '2027-01-08T15:00:00.000Z', actions: null, 'trial-run': null });
+  });
 });
 
 it('answers nothing while locked', async () => {

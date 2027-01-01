@@ -255,6 +255,15 @@ test('a click on the title of an open task closes it only if nothing has changed
   await title.press('Enter'); // from the keyboard too
   await expect(notes).toHaveValue('Two packets');
   await expect(page.getByLabel('Title')).toBeFocused();
+
+  // Again in the same moment that focus arrives, before the page has taken note of it.
+  await title.evaluate((opener: HTMLElement) => {
+    const again = () => queueMicrotask(() => { opener.focus(); opener.click(); });
+    document.querySelector('[data-control="edit-title"]')!.addEventListener('focus', again, { once: true });
+    opener.focus();
+    opener.click();
+  });
+  await expect(page.getByLabel('Title')).toBeFocused();
 });
 
 test('saving a linked task while the lists are missing leaves the link alone', async ({ launchApp }) => {

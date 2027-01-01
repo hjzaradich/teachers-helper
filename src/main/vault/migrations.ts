@@ -61,6 +61,13 @@ export const MIGRATIONS: Migration[] = [
       `);
     },
   },
+  {
+    version: 3,
+    name: 'unfinished edits',
+    up(db) {
+      db.run('CREATE TABLE draft(key TEXT PRIMARY KEY, content TEXT NOT NULL, updated_at TEXT NOT NULL)');
+    },
+  },
 ];
 
 export function latestVersion(migrations: Migration[] = MIGRATIONS): number {
