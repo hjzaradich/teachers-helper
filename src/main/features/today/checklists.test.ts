@@ -179,6 +179,9 @@ it('keeps school dates in order, and refuses ones that cannot be', () => {
   refuse({ lastDay: '2026-08-16' }, 'The last day of school cannot be before the first day.');
   refuse({ gradingPeriods: ['2027-01-25', '2027-01-25'] }, 'Two grading periods start on the same day.');
   refuse({ firstDay: '2027-02-30' }, 'One of those dates is not a real date.');
+  const year = 'One of those dates is not a real date. Type the year with four digits.';
+  refuse({ lastDay: '0027-06-11' }, year);
+  refuse({ firstDay: '2027-02-30', gradingPeriods: ['0027-01-25'] }, year); // also when it is not the first wrong one
   expect(getSchoolDates(db).firstDay).toBe('2026-08-17');
 });
 

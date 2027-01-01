@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { SchoolDates } from '../../../shared/contract/today';
-import { isRealDate } from '../../../shared/dates';
+import { isRealDate, yearHint } from '../../../shared/dates';
 import { PlainError } from '../../plain-error';
 import type { Db } from '../../vault/db';
 
@@ -17,8 +17,12 @@ export function getSchoolDates(db: Db): SchoolDates {
 /** Takes the place of all the dates. The caller starts whatever is due by them. */
 export function setSchoolDates(db: Db, dates: SchoolDates): void {
   const { firstDay, lastDay, gradingPeriods } = dates;
-  if ([firstDay, lastDay, ...gradingPeriods].some((date) => date !== null && !isRealDate(date))) {
-    throw new PlainError('One of those dates is not a real date.');
+  const wrong = [firstDay, lastDay, ...gradingPeriods].filter(
+    (date): date is string => date !== null && !isRealDate(date),
+  );
+  if (wrong.length > 0) {
+    const hint = wrong.map(yearHint).find((text) => text !== '') ?? '';
+    throw new PlainError(`One of those dates is not a real date.${hint}`);
   }
   if (firstDay && lastDay && lastDay < firstDay) {
     throw new PlainError('The last day of school cannot be before the first day.');
