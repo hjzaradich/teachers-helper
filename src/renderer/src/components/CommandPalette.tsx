@@ -1,7 +1,7 @@
 import { Command } from 'cmdk';
 import { useEffect, useRef, type MouseEvent } from 'react';
 import { useNavigate } from 'react-router';
-import { ROUTES, usePaletteCommands, type PaletteCommand } from '../routes';
+import { ROUTES, TEACHING_PLACES, usePaletteCommands, type PaletteCommand } from '../routes';
 
 const onMac = navigator.platform.startsWith('Mac');
 
@@ -30,7 +30,7 @@ export function CommandPalette({ onLock, onClose }: { onLock(): void; onClose():
   const showFirst = () => requestAnimationFrame(() => list.current?.scrollTo(0, 0));
 
   const commands: PaletteCommand[] = [
-    ...ROUTES.map(({ path, label }) => ({ id: path, label, run: () => void navigate(path) })),
+    ...[...ROUTES, ...TEACHING_PLACES].map(({ path, label }) => ({ id: path, label, run: () => void navigate(path) })),
     { id: 'lock', label: 'Lock', run: onLock },
     ...added,
   ];

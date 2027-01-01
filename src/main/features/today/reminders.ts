@@ -74,8 +74,8 @@ interface ReminderOptions {
 /** Shows a reminder when the set time has passed since the last look at the clock. */
 export class Reminders {
   private lastLook: number | undefined;
-  /** The day whose time has passed already, whether or not there was anything to say. */
-  private usedDay: string | undefined;
+  /** The day and time that have passed already, whether or not there was anything to say. */
+  private used: string | undefined;
   private timer: NodeJS.Timeout | undefined;
 
   constructor(private readonly opts: ReminderOptions) {}
@@ -88,10 +88,12 @@ export class Reminders {
     // The first look has nothing before it, so opening the app after the time says nothing.
     if (before === undefined || time === null) return;
     const today = localDate(now);
+    // With the time, so that a new one that is still ahead counts that day too.
+    const thisTime = `${today} ${time}`;
     const [hours, minutes] = time.split(':').map(Number) as [number, number];
     const setFor = new Date(now).setHours(hours, minutes, 0, 0);
     // The look before may be from yesterday, when the Mac has slept through the night.
-    if (this.usedDay === today || before >= setFor || now.getTime() < setFor) return;
+    if (this.used === thisTime || before >= setFor || now.getTime() < setFor) return;
     let due;
     try {
       due = this.opts.whatIsDue(today);
@@ -100,7 +102,7 @@ export class Reminders {
       this.lastLook = before;
       throw error;
     }
-    this.usedDay = today;
+    this.used = thisTime;
     if (due !== null && (due === 'locked' || due.count > 0)) this.opts.show(reminderText(due));
   }
 

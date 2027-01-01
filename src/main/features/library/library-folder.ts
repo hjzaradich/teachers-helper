@@ -10,6 +10,9 @@ import { applyChanges, planSync } from './sync';
 const ANSWER_MS = 2000;
 const SETTLE_MS = 500;
 
+// Node has four threads for files, and saving needs one. Work on a disk that hangs keeps its thread.
+const MOST_AT_ONCE = 3;
+
 const NO_ANSWER = 'The disk with your library folder does not answer. Check the drive, then try again.';
 
 interface LibraryFolderOptions {
@@ -56,6 +59,8 @@ export class LibraryFolder {
   private settling: NodeJS.Timeout | undefined;
   /** When each piece of disk work that has not ended was started. */
   private readonly waitingFor = new Map<Promise<unknown>, number>();
+  /** The step that `answer` started last, until it ends. */
+  private answering: { dir: string; work: Promise<unknown> } | undefined;
 
   constructor(private readonly options: LibraryFolderOptions) {
     this.answerMs = options.answerMs ?? ANSWER_MS;
@@ -123,17 +128,52 @@ export class LibraryFolder {
     this.rescanSoon();
   }
 
-  /** Waits for work on the disk, but not forever. Throws a PlainError, with `tooLong`, if the disk does not answer. */
-  async answer<T>(work: Promise<T>, tooLong = NO_ANSWER): Promise<T> {
-    if (!(await atMost(this.answerMs, this.track(work)))) {
-      throw new PlainError(tooLong);
+  /**
+   * Runs a step on the disk of the library, one at a time, and waits for it, but not forever. Throws a PlainError if
+   * the disk does not answer. While an earlier step gets no answer, and if its turn does not come in time, the step is
+   * never started: each one that hangs keeps a thread that saving needs.
+   */
+  async answer<T>(step: () => Promise<T>): Promise<T> {
+    const dir = this.options.dir();
+    const until = Date.now() + this.answerMs;
+    for (;;) {
+      const before = this.answering;
+      const isLate = before !== undefined && this.isLate(before.work);
+      if (isLate && before.dir === dir) throw new PlainError(NO_ANSWER);
+      // One for another folder is left behind, as a scan is.
+      const first = before && !isLate ? [before.work] : this.waitingFor.size >= MOST_AT_ONCE ? [...this.waitingFor.keys()] : [];
+      if (first.length === 0) break;
+      const ended = Promise.race(first).catch(() => {});
+      if (!(await atMost(Math.max(0, until - Date.now()), ended))) throw new PlainError(NO_ANSWER);
     }
+    const work = step();
+    const mine = { dir, work };
+    this.answering = mine;
+    const ended = () => {
+      if (this.answering === mine) this.answering = undefined;
+    };
+    work.then(ended, ended);
+    return this.inTime(work, NO_ANSWER);
+  }
+
+  /** Waits for work that has been started, but not forever. Throws a PlainError that says `tooLong`. */
+  async inTime<T>(work: Promise<T>, tooLong: string): Promise<T> {
+    if (!(await atMost(this.answerMs, this.track(work)))) throw new PlainError(tooLong);
     return work;
   }
 
   /** True while the disk has kept something waiting for too long. */
   hangs(): boolean {
-    return [...this.waitingFor.values()].some((since) => Date.now() - since >= this.answerMs);
+    return [...this.waitingFor.keys()].some((work) => this.isLate(work));
+  }
+
+  /** Counts work on the disk until it ends. */
+  track<T>(work: Promise<T>): Promise<T> {
+    if (this.waitingFor.has(work)) return work;
+    this.waitingFor.set(work, Date.now());
+    const ended = () => void this.waitingFor.delete(work);
+    work.then(ended, ended);
+    return work;
   }
 
   stop(): void {
@@ -221,12 +261,9 @@ export class LibraryFolder {
     this.settling = setTimeout(() => this.rescanSoon(), this.options.settleMs ?? SETTLE_MS);
   }
 
-  private track<T>(work: Promise<T>): Promise<T> {
-    if (this.waitingFor.has(work)) return work;
-    this.waitingFor.set(work, Date.now());
-    const ended = () => void this.waitingFor.delete(work);
-    work.then(ended, ended);
-    return work;
+  private isLate(work: Promise<unknown>): boolean {
+    const since = this.waitingFor.get(work);
+    return since !== undefined && Date.now() - since >= this.answerMs;
   }
 
   private isUnlocked(): boolean {

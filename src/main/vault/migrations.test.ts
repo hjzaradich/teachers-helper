@@ -23,6 +23,24 @@ describe('migrate', () => {
     expect(db.all("SELECT name FROM sqlite_master WHERE name='a'")).toEqual([]);
   });
 
+  it('clears out what was deleted before the upgrade', async () => {
+    const db = await Db.create();
+    migrate(db, MIGRATIONS.slice(0, 2));
+    db.run('PRAGMA secure_delete = OFF'); // as it was then
+    const add = (id: string, title: string) => db.run("INSERT INTO task(id,title,created_at) VALUES(?,?,'2027-01-04')", [id, title]);
+    add('1', 'old-marker');
+    add('2', 'Order yeast');
+    db.run("DELETE FROM task WHERE id = '1'");
+    const old = db.export();
+    expect(Buffer.from(old).includes('old-marker')).toBe(true);
+
+    const upgraded = await Db.open(old);
+    migrate(upgraded);
+    expect(Buffer.from(upgraded.export()).includes('old-marker')).toBe(false);
+    expect(upgraded.all('SELECT title FROM task')).toEqual([{ title: 'Order yeast' }]);
+    expect(upgraded.userVersion()).toBe(latestVersion());
+  });
+
   it('rejects a list that is not in version order, before changing anything', async () => {
     const db = await Db.create();
     const step = (version: number): Migration => ({ version, name: `m${version}`, up: (d) => d.run(`CREATE TABLE t${version}(x)`) });

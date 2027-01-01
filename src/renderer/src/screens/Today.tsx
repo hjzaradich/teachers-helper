@@ -6,6 +6,7 @@ import { invoke } from '../api';
 import { ErrorText } from '../components/ErrorText';
 import { Field } from '../components/Field';
 import { AskBeforeLeaving } from '../features/today/AskBeforeLeaving';
+import { showChecklist } from '../features/today/Checklists';
 import { KeepFocus } from '../features/today/KeepFocus';
 import { draftOf, isChanged, TaskEditor, type Draft } from '../features/today/TaskEditor';
 import { TaskRow } from '../features/today/TaskRow';
@@ -192,17 +193,21 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 
 // Always there, as the way to the checklists screen.
 function Checklists({ checklists, school }: Pick<TodayView, 'checklists' | 'school'>) {
-  const rows = checklists.map((list) => ({ ...list, to: '/today/checklists' }));
+  const rows = checklists.map(({ templateId, ...list }) => ({
+    ...list,
+    to: '/today/checklists',
+    state: templateId === null ? null : showChecklist(templateId),
+  }));
   if (school.answered < school.total) {
-    rows.push({ id: 'school', title: 'New school', done: school.answered, total: school.total, to: '/school-setup' });
+    rows.push({ id: 'school', title: 'New school', done: school.answered, total: school.total, to: '/school-setup', state: null });
   }
   return (
     <Section title="Checklists">
       {rows.length > 0 && (
         <ul className="progress">
-          {rows.map(({ id, to, title, done, total }) => (
+          {rows.map(({ id, to, state, title, done, total }) => (
             <li key={id}>
-              <Link to={to}>
+              <Link to={to} state={state}>
                 <span>{title}</span>{' '}
                 <span className="count">
                   {done} of {total}
