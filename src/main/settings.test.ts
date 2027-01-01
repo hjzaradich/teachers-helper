@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Settings } from '../shared/types';
+import { isWindows } from './platform';
 import { SettingsStore } from './settings';
 
 const defaults: Settings = {
@@ -76,9 +77,15 @@ it('keeps the old settings when the new ones cannot be saved', () => {
 // A link to itself exists but cannot be read, even by root. Like a file without read permission, it can be replaced.
 describe('a file that is there but cannot be read', () => {
   let log: ReturnType<typeof vi.spyOn>;
-  beforeEach(() => {
+  beforeEach(({ skip }) => {
     log = vi.spyOn(console, 'error').mockImplementation(() => {});
-    symlinkSync(file, file);
+    try {
+      symlinkSync(file, file);
+    } catch (error) {
+      // Windows lets only some accounts make links.
+      if (isWindows && (error as NodeJS.ErrnoException).code === 'EPERM') skip();
+      throw error;
+    }
     store = new SettingsStore(file, defaults);
   });
   afterEach(() => vi.restoreAllMocks());

@@ -1,5 +1,6 @@
 import { open, rename, rm } from 'node:fs/promises';
 import { dirname } from 'node:path';
+import { isWindows } from '../platform';
 
 const tempPath = (path: string): string => `${path}.tmp`;
 
@@ -33,6 +34,8 @@ export async function cleanStaleTemp(path: string): Promise<void> {
 
 // Makes the rename itself survive a power loss.
 async function syncFolder(path: string): Promise<void> {
+  // Windows (win32) cannot flush a folder.
+  if (isWindows) return;
   const folder = await open(path, 'r');
   try {
     await folder.sync();

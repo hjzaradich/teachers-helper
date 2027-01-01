@@ -1,4 +1,5 @@
 import { existsSync, mkdirSync, readFileSync, rmdirSync, rmSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
 import type { Page } from '@playwright/test';
 import { completeFirstRun, expect, failWith, test } from './fixtures';
 
@@ -14,7 +15,7 @@ test('first run: passcode, recovery code, folders, then Today', async ({ launchA
   await expect.poll(() => app.evaluate(() => (globalThis as any).__thTest.printCalls)).toBe(1);
   await page.getByLabel('I have printed or written down this code').check();
   await page.getByRole('button', { name: 'Continue' }).click();
-  await expect(page.getByText(`${documentsDir}/Teacher's Helper/Library`)).toBeVisible();
+  await expect(page.getByText(path.join(documentsDir, "Teacher's Helper", 'Library'))).toBeVisible();
   expect(existsSync(`${userDataDir}/vault.thdb`)).toBe(false);
   await page.getByRole('button', { name: 'Finish' }).click();
   await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible();
@@ -109,14 +110,14 @@ test('Finish says what went wrong and can be clicked again', async ({ launchApp,
 test('a folder chosen in first run is used, and created only at Finish', async ({ launchApp, documentsDir, userDataDir }) => {
   const { app, page } = await launchApp();
   await goToFolders(page);
-  const chosen = `${documentsDir}/My lessons`;
+  const chosen = path.join(documentsDir, 'My lessons');
   const change = page.getByRole('row', { name: /Teaching library/ }).getByRole('button', { name: 'Change…' });
   await change.click(); // as if the folder window was cancelled
-  await expect(page.getByText(`${documentsDir}/Teacher's Helper/Library`)).toBeVisible();
+  await expect(page.getByText(path.join(documentsDir, "Teacher's Helper", 'Library'))).toBeVisible();
   await app.evaluate((_, dir) => { (globalThis as any).__thTest.nextFolderPick = dir; }, chosen);
   await change.click();
   await expect(page.getByText(chosen)).toBeVisible();
-  for (const path of [chosen, `${documentsDir}/Teacher's Helper`, `${userDataDir}/settings.json`]) expect(existsSync(path)).toBe(false);
+  for (const file of [chosen, `${documentsDir}/Teacher's Helper`, `${userDataDir}/settings.json`]) expect(existsSync(file)).toBe(false);
   await page.getByRole('button', { name: 'Finish' }).click();
   await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible();
   expect(existsSync(chosen)).toBe(true);
