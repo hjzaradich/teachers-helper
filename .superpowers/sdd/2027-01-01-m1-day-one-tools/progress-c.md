@@ -1,0 +1,34 @@
+# SDD ledger — plan: docs/superpowers/plans/2027-01-01-m1-day-one-tools.md
+
+Spec: docs/superpowers/specs/2027-01-01-teachers-helper-design.md (read). This file covers Track C, Labs (C1-C5).
+Branch: `claude/project-thread-63wskd`, from `m1-day-one-tools` at 0dff59e. Before any change: lint, type check and 421 unit tests pass.
+
+## Pre-flight scan
+
+| Tasks | Produced against consumed | Found |
+|---|---|---|
+| C1, C2 | `LabSummary` has periods, cost and equipment names for `findLabs` | Agree |
+| C1, C3 | Lab tables, `LabRun`, `getLab().runs` | Agree |
+| C1, C4 | `getLab().safety`; C1's test confirms steps before `confirmSafety` exists | PC2 |
+| C1, C5 | `Lab` for `labMarkdown` | Agree |
+| C1, Track B | The unit picker needs `library:get`, which only Track B answers | PC3 |
+| C3, C4 | `scaleMaterials`, `equipmentFor`, `LabRun` for the prep sheet | Agree |
+| C2, C3, C4 | `Labs.tsx`, `LabPage.tsx`, `features/labs/index.ts`, `style.css` | Run in order, so no conflict |
+| C5, Track B | File names made safe twice | On purpose; J1 makes it one |
+| C1 itself | Reset rule, tests and text | Agree |
+| C2 itself | `missing` needs what she owns also when `onlyOwned` is off | PC1 |
+| C3 itself | Sums in the tests worked by hand | Agree |
+| C4 itself | Handout levels against the starter labs: none has steps at the two open levels | PC4 |
+| C5 itself | `exportAll` keeps its signature; the folder is new | Agree |
+
+### Rulings
+
+- PC1 Ruling: `findLabs` takes `owned: Set<string>` always and `onlyOwned?: boolean` — with the plan's signature `missing` could not be told while the switch is off — costs nothing if wrong.
+- PC2 Ruling: C1's tests write rows in `lab_safety` themselves; C4 may move them to `confirmSafety` — costs nothing if wrong.
+- PC3 Ruling: the editor leaves the unit picker out while units cannot be listed or there are none, and keeps the lab's unit as it is; J1 tries it with Track B — costs a small change at J1 if wrong.
+- PC4 Ruling: if she writes steps of her own at the two open levels, the handout prints them, and still leaves room to plan — what she typed must not vanish silently — costs nothing if wrong.
+- PC5 Ruling: editing a starter lab keeps its `source` and whether she has verified it; only the four safety steps reset — the plan names only those — costs one line if wrong.
+- PC6 Ruling: deleting a lab asks first and says that its planned dates and prep tasks go too — there is no undo — costs nothing if wrong.
+
+## Tasks
+
