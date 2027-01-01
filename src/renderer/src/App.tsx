@@ -1,11 +1,26 @@
+import { useEffect, useRef, useState } from 'react';
+import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router';
+import { invoke } from './api';
+import { Banners } from './components/Banners';
+import { CommandPalette, isPaletteShortcut, PALETTE_SHORTCUT } from './components/CommandPalette';
 import { ErrorText } from './components/ErrorText';
+import { Sidebar } from './components/Sidebar';
 import { useVaultStatus } from './hooks/useVaultStatus';
+import { ROUTES } from './routes';
 import { FirstRun } from './screens/FirstRun';
+import { Placeholder } from './screens/Placeholder';
 import { Today } from './screens/Today';
 import { Unlock } from './screens/Unlock';
 
 export function App() {
   const status = useVaultStatus();
+  const state = status === 'unknown' ? undefined : status?.state;
+
+  // Every unlock lands on Today.
+  useEffect(() => {
+    if (state === 'locked') window.history.replaceState(null, '', '#/today');
+  }, [state]);
+
   if (status === 'unknown') {
     return (
       <main className="card">
@@ -14,14 +29,70 @@ export function App() {
       </main>
     );
   }
-  switch (status?.state) {
+  switch (state) {
     case 'none':
       return <FirstRun />;
     case 'locked':
       return <Unlock />;
     case 'unlocked':
-      return <Today />;
+      return (
+        <HashRouter>
+          <Shell />
+        </HashRouter>
+      );
     default:
       return null;
   }
+}
+
+// If the lock fails, the main process sends the banner that says so.
+const lock = () => void invoke('vault:lock', undefined);
+
+/** The frame around every screen. It is on the page only while the vault is unlocked. */
+function Shell() {
+  const [searching, setSearching] = useState(false);
+  const content = useRef<HTMLDivElement>(null);
+  const { pathname } = useLocation();
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!isPaletteShortcut(event)) return;
+      event.preventDefault();
+      setSearching(true);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  useEffect(() => {
+    content.current?.scrollTo(0, 0);
+    // What had focus can go with the old screen. Tab must then start in the new one.
+    if (document.activeElement === document.body) content.current?.focus();
+  }, [pathname]);
+
+  return (
+    <div className="shell">
+      <Sidebar />
+      <div className="shell-main">
+        <header className="top-bar">
+          <button type="button" className="search" onClick={() => setSearching(true)}>
+            Search <kbd aria-hidden="true">{PALETTE_SHORTCUT}</kbd>
+          </button>
+          <button type="button" onClick={lock}>
+            Lock
+          </button>
+        </header>
+        <Banners />
+        <div className="content" ref={content} tabIndex={-1}>
+          <Routes>
+            {ROUTES.map(({ path, label }) => (
+              <Route key={path} path={path} element={path === '/today' ? <Today /> : <Placeholder label={label} />} />
+            ))}
+            <Route path="*" element={<Navigate to="/today" replace />} />
+          </Routes>
+        </div>
+      </div>
+      {searching && <CommandPalette onLock={lock} onClose={() => setSearching(false)} />}
+    </div>
+  );
 }

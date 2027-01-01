@@ -8,6 +8,10 @@ directories:
 files:
   - out/**
   - package.json
+# The menu bar icon, loaded from the resources folder's top level.
+extraResources:
+  - from: resources
+    to: .
 
 linux:
   target: dir

@@ -6,7 +6,8 @@ import { testHooks } from '../../test-hooks';
 import type { Vault } from '../../vault/vault';
 import { handle } from '../register';
 
-export function registerVaultHandlers(vault: Vault): void {
+/** `lock` must not reject: it says itself what went wrong. */
+export function registerVaultHandlers(vault: Vault, lock: () => Promise<void>): void {
   handle('vault:status', z.void(), () => ({ state: vault.state() }));
   handle('vault:newRecoveryCode', z.void(), () => ({ recoveryCode: generateRecoveryCode() }));
   handle(
@@ -29,7 +30,7 @@ export function registerVaultHandlers(vault: Vault): void {
     z.strictObject({ recoveryCode: z.string(), newPasscode: z.string() }),
     ({ recoveryCode, newPasscode }) => vault.unlockWithRecovery(recoveryCode, newPasscode),
   );
-  handle('vault:lock', z.void(), () => vault.lock());
+  handle('vault:lock', z.void(), () => lock());
   handle('print:window', z.void(), (_req, event) => printPage(event.sender));
 }
 

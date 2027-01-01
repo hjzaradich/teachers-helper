@@ -13,3 +13,13 @@ test('a second copy exits and the first keeps its single window', async ({ launc
   expect(await launchSecondCopy()).toBe(0);
   expect(app.windows()).toHaveLength(1);
 });
+
+test('a second copy brings a hidden window forward', async ({ launchApp, launchSecondCopy }) => {
+  const { app } = await launchApp();
+  const isVisible = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isVisible());
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close());
+  expect(await isVisible()).toBe(false);
+  expect(await launchSecondCopy()).toBe(0);
+  await expect.poll(isVisible).toBe(true);
+  expect(app.windows()).toHaveLength(1);
+});

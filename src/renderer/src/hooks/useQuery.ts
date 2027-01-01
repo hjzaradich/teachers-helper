@@ -15,7 +15,7 @@ export function useQuery<K extends keyof IpcInvoke>(
   const question = JSON.stringify([channel, req]);
   const tableList = JSON.stringify(tables);
   const [answer, setAnswer] = useState<{ question: string; data: IpcInvoke[K][1] }>();
-  const [error, setError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<{ question: string; message: string } | null>(null);
 
   useEffect(() => {
     let asked = 0;
@@ -33,10 +33,10 @@ export function useQuery<K extends keyof IpcInvoke>(
         (data) => {
           if (!isNews()) return;
           setAnswer({ question, data });
-          setError(null);
+          setFailure(null);
         },
         (thrown) => {
-          if (isNews()) setError(messageOf(thrown));
+          if (isNews()) setFailure({ question, message: messageOf(thrown) });
         },
       );
     };
@@ -52,5 +52,8 @@ export function useQuery<K extends keyof IpcInvoke>(
   }, [question, tableList]);
 
   // The answer to another question, such as about another student, must not pass for this one's.
-  return { data: answer?.question === question ? answer.data : undefined, error };
+  return {
+    data: answer?.question === question ? answer.data : undefined,
+    error: failure?.question === question ? failure.message : null,
+  };
 }

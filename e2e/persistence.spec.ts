@@ -59,10 +59,14 @@ test('if the last save fails, quitting leaves the app open with everything in it
   await page.waitForTimeout(500);
   await addTask(page, 'Label the beakers');
 
-  // Closing the only window also quits, so here the window has to come back.
-  const reopened = app.waitForEvent('window');
+  // With the window hidden, it has to come back.
+  const isVisible = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isVisible());
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close());
-  await expect((await reopened).getByRole('checkbox')).toHaveCount(2);
+  expect(await isVisible()).toBe(false);
+  await app.evaluate(({ app }) => app.quit());
+  await expect.poll(isVisible).toBe(true);
+  await expect(page.getByRole('checkbox')).toHaveCount(2);
+  await expect(page.getByText('Your latest changes are not saved yet.')).toBeVisible();
 
   rmdirSync(inTheWay);
   const again = await relaunch();

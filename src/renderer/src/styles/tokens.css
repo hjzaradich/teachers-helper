@@ -32,6 +32,13 @@
   --link: #0a5bc4;
   --focus: #0a62d0;
   --error: #b3261e;
+  --sidebar: #e9e9ec;
+  --hover: #dfdfe3;
+  --selected: #d0d0d6;
+  --notice: #fff1cc;
+  --on-notice: #4d3800;
+  --shadow: rgb(0 0 0 / 0.25);
+  --backdrop: rgb(0 0 0 / 0.15);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -51,5 +58,12 @@
     --link: #7ab4ff;
     --focus: #7ab4ff;
     --error: #ff9b92;
+    --sidebar: #262629;
+    --hover: #333337;
+    --selected: #45454b;
+    --notice: #443511;
+    --on-notice: #ffe3a0;
+    --shadow: rgb(0 0 0 / 0.6);
+    --backdrop: rgb(0 0 0 / 0.4);
   }
 }

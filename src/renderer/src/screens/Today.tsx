@@ -9,13 +9,12 @@ import { useQuery } from '../hooks/useQuery';
 export function Today() {
   const tasks = useQuery('tasks:list', undefined, ['task']);
   const newTask = useRef<HTMLInputElement>(null);
+  const today = useToday();
 
   return (
     <main className="screen">
       <h1>Today</h1>
-      <p className="date">
-        {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
-      </p>
+      <p className="date">{today}</p>
       <NewTask field={newTask} />
       <ErrorText text={tasks.error} />
       {tasks.data?.length === 0 && <p className="help">No tasks yet. Type one above and press Enter.</p>}
@@ -30,6 +29,23 @@ export function Today() {
     </main>
   );
 }
+
+/** "Friday, January 8", kept right while the window stays open. */
+function useToday(): string {
+  const [today, setToday] = useState(longDate);
+  useEffect(() => {
+    const check = () => setToday(longDate()); // the same text again changes nothing
+    const timer = setInterval(check, 60_000);
+    window.addEventListener('focus', check); // timers stand still while the Mac sleeps
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('focus', check);
+    };
+  }, []);
+  return today;
+}
+
+const longDate = () => new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
 
 function NewTask({ field }: { field: RefObject<HTMLInputElement | null> }) {
   const [title, setTitle] = useState('');

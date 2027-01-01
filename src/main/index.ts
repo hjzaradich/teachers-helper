@@ -1,4 +1,4 @@
-import { app, BrowserWindow, session } from 'electron';
+import { app, Menu, session, type BrowserWindow } from 'electron';
 import path from 'node:path';
 import { registerSettingsHandlers } from './ipc/handlers/settings';
 import { registerTaskHandlers } from './ipc/handlers/tasks';
@@ -10,12 +10,22 @@ import { installNetworkBlock, restrictChromiumNetworking } from './security/netw
 import { SettingsStore } from './settings';
 import { testMigrations } from './test-hooks';
 import { Vault } from './vault/vault';
-import { createMainWindow } from './windows/main-window';
+import { buildAppMenu } from './windows/app-menu';
+import { bringForward, createMainWindow } from './windows/main-window';
+import { createTray } from './windows/tray';
+
+const NOT_SAVED = "Your latest changes are not saved yet. Teacher's Helper will keep trying.";
 
 let mainWindow: BrowserWindow | null = null;
 
 // True from the first request to quit, unless the quit has to be called off.
 let quitting = false;
+
+// True once the data is saved and locked for a quit. Until then, closing the window only hides it.
+let readyToQuit = false;
+
+// True from a save or lock that failed until one that works.
+let saveFailed = false;
 
 // Both must happen before the app is ready.
 registerAppScheme();
@@ -28,20 +38,19 @@ const ready = app.whenReady().then(() => {
 });
 
 // Brings the window forward, making it first if there is none.
-async function showMainWindow() {
+async function showMainWindow(settings: SettingsStore) {
   await ready;
-  if (!mainWindow) {
-    mainWindow = createMainWindow();
-    mainWindow.on('closed', () => (mainWindow = null));
-    return;
-  }
-  if (mainWindow.isMinimized()) mainWindow.restore();
-  mainWindow.show();
-  mainWindow.focus();
+  if (mainWindow) return bringForward(mainWindow);
+  mainWindow = createMainWindow({ settings, mayClose: () => readyToQuit });
+  mainWindow.on('closed', () => (mainWindow = null));
+  // A page that loads after a failed save was not there to be told.
+  mainWindow.webContents.on('did-finish-load', () => {
+    if (saveFailed) tellSaveFailed();
+  });
 }
 
-// Opens nothing yet: no file or folder is made until first run is finished.
-function setUpData() {
+function start() {
+  // Opens nothing yet: no file or folder is made until first run is finished.
   const paths = resolvePaths(app.getPath('userData'), process.env.TH_DOCUMENTS_DIR || app.getPath('documents'));
   const vault = new Vault(paths, { migrations: testMigrations() });
   const settings = new SettingsStore(paths.settingsFile, {
@@ -52,17 +61,37 @@ function setUpData() {
     shortcut: 'Control+Alt+N',
     windowBounds: null,
   });
+
+  const open = () => void showMainWindow(settings);
+  const quit = () => app.quit();
+  // What the button, the search box, the menu and the menu bar item all do.
+  const lock = async () => {
+    if (!(await lockVault(vault))) open();
+  };
+
   configureIpc({ isUnlocked: () => vault.state() === 'unlocked' });
-  registerVaultHandlers(vault);
+  registerVaultHandlers(vault, lock);
   registerSettingsHandlers(settings);
   registerTaskHandlers(vault);
   tellWindows(vault);
-  lockBeforeQuitting(vault);
+  lockBeforeQuitting(vault, open);
+  void ready.then(() => {
+    Menu.setApplicationMenu(Menu.buildFromTemplate(buildAppMenu({ lock, quit })));
+    vault.on('state', createTray(trayIconFile(), vault.state(), { open, lock, quit }));
+  });
+  app.on('second-instance', open);
+  app.on('activate', open); // a click on the Dock icon
+  open();
+}
+
+function trayIconFile(): string {
+  return path.join(app.isPackaged ? process.resourcesPath : path.join(__dirname, '../../resources'), 'trayTemplate.png');
 }
 
 // Passes what happens to the data on to every window.
 function tellWindows(vault: Vault) {
   vault.on('state', (state) => {
+    if (state === 'locked') tellSaved();
     // A quit locks first. The unlock screen must not flash up just before the window goes.
     if (quitting && state === 'locked') return;
     broadcast('vault:state', { state });
@@ -70,30 +99,50 @@ function tellWindows(vault: Vault) {
   vault.on('changed', (tables) => broadcast('data:changed', { tables }));
   vault.on('save-error', (error) => {
     console.error('The data file could not be saved', error);
-    broadcast('save:error', { message: "Your latest changes are not saved yet. Teacher's Helper will keep trying." });
+    tellSaveFailed();
   });
-  vault.on('saved', () => broadcast('save:ok', null));
+  vault.on('saved', tellSaved);
+}
+
+function tellSaveFailed() {
+  saveFailed = true;
+  broadcast('save:error', { message: NOT_SAVED });
+}
+
+function tellSaved() {
+  saveFailed = false;
+  broadcast('save:ok', null);
+}
+
+/** Every lock goes through here. False if something could not be saved: the vault then stays unlocked. */
+async function lockVault(vault: Vault): Promise<boolean> {
+  try {
+    await vault.lock();
+    return true;
+  } catch (error) {
+    console.error('Not locked, because the data could not be saved', error);
+    // The vault reports a data file it cannot write, but not a keys file.
+    tellSaveFailed();
+    return false;
+  }
 }
 
 // Holds every quit back until the data is saved and locked, then quits for real.
-function lockBeforeQuitting(vault: Vault) {
-  let locked = false;
+function lockBeforeQuitting(vault: Vault, open: () => void) {
   app.on('before-quit', (event) => {
-    if (locked) return;
+    if (readyToQuit) return;
     event.preventDefault();
     if (quitting) return;
     quitting = true;
-    vault.lock().then(
-      () => {
-        locked = true;
+    void lockVault(vault).then((locked) => {
+      if (locked) {
+        readyToQuit = true;
         app.quit();
-      },
-      (error) => {
-        console.error('Not quitting, because the data could not be saved', error);
+      } else {
         quitting = false;
-        void showMainWindow();
-      },
-    );
+        open();
+      }
+    });
   });
 }
 
@@ -105,8 +154,5 @@ if (userDataDir) app.setPath('userData', userDataDir);
 if (!app.requestSingleInstanceLock()) {
   app.exit(0);
 } else {
-  setUpData();
-  app.on('second-instance', () => void showMainWindow());
-  app.on('activate', () => void showMainWindow()); // a click on the Dock icon
-  void showMainWindow();
+  start();
 }
