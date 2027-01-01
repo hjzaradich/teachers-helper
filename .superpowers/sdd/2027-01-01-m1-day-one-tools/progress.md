@@ -41,3 +41,6 @@ Each task against itself: arithmetic in A1, A2, B1, C3 worked by hand, agrees. T
 - Task F1: Ruling: notes are kept as typed; a finished task cannot be starred; a link to something that is gone is refused — costs nothing if wrong.
 - Task F1: minor (carried to F2): changing a task that is gone must say so; a test of the cascades in migration 2, which cannot be edited once pushed to the milestone branch.
 - Tracks: deleting a unit or lab clears task links, so announce `task` as changed too.
+- Task F2: review of 401703b..0448e99 found one Important, plan-mandated: nothing records when a task was finished, which A1 needs.
+- Task F2: Ruling: `done_at` is added to migration 2 itself, not as version 3 — no data file has been opened with version 2 yet, since the milestone branch does not exist — costs nothing if wrong.
+- Task F2: Ruling: the four minors go into the same round, because the tracks cannot edit those files — costs one short round.
