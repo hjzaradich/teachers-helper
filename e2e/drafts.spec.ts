@@ -187,7 +187,7 @@ test('nothing goes ahead with an older text when a change cannot be saved', asyn
   await breakChannel(app, 'drafts:save', true);
   await titleField(page).fill('Foam, not saved');
   const nothingDone = page.getByText('Nothing was done, because your last change could not be saved. Try again.');
-  for (const name of ['Add to the lab kit', 'Discard']) {
+  for (const name of ['Add to the lab kit', 'Add and edit', 'Discard']) {
     await page.getByRole('button', { name, exact: true }).click();
     await expect(nothingDone).toBeVisible();
     await expect(page.getByText('What you typed last is not saved yet. The disk is full.')).toBeVisible();

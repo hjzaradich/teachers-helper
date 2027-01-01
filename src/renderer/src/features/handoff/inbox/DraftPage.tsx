@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
 import type { Draft } from '../../../../../shared/contract/handoff';
 import { invoke, messageOf } from '../../../api';
 import { showBanner } from '../../../components/Banners';
@@ -45,20 +45,28 @@ function DraftView({ draft }: { draft: Draft }) {
   const focusTitle = () => heading.current?.focus();
   useEffect(focusTitle, []);
   const waiting = state === 'waiting';
+  const waitingLab = waiting && type === 'lab-draft';
+  const navigate = useNavigate();
+  const gone = useIsGone();
 
   /** Everything on the page is saved before this goes ahead. */
-  const decide = (channel: 'drafts:approve' | 'drafts:discard') =>
+  const decide = (decision: 'approve' | 'approveAndEdit' | 'discard') =>
     run(async () => {
       try {
         await Promise.all([saver.settle(), unit.settle()]);
       } catch {
         return 'Nothing was done, because your last change could not be saved. Try again.';
       }
-      await invoke(channel, { id });
+      if (decision === 'discard') await invoke('drafts:discard', { id });
+      else {
+        const { becameId } = await invoke('drafts:approve', { id });
+        // She may have gone somewhere else in the meantime.
+        if (decision === 'approveAndEdit' && !gone.current) return void navigate(`/teaching/labs/${becameId}/edit`);
+      }
       focusTitle(); // the buttons go, and focus would go with them
     });
   const approve = () => {
-    if (!needsUnit || unit.value !== null) return void decide('drafts:approve');
+    if (!needsUnit || unit.value !== null) return void decide('approve');
     unit.setError('Which unit is this for? Choose one first.');
     menu.current?.focus();
   };
@@ -76,6 +84,9 @@ function DraftView({ draft }: { draft: Draft }) {
       <p role="status" className={waiting ? 'draft' : 'handoff-state'}>
         <StateOf draft={draft} />
       </p>
+      {waitingLab && (
+        <p>It arrives unverified. Its handout will not print until you have read it and done the safety check.</p>
+      )}
       {waiting ? (
         <UnitMenu draft={draft} value={unit.value} error={unit.error} menu={menu} onChange={unit.choose} />
       ) : (
@@ -108,9 +119,14 @@ function DraftView({ draft }: { draft: Draft }) {
         <SaveBeforeLeaving saver={saver} onStay={focusTitle} />
         {waiting && (
           <div className="actions">
-            <button type="button" onClick={oneClick(() => decide('drafts:discard'))}>
+            <button type="button" onClick={oneClick(() => decide('discard'))}>
               Discard
             </button>
+            {waitingLab && (
+              <button type="button" onClick={oneClick(() => decide('approveAndEdit'))}>
+                Add and edit
+              </button>
+            )}
             <button type="button" className="primary" onClick={oneClick(approve)}>
               {approveLabel}
             </button>
@@ -135,11 +151,7 @@ function useUnitOf({ id, unitId }: Draft) {
   const [error, setError] = useState<string | null>(null);
   const newest = useRef<Promise<unknown>>(Promise.resolve());
   if (chosen?.unitId === unitId) setChosen(null);
-  const gone = useRef(false);
-  useEffect(() => {
-    gone.current = false;
-    return () => void (gone.current = true);
-  }, []);
+  const gone = useIsGone();
 
   const choose = (next: string | null) => {
     setChosen({ unitId: next });
@@ -156,6 +168,16 @@ function useUnitOf({ id, unitId }: Draft) {
     });
   };
   return { value: chosen ? chosen.unitId : unitId, error, setError, choose, settle: () => newest.current };
+}
+
+/** True in `current` once the page is no longer there. */
+function useIsGone() {
+  const gone = useRef(false);
+  useEffect(() => {
+    gone.current = false;
+    return () => void (gone.current = true);
+  }, []);
+  return gone;
 }
 
 function Part({ title, children }: { title: string; children: ReactNode }) {
@@ -182,7 +204,13 @@ function StateOf({ draft: { type, state, newerId, becameId } }: { draft: Draft }
   return (
     <>
       You approved this draft.{' '}
-      {type === 'lab-draft' && becameId && <Link to={`/teaching/labs/${becameId}`}>Go to the lab</Link>}
+      {type === 'lab-draft' && becameId && <ToTheLab id={becameId} />}
     </>
   );
+}
+
+/** Or why she cannot go there, such as that she has deleted it. */
+function ToTheLab({ id }: { id: string }) {
+  const { error } = useQuery('labs:get', { id }, ['lab']);
+  return error ?? <Link to={`/teaching/labs/${id}`}>Go to the lab</Link>;
 }

@@ -193,6 +193,20 @@
   margin-top: var(--space-5);
 }
 
+.handoff-draft .lab-facts dd {
+  overflow-wrap: anywhere;
+}
+
+/* Data tables can have ten columns. No word in them is broken, and what does not fit is scrolled to inside this part,
+   which the browser lets her reach by keyboard. */
+.handoff-draft .panel:has(> .lab-table:not(.lab-items)) {
+  overflow-x: auto;
+}
+
+.handoff-draft .lab-table:not(.lab-items) :is(th, td) {
+  overflow-wrap: normal;
+}
+
 /* Stays in sight, because a draft is long, and so does what goes wrong while she types. */
 .handoff-bar {
   position: sticky;

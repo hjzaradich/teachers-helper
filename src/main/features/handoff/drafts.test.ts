@@ -314,3 +314,16 @@ describe('a kind that writes a file first', () => {
     expect(prepared).toEqual([]);
   });
 });
+
+it('approves a lab without its unit, once that is deleted', async () => {
+  write((db) => {
+    db.run("INSERT INTO course(id, name, folder, position) VALUES('c', 'Biology', 'Biology', 0)");
+    db.run("INSERT INTO unit(id, course_id, name, folder, position) VALUES('u', 'c', 'Enzymes', 'Enzymes', 0)");
+  });
+  const id = receive();
+  expect(await ask('drafts:setUnit', { id, unitId: 'u' })).toMatchObject({ ok: true });
+  expect(await read(id)).toMatchObject({ unitId: 'u', unitName: 'Enzymes' });
+  write((db) => db.run("DELETE FROM unit WHERE id = 'u'"));
+  const answer = (await ask('drafts:approve', { id })) as { value: { becameId: string } };
+  expect(vault.read((db) => getLab(db, answer.value.becameId))).toMatchObject({ unitId: null, content: sampleLab() });
+});
