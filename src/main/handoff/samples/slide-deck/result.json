@@ -1,0 +1,214 @@
+{
+  "format": "teachers-helper/result",
+  "version": 1,
+  "batchId": "sample-slide-deck",
+  "jobs": [
+    {
+      "id": "slides-1",
+      "status": "done",
+      "note": "This covers Day 1 only, in 12 slides. To stay within 12, three of your questions have no slide of their own: \"Will anything move?\" before round 6 and \"Which side gained water?\" are on or under the table slides (4 and 10), and \"What is not true to life in our model?\" is the last line of slide 11. I did not have your Unit 3 slides, so the concentration gradient definition on slide 7 comes from your outline. I checked the counts for both paper models and they work. Slides 3, 7 and 9 most need a picture. Look first at slides 5 and 11: each one shows an idea that students should work out before you put it up, so the notes say when to show it. Also, \"sugar holds on to water\" is a simplified reason for osmosis; I kept it and called it a model on the slide.",
+      "output": {
+        "title": "Osmosis, day 1: Which way does water go, and does it ever stop?",
+        "slides": [
+          {
+            "kind": "title",
+            "title": "Which way does water go, and does it ever stop?",
+            "bullets": [
+              "Have your notebook and a pencil ready"
+            ],
+            "tables": [],
+            "pictureIdea": "",
+            "answer": "",
+            "notes": "Have this up as students come in. Go to the next slide when class starts.\nHave ready for each group: a blank sheet, an envelope of 32 squares in one color, and 4 squares in a second color to hand out later. Also whiteboards, markers and slips of paper."
+          },
+          {
+            "kind": "question",
+            "title": "Where did the extra water come from?",
+            "bullets": [
+              "A salad is crisp when salty dressing goes on.",
+              "An hour later, the leaves are limp.",
+              "The puddle in the bowl is bigger than the dressing you poured.",
+              "What made the water move? Write your first idea."
+            ],
+            "tables": [],
+            "pictureIdea": "Two salad bowls side by side: one with crisp leaves, one with limp leaves sitting in a puddle.",
+            "answer": "The extra water came out of the cells of the leaves. The dressing has more dissolved solute than the cells, so more water moved out of the cells than in. Do not give this away yet; students explain it at the end of the period.",
+            "notes": "5 minutes. Alone for 1 minute in the notebook, then with a partner, then a few pairs share.\nWrite three or four ideas on the board without saying which are right. Keep the list up for the end of the period.\nMove on once you have a few different ideas."
+          },
+          {
+            "kind": "content",
+            "title": "Paper model 1: how do particles spread out?",
+            "bullets": [
+              "In your group, draw a line down the middle of the sheet.",
+              "Put all 32 squares on the left. Each is one dissolved particle.",
+              "Each round, a quarter of the squares on each side cross.",
+              "Not a whole number? Round down.",
+              "Work out both numbers first. Then move both lots together."
+            ],
+            "tables": [],
+            "pictureIdea": "A sheet of paper with a line down the middle and 32 small squares on the left side. One arrow crosses the line from left to right.",
+            "answer": "",
+            "notes": "About 4 minutes, including 2 to form groups of three or four and hand out the sheets and envelopes.\nSay: the squares are something dissolved in water, such as food coloring, and the particles move at random.\nJobs: one person works out the quarters, one or two move squares, one calls out the counts.\nMove on when every group has its line drawn and all 32 squares on the left."
+          },
+          {
+            "kind": "content",
+            "title": "Run six rounds and record every move",
+            "bullets": [
+              "Copy the table into your own notebook.",
+              "Before round 6, write down what you expect to happen."
+            ],
+            "tables": [
+              {
+                "columns": [
+                  "Round",
+                  "Left to right",
+                  "Right to left",
+                  "Left now",
+                  "Right now"
+                ],
+                "rows": [
+                  ["Start", "–", "–", "32", "0"],
+                  ["1", "", "", "", ""],
+                  ["2", "", "", "", ""],
+                  ["3", "", "", "", ""],
+                  ["4", "", "", "", ""],
+                  ["5", "", "", "", ""],
+                  ["6", "", "", "", ""]
+                ]
+              }
+            ],
+            "pictureIdea": "",
+            "answer": "",
+            "notes": "About 8 minutes, in the same groups. Do round 1 together. Everyone keeps the table, because it is needed on Day 2.\nAnswers (left to right, right to left, left now, right now):\nRound 1: 8, 0, 24, 8\nRound 2: 6, 2, 20, 12\nRound 3: 5, 3, 18, 14\nRound 4: 4, 3, 17, 15\nRound 5: 4, 3, 16, 16\nRound 6: 4, 4, 16, 16\nBefore round 6, ask: Now that it is even, will anything move? Each student says what they expect. Yes: 4 squares cross each way.\nMove on when every group has done round 6. Squares stay on the desk.\nBefore the next slide, ask: Which row of your table shows that the particles did not stop at 16 and 16? (Round 6.)"
+          },
+          {
+            "kind": "content",
+            "title": "At equilibrium, particles keep crossing",
+            "bullets": [
+              "The same number goes each way, so the amounts stay the same.",
+              "Net movement = the difference between what goes one way and what comes back",
+              "At equilibrium, there is no net movement."
+            ],
+            "tables": [],
+            "pictureIdea": "A box with a line down the middle, the same number of dots on each side, and two arrows of equal size crossing in opposite directions.",
+            "answer": "",
+            "notes": "About 2 minutes. Show this only after groups have pointed to round 6 as the evidence.\nSay: 4 went each way in round 6. The counts did not change, but the particles did not stop.\nStudents write the meaning of net movement in the notebook. Move on when they have it."
+          },
+          {
+            "kind": "question",
+            "title": "What are the coloring particles doing now?",
+            "bullets": [
+              "A drop of food coloring has spread evenly through a glass of water.",
+              "Write your answer on your whiteboard. Hold it up on the signal."
+            ],
+            "tables": [],
+            "pictureIdea": "Two glasses of water: one with a fresh drop of coloring at the top, one with the same pale color all through.",
+            "answer": "They are still moving in every direction. Just as many go one way as the other, so the color looks the same everywhere.",
+            "notes": "About 3 minutes. Students answer alone, then all boards go up at once.\nListen for: they have stopped, or diffusion is finished so nothing moves. That mixes up no change that we can see with no movement.\nIf many boards say the particles stop, have groups do one more round and count the crossings. Otherwise move on."
+          },
+          {
+            "kind": "content",
+            "title": "Osmosis is water diffusing across a membrane",
+            "bullets": [
+              "Concentration gradient: the difference in concentration between two places",
+              "Solute: the thing that is dissolved, such as sugar",
+              "Selectively permeable membrane: lets some things through, but not others",
+              "Osmosis: water diffusing across a selectively permeable membrane",
+              "The cell spends no energy on it. It is passive transport."
+            ],
+            "tables": [],
+            "pictureIdea": "A box split by a dotted line labeled membrane. Plain water on the left; water with several sugar dots on the right. Do not draw an arrow yet, so the vote stays open.",
+            "answer": "",
+            "notes": "About 3 minutes. Draw the box on the board: dotted line, plain water on the left, water with sugar on the right.\nSay: the dotted line is the membrane. Water gets through. This sugar does not.\nStudents copy the drawing with its labels. Move on when most have finished."
+          },
+          {
+            "kind": "question",
+            "title": "Which way will the net movement of water be?",
+            "bullets": [
+              "Left side: plain water. Right side: water with sugar.",
+              "Water can cross the membrane. The sugar cannot.",
+              "Vote: to the left, to the right, or not at all?",
+              "Write down a reason for your vote."
+            ],
+            "tables": [],
+            "pictureIdea": "The same box as on the slide before, with a question mark over the dotted line.",
+            "answer": "To the right, toward the side with more dissolved solute. Do not say so yet; the next model tests it.",
+            "notes": "About 2 minutes. Students vote with a raised hand and write a reason.\nWrite the three totals on the board and do not say which is right. Keep them up for later. Move on when reasons are written."
+          },
+          {
+            "kind": "content",
+            "title": "Paper model 2: add sugar that cannot cross",
+            "bullets": [
+              "The line is now a membrane. Put 16 water squares on each side.",
+              "Put the 4 sugar squares on the right. They never cross.",
+              "Tuck 2 waters under each sugar. Those waters stay put.",
+              "All other water is free, including water that arrives later.",
+              "Each round, a quarter of each side's free water crosses. Round down."
+            ],
+            "tables": [],
+            "pictureIdea": "A sheet with a dotted line down the middle. Left: 16 water squares. Right: 4 sugar squares in a second color, each with 2 water squares tucked under it, and 8 loose water squares.",
+            "answer": "",
+            "notes": "About 3 minutes, in the same groups. Hand each group 4 squares in the second color.\nSay: the 32 squares you already have are now water.\nCheck each setup: 16 free on the left; 8 held and 8 free on the right. Move on when every group has this."
+          },
+          {
+            "kind": "content",
+            "title": "Run four rounds and count all the water",
+            "bullets": [
+              "Count all the water on each side, including water held by sugar.",
+              "Then finish this sentence: Overall, water moved toward the side with ..."
+            ],
+            "tables": [
+              {
+                "columns": [
+                  "Round",
+                  "Left to right",
+                  "Right to left",
+                  "Water on left",
+                  "Water on right"
+                ],
+                "rows": [
+                  ["Start", "–", "–", "16", "16"],
+                  ["1", "", "", "", ""],
+                  ["2", "", "", "", ""],
+                  ["3", "", "", "", ""],
+                  ["4", "", "", "", ""]
+                ]
+              }
+            ],
+            "pictureIdea": "",
+            "answer": "",
+            "notes": "About 8 minutes, in the same groups. Do round 1 together: the left has 16 free and sends 4; the right has 8 free and sends 2.\nAnswers (left to right, right to left, water on left, water on right):\nRound 1: 4, 2, 14, 18\nRound 2: 3, 2, 13, 19\nRound 3: 3, 2, 12, 20\nRound 4: 3, 3, 12, 20\nWalk around and ask: Which side is gaining water? Is any water going the other way?\nThen ask: Which side gained water, and was it the side with more solute or less? The right side, with more solute. It went from 16 to 20. Water crossed both ways, but more crossed toward the sugar.\nIf a group says the left, check whether they moved waters that are held by sugar.\nMove on when groups have four rounds and the sentence."
+          },
+          {
+            "kind": "content",
+            "title": "Overall, water moves toward more solute",
+            "bullets": [
+              "In osmosis, water's net movement is from less dissolved solute to more.",
+              "In our model, sugar holds some water, so less is free to cross.",
+              "So less water leaves the sugar side than arrives.",
+              "With a partner: what is not true to life in our model?"
+            ],
+            "tables": [],
+            "pictureIdea": "The box with the dotted line again: a thick arrow toward the sugar side and a thin arrow back.",
+            "answer": "",
+            "notes": "6 minutes. Before you show this slide, go back to the vote. Ask who would change it, and what in the table changed their mind. Build the rule from student answers.\nThen show the slide. Students write the rule in the notebook.\nPartners name one thing the model gets wrong. Draw out: sugar does not hold exactly 2 waters; there are far more particles; real pure water next to a sugar solution would keep moving until it ran out or something pushed back.\nMove on after a few pairs have shared."
+          },
+          {
+            "kind": "question",
+            "title": "Back to the salad: where did the puddle come from?",
+            "bullets": [
+              "Put the squares back in the envelope and hand it in.",
+              "Why do the lettuce leaves go limp?",
+              "Where does the puddle come from?",
+              "Use today's rule. Write two or three sentences on your slip."
+            ],
+            "tables": [],
+            "pictureIdea": "The two salad bowls from the start of class again.",
+            "answer": "There is more dissolved solute in the dressing than inside the leaf cells. So more water moves out of the cells than in. The cells lose water and get less firm, and the water collects in the bowl.",
+            "notes": "6 minutes, with 1 for packing up. Students write alone.\nPoint to the list of first ideas. Say: dressing has a lot of dissolved salt. The leaf cells have less. Use today's rule to explain the puddle.\nCollect the slips at the door and sort them: water leaves, salt goes in, other. Use the piles to plan the start of Day 2.\nLook for: water goes into the leaf to even out the water (direction backward), or only salt soaks into the leaf (moves the solute, not the water)."
+          }
+        ]
+      }
+    }
+  ]
+}

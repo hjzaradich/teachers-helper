@@ -30,6 +30,7 @@ What goes on the slides
 - Follow the outline's order and keep its content. Do not add topics. If something in the outline is wrong, write it correctly and say so in your note.
 - Slides are for students to look at while the teacher talks or while they work: the question to think about, the steps of a task, a key idea, a comparison. What the teacher says goes in \`notes\`.
 - Nothing on a slide is written for the teacher: no timings such as "5 min, hook", no names of wrong ideas, no "listen for".
+- When students are meant to find something out themselves, no slide before that gives it away, and that includes titles. The notes of the slide that shows it say when to put it up.
 - Leave out what does not need a slide. A segment in which students talk may need only its question.
 
 How to fill in the output
@@ -39,9 +40,9 @@ How to fill in the output
   - "content" for everything else, including directions for a task.
 - \`title\`: short, and says the point of the slide. "Water moves toward more solute" is better than "Osmosis". At most about 10 words.
 - \`bullets\`: at most 5, each at most about 15 words, readable from the back of the room. Leave the bullet signs and numbers out. An empty list is fine. If a slide needs more, make it two slides.
-- \`tables\`: one table if students need to compare things, otherwise an empty list. Every row has one cell for each column. Cells hold a few words. Leave a cell as "" if students fill it in, and give the answers in \`notes\`.
+- \`tables\`: one table if students need to compare things, otherwise an empty list. Every row has one cell for each column. Cells hold a few words. Leave a cell as "" if students fill it in, and give the answers in \`notes\`. Fill in the cells they start from.
 - \`pictureIdea\`: a picture or simple diagram that would help, described so that the teacher could draw or find it. The app shows this to the teacher and not to students, so the slide must make sense without the picture. Leave it as "" when words are enough. Do not give links.
-- \`answer\`: for every "question" slide, the answer. The app puts it in the speaker notes. Never put the answer on the same slide. For other kinds leave it as "".
+- \`answer\`: for every "question" slide, the answer. The app puts it in the speaker notes. Never put the answer on the same slide. For other kinds leave it as "", and if such a slide asks something in passing, give the answer in \`notes\`.
 - \`notes\`: what the teacher says or does during this slide, how long it takes, and what to listen for. Short enough to glance at. Every slide with an activity says how students work and when to move on.
 - Write plain text. No Markdown, HTML or LaTeX, because the app shows it as it is. Write units and symbols as characters: °C, CO₂, →.
 
