@@ -65,3 +65,4 @@ Each task against itself: arithmetic in A1, A2, B1, C3 worked by hand, agrees. T
 - Task F5: Ruling: the code page tells her to keep the old code until the new one is saved, and printed sheets carry the date — a sheet whose code was never saved would otherwise look valid — costs a wording change if wrong.
 - Task F5: minor (deferred to J1): `vault:checkPasscode` and `export:checkPasscode` do the same.
 - Task F6: complete (commit 3419bc7, diff read by the managing session)
+- J2: `main` has no green Mac run yet: the one at 59e14ee was cancelled for lack of a free Mac, though the same code passed at 61bcbd2. `v0.2.0` may be published only after a green Mac run on `main`.
