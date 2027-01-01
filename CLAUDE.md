@@ -28,21 +28,34 @@ A Mac app for one high-school biology teacher: rubric grading, quick student not
 Already approved, no need to ask:
 
 - Pushing the milestone branch and `mac-test/*` branches.
-- Pre-release tags `v0.0.x`, which publish an install trial.
+
+Only the project owner can do these, in GitHub. Say when one is needed and carry on with other work:
+
+- Publishing a build, which means creating a release and its tag. The steps are in `docs/handoff.md` under "Publishing a build".
+- Changing the repository's settings, and deleting a branch, tag or release.
 
 Ask first, every time:
 
-- Merging to `main`, and release tags `v0.1.0` and later.
+- Merging to `main`.
 - Opening a pull request.
-- Anything that costs money (such as an Apple developer account), changes the repository's settings or visibility, or deletes a branch, tag or release.
+- Anything that costs money, such as an Apple developer account.
 - Any change to the decisions in section 2 of the spec.
+
+## GitHub from a cloud session
+
+Checked on 2027-01-01 against this repository:
+
+- Pushing a branch works, including `main` and `mac-test/*`.
+- Pushing a tag, deleting a branch and writing through the GitHub API are refused. That is deliberate. Never work around a refusal, for example by having a workflow do the refused thing. Report it under "Waiting on the project owner" in `docs/handoff.md`.
+- `gh` commands that use GraphQL fail: `gh repo view`, `gh release view`, `gh pr`. Read with REST instead, for example `gh api 'repos/{owner}/{repo}/releases/tags/v0.0.1'`. Runs, jobs, artifacts, releases and branches can all be read that way.
+- Other repositories and their pages on github.com cannot be read.
 
 ## Working in a cloud session
 
 - Node 22.12 or later. The first `npm ci` downloads Electron, about 100 MB.
 - End-to-end tests drive the real app: `xvfb-run -a npm run e2e -- --trace off`. Electron gets `--no-sandbox` only when the session runs as root; the test fixture handles this.
 - Playwright is pinned to the preinstalled version, 1.63.0. Never run `playwright install`.
-- The Mac build cannot run here. Push any commit to a branch named `mac-test/<name>` to get one from GitHub's Mac machines.
+- The Mac build cannot run here. Push any commit to a branch named `mac-test/<name>` to get one from GitHub's Mac machines, then run `scripts/wait-for-ci.sh mac-test/<name>`.
 
 ## Commands
 

@@ -25,6 +25,7 @@ Four milestones. Each one ends with a build the teacher can install and a short 
 ## Settled before building
 
 - The code is in a public GitHub repository. GitHub's Mac build machines are free for public repositories, and she can download each build from the Releases page without an account. Nothing private is ever in the repository; her data never goes there.
+- The project owner publishes each build by creating a release in GitHub. Build sessions cannot create tags or releases.
 - Her Mac is her own and she can install apps on it. Its model is not known, so both chip types are built.
 - The build is run subagent-driven. `CLAUDE.md` holds the standing rules and `docs/handoff.md` holds the status and the hand-over steps.
 - The project owner passes her each download link and install page, and brings back her checklist answers.

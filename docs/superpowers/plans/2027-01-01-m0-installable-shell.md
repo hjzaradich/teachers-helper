@@ -30,7 +30,10 @@
 - End-to-end tests run with `--trace off`; on Linux under `xvfb-run -a`; pass `--no-sandbox` to Electron only when running as root.
 - User-facing text is plain language. No student data exists in this milestone.
 - The repository is public. No personal details about the teacher, her school or the project owner go in code, docs, test data, commit messages or release notes.
-- Work on branch `m0-installable-shell`. One commit per task's Commit step. Pushing that branch and `mac-test/*` branches needs no approval; merging to `main` and tagging `v0.1.0` or later need the project owner's go-ahead (`CLAUDE.md`).
+- Work on branch `m0-installable-shell`, created from `main` before Task 1 with `git switch -c m0-installable-shell`. One commit per task's Commit step. Pushing that branch and `mac-test/*` branches needs no approval.
+- A cloud session cannot create tags or releases, delete branches, or write through the GitHub API: those are refused on purpose. The project owner publishes each build (`docs/handoff.md`). Never work around a refusal.
+- `gh` commands that use GraphQL fail in a cloud session (`gh repo view`, `gh release view`, `gh pr`). Read GitHub with `gh api 'repos/{owner}/{repo}/…'` instead.
+- Signatures of everything a task lists under Consumes are in the source files named in File Structure. Read those files before writing.
 
 ## Review Focus
 
@@ -46,7 +49,9 @@
 package.json, tsconfig.json, tsconfig.node.json, tsconfig.web.json
 electron.vite.config.ts, electron-builder.yml, vitest.config.ts, eslint.config.js
 .github/workflows/ci.yml
-build/icon.png, build/trayTemplate.png, build/trayTemplate@2x.png
+build/icon.png
+resources/trayTemplate.png, resources/trayTemplate@2x.png
+scripts/wait-for-ci.sh
 docs/install.md, docs/mac-checklist-m0.md
 src/shared/
   ipc-contract.ts      channel names with request and response types; the only place they are declared
@@ -136,11 +141,11 @@ test('a second copy exits and the first keeps its single window', async ({ launc
 - [ ] **Step 2: Run them to see them fail**
 
 Run: `xvfb-run -a npx playwright test -c e2e/playwright.config.ts --trace off`
-Expected: FAIL, nothing to launch.
+Expected: FAIL. There is no config and nothing to launch yet.
 
 - [ ] **Step 3: Scaffold the project and the fixture**
 
-`package.json`: `"main": "out/main/index.js"`, `"productName": "Teacher's Helper"`, versions from Tech Stack, `sql.js` and `zod` in `dependencies`, everything else in `devDependencies`, and a `"postinstall": "install-electron"` script (Electron 45 has no install script of its own, so without this `npm ci` does not fetch the Electron program). Do not set `"type": "module"`: electron-vite then builds main and preload as CommonJS, which a sandboxed preload requires. In `src/main/index.ts`, in this order before `app.whenReady()`: if `TH_USER_DATA_DIR` is set call `app.setPath('userData', …)`; then `app.requestSingleInstanceLock()`, exiting with code 0 if it returns false; on `second-instance`, show and focus the main window. Playwright config: `testDir: '.'`, `workers: 2`, `timeout: 30_000`, `use: { trace: 'off' }`.
+`package.json`: `"version": "0.0.1"`, `"main": "out/main/index.js"`, `"productName": "Teacher's Helper"`, versions from Tech Stack, `sql.js` and `zod` in `dependencies`, everything else in `devDependencies`, and a `"postinstall": "install-electron"` script (Electron 45 has no install script of its own, so without this `npm ci` does not fetch the Electron program). Do not set `"type": "module"`: electron-vite then builds main and preload as CommonJS, which a sandboxed preload requires. In `src/main/index.ts`, in this order before `app.whenReady()`: if `TH_USER_DATA_DIR` is set call `app.setPath('userData', …)`; then `app.requestSingleInstanceLock()`, exiting with code 0 if it returns false; on `second-instance` and on `activate` (a click on the Dock icon), show and focus the main window, creating it if it was closed. `vitest.config.ts` includes only `src/**/*.test.ts`, so Vitest never picks up the Playwright files. Playwright config: `testDir: '.'`, `workers: 2`, `timeout: 30_000`, `use: { trace: 'off' }`.
 
 - [ ] **Step 4: Run all checks**
 
@@ -158,13 +163,16 @@ git add -A && git commit -m "Skeleton app that launches under test"
 ### Task 2: Build pipeline, packaged smoke test, install page
 
 **Files:**
-- Create: `electron-builder.yml`, `build/icon.png`, `.github/workflows/ci.yml`, `e2e/playwright.packaged.config.ts`, `e2e/smoke.spec.ts`, `docs/install.md`
-- Modify: `package.json` (scripts `dist:dir`, `dist:mac`, `e2e:packaged`)
+- Create: `electron-builder.yml`, `build/icon.png`, `.github/workflows/ci.yml`, `scripts/wait-for-ci.sh`, `e2e/playwright.packaged.config.ts`, `e2e/smoke.spec.ts`, `docs/install.md`
+- Modify: `package.json` (scripts `dist:dir`, `dist:mac`, `e2e:packaged`), `e2e/fixtures.ts`, `e2e/playwright.config.ts`
 
 **Interfaces:**
-- Consumes: `launchApp` from Task 1. The fixture launches the executable at `TH_APP_PATH` when that variable is set, instead of the build output.
-- Produces: `dist/Teachers-Helper-<version>-arm64.dmg` and `-x64.dmg`; on Linux `dist/linux-unpacked/teachers-helper`.
-- Produces: a Mac build on request by pushing any commit to a branch named `mac-test/<anything>`.
+- Consumes: `launchApp`, `relaunch`, `launchSecondCopy` from Task 1.
+- Produces: when `TH_APP_PATH` is set, all three fixture functions start that executable instead of the build output, with the same environment and the same `--no-sandbox` rule.
+- Produces: npm script `e2e:packaged` = `playwright test -c e2e/playwright.packaged.config.ts`. That config has `testMatch: 'smoke.spec.ts'`. `e2e/playwright.config.ts` gains `testIgnore: 'smoke.spec.ts'`, so `npm run e2e` never runs the packaged test.
+- Produces: on Linux `dist/linux-unpacked/teachers-helper`. On a Mac `dist/Teachers-Helper-<version>-arm64.dmg` and `-x64.dmg`, with the app folders at `dist/mac-arm64/Teacher's Helper.app` and `dist/mac/Teacher's Helper.app`.
+- Produces: a Mac build on request, by pushing any commit to a branch named `mac-test/<anything>`.
+- Produces: `scripts/wait-for-ci.sh <branch>`, which waits for the GitHub run of the current commit on that branch, prints each job's result and the names of the files it produced, and exits 0 only if the run succeeded.
 
 - [ ] **Step 1: Write the failing test** in `e2e/smoke.spec.ts`
 
@@ -177,63 +185,78 @@ test('the packaged app starts', async ({ launchApp }) => {
 });
 ```
 
-- [ ] **Step 2: Run it to see it fail**
+- [ ] **Step 2: Write the packaged config and the `e2e:packaged` script, then run the test to see it fail**
 
-Run: `TH_APP_PATH=dist/linux-unpacked/teachers-helper xvfb-run -a npx playwright test -c e2e/playwright.packaged.config.ts --trace off`
+Run: `TH_APP_PATH=dist/linux-unpacked/teachers-helper xvfb-run -a npm run e2e:packaged -- --trace off`
 Expected: FAIL, executable not found.
 
-- [ ] **Step 3: Write `electron-builder.yml`**
+- [ ] **Step 3: Write `electron-builder.yml` and teach the fixture about `TH_APP_PATH`**
 
-`appId: app.teachershelper.desktop`; `productName: Teacher's Helper`; `directories.output: dist`; `files: [out/**, package.json]`; `executableName: teachers-helper`; `linux.target: dir`; `mac.target: dmg` for `arm64` and `x64`; `mac.category: public.app-category.education`; `mac.identity: "-"` (ad-hoc signature; confirm the key against the electron-builder 26 docs); `mac.hardenedRuntime: false`; `artifactName: Teachers-Helper-${version}-${arch}.${ext}`. Scripts: `dist:dir` = `npm run build && electron-builder --dir`; `dist:mac` = `npm run build && electron-builder --mac --publish never`.
+`appId: app.teachershelper.desktop`; `productName: Teacher's Helper`; `directories.output: dist`; `files: [out/**, package.json]`; `linux.target: dir`; `linux.executableName: teachers-helper`; `mac.target: dmg` for `arm64` and `x64`; `mac.category: public.app-category.education`; `mac.identity: "-"` (an ad-hoc signature; confirm the key against the electron-builder 26 docs, and see Step 8 for the check that proves it); `mac.hardenedRuntime: false`; `artifactName: Teachers-Helper-${version}-${arch}.${ext}`. Scripts: `dist:dir` = `npm run build && electron-builder --dir`; `dist:mac` = `npm run build && electron-builder --mac --publish never`.
+
+Checked with electron-builder 26.18 before this plan was handed over:
+- `executableName` must sit under `linux`. At the top level it also renames the Mac app folder to `teachers-helper.app`.
+- The program file inside the Mac app is named `Teacher's`, not `Teacher's Helper`. Refer to it as the one file in `Contents/MacOS/`.
+- The app declares `LSMinimumSystemVersion` 13.0 on both chip types.
 
 - [ ] **Step 4: Run the packaged smoke test**
 
 Run: `npm run dist:dir && TH_APP_PATH=dist/linux-unpacked/teachers-helper xvfb-run -a npm run e2e:packaged -- --trace off`
-Expected: `1 passed`.
+Expected: `1 passed`. Then `xvfb-run -a npm run e2e -- --trace off` still reports `2 passed`.
 
 - [ ] **Step 5: Write `.github/workflows/ci.yml`**
 
-Triggers: `push` (all branches and tags `v*`) and `workflow_dispatch`. Three jobs.
-- `test` on `ubuntu-latest`, always: `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0` (lets Electron's sandbox start on the runner); `npm ci`; lint; typecheck; unit tests; `xvfb-run -a npm run e2e -- --trace off`; then Step 4's commands.
-- `mac` on `macos-latest`, only when the ref is `refs/heads/main`, starts with `refs/tags/v` or `refs/heads/mac-test/`, or the event is `workflow_dispatch`: `npm ci`; `npm run e2e -- --trace off`; `npm run dist:mac`; fail unless `codesign -dv "dist/mac-arm64/Teacher's Helper.app" 2>&1` contains `Signature=adhoc`; print `/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "dist/mac-arm64/Teacher's Helper.app/Contents/Info.plist"`; run `npm run e2e:packaged -- --trace off` with `TH_APP_PATH` set to the one file in `dist/mac-arm64/Teacher's Helper.app/Contents/MacOS/`; upload both DMGs as artifacts.
-- `release`, only for tags `v*`, after `mac`, with `permissions: contents: write`: `gh release create "$GITHUB_REF_NAME" *.dmg --generate-notes` on the downloaded artifacts, adding `--prerelease` when the tag starts with `v0.0.`.
+Triggers: `push` (all branches and tags `v*`) and `workflow_dispatch`. Branch pushes that touch only `.superpowers/**`, `docs/**` or `*.md` are skipped with `paths-ignore`, so ledger and notes commits cost no build time. Top-level `permissions: contents: read`. Three jobs. The `actions/*` versions could not be looked up from a cloud session, so start each at `@v4` and raise it if the run log warns that it is out of date.
+- `test` on `ubuntu-latest`, always: `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0` (lets Electron's sandbox start on the runner); Node 22; `npm ci`; lint; typecheck; unit tests; `xvfb-run -a npm run e2e -- --trace off`; then Step 4's first command.
+- `mac` on `macos-latest`, only when the ref is `refs/heads/main`, starts with `refs/tags/v` or `refs/heads/mac-test/`, or the event is `workflow_dispatch`: Node 22; `npm ci`; `npm run e2e -- --trace off`; `npm run dist:mac`; fail unless `codesign -dv "dist/mac-arm64/Teacher's Helper.app" 2>&1` contains `Signature=adhoc`; fail unless `/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "dist/mac-arm64/Teacher's Helper.app/Contents/Info.plist"` prints `13.0`; run `npm run e2e:packaged -- --trace off` with `TH_APP_PATH` set to the one file in `dist/mac-arm64/Teacher's Helper.app/Contents/MacOS/`; upload both DMGs as one artifact named `dmg`.
+- `release`, only for tags `v*`, after `mac`, with `permissions: contents: write` and `GH_TOKEN: ${{ github.token }}`: download the `dmg` artifact; fail unless the tag equals `v` followed by the `version` in `package.json`; then attach the DMGs to the release for that tag. The project owner normally creates that release in GitHub, which is what creates the tag, so the release usually exists already: `gh release upload "$GITHUB_REF_NAME" *.dmg --clobber`. If `gh release view "$GITHUB_REF_NAME"` fails because there is none, create it with `gh release create "$GITHUB_REF_NAME" *.dmg --verify-tag --generate-notes`, adding `--prerelease` when the tag starts with `v0.0.`.
 
-- [ ] **Step 6: Write `docs/install.md`**
+- [ ] **Step 6: Write `scripts/wait-for-ci.sh`** (executable)
 
-Sections, in this order: What you need (the macOS version printed by the Mac job, filled in at Step 7); Which file to download (Apple menu, About This Mac: "Chip: Apple" means the arm64 file, "Processor: Intel" means x64); Install (open the DMG, drag to Applications); First open (the warning is expected; System Settings, Privacy & Security, scroll to Security, Open Anyway, within about an hour of the first attempt); If that does not work (Terminal: `xattr -cr "/Applications/Teacher's Helper.app"`, then open again; or copy the app from a USB stick); The Documents prompt (choose Allow); Installing a newer version (quit from the menu bar icon, replace the app, data is untouched); Where your data lives; Removing the app.
+```bash
+#!/usr/bin/env bash
+# Waits for the GitHub Actions run of the current commit on a branch or tag.
+# Prints each job's result and the run's artifact names.
+# Exits 0 only if the run succeeded.  Usage: scripts/wait-for-ci.sh <branch-or-tag>
+set -euo pipefail
+ref="$1"
+sha="$(git rev-parse HEAD)"
+api='repos/{owner}/{repo}/actions/runs'
+id=""
+for _ in $(seq 1 60); do            # up to 5 minutes for the run to appear
+  id="$(gh api "$api?branch=$ref&head_sha=$sha&per_page=1" --jq '.workflow_runs[0].id // empty')"
+  [ -n "$id" ] && break
+  sleep 5
+done
+[ -n "$id" ] || { echo "No run appeared for $ref at $sha" >&2; exit 2; }
+for _ in $(seq 1 180); do           # up to 60 minutes for it to finish
+  [ "$(gh api "$api/$id" --jq .status)" = completed ] && break
+  sleep 20
+done
+gh api "$api/$id/jobs" --jq '.jobs[] | "\(.name): \(.conclusion)"'
+gh api "$api/$id/artifacts" --jq '.artifacts[] | "artifact: \(.name)"'
+[ "$(gh api "$api/$id" --jq .conclusion)" = success ]
+```
 
-- [ ] **Step 7: Commit**
+It picks the run by commit, so it never reports an older run of the same branch. It uses only REST reads, which work from a cloud session. It can take longer than one command is allowed to run in the foreground, so run it in the background.
+
+- [ ] **Step 7: Write `docs/install.md`**
+
+Sections, in this order: What you need (macOS 13 Ventura or later: Apple menu, About This Mac shows the version); Where to get it (the repository's Releases page, with its full link); Which file to download (Apple menu, About This Mac: "Chip: Apple" means the arm64 file, "Processor: Intel" means x64); Install (open the DMG, drag to Applications); First open (the warning is expected; System Settings, Privacy & Security, scroll to Security, Open Anyway, within about an hour of the first attempt); If that does not work (Terminal: `xattr -cr "/Applications/Teacher's Helper.app"`, then open again; or copy the app from a USB stick); The Documents prompt (choose Allow); Installing a newer version (quit from the menu bar icon, replace the app, data is untouched); Where your data lives; Removing the app.
+
+- [ ] **Step 8: Commit, push and verify on GitHub's Mac**
 
 ```bash
 git add -A && git commit -m "Build pipeline, packaged smoke test, install page"
+git push -u origin m0-installable-shell && git push origin HEAD:refs/heads/mac-test/m0
+scripts/wait-for-ci.sh mac-test/m0
 ```
 
-- [ ] **Step 8: Verify on GitHub's Mac**
+Expected: `test: success`, `mac: success`, `artifact: dmg`, exit code 0. The `release` job is skipped. A red `mac` job is this task's to fix: the ad-hoc signature setting, the app folder paths and the Mac launch are proven only here.
 
-```bash
-git push -u origin m0-installable-shell && git push -f origin HEAD:refs/heads/mac-test/m0
-gh run watch "$(gh run list --branch mac-test/m0 --limit 1 --json databaseId --jq '.[0].databaseId')" --exit-status
-```
+If GitHub refuses the push because it contains a workflow file, stop. Report it as BLOCKED with GitHub's message. Do not move the workflow elsewhere or split the push.
 
-Expected: `test` and `mac` green; `gh run download` on that run yields two `.dmg` files. Then copy the minimum macOS version the Mac job printed into `docs/install.md`, link the install page to the repository's Releases page, and commit:
-
-```bash
-git add -A && git commit -m "Install page: minimum macOS and download link"
-```
-
-- [ ] **Step 9: Publish the install trial as a pre-release**
-
-```bash
-git push origin m0-installable-shell && git tag v0.0.1 && git push origin v0.0.1
-gh run watch "$(gh run list --branch v0.0.1 --limit 1 --json databaseId --jq '.[0].databaseId')" --exit-status
-gh release view v0.0.1 --json isPrerelease,assets --jq '[.isPrerelease, (.assets | length)]'
-```
-
-Expected: `[true,2]`.
-
-- [ ] **Step 10: Tell the project owner** the pre-release link and the install page link, so the teacher can try installing it. Record the hand-over in `docs/handoff.md`.
-
-Carry on with Task 3 while waiting. If she reports it will not open after every step in the install page, stop and raise the signing fallback in spec section 11 before Task 15.
+**After this task, for the managing session, not the implementer:** ask the project owner to publish pre-release `v0.0.1` from branch `m0-installable-shell`, following "Publishing a build" in `docs/handoff.md`, so the teacher can try installing it. Do not wait for it: carry on with Task 3. When the owner says it is published, check it with `gh api 'repos/{owner}/{repo}/releases/tags/v0.0.1' --jq '[.prerelease, (.assets | length)]'`, expecting `[true,2]`. If she reports it will not open after every step in the install page, stop and raise the signing fallback in spec section 11 before Task 15.
 
 ---
 
@@ -253,10 +276,21 @@ Carry on with Task 3 while waiting. If she reports it will not open after every 
 - [ ] **Step 1: Write the failing tests** in `e2e/lockdown.spec.ts`
 
 ```ts
-test('a request to the internet is blocked', async ({ launchApp }) => {
-  const { page } = await launchApp();
-  const outcome = await page.evaluate(() => fetch('https://example.com').then(() => 'reached', () => 'blocked'));
-  expect(outcome).toBe('blocked');
+// A server on this machine that allows any page to read it. Without the block both requests reach it,
+// so this test fails until the block exists. (Checked on Electron 45.8.3 before hand-over.)
+test('a request to a server is blocked, from the page and from the main process', async ({ launchApp }) => {
+  let hits = 0;
+  const server = createServer((_req, res) => { hits += 1; res.setHeader('Access-Control-Allow-Origin', '*'); res.end('ok'); });
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
+  try {
+    const { app, page } = await launchApp();
+    const fromPage = await page.evaluate((u) => fetch(u).then(() => 'reached', () => 'blocked'), url);
+    const fromMain = await app.evaluate(({ net }, u) => net.fetch(u).then(() => 'reached', () => 'blocked'), url);
+    expect([fromPage, fromMain, hits]).toEqual(['blocked', 'blocked', 0]);
+  } finally {
+    server.close();
+  }
 });
 
 test('the page comes from the app bundle and inline scripts do not run', async ({ launchApp }) => {
@@ -409,7 +443,7 @@ Expected: 9 passed.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/main/crypto && git commit -m "Encryption envelope, recovery code and key file"
+git add -A && git commit -m "Encryption envelope, recovery code and key file"
 ```
 
 ---
@@ -485,7 +519,7 @@ it('survives export and reopen with foreign keys still on', async () => {
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/main/vault && git commit -m "SQLite wrapper and migrations"
+git add -A && git commit -m "SQLite wrapper and migrations"
 ```
 
 ---
@@ -514,14 +548,14 @@ class Snapshots {
 // file name: vault-YYYYMMDDTHHmmssSSSZ.thdb in UTC; id is the file name
 
 class Persistence {
-  constructor(o: { vaultPath: string; snapshots: Snapshots; encrypt(bytes: Uint8Array): Buffer; delayMs?: number; onError(e: Error): void });
+  constructor(o: { vaultPath: string; snapshots: Snapshots; encrypt(bytes: Uint8Array): Buffer; delayMs?: number; onError(e: Error): void; onSaved?(): void });
   markDirty(getBytes: () => Uint8Array): void;
   flush(opts?: { snapshot?: boolean }): Promise<void>;
   readonly pending: boolean;
 }
 ```
 
-`delayMs` defaults to 300. The timer starts at the first unsaved change and is not restarted by later ones. A change that arrives while a write is in flight causes one more write after it. A save writes the vault first, then calls `maybeTake`, then `prune`. After a failed write `pending` stays true and the next `markDirty` or `flush` tries again.
+`delayMs` defaults to 300. The timer starts at the first unsaved change and is not restarted by later ones. A change that arrives while a write is in flight causes one more write after it. A save calls `getBytes` and `encrypt` synchronously when it starts, writes the vault, then calls `maybeTake`, then `prune`. `onSaved` is called after every vault write that succeeds. `flush()` with nothing unsaved waits for a write in flight and starts none. `flush()` rejects if its write fails. After a failed write `onError` is called, `pending` stays true, and the scheduler tries again by itself every 5 seconds until a write succeeds; a `markDirty` or `flush` in the meantime tries again at once.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -563,10 +597,11 @@ it('keeps only ten when they all fall in one hour', async () => {
   await snaps.prune(); expect(await snaps.list()).toHaveLength(10);
 });
 
-// persistence.test.ts  (fake timers; `encrypt` is the identity so files can be read back)
+// persistence.test.ts  (fake timers; `encrypt` is the identity so files can be read back; `writes()` counts the `encrypt` calls that returned; `saved` counts `onSaved` calls)
 it('writes once, within 300 ms of the first change', async () => {
   for (let i = 0; i < 5; i++) { p.markDirty(getBytes); await vi.advanceTimersByTimeAsync(20); }
-  expect(writes()).toBe(0); await vi.advanceTimersByTimeAsync(200); expect(writes()).toBe(1); expect(p.pending).toBe(false);
+  expect(writes()).toBe(0); await vi.advanceTimersByTimeAsync(200); expect(writes()).toBe(1);
+  await p.flush(); expect(writes()).toBe(1); expect(p.pending).toBe(false);   // the file write itself is real I/O, so wait for it
 });
 it('flush writes at once and forces a snapshot when asked', async () => {
   p.markDirty(getBytes); await p.flush({ snapshot: true });
@@ -580,17 +615,26 @@ it('a change during a write is saved by a following write', async () => {
 it('reports a failed save, stays pending, and succeeds on the next try', async () => {   // Review Focus 2
   failNextEncrypt(); p.markDirty(getBytes); await vi.advanceTimersByTimeAsync(300);
   expect(errors).toHaveLength(1); expect(p.pending).toBe(true);
-  await p.flush(); expect(p.pending).toBe(false); expect(existsSync(vaultPath)).toBe(true);
+  await p.flush(); expect(p.pending).toBe(false); expect(existsSync(vaultPath)).toBe(true); expect(saved).toBe(1);
+});
+it('tries again by itself five seconds after a failed save', async () => {               // Review Focus 2
+  failNextEncrypt(); p.markDirty(getBytes); await vi.advanceTimersByTimeAsync(300);
+  expect(writes()).toBe(0); await vi.advanceTimersByTimeAsync(5000); expect(writes()).toBe(1);
+  await p.flush(); expect(p.pending).toBe(false); expect(errors).toHaveLength(1);
+});
+it('flush rejects when the write fails, and nothing is marked saved', async () => {      // Review Focus 2
+  failNextEncrypt(); p.markDirty(getBytes);
+  await expect(p.flush()).rejects.toThrow(); expect(p.pending).toBe(true);
 });
 ```
 
 - [ ] **Step 2: Run to see them fail** with `npx vitest run src/main/vault`. Expected: FAIL, modules not found.
 - [ ] **Step 3: Implement the three modules.**
-- [ ] **Step 4: Run to see them pass.** Expected: 10 passed in the three new files.
+- [ ] **Step 4: Run to see them pass.** Expected: 12 passed in the three new files.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/main/vault && git commit -m "Atomic saves, save scheduler and snapshots"
+git add -A && git commit -m "Atomic saves, save scheduler and snapshots"
 ```
 
 ---
@@ -623,7 +667,7 @@ class Vault extends EventEmitter {
   create(passcode: string, recoveryCode: string): Promise<void>;   // throws if either file already exists; writes both before resolving
   unlock(passcode: string): Promise<UnlockResult>;
   unlockWithRecovery(recoveryCode: string, newPasscode: string): Promise<UnlockResult>;
-  lock(): Promise<void>;                                     // flush with a forced snapshot, then drop key and database
+  lock(): Promise<void>;                                     // flush with a forced snapshot, then drop key and database; rejects and stays unlocked if the flush fails
   changePasscode(current: string, next: string): Promise<boolean>;
   verifyPasscode(passcode: string): boolean;
   read<T>(fn: (db: Db) => T): T;                             // throws VaultLockedError
@@ -631,11 +675,11 @@ class Vault extends EventEmitter {
   flush(): Promise<void>;
   recoverOptions(): Promise<SnapshotInfo[]>;
   recoverFrom(snapshotId: string, passcode: string): Promise<UnlockResult>;
-  // emits: 'state' (VaultState), 'changed' (string[]), 'save-error' (Error)
+  // emits: 'state' (VaultState), 'changed' (string[]), 'save-error' (Error), 'saved' ()
 }
 ```
 
-`unlock` order: derive the key, run `cleanStaleTemp`, decrypt (`IntegrityError` gives `corrupt`), open, and if the stored version is older than the latest, call `beforeMigrate`, force a snapshot, then migrate. `NewerVersionError` gives `newer-version` and touches nothing on disk. `recoverFrom` checks that the snapshot decrypts with the passcode's key, renames the damaged file to `vault.damaged-<timestamp>.thdb`, writes the snapshot in its place, then unlocks. A passcode shorter than 6 characters is rejected by `create`, `changePasscode` and `unlockWithRecovery`; `create` also rejects a recovery code that does not match `RECOVERY_CODE_PATTERN` after normalizing. The keys file is written with `writeFileAtomic`.
+`unlock` order: derive the key, run `cleanStaleTemp`, decrypt (`IntegrityError` gives `corrupt`), open, and if the stored version is older than the latest, call `beforeMigrate`, force a snapshot, then migrate. `NewerVersionError` gives `newer-version` and touches nothing on disk. `recoverFrom` checks that the snapshot decrypts with the passcode's key, renames the damaged file to `vault.damaged-<timestamp>.thdb`, writes the snapshot in its place, then unlocks. A passcode shorter than 6 characters is rejected by `create`, `changePasscode` and `unlockWithRecovery`; `create` also rejects a recovery code that does not match `RECOVERY_CODE_PATTERN` after normalizing. The keys file is written with `writeFileAtomic`. If the flush inside `lock()` fails, `lock()` rejects and the vault stays unlocked, so unsaved changes are never dropped.
 
 - [ ] **Step 1: Write the failing tests** (temp folder per test; `FAST` kdf with N=1024; `code = generateRecoveryCode()`)
 
@@ -694,6 +738,14 @@ it('reports a damaged file and recovers from a snapshot', async () => {         
   expect(await v.recoverFrom(options[0].id, 'correct horse')).toEqual({ ok: true });
   expect(v.read((db) => db.get<{ title: string }>('SELECT title FROM task'))!.title).toBe('kept');
 });
+it('stays unlocked when the last save cannot be written', async () => {                    // Review Focus 2
+  await v.create('correct horse', code);
+  v.write((db) => db.run("INSERT INTO task(id,title,created_at) VALUES('1','unsaved','2027-01-04')"), ['task']);
+  mkdirSync(paths.vaultFile + '.tmp');                       // makes the write fail
+  await expect(v.lock()).rejects.toThrow(); expect(v.state()).toBe('unlocked');
+  rmdirSync(paths.vaultFile + '.tmp');
+  await v.lock(); expect(v.state()).toBe('locked');
+});
 it('refuses a file from a newer version and leaves it untouched', async () => {            // Review Focus 5
   const newer = new Vault(paths, { kdf: FAST, migrations: [...MIGRATIONS, { version: 2, name: 'future', up: () => {} }] });
   await newer.create('correct horse', code); await newer.lock();
@@ -714,11 +766,11 @@ it('snapshots and calls beforeMigrate before upgrading an older file', async () 
 
 - [ ] **Step 2: Run to see them fail** with `npx vitest run src/main/paths.test.ts src/main/vault/vault.test.ts`. Expected: FAIL, modules not found.
 - [ ] **Step 3: Implement `resolvePaths` and `Vault`.**
-- [ ] **Step 4: Run to see them pass.** Expected: 10 passed.
+- [ ] **Step 4: Run to see them pass.** Expected: 11 passed.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/main src/shared && git commit -m "Vault: create, unlock, lock, recover"
+git add -A && git commit -m "Vault: create, unlock, lock, recover"
 ```
 
 ---
@@ -731,7 +783,7 @@ git add src/main src/shared && git commit -m "Vault: create, unlock, lock, recov
 - Test: `src/main/settings.test.ts`, `src/main/ipc/register.test.ts`, `e2e/first-run.spec.ts`
 
 **Interfaces:**
-- Consumes: `Vault`, `Paths`, `generateRecoveryCode`, `writeFileAtomic`, `__thTest` (Task 3).
+- Consumes: `Vault` and `Paths` (Task 7), `generateRecoveryCode` (Task 4), `__thTest` (Task 3).
 - Produces:
 
 ```ts
@@ -753,7 +805,7 @@ interface IpcInvoke {
   'dialog:pickFolder': [{ title: string; defaultPath?: string }, string | null];
   'print:window': [void, void];
 }
-interface IpcEvents { 'vault:state': VaultStatus; 'data:changed': { tables: string[] }; 'save:error': { message: string } }
+interface IpcEvents { 'vault:state': VaultStatus; 'data:changed': { tables: string[] }; 'save:error': { message: string }; 'save:ok': null }
 
 // preload: window.th
 interface ThBridge {
@@ -776,9 +828,9 @@ function completeFirstRun(ctx: Ctx, passcode: string): Promise<{ recoveryCode: s
 function unlock(page: Page, passcode: string): Promise<void>;                               // ends on Today
 ```
 
-`handle` runs every request through `checkRequest`. Allowed origins are `app://bundle`, plus the dev server when unpackaged. Settings defaults: the three default folders from `Paths`, `autoLockMinutes: 15`, `shortcut: 'Control+Alt+N'`, `windowBounds: null`. `SettingsStore.update` clamps `autoLockMinutes` to 5..60 and writes with `writeFileAtomic`. `settings:update` creates a folder it is given and rejects the change if it cannot. Under test hooks, `dialog:pickFolder` returns `__thTest.nextFolderPick`, `print:window` increments `__thTest.printCalls`, and `TH_TEST_EXTRA_MIGRATION=1` builds the vault with one extra no-op migration.
+`handle` runs every request through `checkRequest`. Allowed origins are `app://bundle`, plus the dev server when unpackaged. Settings defaults: the three default folders from `Paths`, `autoLockMinutes: 15`, `shortcut: 'Control+Alt+N'`, `windowBounds: null`. `SettingsStore.update` clamps `autoLockMinutes` to 5..60 and writes synchronously (`writeFileSync` to `settings.json.tmp`, then `renameSync`), so the new value is on disk when it returns and two updates in a row cannot collide. `settings:update` creates a folder it is given and rejects the change if it cannot. Under test hooks, `dialog:pickFolder` returns `__thTest.nextFolderPick` and leaves it set, `print:window` increments `__thTest.printCalls`, and `TH_TEST_EXTRA_MIGRATION=1` builds the vault with one extra no-op migration.
 
-`App.tsx` shows `FirstRun` for state `none`, `Unlock` for `locked`, and a `Today` heading for `unlocked`. Nothing is written to disk until `Finish`, so closing the app during first run leaves nothing behind.
+`App.tsx` shows `FirstRun` for state `none`, `Unlock` for `locked`, and a `Today` heading for `unlocked`. No vault, key file or folder is created until `Finish`, so closing the app during first run leaves no data behind.
 
 Screen copy (exact):
 - First run, step 1: heading `Choose a passcode`; help `At least 6 characters. Without it or your recovery code, your data cannot be opened.`; two fields `Passcode` and `Type it again`; button `Continue`, disabled until both match and are 6 or more characters.
@@ -890,7 +942,7 @@ function useQuery<K extends keyof IpcInvoke>(channel: K, req: IpcInvoke[K][0], t
 function addTask(page: Page, title: string): Promise<void>;     // types into New task, presses Enter, waits for the checkbox
 ```
 
-`useQuery` refetches when a `data:changed` event names one of its tables. The main process forwards the vault's `changed` event as `data:changed` and `save-error` as `save:error`. Today shows a field labelled `New task`, a list of tasks each with a checkbox named by its title, and a `Delete` button per task.
+`useQuery` refetches when a `data:changed` event names one of its tables. The main process forwards the vault's `changed` event as `data:changed`, `save-error` as `save:error` and `saved` as `save:ok`. Today shows a field labelled `New task`, a list of tasks each with a checkbox named by its title, and a `Delete` button per task. A ticked checkbox shows as ticked at once, before the refetch confirms it, so Playwright's `.check()` sees the change.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -934,7 +986,7 @@ test('killing the app around a save never damages the data file', async ({ launc
 
 - [ ] **Step 2: Run to see them fail.** Expected: FAIL, module and screen missing.
 - [ ] **Step 3: Implement the repo, handlers, `useQuery`, the Today screen and the fixture helper.** Quitting must flush: in `index.ts`, the first `before-quit` is prevented, `vault.lock()` is awaited, then the app quits for real.
-- [ ] **Step 4: Run to see them pass.** Run: `npm test && xvfb-run -a npm run e2e -- --trace off`, then Task 2 Step 4's command. Expected: all passed, and `2 passed` for the packaged app.
+- [ ] **Step 4: Run to see them pass.** Run: `npm test && xvfb-run -a npm run e2e -- --trace off`, then `npm run dist:dir && TH_APP_PATH=dist/linux-unpacked/teachers-helper xvfb-run -a npm run e2e:packaged -- --trace off`. Expected: all passed, and `2 passed` for the packaged app.
 - [ ] **Step 5: Commit**
 
 ```bash
@@ -946,12 +998,12 @@ git add -A && git commit -m "Tasks and a minimal Today screen"
 ### Task 10: Shell: sidebar, search box, menus, menu bar item
 
 **Files:**
-- Create: `src/main/platform.ts`, `src/renderer/src/routes.ts`, `components/Sidebar.tsx`, `components/CommandPalette.tsx`, `components/Banners.tsx`, `screens/Placeholder.tsx`, `src/main/windows/app-menu.ts`, `src/main/windows/tray.ts`, `build/trayTemplate.png`, `build/trayTemplate@2x.png`
-- Modify: `src/renderer/src/App.tsx`, `src/main/index.ts`, `src/main/windows/main-window.ts`
+- Create: `src/main/platform.ts`, `src/renderer/src/routes.ts`, `components/Sidebar.tsx`, `components/CommandPalette.tsx`, `components/Banners.tsx`, `screens/Placeholder.tsx`, `src/main/windows/app-menu.ts`, `src/main/windows/tray.ts`, `resources/trayTemplate.png`, `resources/trayTemplate@2x.png`
+- Modify: `src/renderer/src/App.tsx`, `src/main/index.ts`, `src/main/windows/main-window.ts`, `electron-builder.yml`, `.github/workflows/ci.yml`
 - Test: `src/main/windows/tray.test.ts`, `app-menu.test.ts`, `e2e/shell.spec.ts`
 
 **Interfaces:**
-- Consumes: `vault:lock`, `save:error`, `SettingsStore` (`windowBounds`).
+- Consumes: `vault:lock`, the `save:error` and `save:ok` events, the vault's `state` event, `SettingsStore` (`windowBounds`), and the fixture helpers `completeFirstRun` and `unlock` (Task 8) and `addTask` (Task 9).
 - Produces:
 
 ```ts
@@ -975,7 +1027,7 @@ function buildTrayMenu(state: VaultState, actions: { open(): void; lock(): void;
 function buildAppMenu(actions: { lock(): void; quit(): void }): MenuItemConstructorOptions[];
 ```
 
-Tray labels are `Open Teacher's Helper`, `Lock` (enabled only when unlocked) and `Quit`. The app menu has `Lock` with accelerator `CmdOrCtrl+L`, the standard Edit menu (`role: 'editMenu'`), and Quit. Closing the main window hides it; the process stays alive with the tray item. If the tray cannot be created (a test machine with no tray host), the app logs it and carries on. The window restores `windowBounds` at start and saves it when moved, resized or closed. The shell shows a `Lock` button in the top bar. `CmdOrCtrl+K` opens the palette, which lists the seven routes and a `Lock` command. Placeholder screens show the route's label as a heading and the line `This arrives in a later build.` After a `save:error` a banner reads `Your latest changes are not saved yet. Teacher's Helper will keep trying.` and clears on the next `data:changed`. Colors follow `prefers-color-scheme`.
+Tray labels are `Open Teacher's Helper`, `Lock` (enabled only when unlocked) and `Quit`. The app menu has `Lock` with accelerator `CmdOrCtrl+L`, the standard Edit menu (`role: 'editMenu'`), and Quit. Closing the main window hides it; the process stays alive with the tray item. The two tray images are copied beside the packaged app with `extraResources` in `electron-builder.yml` (from `resources/`, to the resources folder's top level) and loaded from `process.resourcesPath` when packaged, from `resources/` otherwise. If the tray cannot be created (a test machine with no tray host), the app logs it and carries on. Quit locks the vault first; if that fails because the last save could not be written, the app does not quit and shows the window with the banner below. The window restores `windowBounds` at start and saves it when moved, resized or closed. The shell shows a `Lock` button in the top bar. When the vault locks, the route resets to `/today`, so every unlock lands on Today. `CmdOrCtrl+K` opens the palette, which lists the seven routes and a `Lock` command. Placeholder screens show the route's label as a heading and the line `This arrives in a later build.` After a `save:error` a banner reads `Your latest changes are not saved yet. Teacher's Helper will keep trying.` and clears on the next `save:ok`. Colors follow `prefers-color-scheme`.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -1007,11 +1059,14 @@ test('the search box jumps to a screen', async ({ launchApp }) => {
   await ctx.page.keyboard.press('ControlOrMeta+K'); await ctx.page.keyboard.type('sett'); await ctx.page.keyboard.press('Enter');
   await expect(ctx.page.getByRole('heading', { name: 'Settings' })).toBeVisible();
 });
-test('Lock hides everything until the passcode is entered', async ({ launchApp }) => {
+test('Lock hides everything until the passcode is entered, then returns to Today', async ({ launchApp }) => {
   const ctx = await launchApp(); await completeFirstRun(ctx, 'correct horse'); await addTask(ctx.page, 'Private thing');
+  await ctx.page.getByRole('link', { name: 'Teaching' }).click();
   await ctx.page.getByRole('button', { name: 'Lock', exact: true }).click();
   await expect(ctx.page.getByRole('heading', { name: "Teacher's Helper is locked" })).toBeVisible();
   await expect(ctx.page.getByText('Private thing')).toHaveCount(0);
+  await unlock(ctx.page, 'correct horse');
+  await expect(ctx.page.getByRole('checkbox', { name: 'Private thing' })).toBeVisible();
 });
 test('closing the window keeps the app running', async ({ launchApp }) => {
   const { app } = await launchApp();
@@ -1034,7 +1089,7 @@ test('colors follow light and dark', async ({ launchApp }) => {
 
 - [ ] **Step 2: Run to see them fail.** Expected: FAIL.
 - [ ] **Step 3: Implement the sidebar, palette (cmdk), placeholder screens, banners, menus, tray and window memory.** Hash routing with react-router. The tray menu is rebuilt on every vault `state` event.
-- [ ] **Step 4: Run to see them pass.** Run: `npm test && xvfb-run -a npm run e2e -- --trace off`. Expected: all passed.
+- [ ] **Step 4: Run to see them pass.** Run: `npm test && xvfb-run -a npm run e2e -- --trace off`. Expected: all passed. Then `npm run dist:dir && test -f dist/linux-unpacked/resources/trayTemplate.png`. Expected: exit code 0. Add that check to the `test` job in `ci.yml`, and `test -f "dist/mac-arm64/Teacher's Helper.app/Contents/Resources/trayTemplate.png"` to the `mac` job, so a build without its menu bar icon fails.
 - [ ] **Step 5: Commit**
 
 ```bash
@@ -1062,7 +1117,7 @@ class AutoLock {
 }
 ```
 
-`pollMs` defaults to 10 000, and to 500 under test hooks. `index.ts` feeds it `powerMonitor.getSystemIdleTime()` and the `suspend` and `lock-screen` events. `__thTest.setIdleSeconds(n)` overrides the idle reading.
+`pollMs` defaults to 10 000, and to 500 under test hooks. `index.ts` feeds it `powerMonitor.getSystemIdleTime()` and the `suspend` and `lock-screen` events. Under test hooks the idle reading is 0 until `__thTest.setIdleSeconds(n)` is called, and `n` from then on, so a test machine that has sat untouched never locks the app by itself.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -1098,11 +1153,11 @@ git add -A && git commit -m "Auto-lock on idle, sleep and screen lock"
 
 **Files:**
 - Create: `src/main/vault/backup.ts`, `src/main/ipc/handlers/backup.ts`, `src/renderer/src/components/BackupPanel.tsx`
-- Modify: `src/shared/ipc-contract.ts`, `src/shared/types.ts`, `src/main/index.ts`, `screens/FirstRun.tsx`, `screens/Unlock.tsx`, `screens/Settings.tsx` (created here with the heading `Settings` and only the panel)
+- Modify: `src/shared/ipc-contract.ts`, `src/shared/types.ts`, `src/main/index.ts`, `src/renderer/src/App.tsx` (the `/settings` route, the backup banner), `screens/FirstRun.tsx`, `screens/Unlock.tsx`, `screens/Settings.tsx` (created here with the heading `Settings` and only the panel)
 - Test: `src/main/vault/backup.test.ts`, `e2e/backup-restore.spec.ts`
 
 **Interfaces:**
-- Consumes: `Paths`, `Vault` (`flush`, `lock`, `unlock`, `recoverOptions`, `recoverFrom`, the `beforeMigrate` option), `SettingsStore`, `registerPaletteCommand`, `showBanner`, `Clock`.
+- Consumes: `Paths`, `Vault` (`flush`, `lock`, `unlock`, `recoverOptions`, `recoverFrom`, the `beforeMigrate` option, the `state` event), `SettingsStore`, `registerPaletteCommand`, `showBanner`, `Clock`, and the fixture helpers `completeFirstRun` and `addTask`.
 - Produces:
 
 ```ts
@@ -1118,17 +1173,18 @@ class Backups {
   status(): { lastOkAt: string | null; lastError: string | null };
 }
 // folder: TH-backup-YYYY-MM-DDTHHmmss in local time, holding vault.thdb, vault.keys.json, attachments/ and manifest.json (written last)
+// if a folder of that name exists, -2, -3 and so on is appended; the manifest's createdAt has milliseconds and decides the order
 // contract additions
 'backup:list': [{ dir?: string }, BackupInfo[]]; 'backup:runNow': [void, { ok: boolean; error?: string }];
 'backup:restore': [{ id: string; dir?: string; passcode: string }, UnlockResult]; 'backup:status': [void, { lastOkAt: string | null; lastError: string | null }];
 'vault:recoverOptions': [void, { id: string; takenAt: string }[]]; 'vault:recoverFrom': [{ id: string; passcode: string }, UnlockResult];
-// event addition
-'backup:error': { message: string }
+// event additions
+'backup:error': { message: string }; 'backup:changed': null      // 'backup:changed' after every run, whether it worked or not
 ```
 
-`restore` first copies the current vault, keys file and attachments to `<userData>/pre-restore-<timestamp>/`, and never deletes that folder. The `backup:restore` handler locks the vault if it is unlocked, restores, then unlocks with the given passcode and returns that result. Callers flush the vault before `run`. Triggers wired in `index.ts`: whenever the vault becomes unlocked and `dueToday()`; on quit if the vault changed since the last backup; as the vault's `beforeMigrate`.
+`run` calls are queued, so only one backup is written at a time. `restore` first copies the current vault, keys file and attachments to `<userData>/pre-restore-<timestamp>/`, skipping any that do not exist, and never deletes that folder. The `backup:restore` handler locks the vault if it is unlocked, restores, then unlocks with the given passcode and returns that result. Callers flush the vault before `run`. Triggers wired in `index.ts`: whenever the vault becomes unlocked and `dueToday()`; on quit if the vault changed since the last backup; as the vault's `beforeMigrate`.
 
-Screens: `BackupPanel` shows `Last backup: <time>` or the last error, a `Back up now` button, and a list with `Restore…` per backup and the note `A backup opens with the passcode you had when it was made, or with your recovery code.` A failed backup also raises the banner `The backup did not work. Check the backup folder in Settings.` First run step 1 gets a link `Restore from a backup`, which replaces step 1 with a restore view: the backups in the default folder, `Choose another folder…`, and per backup `Restore…`, a `Passcode` field and a `Restore` button. The Unlock screen, on `corrupt`, shows `Your data file is damaged. Choose a copy to restore.` with snapshots and backups listed newest first; `Restore…` there reuses the passcode just entered.
+Screens: `BackupPanel` shows `Last backup: <time>` or the last error, a `Back up now` button, and a list with `Restore…` per backup, refreshed on every `backup:changed`. Clicking `Restore…` reveals a `Passcode` field and a `Restore` button under that backup; neither is on screen before that. The panel also shows the note `A backup opens with the passcode you had when it was made, or with your recovery code.` A failed backup also raises the banner `The backup did not work. Check the backup folder in Settings.` First run step 1 gets a link `Restore from a backup`, which replaces step 1 with a restore view: the backups in the default folder, `Choose another folder…`, and per backup `Restore…`, which reveals the `Passcode` field and `Restore` button in the same way. The Unlock screen, on `corrupt`, shows `Your data file is damaged. Choose a copy to restore.` with snapshots and backups listed newest first; `Restore…` there reuses the passcode just entered.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -1159,6 +1215,11 @@ it('reports an unusable backup folder without throwing', async () => {          
   const r = await backups.run('daily');
   expect(r.ok).toBe(false); expect(backups.status().lastError).toBeTruthy();
 });
+it('never reuses a folder when two backups fall in the same second', async () => {
+  clock.set(new Date(2027, 0, 4, 15, 30, 0));
+  await backups.run('daily'); await backups.run('manual');
+  expect(readdirSync(backupDir).sort()).toEqual(['TH-backup-2027-01-04T153000', 'TH-backup-2027-01-04T153000-2']);
+});
 it('restore moves the current data aside first', async () => {
   await backups.run('manual'); writeFileSync(paths.vaultFile, 'changed since');
   const { movedAsideTo } = await backups.restore((await backups.list())[0].id);
@@ -1170,12 +1231,12 @@ it('restore moves the current data aside first', async () => {
 test('a backup brings the data back after the data files are lost', async ({ launchApp, relaunch, userDataDir }) => {
   const ctx = await launchApp(); await completeFirstRun(ctx, 'correct horse'); await addTask(ctx.page, 'Order yeast');
   await ctx.page.getByRole('link', { name: 'Settings' }).click(); await ctx.page.getByRole('button', { name: 'Back up now' }).click();
-  await expect(ctx.page.getByText(/Last backup: /)).toBeVisible();
+  await expect(ctx.page.getByRole('button', { name: 'Restore…' })).toHaveCount(2);   // the first-unlock backup, then this one with the task in it
   await ctx.app.close(); rmSync(`${userDataDir}/vault.thdb`); rmSync(`${userDataDir}/vault.keys.json`);
   const { page } = await relaunch();
   await page.getByRole('link', { name: 'Restore from a backup' }).click();
   await page.getByRole('button', { name: 'Restore…' }).first().click();
-  await page.getByLabel('Passcode').fill('correct horse'); await page.getByRole('button', { name: 'Restore', exact: true }).click();
+  await page.getByLabel('Passcode', { exact: true }).fill('correct horse'); await page.getByRole('button', { name: 'Restore', exact: true }).click();
   await expect(page.getByRole('checkbox', { name: 'Order yeast' })).toBeVisible();
 });
 test('a damaged data file offers a recent copy', async ({ launchApp, relaunch, userDataDir }) => {
@@ -1189,9 +1250,11 @@ test('a damaged data file offers a recent copy', async ({ launchApp, relaunch, u
 });
 test('an unusable backup folder shows a warning and the app keeps working', async ({ launchApp, documentsDir }) => {   // Review Focus 2
   const ctx = await launchApp(); await completeFirstRun(ctx, 'correct horse');
+  await ctx.page.getByRole('link', { name: 'Settings' }).click();
+  await expect(ctx.page.getByText(/Last backup: /)).toBeVisible();                 // the first-unlock backup has finished writing
   const backups = `${documentsDir}/Teacher's Helper/Backups`;
   rmSync(backups, { recursive: true }); writeFileSync(backups, 'not a folder');
-  await ctx.page.getByRole('link', { name: 'Settings' }).click(); await ctx.page.getByRole('button', { name: 'Back up now' }).click();
+  await ctx.page.getByRole('button', { name: 'Back up now' }).click();
   await expect(ctx.page.getByText('The backup did not work. Check the backup folder in Settings.')).toBeVisible();
   await ctx.page.getByRole('link', { name: 'Today' }).click(); await addTask(ctx.page, 'Still works');
 });
@@ -1212,11 +1275,11 @@ git add -A && git commit -m "Backups, restore, and recovery from a damaged file"
 
 **Files:**
 - Create: `src/main/vault/csv.ts`, `src/main/vault/export-all.ts`, `src/main/ipc/handlers/export.ts`
-- Modify: `src/shared/ipc-contract.ts`, `screens/Settings.tsx`
+- Modify: `src/shared/ipc-contract.ts`, `src/main/index.ts` (registers the export handlers), `screens/Settings.tsx`
 - Test: `src/main/vault/csv.test.ts`, `export-all.test.ts`, `e2e/export.spec.ts`
 
 **Interfaces:**
-- Consumes: `Db`, `SqlValue`, `Vault.verifyPasscode`, `Vault.read`, `dialog:pickFolder`, `registerPaletteCommand`.
+- Consumes: `Db`, `SqlValue`, `Vault.verifyPasscode`, `Vault.read`, `dialog:pickFolder`, `registerPaletteCommand`, and the fixture helpers `completeFirstRun` and `addTask`.
 - Produces:
 
 ```ts
@@ -1277,10 +1340,10 @@ git add -A && git commit -m "Export everything to ordinary files"
 - Test: `e2e/settings.spec.ts`
 
 **Interfaces:**
-- Consumes: `settings:get`, `settings:update`, `dialog:pickFolder`, `BackupPanel`, the export section from Task 13.
+- Consumes: `settings:get`, `settings:update`, `dialog:pickFolder`, `Vault.changePasscode`, `BackupPanel`, the export section from Task 13, and the fixture helper `completeFirstRun`. The three folder rows are labelled `Teaching library`, `Backups` and `Claude hand-off`, as in first run.
 - Produces: contract addition `'vault:changePasscode': [{ current: string; next: string }, { ok: boolean }]` (requires unlocked).
 
-Sections in order: `Folders` (three rows with `Change…`; under Backups the note `Earlier backups stay in the old folder.`; a folder that cannot be used shows `That folder cannot be used.`), `Security` (`Lock after idle minutes`, a number field; fields `Current passcode`, `New passcode`, `Type it again`, button `Change passcode`, errors `That passcode is not right.` and `At least 6 characters.`), `Backups`, `Export everything`, `About` (version number).
+Sections in order: `Folders` (three rows with `Change…`; under Backups the note `Earlier backups stay in the old folder.`; a folder that cannot be used shows `That folder cannot be used.`), `Security` (`Lock after idle minutes`, a number field; fields `Current passcode`, `New passcode`, `Type it again`, button `Change passcode`, confirmation `Passcode changed.`, errors `That passcode is not right.` and `At least 6 characters.`), `Backups`, `Export everything`, `About` (version number).
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -1295,10 +1358,12 @@ test('changing the passcode takes effect at the next unlock', async ({ launchApp
   const ctx = await launchApp(); await completeFirstRun(ctx, 'correct horse'); await ctx.page.getByRole('link', { name: 'Settings' }).click();
   await ctx.page.getByLabel('Current passcode').fill('correct horse'); await ctx.page.getByLabel('New passcode').fill('battery staple');
   await ctx.page.getByLabel('Type it again').fill('battery staple'); await ctx.page.getByRole('button', { name: 'Change passcode' }).click();
+  await expect(ctx.page.getByText('Passcode changed.')).toBeVisible();
   await ctx.page.getByRole('button', { name: 'Lock', exact: true }).click();
-  await ctx.page.getByLabel('Passcode').fill('correct horse'); await ctx.page.getByRole('button', { name: 'Unlock' }).click();
+  await expect(ctx.page.getByRole('heading', { name: "Teacher's Helper is locked" })).toBeVisible();   // Settings, with its three passcode fields, is gone
+  await ctx.page.getByLabel('Passcode', { exact: true }).fill('correct horse'); await ctx.page.getByRole('button', { name: 'Unlock' }).click();
   await expect(ctx.page.getByText('That passcode is not right.')).toBeVisible();
-  await ctx.page.getByLabel('Passcode').fill('battery staple'); await ctx.page.getByRole('button', { name: 'Unlock' }).click();
+  await ctx.page.getByLabel('Passcode', { exact: true }).fill('battery staple'); await ctx.page.getByRole('button', { name: 'Unlock' }).click();
   await expect(ctx.page.getByRole('heading', { name: 'Today' })).toBeVisible();
 });
 test('a folder can be changed and is created if missing', async ({ launchApp, documentsDir }) => {
@@ -1329,7 +1394,7 @@ git add -A && git commit -m "Settings screen"
 
 - [ ] **Step 1: Write `docs/mac-checklist-m0.md`** with these items, each with a yes/no box and a line for notes:
 
-1. Which Mac: chip and macOS version, from Apple menu, About This Mac.
+1. Which Mac: chip and macOS version, from Apple menu, About This Mac. (The app needs macOS 13 or later.)
 2. The DMG opened and the app dragged to Applications.
 3. First open: the exact words of the warning; whether Open Anyway appeared in System Settings; whether the app then opened.
 4. A prompt about the Documents folder appeared and was allowed.
@@ -1352,10 +1417,10 @@ Expected: all passed.
 
 ```bash
 git add -A && git commit -m "Version 0.1.0 with Mac checklist"
-git push origin m0-installable-shell && git push -f origin HEAD:refs/heads/mac-test/m0
-gh run watch "$(gh run list --branch mac-test/m0 --limit 1 --json databaseId --jq '.[0].databaseId')" --exit-status
+git push origin m0-installable-shell && git push origin HEAD:refs/heads/mac-test/m0
+scripts/wait-for-ci.sh mac-test/m0
 ```
 
-Expected: `test` and `mac` green.
+Expected: `test: success`, `mac: success`, `artifact: dmg`, exit code 0.
 
-Tagging and publishing `v0.1.0` are not part of this task. They follow the final whole-branch review and the project owner's go-ahead: see "Finishing a milestone" in `docs/handoff.md`.
+Publishing `v0.1.0` is not part of this task. The project owner does it after the final whole-branch review: see "Finishing a milestone" in `docs/handoff.md`.

@@ -23,7 +23,7 @@ These are settled. Do not reopen them.
 5. **Use her technology fully:** keyboard shortcut from anywhere, Mac dictation, a projector-safe class view, and later a paper-scan route and phone capture.
 6. **Plan and build the Now list first.** The other two lists get their own plans when their facts arrive.
 7. **Her Mac is her own,** and she can install apps on it.
-8. **The code lives in a public GitHub repository.** She downloads each build from its Releases page. Nothing about her, her school or her students ever goes in the repository.
+8. **The code lives in a public GitHub repository.** She downloads each build from its Releases page, without needing an account. Nothing about her, her school or her students ever goes in the repository.
 9. **The build is run subagent-driven:** a fresh agent builds each task and a fresh reviewer checks it before the next one starts.
 
 ## 3. Goals, non-goals, anti-goals
@@ -139,7 +139,7 @@ The vault lives in Application Support because Documents is often synced to iClo
 - The app flushes immediately on quit, lock and sleep.
 - It keeps snapshots in `snapshots/`: the last ten (taken at most once a minute, and at every lock and quit) plus one per hour for a day.
 - On open, if the vault fails its integrity check, the app offers the newest good snapshot or backup.
-- Backups run on the first unlock of each day and on quit. Keep 30 daily and 12 monthly.
+- Backups run on the first unlock of each day, and on quit if anything changed since the last one. Keep 30 daily and 12 monthly.
 - Schema changes are numbered, forward-only and run at unlock. The app takes a backup before running one.
 
 ### Encryption and locking
@@ -351,7 +351,7 @@ Scoring by student:
 - **Unit tests** for all logic with no screen: calculators, scaling, the capture parser, repeat rules, tallies, import validation, encryption and the save cycle, including killing the app mid-save.
 - **End-to-end tests** that launch the real app on Linux under a virtual display and drive it: one flow per feature, with generated PDFs read back and checked.
 - **Checked already:** Electron 45 launches here under the test driver, PDF output works, and the chosen storage route performs as stated in section 6.
-- **Build pipeline on GitHub:** a Linux job runs every test on every push. A Mac job runs the same end-to-end tests on a real Mac, builds the DMGs and the skill zip, runs a smoke test against the packaged app, and attaches the files to a release. The Mac job runs for the main branch, releases and on request, because Mac build time is limited on private repositories.
+- **Build pipeline on GitHub:** a Linux job runs every test on every push. A Mac job runs the same end-to-end tests on a real Mac, builds the DMGs and the skill zip, runs a smoke test against the packaged app, and attaches the files to a release. The project owner creates each release in GitHub, which is what publishes a build; build sessions cannot create one. The Mac job runs for the main branch, releases and on request, because a Mac run is much slower than a Linux one.
 - **Mac checklist for the teacher** at each milestone, covering only what GitHub's Macs cannot show: install and first open on her own Mac, dictation, the print dialog, the Documents permission prompt, lock on sleep, and how the shortcut, menu bar item, Quick Look and reminders feel in real use.
 
 ## 11. Risks
@@ -394,12 +394,11 @@ For the project owner to check. None was discussed in detail.
 - UI component choices and visual details beyond section 9.
 - Wording of starter labs, checklists, comment-bank entries, the school setup questions and the data-handling summary.
 - The exact safety-check text, taken from the National Science Teaching Association list the planning document links.
-- The minimum macOS version, which follows from the Electron version and must be stated on the install page.
 - How releases are numbered.
 
 ## 14. Open items that do not block starting
 
-- Her Mac's model and macOS version. Both chip types are built, and the first Mac checklist asks.
+- Her Mac's model and macOS version. Both chip types are built, and the first Mac checklist asks. The app needs macOS 13 (Ventura) or later, which is what Electron 45 requires; the install page says so.
 - Whether her teacher account has Cowork and file creation turned on. The trial kit in Milestone 1 finds out.
 
 Settled since the first draft: the Mac is her own, and builds reach her through the public repository's Releases page.
