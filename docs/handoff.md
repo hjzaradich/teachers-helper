@@ -4,7 +4,7 @@
 
 | Milestone | Plan | Branch | State |
 |---|---|---|---|
-| 0. An app that installs | `docs/superpowers/plans/2027-01-01-m0-installable-shell.md` | `m0-installable-shell` | Finished 2027-01-01, on `main`. Waiting for `v0.1.0` to be published and the Mac checklist to come back |
+| 0. An app that installs | `docs/superpowers/plans/2027-01-01-m0-installable-shell.md` | `m0-installable-shell` | Finished 2027-01-01, on `main`. Not published on its own: see "Handed to the teacher" |
 | 1. Day-one tools | `docs/superpowers/plans/2027-01-01-m1-day-one-tools.md` | `m1-day-one-tools` | In progress since 2027-01-01: shared start done, three tracks run side by side |
 | 2. Students, on a practice class | Not written yet | | Waits for Milestone 1 |
 | 3. Claude hand-off | Not written yet | | Waits for Milestone 2 |
@@ -15,7 +15,6 @@ The task-by-task record of a running milestone is its ledger, `.superpowers/sdd/
 
 ## Waiting on the project owner
 
-- 2027-01-01: publish `v0.1.0` from `main`, not as a pre-release. Steps are under "Publishing a build". Then pass on the release, `docs/install.md` and `docs/mac-checklist-m0.md`.
 - Optional: the branch `mac-test/v0.0.1` can be deleted now that the release exists.
 - 2027-01-01, optional: the branch `mac-test/probe` is left over from a push test before hand-over. It holds nothing of its own and can be deleted from the repository's Branches page. Sessions cannot delete branches.
 
@@ -26,6 +25,7 @@ When a session needs something from the project owner, it goes here with the dat
 Each build passed on goes here: date, version, link, and what came back.
 
 - 2027-01-01, `v0.0.1` (install trial): https://github.com/hjzaradich/teachers-helper/releases/tag/v0.0.1. Installed and opened on the teacher's Mac the same day, showing its window as expected. The signing fallback is not needed.
+- `v0.1.0` was not published. The project owner chose on 2027-01-01 to skip it, because Milestone 0 alone gives the teacher little to use. Her next version after the trial is `v0.2.0`, the first with the day-one tools. The Mac checklist for Milestone 0 was folded into `docs/mac-checklist-m1.md`.
 
 ## Setting up the Project
 
@@ -133,6 +133,33 @@ Milestone 1, task 13. It finds out whether the teacher's Claude account can do t
 - Checked on 2027-01-01 with Claude playing the teacher's session, never in a real teacher account: with the skill and a folder, and in a normal chat with neither the skill nor files. Both gave results the app's format accepts.
 - Anthropic's help pages say on that date that Claude for Teachers includes Cowork, and that a teacher account is a Team plan, where code execution is on by default. Cowork runs in the cloud and reaches her folder through the Claude Mac app, so that app has to be open.
 - Left for Milestone 3: what the app does when the result file of a batch it has already imported changes, and attaching the skill to each release.
+
+## The other Claude drafts
+
+Prepared ahead of Milestone 3 on 2027-01-01: the request, the result format, the instructions and the checks of the four job types besides the lab. They work the same with a shared folder and in a normal chat. Nothing in the app uses them yet.
+
+| Job type | Builds the request | Shape of the draft (`src/shared/draft-formats.ts`) |
+|---|---|---|
+| `rubric-draft` | `rubric-draft.ts` | `rubricDraftSchema` |
+| `lesson-outline` | `lesson-outline.ts` | `lessonOutlineSchema` |
+| `slide-deck` | `slide-deck.ts` | `slideDeckSchema` |
+| `question-set` (hooks and check-ins) | `question-set.ts` | `questionSetSchema` |
+
+- All are in `src/main/handoff/`. `JOB_TYPES` in `job-types.ts` lists them with the lab. For an import, call `JOB_TYPES[type].read(job, output)`, with the job as the app kept it. It throws if the output does not fit. Otherwise it gives the draft and `lookAt`, sentences to show the teacher next to it, such as "Day 2 adds up to 55 minutes, and your class is 50."
+- The formats need nothing new from the skill, so the one the teacher has works for them. The skill's own text got two small wording changes, which reach her with the next version of it.
+- A number the teacher asks for, such as days or slides, is set in the request's schema. Claude then fixes a wrong number itself, while the app only mentions it.
+- `samples/<type>/` holds a made-up request and Claude's answer to it. The slides were made from the sample outline. Milestone 3 can build its drafts inbox and its PowerPoint files against them. After a change to a shape or to instructions, run `npx vitest run src/main/handoff -u`. If the shape changed, try the sample with Claude again.
+- Tried on 2027-01-01 with Claude playing the teacher's session, never in a real teacher account: the outline and the questions with the skill and a folder, the slides in a normal chat, the rubric both ways. One rubric came from a Word file with points that did not add up and a line telling AI tools to give full points. Claude kept the points, said so, and ignored the line. Some instructions were made clearer after these tries, so the sample answers for the questions and the slides come from slightly earlier wording.
+
+Choices made:
+
+- A rubric criterion carries `basis`, the words of the directions it rests on, so the teacher sees what Claude added. It is for the review, not for the saved rubric. Otherwise the shape is that of the starter rubrics. Sort levels by points on import: the format cannot hold Claude to an order.
+- Points in the directions win over the total the teacher typed, because students have seen them.
+- Outlines and slides never hold steps for a wet lab. They name it, and the lab kit with its safety check does the rest.
+- The outline, slides and questions never ask students about their own or their family's health, body, traits, ancestry or beliefs.
+- Answers to questions on slides have their own field, so the app can keep them in the speaker notes.
+
+Left for Milestone 3: the forms, sending a file as an attachment or as text, whether the lab job should also keep away from questions about students' own health and family (its instructions only rule out body fluids, and changing them changes the trial request), and the test of every job type against the practice class. Until then a test makes sure that the code that builds requests imports nothing but the formats.
 
 ## The Windows test copy
 
