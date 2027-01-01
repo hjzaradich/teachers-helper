@@ -79,3 +79,7 @@ Briefs, reports and review packages sit beside this file and are not versioned.
 - Task 2: Ruling: `paths-ignore` stays, and CLAUDE.md and the plan now say a `mac-test/*` push needs a code change — ledger commits would otherwise cost a build each — costs a five-minute wait if someone forgets.
 - Task 2: Ruling: `v0.0.1` is published from a frozen branch, `mac-test/v0.0.1`, not from the moving milestone branch — the project owner may publish hours later, when the milestone branch holds half-tested work — costs one extra branch to delete.
 - Task 2: note for Task 3: Electron on Linux tried to reach redirector.gvt1.com, probably for a spell-check dictionary.
+- Task 3: complete (commits bfacbed..7dd0036, review clean)
+- Task 3: minor (deferred): a page could still open a WebRTC TCP connection to this same Mac (127.0.0.1); nothing leaves the Mac. The test title claims more than UDP.
+- Task 3: minor (deferred): the net-log test matches "local" loosely and reads only host and url fields.
+- Task 3: check on the next Mac run: the background-traffic tests pass there.
