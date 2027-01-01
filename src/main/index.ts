@@ -22,6 +22,7 @@ import { AutoLock } from './security/auto-lock';
 import { installNetworkBlock, restrictChromiumNetworking } from './security/network-block';
 import { SettingsStore } from './settings';
 import { idleSecondsOverride, nowOverride, onPrintSample, onSetNow, testHooks, testMigrations } from './test-hooks';
+import { Attachments, sweepAttachments } from './vault/attachments';
 import { BACKUP_LIMIT_MS, Backups } from './vault/backup';
 import { Vault } from './vault/vault';
 import { buildAppMenu } from './windows/app-menu';
@@ -113,6 +114,8 @@ function start() {
   const isUnlocked = () => vault.state() === 'unlocked';
   const days = new DayWatch({ now: clock.now, isUnlocked });
   onSetNow(() => days.look());
+  const attachments = new Attachments({ dir: paths.attachmentsDir });
+  days.onDay(() => void sweepAttachments(vault, attachments, clock.now()));
 
   configureIpc({ isUnlocked });
   registerVaultHandlers(vault, lock);

@@ -110,6 +110,23 @@ describe('Vault', () => {
     expect(v.read((db) => db.get<{ title: string }>('SELECT title FROM task'))!.title).toBe('kept');
   });
 
+  it('replaces every snapshot with one of the data as it is now, so that what was deleted is gone from them', async () => {
+    await v.create('correct horse', code);
+    addTask(v, 'to be deleted');
+    await v.lock();
+    await v.unlock('correct horse');
+    v.write((db) => db.run('DELETE FROM task'), ['task']);
+    await v.renewSnapshots();
+    const [only, ...more] = await v.recoverOptions();
+    expect(more).toEqual([]);
+    await v.lock();
+    writeFileSync(paths.vaultFile, 'garbage');
+    await v.recoverFrom(only.id, 'correct horse');
+    expect(titles(v)).toEqual([]);
+    await v.lock();
+    await expect(v.renewSnapshots()).rejects.toThrow(VaultLockedError);
+  });
+
   it('stays unlocked when the last save cannot be written', async () => {
     await v.create('correct horse', code);
     v.write((db) => db.run("INSERT INTO task(id,title,created_at) VALUES('1','unsaved','2027-01-04')"), ['task']);

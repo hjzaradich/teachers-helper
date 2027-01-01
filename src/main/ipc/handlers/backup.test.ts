@@ -278,3 +278,14 @@ it('the last good backup is still known after one fails', async () => {
   await later.run('manual', 'The reason.');
   expect(await ask('backup:status')).toEqual({ ok: true, value: { lastOkAt: createdAt, lastError: 'The reason.' } });
 });
+
+it('says how many attachments could not be brought back', async () => {
+  mkdirSync(paths.attachmentsDir, { recursive: true });
+  writeFileSync(join(paths.attachmentsDir, 'a.tha'), 'THV1 and enough bytes to pass for an envelope');
+  await backups.run('manual');
+  const [{ id }] = await backups.list();
+  rmSync(join(paths.defaultBackupDir, 'TH-attachments', 'a.tha'));
+  rmSync(join(paths.attachmentsDir, 'a.tha'));
+  expect(await ask('backup:restore', { id, passcode: 'correct horse' })).toEqual({ ok: true, value: { ok: true, missingFiles: 1 } });
+  expect(vault.state()).toBe('unlocked');
+});

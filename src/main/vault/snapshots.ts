@@ -1,7 +1,7 @@
 import { readdirSync } from 'node:fs';
 import { mkdir, readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { writeFileAtomic } from './atomic-write';
+import { removeFile, writeFileAtomic } from './atomic-write';
 
 export interface Clock {
   now(): Date;
@@ -44,6 +44,18 @@ export class Snapshots {
     const take = this.lastTake.then(() => this.take(encrypted, opts.force ?? false));
     this.lastTake = take.catch(() => {});
     return take;
+  }
+
+  /** Removes every snapshot, also one that a crash left half-written. */
+  clear(): Promise<void> {
+    // In turn with the takes, so that one already asked for does not appear afterwards.
+    const clear = this.lastTake.then(async () => {
+      for (const name of await this.fileNames()) {
+        if (parseTime(name.replace(/\.tmp$/, ''))) await removeFile(join(this.dir, name));
+      }
+    });
+    this.lastTake = clear.catch(() => {});
+    return clear;
   }
 
   /** Newest first. */

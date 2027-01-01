@@ -1,10 +1,11 @@
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { open, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resolvePaths, type Paths } from '../paths';
 import { PlainError } from '../plain-error';
+import { Attachments, newFileKey } from './attachments';
 import { Backups } from './backup';
 
 // Real files throughout; a test can make `open` or `rm` fail.
@@ -43,6 +44,7 @@ const vaultText = (text: string) => `THV1${'-'.repeat(28)}${text}`;
 const keysText = (salt: string) =>
   JSON.stringify({ version: 1, kdf: { name: 'scrypt', N: 1024, r: 8, p: 1 }, passcode: { salt, wrapped: '' }, recovery: { salt, wrapped: '' } });
 const [VAULT_1, VAULT_2, KEYS_1, KEYS_2] = [vaultText('1'), vaultText('2'), keysText('1'), keysText('2')];
+const ATTACHMENT = vaultText('attachment');
 const quietly = () => vi.spyOn(console, 'error').mockImplementation(() => {});
 
 beforeEach(() => {
@@ -53,7 +55,7 @@ beforeEach(() => {
   mkdirSync(paths.attachmentsDir, { recursive: true });
   writeFileSync(paths.vaultFile, VAULT_1);
   writeFileSync(paths.keysFile, KEYS_1);
-  writeFileSync(join(paths.attachmentsDir, 'a1'), 'attachment');
+  writeFileSync(join(paths.attachmentsDir, 'a1.tha'), ATTACHMENT);
   clock.set(new Date(2027, 0, 4, 15, 30, 0));
   backups = new Backups({ paths, getBackupDir: () => getDir(), clock, appVersion: '0.1.0' });
 });
@@ -67,7 +69,7 @@ describe('Backups', () => {
     clock.set(new Date(2027, 0, 4, 15, 30, 0));
     const r = await backups.run('manual'); expect(r.ok).toBe(true);
     const dir = join(backupDir, 'TH-backup-2027-01-04T153000');
-    expect(readdirSync(dir).sort()).toEqual(['attachments', 'manifest.json', 'vault.keys.json', 'vault.thdb']);
+    expect(readdirSync(dir).sort()).toEqual(['manifest.json', 'vault.keys.json', 'vault.thdb']);
     expect(JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8'))).toMatchObject({ appVersion: '0.1.0' });
   });
   it('is due once per local day', async () => {
@@ -93,7 +95,7 @@ describe('Backups', () => {
   it('never reuses a folder when two backups fall in the same second', async () => {
     clock.set(new Date(2027, 0, 4, 15, 30, 0));
     await backups.run('daily'); await backups.run('manual');
-    expect(readdirSync(backupDir).sort()).toEqual(['TH-backup-2027-01-04T153000', 'TH-backup-2027-01-04T153000-2']);
+    expect(readdirSync(backupDir).sort()).toEqual(['TH-attachments', 'TH-backup-2027-01-04T153000', 'TH-backup-2027-01-04T153000-2']);
   });
   it('restore moves the current data aside first', async () => {
     await backups.run('manual'); writeFileSync(paths.vaultFile, 'changed since');
@@ -110,11 +112,11 @@ describe('a backup run', () => {
       id: 'TH-backup-2027-01-04T153000',
       createdAt: now.toISOString(),
       appVersion: '0.1.0',
-      bytes: `${VAULT_1}${KEYS_1}attachment`.length,
+      bytes: `${VAULT_1}${KEYS_1}${ATTACHMENT}`.length,
     };
     expect(await backups.run('manual')).toEqual({ ok: true, info });
     expect(await backups.list()).toEqual([info]);
-    expect(readFileSync(join(backupDir, info.id, 'attachments', 'a1'), 'utf8')).toBe('attachment');
+    expect(readFileSync(join(backupDir, 'TH-attachments', 'a1.tha'), 'utf8')).toBe(ATTACHMENT);
     expect(backups.status()).toEqual({ lastOkAt: info.createdAt, lastError: null });
 
     quietly();
@@ -134,7 +136,7 @@ describe('a backup run', () => {
     }
     vi.mocked(open).mockRejectedValueOnce(Object.assign(new Error('full'), { code: 'ENOSPC' }));
     expect(await backups.run('manual')).toMatchObject({ ok: false, error: expect.stringContaining('full') });
-    expect(readdirSync(backupDir)).toEqual(['TH-backup-2027-01-04T153000']);
+    expect(readdirSync(backupDir)).toEqual(['TH-attachments', 'TH-backup-2027-01-04T153000']);
   });
 
   it('works on a disk that cannot flush, and fails on one that reports a real fault', async () => {
@@ -318,16 +320,16 @@ describe('a restore', () => {
     );
   const changeEverything = () => {
     writeFileSync(paths.vaultFile, VAULT_2); writeFileSync(paths.keysFile, KEYS_2);
-    writeFileSync(join(paths.attachmentsDir, 'a1'), 'attachment 2'); writeFileSync(join(paths.attachmentsDir, 'a2'), 'new');
+    writeFileSync(join(paths.attachmentsDir, 'a1.tha'), 'attachment 2'); writeFileSync(join(paths.attachmentsDir, 'a2.tha'), 'new');
   };
-  const AFTER = { 'vault.thdb': VAULT_2, 'vault.keys.json': KEYS_2, 'attachments/a1': 'attachment 2', 'attachments/a2': 'new' };
+  const AFTER = { 'vault.thdb': VAULT_2, 'vault.keys.json': KEYS_2, 'attachments/a1.tha': 'attachment 2', 'attachments/a2.tha': 'new' };
 
   it('puts every file back, and keeps all that was there', async () => {
     await backups.run('manual'); changeEverything();
     const [{ id }] = await backups.list();
     const first = await backups.restore(id);
     expect(contents(first.movedAsideTo)).toEqual(AFTER);
-    expect([paths.vaultFile, paths.keysFile, join(paths.attachmentsDir, 'a1')].map((f) => readFileSync(f, 'utf8'))).toEqual([VAULT_1, KEYS_1, 'attachment']);
+    expect([paths.vaultFile, paths.keysFile, join(paths.attachmentsDir, 'a1.tha')].map((f) => readFileSync(f, 'utf8'))).toEqual([VAULT_1, KEYS_1, ATTACHMENT]);
     const second = await backups.restore(id); // in the same second
     expect(second.movedAsideTo).not.toBe(first.movedAsideTo); expect(contents(first.movedAsideTo)).toEqual(AFTER);
   });
@@ -431,8 +433,229 @@ describe('a restore', () => {
     await backups.run('manual'); changeEverything();
     const [{ id }] = await backups.list();
     const [run] = await Promise.all([backups.run('manual'), backups.restore(id)]);
-    expect(contents(join(backupDir, run.ok ? run.info.id : ''))).toMatchObject(AFTER);
+    const made = join(backupDir, run.ok ? run.info.id : '');
+    expect(contents(made)).toMatchObject({ 'vault.thdb': VAULT_2, 'vault.keys.json': KEYS_2 });
+    const { attachments } = JSON.parse(readFileSync(join(made, 'manifest.json'), 'utf8'));
+    expect(attachments.map((file: { name: string }) => file.name)).toEqual(['a1.tha', 'a2.tha']);
     expect(existsSync(paths.vaultFile)).toBe(true);
+  });
+});
+
+describe('attachments in backups', () => {
+  const key = newFileKey();
+  let files: Attachments;
+  const shared = () => join(backupDir, 'TH-attachments');
+  const sharedNames = () => readdirSync(shared()).sort();
+  const localNames = () => readdirSync(paths.attachmentsDir).sort();
+  const addFile = (id: string, text = `sample ${id}`) => files.write(id, 'file', key, Buffer.from(text));
+  const setThumb = (id: string, text: string) => files.write(id, 'thumb', key, Buffer.from(text));
+  const open_ = async (id: string, part: 'file' | 'thumb' = 'file') => (await files.read(id, part, key))?.toString() ?? null;
+  const run = async () => {
+    const result = await backups.run('manual');
+    if (!result.ok) throw new Error(result.error);
+    return result.info;
+  };
+  const manifestOf = (id: string) => JSON.parse(readFileSync(join(backupDir, id, 'manifest.json'), 'utf8'));
+  const tomorrow = () => clock.set(new Date(now.getTime() + 86_400_000));
+  beforeEach(() => {
+    rmSync(paths.attachmentsDir, { recursive: true });
+    files = new Attachments({ dir: paths.attachmentsDir });
+  });
+
+  it('copies an attachment once, however many backups there are', async () => {
+    await addFile('a'); await run();
+    const first = statSync(join(shared(), 'a.tha')).ino;
+    await run(); await addFile('b'); const last = await run();
+    expect(sharedNames()).toEqual(['a.tha', 'b.tha']);
+    expect(statSync(join(shared(), 'a.tha')).ino).toBe(first);
+    const size = (name: string) => statSync(join(paths.attachmentsDir, name)).size;
+    expect(manifestOf(last.id).attachments).toEqual([{ name: 'a.tha', bytes: size('a.tha') }, { name: 'b.tha', bytes: size('b.tha') }]);
+    expect(last.bytes).toBe(VAULT_1.length + KEYS_1.length + size('a.tha') + size('b.tha'));
+    expect(existsSync(join(backupDir, last.id, 'attachments'))).toBe(false);
+  });
+
+  it('copies again a shared file that is only partly there', async () => {
+    await addFile('a'); await run();
+    const whole = readFileSync(join(shared(), 'a.tha'));
+    writeFileSync(join(shared(), 'a.tha'), whole.subarray(0, 40));
+    writeFileSync(join(shared(), 'a.tha.tmp'), 'left by a crash');
+    await run();
+    expect(readFileSync(join(shared(), 'a.tha')).equals(whole)).toBe(true);
+    expect(sharedNames()).toEqual(['a.tha']);
+  });
+
+  it('does not replace a whole shared file with a cut-off one from this computer', async () => {
+    await addFile('a'); await run();
+    const whole = readFileSync(join(shared(), 'a.tha'));
+    writeFileSync(join(paths.attachmentsDir, 'a.tha'), whole.subarray(0, 40));
+    const info = await run();
+    expect(readFileSync(join(shared(), 'a.tha')).equals(whole)).toBe(true);
+    expect(manifestOf(info.id).attachments).toEqual([{ name: 'a.tha', bytes: whole.length }]);
+    await backups.restore(info.id);
+    expect(await open_('a')).toBe('sample a');
+  });
+
+  it('never gives a half-copied file the name of a whole one', async () => {
+    quietly(); await addFile('a');
+    const actual = await vi.importActual<typeof import('node:fs/promises')>('node:fs/promises');
+    vi.mocked(open).mockImplementation(async (...args) => {
+      const file = await actual.open(...args);
+      if (String(args[0]).startsWith(shared())) {
+        file.writeFile = async () => {
+          await file.write('half');
+          throw Object.assign(new Error('full'), { code: 'ENOSPC' });
+        };
+      }
+      return file;
+    });
+    expect((await backups.run('manual')).ok).toBe(false);
+    vi.mocked(open).mockImplementation(actual.open);
+    expect(sharedNames()).toEqual([]); expect(await backups.list()).toEqual([]);
+  });
+
+  it('keeps each backup with the thumbnail it was made with', async () => {
+    await addFile('a'); await setThumb('a', 'before'); const first = await run();
+    tomorrow(); await setThumb('a', 'after'); const second = await run();
+    expect(sharedNames().filter((name) => name.includes('.thumb.'))).toHaveLength(2);
+    await backups.restore(first.id);
+    expect(await open_('a', 'thumb')).toBe('before');
+    await backups.restore(second.id);
+    expect(await open_('a', 'thumb')).toBe('after');
+    expect(localNames()).toEqual(['a.tha', 'a.thumb.tha']);
+  });
+
+  it('removes an attachment with the last backup that lists it', async () => {
+    await addFile('a'); await setThumb('a', 'x'); await addFile('b');
+    await run(); await files.remove(['a']);
+    writeFileSync(join(shared(), 'notes.txt'), 'hers');
+    writeFileSync(join(shared(), 'c.tha.tmp'), 'left by a crash');
+    for (let day = 1; day <= 29; day++) { tomorrow(); await run(); }
+    expect(sharedNames()).toContain('a.tha'); // the first day is still kept, as one of 30 days
+    for (let day = 30; day <= 31; day++) { tomorrow(); await run(); }
+    // 2027-01-04, the only day in January with `a`, is no longer the newest of its month either.
+    expect(sharedNames()).toEqual(['b.tha', 'notes.txt']);
+  });
+
+  it.each([
+    ['cut short', '{"createdAt":'],
+    ['not a manifest', '{"createdAt":"yesterday"}'],
+    ['naming a file outside', JSON.stringify({ createdAt: new Date(2027, 0, 1).toISOString(), appVersion: '1', bytes: 1, attachments: [{ name: '../vault.thdb', bytes: 1 }] })],
+  ])('removes no shared file while a manifest is %s', async (_name, manifest) => {
+    await addFile('a'); await run(); await files.remove(['a']);
+    rmSync(join(backupDir, 'TH-backup-2027-01-04T153000'), { recursive: true });
+    seed('TH-backup-2027-01-02T120000', new Date(2027, 0, 2), manifest);
+    await run();
+    expect(sharedNames()).toEqual(['a.tha']);
+    rmSync(join(backupDir, 'TH-backup-2027-01-02T120000'), { recursive: true });
+    await backups.prune();
+    expect(sharedNames()).toEqual([]);
+  });
+
+  it('removes no shared file while a manifest is only in iCloud', async () => {
+    await addFile('a'); await run(); await files.remove(['a']);
+    const folder = join(backupDir, 'TH-backup-2027-01-04T153000');
+    renameSync(join(folder, 'manifest.json'), join(folder, '.manifest.json.icloud'));
+    await run();
+    expect(sharedNames()).toEqual(['a.tha']);
+  });
+
+  it('keeps the files of a backup that she renamed', async () => {
+    await addFile('a'); const first = await run(); await files.remove(['a']);
+    renameSync(join(backupDir, first.id), join(backupDir, 'before the trip'));
+    await run();
+    expect(sharedNames()).toEqual(['a.tha']);
+    await backups.restore('before the trip');
+    expect(await open_('a')).toBe('sample a');
+  });
+
+  it('restores what was listed, and leaves the files that the backup does not have', async () => {
+    await addFile('a'); await setThumb('a', 'x'); const info = await run();
+    await files.remove(['a']); await addFile('later');
+    const { movedAsideTo, missing } = await backups.restore(info.id);
+    expect(missing).toBe(0);
+    expect(await open_('a')).toBe('sample a'); expect(await open_('a', 'thumb')).toBe('x');
+    expect(await open_('later')).toBe('sample later');
+    expect(readdirSync(join(movedAsideTo, 'attachments'))).toEqual(['later.tha']);
+  });
+
+  it('restores with a file missing or cut short, and says how many', async () => {
+    for (const id of ['a', 'b', 'c', 'd', 'e']) await addFile(id);
+    const info = await run();
+    await files.remove(['a', 'b']);
+    writeFileSync(paths.vaultFile, VAULT_2);
+    rmSync(join(shared(), 'a.tha'));
+    writeFileSync(join(shared(), 'b.tha'), 'THV1');
+    rmSync(join(shared(), 'c.tha')); // still whole on this computer, so not missing
+    writeFileSync(join(shared(), 'd.tha'), 'THV1'); // and this one is not put in place of a whole one
+    await files.remove(['e']); // right length, but nothing in it
+    writeFileSync(join(shared(), 'e.tha'), Buffer.alloc(statSync(join(shared(), 'e.tha')).size));
+    expect((await backups.restore(info.id)).missing).toBe(3);
+    expect(readFileSync(paths.vaultFile, 'utf8')).toBe(VAULT_1);
+    expect(localNames()).toEqual(['c.tha', 'd.tha']);
+    expect(await open_('d')).toBe('sample d');
+  });
+
+  it('restores a backup from before this change', async () => {
+    const old = join(backupDir, 'TH-backup-2027-01-01T120000');
+    seed('TH-backup-2027-01-01T120000', new Date(2027, 0, 1));
+    writeFileSync(join(old, 'vault.thdb'), VAULT_2); writeFileSync(join(old, 'vault.keys.json'), KEYS_2);
+    mkdirSync(join(old, 'attachments')); writeFileSync(join(old, 'attachments', 'a1'), 'attachment');
+    await addFile('mine');
+    expect((await backups.restore('TH-backup-2027-01-01T120000')).missing).toBe(0);
+    expect(readFileSync(paths.vaultFile, 'utf8')).toBe(VAULT_2);
+    expect(readFileSync(join(paths.attachmentsDir, 'a1'), 'utf8')).toBe('attachment');
+    expect(await open_('mine')).toBe('sample mine');
+  });
+
+  it('takes the shared files from the folder that the backup is in', async () => {
+    await addFile('a'); const info = await run(); await files.remove(['a']);
+    const chosen = backupDir;
+    getDir = () => join(tmp, 'another');
+    expect((await backups.restore(info.id, chosen)).missing).toBe(0);
+    expect(await open_('a')).toBe('sample a');
+  });
+
+  it('puts the attachments back as they were if the restore fails', async () => {
+    quietly();
+    await addFile('a'); await setThumb('a', 'before'); await addFile('b'); const info = await run();
+    await files.remove(['b']); await setThumb('a', 'after'); await addFile('c');
+    mkdirSync(`${paths.vaultFile}.tmp`);
+    await expect(backups.restore(info.id)).rejects.toThrow('your data is as it was');
+    expect(localNames()).toEqual(['a.tha', 'a.thumb.tha', 'c.tha']);
+    expect(await open_('a', 'thumb')).toBe('after');
+  });
+
+  describe('removeAll', () => {
+    it('deletes only its own backups', async () => {
+      await addFile('a'); await setThumb('a', 'x');
+      mkdirSync(backupDir); writeFileSync(join(backupDir, 'holiday.jpg'), '');
+      await run(); await run();
+      // Made by an earlier version, and one that a crash cut short.
+      seed('TH-backup-2027-01-01T120000', new Date(2027, 0, 1));
+      mkdirSync(join(backupDir, 'TH-backup-2027-01-01T120000', 'attachments'));
+      writeFileSync(join(backupDir, 'TH-backup-2027-01-01T120000', 'attachments', 'a1'), 'old');
+      writeFileSync(join(backupDir, 'TH-backup-2027-01-01T120000', '.DS_Store'), '');
+      mkdirSync(join(backupDir, 'TH-backup-2027-01-02T120000'));
+      writeFileSync(join(backupDir, 'TH-backup-2027-01-02T120000', 'vault.thdb'), VAULT_1);
+      expect(await backups.removeAll()).toEqual({ kept: 0 });
+      expect(readdirSync(backupDir)).toEqual(['holiday.jpg']);
+      expect(backups.status().lastOkAt).toBeNull();
+    });
+
+    it('leaves what is not its own, and counts the backups that it left', async () => {
+      await addFile('a'); const first = await run(); await run(); await addFile('b'); await run();
+      renameSync(join(backupDir, first.id), join(backupDir, 'my copy'));
+      writeFileSync(join(backupDir, 'TH-backup-2027-01-04T153000-2', 'notes.txt'), 'hers');
+      writeFileSync(join(shared(), 'notes.txt'), 'hers');
+      expect(await backups.removeAll()).toEqual({ kept: 1 });
+      expect(readdirSync(backupDir).sort()).toEqual(['TH-attachments', 'TH-backup-2027-01-04T153000-2', 'my copy']);
+      expect(readdirSync(join(backupDir, 'TH-backup-2027-01-04T153000-2'))).toEqual(['notes.txt']);
+      expect(sharedNames()).toEqual(['a.tha', 'notes.txt']); // `my copy` still needs a.tha
+    });
+
+    it('says so if the folder is not there, as with a disk that is not connected', async () => {
+      await expect(backups.removeAll()).rejects.toThrow(PlainError);
+    });
   });
 });
 

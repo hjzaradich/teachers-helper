@@ -245,6 +245,18 @@ export class Vault extends EventEmitter<VaultEvents> {
     return this.snapshots.list();
   }
 
+  /**
+   * For after data was deleted on purpose: removes the snapshots, which still hold it, and takes one
+   * of the data as it is now. Removes none if that cannot be saved first.
+   */
+  renewSnapshots(): Promise<void> {
+    return this.inTurn(async () => {
+      await this.unlocked().persistence.flush();
+      await this.snapshots.clear();
+      await this.snapshots.maybeTake(await readFile(this.paths.vaultFile), { force: true });
+    });
+  }
+
   /** Puts a snapshot in place of the data file, which is kept under another name. */
   recoverFrom(snapshotId: string, passcode: string): Promise<UnlockResult> {
     return this.inTurn(async () => {
