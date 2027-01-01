@@ -30,3 +30,11 @@ Each task against itself: N1, N2 and N4 agree. N3 left open how the base file is
 
 ## Progress
 
+- N1 to N4 written on `wip-n1` (7e52f40), `wip-n2` (059f5d6), `wip-n3` (190b3a4), `wip-n4` (c96c252), all from ca53323. In review.
+- The project owner opened the trial slides in PowerPoint on Windows: no offer to repair.
+- From the students milestone: migration 3 is theirs and 4 is ours; no `beforeLock`, but `useAutoSave({ value, save })` in `src/renderer/src/hooks/useAutoSave.ts`, returning `{ text, setText, error }`. Rubric templates are rows in rubric, criterion and level with `assignment_id` null and `draft` 1; `insertRubric` is in `features/people/seed.ts`.
+- R5: `clear` also deletes `.DS_Store` in a batch folder — Finder makes it as soon as she looks in there, and it holds nothing of hers — else empty-looking folders pile up.
+- Reviews, round 1: N1 one important (a fault in one job entry spoils the file), N2 two important (`requests` or `results` may be links; `clear` takes an error for an absence), N3 approved with three minors, N4 two important (9 pages for two days; a single choice shows the answer). All go back to their implementers.
+- R6: `clear` says `'away'` when the hand-off folder itself cannot be found, and the engine tries again at each unlock while it keeps the batch — an unplugged disk would otherwise keep her files for good — changes the plan's "counts as cleared".
+- R7: an outline prints about two pages a day, one column, starting each day on a new page — one page cannot hold what Claude writes at a readable size — she may find it long.
+- R8: between the last look and the delete in `clear`, a result replaced within one system call would be lost. Accepted.

@@ -179,7 +179,7 @@ class HandoffFolder {
   send(request: HandoffRequest, files: BatchFile[]): Promise<void>;     // throws a PlainError, and then leaves nothing behind
   watch(batches: { id: string; waiting: boolean }[]): void;             // every batch whose jobs are still kept; replaces the list
   lookNow(): Promise<void>;
-  clear(batchId: string, names: string[], read: string | null): Promise<void>;   // the request first, then its result, and that only if its SHA-256 is `read`
+  clear(batchId: string, names: string[], read: string | null): Promise<'cleared' | 'away'>;   // the request first, then its result, and that only if its SHA-256 is `read`. 'away': the hand-off folder is not there now
   stop(): void;
 }
 ```
@@ -188,7 +188,7 @@ class HandoffFolder {
 
 Only names of the form `result-<batchId>.json` for a batch in the list are looked at. Each is opened with `O_NOFOLLOW`, must be an ordinary file, and is measured before it is read. It is passed on when two looks 500 ms apart find the same size and time. The same bytes are passed on once, which is remembered only after `onResult` has answered true: a lock or an error in between means it is offered again. That memory ends with the app; the engine copes with an answer it has had before (F3). It uses `fs.watch` where that works and looks every 5 seconds while a batch has `waiting`, because a folder synced by another service does not always announce changes. iCloud leaves `.result-….json.icloud` for a file it has not fetched: that counts as not there yet.
 
-`clear` deletes `request.json`, `READ ME.txt`, the files it copied and then the empty folders, and then the result. A folder that holds anything else stays. A `.part` folder from a crash is removed at the next `send`.
+`clear` deletes `request.json`, `READ ME.txt`, the files it copied and then the empty folders, and then the result. `.DS_Store`, which Finder leaves behind, goes too. A folder that holds anything else stays. A `.part` folder from a crash is removed at the next `send`.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -217,7 +217,7 @@ The first test also asserts that no entry of `seen` names a batch without its `r
 
 **Interfaces:** Produces `function buildSlides(deck: SlideDeck): Uint8Array`.
 
-**Already tried, on 2027-01-01:** the whole route works here. `docs/superpowers/notes/slides-trial.js.txt` fills the base file with the sample deck; python-pptx and LibreOffice open the result with titles, bullets, tables and notes in place. Start from it. Whether PowerPoint and Keynote open such a file without a repair message could not be tried here; the project owner was given the trial file to open in PowerPoint.
+**Already tried, on 2027-01-01:** a prototype filled the base file with the sample deck. python-pptx and LibreOffice opened it, and PowerPoint on Windows opened it without offering a repair. Keynote has not been tried.
 
 Chosen over `pptxgenjs` 4.0.1, which also worked but holds network code, depends on a package with known faults (`image-size`), and does not make titles that other programs recognise.
 
@@ -264,7 +264,7 @@ function outlineMarkdown(o: LessonOutline): string;
 function questionsMarkdown(q: QuestionSet): string;
 ```
 
-An outline prints one day to a page where it fits: a row for each segment with its start and minutes, what the teacher does, what students do, what is needed, and the check-in questions with answers under it. First comes `To prepare`: everything in `uses`, each once. Choices get letters. Markdown escapes what would be read as markup, as the lab export does.
+Each day of an outline starts on a new page and takes about two: one column, a heading for each segment with its start, minutes and kind, then what the teacher does, what students do, what is needed, and the check-in questions with answers. First comes `To prepare`: everything in `uses`, each once. Choices get letters. Markdown escapes what would be read as markup, as the lab export does.
 
 - [ ] **Step 1: Write the failing tests:** start times; `To prepare` names a thing once though three segments use it; the copy without answers holds no `answer`, `explanation` or `listenFor` text; a title with `#` and `*` comes out as typed. The PDF itself is read back in C1 and C2, which have the channels for it.
 - [ ] **Step 2: Run to see them fail.** Expected: FAIL.
@@ -357,7 +357,7 @@ interface PlanInfo { id: string; unitId: string | null; title: string; updatedAt
 | `DraftViews: Record<JobTypeName, { View: ComponentType<{ content; leftOut; onChange: ((next: { content; leftOut }) => void) \| null }>; approveLabel: string; needsUnit: boolean }>` | lab and rubric; the other three | B; C |
 | `/teaching/outlines/:id`, `/teaching/questions/:id`, and `PlansPanel({ unitId })` on a unit page | `features/plans/…` | C |
 
-This task also puts `AskLinks` and `PlansPanel` in their places on the unit page and the lab list (Rubrics follows in F4), and makes `beforeLock(fn)`, the helper the Milestone 2 plan takes out of School setup. Whichever milestone gets there first makes it, in the same file, `src/renderer/src/before-lock.ts`; the other uses it.
+This task also puts `AskLinks` and `PlansPanel` in their places on the unit page and the lab list (Rubrics follows in F4), and uses Milestone 2's hook for saving while she types, `useAutoSave({ value, save })` in `src/renderer/src/hooks/useAutoSave.ts`, which returns `{ text, setText, error }`. It saves within 800 ms, when a field is left and when it goes off the page. If this task comes first, it makes the same hook and drops it when Milestone 2's arrives.
 
 The sidebar shows the number of waiting drafts beside `Claude drafts`, and Today one line, `2 drafts from Claude are waiting`, that leads there.
 
@@ -410,7 +410,7 @@ Rules:
 - **An answer she has had already** is left alone: for each job, if what came equals `received` of any draft of that job, in any state, nothing happens. Compare the parsed content, not the bytes. This is what holds when Claude redoes one job and writes the others again as they were, when the same answer comes by folder and by hand, and after a restart.
 - **A new answer** for a job is always a new draft with a new id. If the draft before it is waiting and not edited, that one becomes `replaced` and is no longer listed. Otherwise it stays as it is. Saving or approving a replaced draft is refused with `Claude has sent a newer version of this draft.` and a link to it, so that she never approves something other than what she was reading.
 - **Failed and unusable** answers put the job under `Claude could not do these` with Claude's reason, or `Claude's answer did not fit. Ask again.` A batch with answers missing says so and stays open.
-- **Clear.** A batch is finished when each of its jobs is answered with no draft waiting, or closed. She can also give up on jobs that are still waiting, which closes them. Before clearing, the engine looks at the folder once more and then calls `vault.flush()`. The result is deleted only if it is the one in `read_sha`. A folder that is not there counts as cleared. A result that comes for a cleared batch is still read, by hand or by folder.
+- **Clear.** A batch is finished when each of its jobs is answered with no draft waiting, or closed. She can also give up on jobs that are still waiting, which closes them. Before clearing, the engine looks at the folder once more and then calls `vault.flush()`. The result is deleted only if it is the one in `read_sha`. When the hand-off folder is away, clearing is tried again at each unlock, as it is when `clear` throws. A result that comes for a cleared batch is still read, by hand or by folder.
 - Batches, jobs and decided drafts are deleted 60 days after the last of their batch was decided. What approved drafts became stays.
 
 - [ ] **Step 1: Write the failing tests**
@@ -505,7 +505,7 @@ Rubric: pasted directions, or a file from the library. A file with readable text
 
 When an answer arrives while the window is not in front, the app sends one notification, `A draft from Claude is ready.`, without a title. Locked, it sends none, because it does not read the answer until she unlocks. `Claude drafts` has, from the top: the outbox (Track A's slot), `Waiting for Claude` with how long ago each was sent and how long that kind takes; after three times as long it adds `Still nothing? Look in the Claude app: it may have a question for you.`, `Claude could not do these` with the reason, `Ask again` and `Remove`, and `Waiting for you`. Older ones are behind `Approved and discarded`; a discarded one can be brought back.
 
-A draft's page shows the title, `Draft from Claude. Check it before you use it.`, the unit with a way to change it, `Claude's note`, `Look at these first` with the `lookAt` sentences if there are any, the draft itself through `DraftViews`, and `Approve`, `Discard`. Edits save 800 ms after typing stops, before a lock through `beforeLock`, and before `Approve`, `Discard` or leaving the page go ahead. If a newer version arrives while the page is open, a line says so and the page stays as it is. The `lookAt` sentences follow the edits. An edit may leave a draft unfit for its schema, such as an emptied title: it is kept, and `Approve` says what is missing.
+A draft's page shows the title, `Draft from Claude. Check it before you use it.`, the unit with a way to change it, `Claude's note`, `Look at these first` with the `lookAt` sentences if there are any, the draft itself through `DraftViews`, and `Approve`, `Discard`. Edits save 800 ms after typing stops, when a field is left, and before `Approve`, `Discard` or leaving the page go ahead. If a newer version arrives while the page is open, a line says so and the page stays as it is. The `lookAt` sentences follow the edits. An edit may leave a draft unfit for its schema, such as an emptied title: it is kept, and `Approve` says what is missing.
 
 `Bring in an answer` takes a file through a window, a file dropped on the page, or pasted text. Each refusal is a sentence: too big, not an answer from Claude, an answer to a request this app did not send, made for a newer version.
 
