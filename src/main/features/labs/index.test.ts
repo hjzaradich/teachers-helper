@@ -21,7 +21,7 @@ vi.mock('electron', () => ({
   ipcMain: { handle: (channel: string, listener: Listener) => listeners.set(channel, listener) },
 }));
 
-const CHANNELS = ['labs:list', 'labs:get', 'labs:save', 'labs:delete', 'labs:setVerified'];
+const CHANNELS = ['labs:list', 'labs:get', 'labs:save', 'labs:delete', 'labs:setVerified', 'labs:equipment', 'labs:setOwned'];
 
 let root: string;
 let vault: Vault;
@@ -87,10 +87,20 @@ it('takes no lab out of shape and no field it does not know', async () => {
     ['labs:save', { content, unitId: null }],
     ['labs:setVerified', { id: 'x' }],
     ['labs:delete', {}],
+    ['labs:setOwned', { name: ' ', owned: true }],
+    ['labs:setOwned', { name: 'x'.repeat(201), owned: true }],
+    ['labs:setOwned', { name: 'Tray' }],
   ] as const) {
     expect(await ask(channel, payload), JSON.stringify(payload)).toMatchObject({ ok: false });
   }
   expect(await list()).toEqual([]);
+  expect(await ask('labs:equipment')).toEqual({ ok: true, value: [] });
+});
+
+it('remembers what equipment she has, and says that it changed', async () => {
+  expect(await ask('labs:setOwned', { name: ' Tray ', owned: true })).toMatchObject({ ok: true });
+  expect(await ask('labs:equipment')).toEqual({ ok: true, value: [{ name: 'Tray', owned: true }] });
+  expect(changed).toEqual([['owned_equipment']]);
 });
 
 it('answers nothing while locked', async () => {

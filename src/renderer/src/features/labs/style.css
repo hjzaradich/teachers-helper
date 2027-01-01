@@ -45,6 +45,74 @@
   margin: 0;
 }
 
+/* The filters above it */
+
+.lab-buttons {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.lab-finder .field {
+  margin-bottom: 0;
+}
+
+.lab-finder .lab-line {
+  row-gap: var(--space-3);
+}
+
+.lab-finder select {
+  max-width: 260px;
+}
+
+.lab-finder [aria-invalid='true'] {
+  border-color: var(--error);
+}
+
+.lab-finder .check {
+  margin-bottom: 0;
+}
+
+.lab-found {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: 52px; /* as with the button, so that the list does not jump */
+}
+
+.lab-found p {
+  margin: 0;
+}
+
+/* Her equipment */
+
+.lab-back {
+  margin-bottom: var(--space-2);
+}
+
+.lab-equipment {
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  columns: 2 260px;
+  column-gap: var(--space-5);
+  list-style: none;
+}
+
+.lab-equipment li {
+  padding: var(--space-1) 0;
+  break-inside: avoid;
+  overflow-wrap: anywhere;
+}
+
+.lab-equipment .check {
+  margin: 0;
+  align-items: baseline;
+}
+
+.lab-equipment [role='alert'] {
+  margin: var(--space-1) 0;
+}
+
 /* One lab */
 
 .lab h1 {
@@ -173,7 +241,8 @@
 }
 
 .lab-editor textarea,
-.lab-editor select {
+.lab-editor select,
+.lab-finder select {
   padding: var(--space-2);
   border: 1px solid var(--control-line);
   border-radius: var(--radius);

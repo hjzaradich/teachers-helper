@@ -3,6 +3,7 @@ import { labRecordSchema } from '../../../shared/lab-record';
 import { starterLabs } from '../../content';
 import { handle } from '../../ipc/register';
 import type { FeatureContext } from '../context';
+import { listEquipment, setOwned } from './equipment';
 import { deleteLab, getLab, listLabs, saveLab, seedLabs, setLabVerified, unseeded } from './labs';
 
 const UNLOCKED = { requiresUnlocked: true };
@@ -33,6 +34,15 @@ export function registerLabs({ vault, clock, onDay }: FeatureContext): void {
     'labs:delete',
     z.strictObject({ id: z.string() }),
     ({ id }) => vault.write((db) => deleteLab(db, id), ['lab', 'lab_safety', 'lab_run', 'task']),
+    UNLOCKED,
+  );
+
+  handle('labs:equipment', z.void(), () => vault.read(listEquipment), UNLOCKED);
+  handle(
+    'labs:setOwned',
+    // As long as a name in a lab can be.
+    z.strictObject({ name: z.string().trim().min(1).max(200), owned: z.boolean() }),
+    (input) => vault.write((db) => setOwned(db, input), ['owned_equipment']),
     UNLOCKED,
   );
 }

@@ -16,6 +16,7 @@ import { ErrorText } from '../../components/ErrorText';
 import { useAction } from '../../hooks/useAction';
 import { useQuery } from '../../hooks/useQuery';
 import { Question } from './Question';
+import { SavedCheck } from './SavedCheck';
 import { useUnits } from './useUnits';
 
 /** What the editor hands over when it has saved. */
@@ -96,34 +97,13 @@ function useJustSaved(): JustSaved | null {
 }
 
 function ReadIt({ lab }: { lab: Lab }) {
-  // What she just chose, shown until the lab says the same.
-  const [chosen, setChosen] = useState<boolean | null>(null);
-  const { error, run } = useAction();
-  useEffect(() => setChosen((current) => (current === lab.verified ? null : current)), [lab]);
-
-  const setVerified = (verified: boolean) =>
-    run(async () => {
-      setChosen(verified);
-      try {
-        await invoke('labs:setVerified', { id: lab.id, verified });
-      } catch (thrown) {
-        setChosen(null);
-        throw thrown;
-      }
-    });
-
   return (
-    <>
-      <label className="check">
-        <input
-          type="checkbox"
-          checked={chosen ?? lab.verified}
-          onChange={(event) => void setVerified(event.target.checked)}
-        />
-        I have read this lab and it suits my class
-      </label>
-      <ErrorText text={error} />
-    </>
+    <SavedCheck
+      label="I have read this lab and it suits my class"
+      checked={lab.verified}
+      answer={lab}
+      save={(verified) => invoke('labs:setVerified', { id: lab.id, verified })}
+    />
   );
 }
 
