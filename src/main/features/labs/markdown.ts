@@ -26,6 +26,7 @@ import {
 } from '../../../shared/labs/words';
 import { safetySteps } from '../../content';
 import { bullets, heading, numbered, pageOf, paragraphs, part, table } from '../../markdown-text';
+import { cleanName, shortened, withoutEnd } from '../../file-name';
 
 /** Two labs can have the same file name. What is empty is left out, with its heading. */
 export function labMarkdown(lab: Lab): { fileName: string; text: string } {
@@ -126,18 +127,7 @@ const RESERVED = /^(?:con|prn|aux|nul|conin\$|conout\$|(?:com|lpt)[0-9¹²³]) *
 
 /** A title without what a Mac or Windows refuses in a file name. */
 function fileBase(title: string): string {
-  const clean = title
-    // Also halves of characters and ones that do not exist, which a Mac can refuse.
-    .replace(/[\p{Cc}\p{Cs}\p{Cn}/\\:*?"<>|]+/gu, ' ')
-    .replace(/\s+/g, ' ')
-    // A dot in front hides the file, and Windows drops one at the end.
-    .replace(/^[. ]+|[. ]+$/g, '');
+  const clean = cleanName(title, ' ');
   const safe = RESERVED.test(clean) ? `Lab ${clean}` : clean;
-  let name = '';
-  // By whole characters as she sees them, so that an accent or emoji is not cut in two.
-  for (const { segment } of new Intl.Segmenter().segment(safe)) {
-    if (Buffer.byteLength(name + segment) > MAX_NAME_BYTES) break;
-    name += segment;
-  }
-  return name.replace(/[. ]+$/, '') || 'Lab';
+  return withoutEnd(shortened(safe, MAX_NAME_BYTES)) || 'Lab';
 }

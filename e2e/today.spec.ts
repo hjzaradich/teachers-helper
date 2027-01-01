@@ -459,3 +459,46 @@ test('leaving Today with a task not saved asks first, and a lock does not wait',
   await button(page, 'Leave without saving').click();
   await expect(settings).toBeVisible();
 });
+
+test('a row links to the unit or lab of its task in every list, and the link keeps focus when the row moves', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  const { app, page } = ctx;
+  await setNow(app, '2027-01-08T09:00');
+  await completeFirstRun(ctx, 'correct horse');
+  const LAB = 'Enzymes and temperature';
+  const invoke = (channel: string, payload?: unknown): Promise<any> =>
+    page.evaluate(([c, p]) => (window as any).th.invoke(c, p), [channel, payload] as const);
+  const lab = (await invoke('labs:list')).find(({ title }: { title: string }) => title === LAB);
+  const { id: course } = await invoke('library:addCourse', { name: 'Biology' });
+  const { id: unit } = await invoke('library:addUnit', { courseId: course, name: 'Cells' });
+  await invoke('labs:planRun', { labId: lab.id, date: '2027-01-21', sections: 1, groupsPerSection: 8, sparePercent: 10 });
+  const { id: quiz } = await invoke('tasks:add', { title: 'Grade the quiz' });
+  await invoke('tasks:update', { id: quiz, link: { kind: 'unit', id: unit } });
+  await addTask(page, 'Order yeast');
+
+  // In Lab prep the lab comes first. Anywhere else it comes after the title.
+  const prep = section(page, 'Lab prep').getByRole('listitem').first();
+  await expect(prep).toHaveText(/^Thu\s*Enzymes and temperature: /);
+  const [{ id: first, title }] = (await invoke('today:get')).prep;
+  await invoke('tasks:setStarred', { id: first, starred: true });
+  const top = section(page, 'Top three').getByRole('listitem').filter({ hasText: title });
+  await expect(top.getByRole('link', { name: LAB })).toBeVisible();
+
+  const row = page.getByRole('listitem').filter({ hasText: 'Grade the quiz' });
+  const unitLink = row.getByRole('link', { name: 'Cells', exact: true });
+  await expect(section(page, 'All other tasks').getByRole('listitem').filter({ hasText: 'Order yeast' }).getByRole('link')).toHaveCount(0);
+  await unitLink.focus();
+  await invoke('tasks:setStarred', { id: quiz, starred: true });
+  await expect(section(page, 'Top three')).toContainText('Grade the quiz');
+  await expect(unitLink).toBeFocused();
+  await invoke('tasks:setDone', { id: quiz, done: true });
+  await expect(button(page, 'Done')).toBeFocused();
+  await button(page, 'Done').press('Enter');
+  await expect(section(page, 'Done').getByRole('link', { name: 'Cells', exact: true })).toBeVisible();
+
+  await button(page, 'Order yeast').click();
+  await page.getByLabel('Notes').fill('Two packets');
+  await unitLink.click(); // which asks first, as any way out of Today does
+  await button(page, 'Leave without saving').click();
+  await expect(page.getByRole('heading', { name: 'Cells', level: 1 })).toBeVisible();
+});

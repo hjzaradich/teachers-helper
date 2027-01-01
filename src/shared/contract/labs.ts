@@ -1,5 +1,6 @@
 // What the lab screens can ask for. Every channel needs the vault unlocked.
 import type { LabContent } from '../content-formats';
+import type { LabDraft } from '../labs/draft';
 import type { SafetyStep } from '../types';
 
 /** The three procedures in a lab's content. */
@@ -52,12 +53,30 @@ export interface SavedLab {
   runsKeepOldPrep: boolean;
 }
 
+/** What she has typed in the editor and not saved yet. */
+export interface LabEdit {
+  draft: LabDraft;
+  /** Not there until she picks one. Null is no unit. */
+  pickedUnit?: string | null;
+  /** The lab as it was when she began. */
+  from: LabDraft;
+}
+
+export interface KeptLabEdit extends LabEdit {
+  /** When she last typed in it, as an ISO time. */
+  keptAt: string;
+}
+
 export interface LabsInvoke {
   'labs:list': [void, LabSummary[]];
   'labs:get': [{ id: string }, Lab];
   /** Without an id, a new one. */
   'labs:save': [{ id: string | null; content: LabContent; unitId: string | null }, SavedLab];
   'labs:delete': [{ id: string }, void];
+  /** An unfinished edit, or null. In this channel and the next two, a null id is a new lab. */
+  'labs:getEdit': [{ id: string | null }, KeptLabEdit | null];
+  'labs:keepEdit': [{ id: string | null; edit: LabEdit }, void];
+  'labs:dropEdit': [{ id: string | null }, void];
   'labs:setVerified': [{ id: string; verified: boolean }, void];
   'labs:confirmSafety': [{ id: string; step: SafetyStep; confirmed: boolean }, void];
   'labs:safetySteps': [void, { key: SafetyStep; title: string; detail: string }[]];
@@ -80,6 +99,9 @@ export const LABS_CHANNELS: Record<keyof LabsInvoke, true> = {
   'labs:get': true,
   'labs:save': true,
   'labs:delete': true,
+  'labs:getEdit': true,
+  'labs:keepEdit': true,
+  'labs:dropEdit': true,
   'labs:setVerified': true,
   'labs:confirmSafety': true,
   'labs:safetySteps': true,

@@ -83,3 +83,11 @@ Spec: docs/superpowers/specs/2027-01-01-teachers-helper-design.md (read). Branch
 - Whole-track review of 00175bc: nothing Critical, five Important. One fix wave, which also takes the open point of B5 and the quick minors.
 - R21 Ruling: macOS 13 hides files that iCloud has offloaded (`.name.icloud`), so they leave the list there. Not fixed: macOS 14 and later keep the real name. Asked of the joining session: say in `docs/install.md` that macOS 14 or later is needed for a library in iCloud — costs the kinds she set on a macOS 13 Mac if wrong.
 - Whole-track review, minors deferred: a file moved to another unit in Finder gets its kind guessed anew; `registerLibrary` is long; units of an old library are forgotten one by one. All other deferred items above were looked at again and may stay.
+- Final fix wave 3847a0e: re-review clean (9 addressed, 0 open). Task B5: complete (commits e8efb84..3847a0e).
+- Minor (deferred): a failed refresh is not retried if nothing more was expected; in a library without units a drop still says "Drop the files on a unit."
+- Milestone branch merged in again at edaadaf: lint and types clean, 1104 unit tests and 86 end-to-end tests (library, calculator, teaching, shell, today, labs) passed. The packaged app was last run at 592dfc5, before the fix waves, so J1's packaged run matters.
+- For J2, Mac checklist: refuse the Documents question and read the screen; drop files from Finder on a unit in the list; choose a folder-type `.key` with Add files; add a file that is locked in Finder; open a file that is still in iCloud; rename and renumber units in Finder while the app is locked. `docs/install.md`: macOS 14 or later if the library is in iCloud (R21).
+- For the joining session: the unit menus in Today and Labs do not mark missing units.
+- The branch `claude/project-thread-8tnv0x-b4` was pushed to keep B4 safe while it was built on its own. It should not have been, since this track has one branch. Everything on it (ad2fc07) is merged here, so the project owner can delete it.
+
+Track B: complete, ready to join.

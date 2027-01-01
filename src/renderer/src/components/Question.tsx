@@ -17,7 +17,7 @@ export function Question({ text, yes, no, onYes, onNo }: QuestionProps) {
 
   return (
     <div
-      className="lab-question"
+      className="question"
       role="alertdialog"
       aria-labelledby={textId}
       onKeyDown={(event) => event.key === 'Escape' && onNo()}

@@ -7,6 +7,7 @@ import { Equipment } from './Equipment';
 import { Finder, NO_FILTERS, type Filters } from './Finder';
 import { EditLab, NewLab } from './LabEditor';
 import { LabPage } from './LabPage';
+import { UnfinishedEdit } from './Unfinished';
 import './style.css';
 
 export function Labs() {
@@ -43,6 +44,7 @@ function LabList({ filters, onFilters }: { filters: Filters; onFilters(filters: 
         </div>
       </div>
       <AskLinks unitId={null} />
+      <UnfinishedEdit id={null} />
       <ErrorText text={labs.error ?? equipment.error} />
       {labs.data?.length === 0 && <p className="help">No labs yet. Choose New lab to write one.</p>}
       {labs.data && labs.data.length > 0 && equipmentAnswered && (

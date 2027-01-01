@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Lab, LabSummary } from '../../../shared/contract/labs';
 import { blankLab } from '../../../shared/lab-record';
+import { toDraft } from '../../../shared/labs/draft';
 import { safetySteps, starterLabs } from '../../content';
 import { generateRecoveryCode } from '../../crypto/recovery-code';
 import { configureIpc } from '../../ipc/register';
@@ -27,6 +28,7 @@ vi.mock('electron', () => ({
 const CHANNELS = [
   'labs:list', 'labs:get', 'labs:save', 'labs:delete', 'labs:setVerified', 'labs:equipment', 'labs:setOwned',
   'labs:planRun', 'labs:moveRun', 'labs:deleteRun', 'labs:confirmSafety', 'labs:safetySteps', 'labs:print',
+  'labs:getEdit', 'labs:keepEdit', 'labs:dropEdit',
 ];
 
 let root: string;
@@ -235,6 +237,56 @@ describe('printing', () => {
     await ask('labs:confirmSafety', { id: labId, step: 'risks', confirmed: true });
     const { safety } = ((await ask('labs:get', { id: labId })) as { value: Lab }).value;
     expect(safety).toEqual({ sds: null, risks: '2027-01-08T15:00:00.000Z', actions: null, 'trial-run': null });
+  });
+});
+
+describe('an unfinished edit', () => {
+  const from = toDraft(blankLab('My lab'));
+  const edit = { draft: { ...from, title: '', costPerGroup: '0.' }, pickedUnit: null, from };
+  const save = (id: string | null, title = 'My lab') => ask('labs:save', { id, content: blankLab(title), unitId: null });
+  const kept = async (id: string | null) => ((await ask('labs:getEdit', { id })) as { value: unknown }).value;
+  let id: string;
+
+  beforeEach(async () => {
+    id = ((await save(null)) as { value: { id: string } }).value.id;
+    changed = [];
+  });
+
+  it('is kept, given back and dropped, and only says that a draft changed', async () => {
+    for (const which of [id, null]) {
+      expect(await ask('labs:keepEdit', { id: which, edit })).toMatchObject({ ok: true });
+      expect(await kept(which)).toEqual({ ...edit, keptAt: '2027-01-08T15:00:00.000Z' });
+      expect(await ask('labs:dropEdit', { id: which })).toMatchObject({ ok: true });
+      expect(await kept(which)).toBeNull();
+    }
+    expect(changed).toEqual([['draft'], ['draft'], ['draft'], ['draft']]);
+  });
+
+  it('goes when that lab is saved or deleted, and stays if that fails', async () => {
+    for (const which of [id, null]) await ask('labs:keepEdit', { id: which, edit });
+    expect(await ask('labs:save', { id, content: blankLab('x'), unitId: 'gone' })).toMatchObject({ ok: false });
+    expect(await kept(id)).not.toBeNull();
+    await save(id);
+    expect(changed.at(-1)).toContain('draft');
+    expect(await kept(id)).toBeNull();
+    expect(await kept(null)).not.toBeNull();
+    await save(null);
+    expect(await kept(null)).toBeNull();
+
+    await ask('labs:keepEdit', { id, edit });
+    await ask('labs:delete', { id });
+    expect(changed.at(-1)).toContain('draft');
+    expect(await kept(id)).toBeNull();
+  });
+
+  it('is refused out of shape, and nothing of it is logged', async () => {
+    const secret = 'Potato';
+    for (const payload of [{ id }, { edit }, { id, edit, extra: secret }, { id, edit: { ...edit, draft: { title: secret } } }]) {
+      expect(await ask('labs:keepEdit', payload)).toMatchObject({ ok: false });
+    }
+    vault.write((db) => db.run('INSERT INTO draft VALUES(?, ?, ?)', [`lab:${id}`, secret, 'x']), ['draft']);
+    expect(await kept(id)).toBeNull();
+    expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain(secret);
   });
 });
 

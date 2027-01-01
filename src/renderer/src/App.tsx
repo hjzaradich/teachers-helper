@@ -10,6 +10,7 @@ import { ClaudeDrafts } from './features/handoff/ClaudeDrafts';
 import { Palette as LabsPalette } from './features/labs/Palette';
 import { Palette as LibraryPalette } from './features/library/Palette';
 import { Checklists } from './features/today/Checklists';
+import { Palette as TodayPalette } from './features/today/Palette';
 import { SchoolSetup } from './features/today/SchoolSetup';
 import { useVaultStatus } from './hooks/useVaultStatus';
 import { ROUTES, useAddPaletteCommands } from './routes';
@@ -155,6 +156,7 @@ function Shell() {
           <Outlet />
         </div>
       </div>
+      <TodayPalette />
       <LibraryPalette />
       <LabsPalette />
       {searching && <CommandPalette onLock={lock} onClose={() => setSearching(false)} />}

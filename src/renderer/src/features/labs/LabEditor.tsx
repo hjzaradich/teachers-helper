@@ -1,21 +1,24 @@
 import './no-eval';
-import { useCallback, useEffect, useId, useRef, useState, type FocusEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type FocusEvent, type ReactNode } from 'react';
 import { useBlocker, useNavigate, useParams } from 'react-router';
-import { LAB_UNITS } from '../../../../shared/content-formats';
-import type { Lab } from '../../../../shared/contract/labs';
-import { blankLab } from '../../../../shared/lab-record';
+import { LAB_UNITS, type LabContent } from '../../../../shared/content-formats';
+import type { KeptLabEdit, Lab, LabEdit } from '../../../../shared/contract/labs';
+import { blankLab, labRecordSchema } from '../../../../shared/lab-record';
 import { restartsSafetyCheck } from '../../../../shared/labs/changes';
 import { fromDraft, problemIn, toDraft, type LabDraft, type Problem } from '../../../../shared/labs/draft';
+import { sameDraft } from '../../../../shared/labs/edit';
 import { PER_TEXT, TEACHER_HELP } from '../../../../shared/labs/words';
 import { invoke } from '../../api';
 import { ErrorText } from '../../components/ErrorText';
+import { Question } from '../../components/Question';
 import { useAction } from '../../hooks/useAction';
 import { useQuery } from '../../hooks/useQuery';
+import { useUnits } from '../../hooks/useUnits';
 import { ProblemContext, SelectField, TextArea, TextField } from './fields';
 import type { JustSaved } from './LabPage';
-import { Question } from './Question';
 import { listOf, Rows } from './Rows';
-import { useUnits } from './useUnits';
+import { BroughtBack } from './Unfinished';
+import { useKeptEdit } from './useKeptEdit';
 
 type Item<Key extends 'equipment' | 'materials' | 'dataTables' | 'analysisQuestions' | 'hazards' | 'prepSteps'> =
   LabDraft[Key][number];
@@ -27,17 +30,19 @@ const BLANK_QUESTION: Item<'analysisQuestions'> = { question: '', answer: '' };
 const BLANK_HAZARD: Item<'hazards'> = { hazard: '', precaution: '' };
 const BLANK_PREP_STEP: Item<'prepSteps'> = { text: '', daysBefore: '0' };
 
+const NOT_KEPT = 'What you type is not being kept at the moment. Save your changes so that you do not lose them.';
+
 const UNIT_OPTIONS = LAB_UNITS.map((unit) => ({ value: unit, label: unit }));
 const PER_OPTIONS = (['group', 'section', 'run'] as const).map((per) => ({ value: per, label: PER_TEXT[per] }));
 
 export function NewLab() {
-  return <Editor lab={null} />;
+  return <EditorWithEdit lab={null} />;
 }
 
 export function EditLab() {
   const { id = '' } = useParams();
   const lab = useQuery('labs:get', { id }, ['lab', 'lab_safety', 'unit']);
-  if (lab.data) return <Editor key={id} lab={lab.data} />;
+  if (lab.data) return <EditorWithEdit key={id} lab={lab.data} />;
   return (
     <main className="screen">
       <ErrorText text={lab.error} />
@@ -45,24 +50,67 @@ export function EditLab() {
   );
 }
 
-/** `lab` is null for a new one. What she types stays when the lab is read again. */
-function Editor({ lab }: { lab: Lab | null }) {
+/** Waits until it is known if there is an edit to bring back, which must not replace what she types. */
+function EditorWithEdit({ lab }: { lab: Lab | null }) {
+  const kept = useQuery('labs:getEdit', { id: lab?.id ?? null }, []);
+  const [discarded, setDiscarded] = useState(0);
+  if (kept.data !== undefined) {
+    return (
+      <Editor
+        key={discarded}
+        lab={lab}
+        kept={discarded > 0 ? null : kept.data}
+        onDiscarded={() => setDiscarded(discarded + 1)}
+      />
+    );
+  }
+  return (
+    <main className="screen">
+      <ErrorText text={kept.error} />
+    </main>
+  );
+}
+
+interface EditorProps {
+  /** Null for a new one. */
+  lab: Lab | null;
+  /** What she typed before and did not save. */
+  kept: KeptLabEdit | null;
+  onDiscarded(): void;
+}
+
+/** What she types stays when the lab is read again. */
+function Editor({ lab, kept, onDiscarded }: EditorProps) {
   const [first] = useState(() => toDraft(lab?.content ?? blankLab('')));
-  const [draft, setDraft] = useState(first);
+  const [draft, setDraft] = useState(kept?.draft ?? first);
   const units = useUnits();
   // Undefined until she picks one.
-  const [pickedUnit, setPickedUnit] = useState<string | null>();
+  const [pickedUnit, setPickedUnit] = useState(kept?.pickedUnit);
   const [problem, setProblem] = useState<Problem | null>(null);
   const { error, run } = useAction();
   const navigate = useNavigate();
   const startsOverId = useId();
+  const broughtBackId = useId();
+  const heading = useRef<HTMLHeadingElement>(null);
   const screen = useRef<HTMLElement>(null);
   const saved = useRef(false);
 
-  // A unit can go while she is typing. The lab then stays where it is.
-  const hasPicked = pickedUnit === null || units.some(({ id }) => id === pickedUnit);
-  const unitId = (hasPicked ? pickedUnit : lab?.unitId) ?? null;
-  const changed = unitId !== (lab?.unitId ?? null) || JSON.stringify(draft) !== JSON.stringify(first);
+  // A unit can go while she is typing. The lab then stays where it is. While the units cannot be
+  // listed, her pick counts, and the main process refuses one that is gone.
+  const pickIsGone = typeof pickedUnit === 'string' && units?.every(({ id }) => id !== pickedUnit);
+  const savedUnit = lab?.unitId ?? null;
+  const unitId = pickedUnit === undefined || pickIsGone ? savedUnit : pickedUnit;
+  const changed = unitId !== savedUnit || !sameDraft(draft, first);
+
+  const [broughtBack, setBroughtBack] = useState(kept);
+  // Once she has undone all of it, there is nothing left of it.
+  if (broughtBack && !changed) setBroughtBack(null);
+  const from = broughtBack?.from ?? first;
+  const edit = useMemo<LabEdit>(() => ({ draft, pickedUnit, from }), [draft, pickedUnit, from]);
+  const keeping = useKeptEdit({ id: lab?.id ?? null, edit, changed, wasKept: kept !== null });
+  useEffect(() => {
+    if (kept) heading.current?.focus();
+  }, [kept]);
 
   // Only to say so beforehand: the main process decides when she saves.
   const startsOver =
@@ -81,17 +129,59 @@ function Editor({ lab }: { lab: Lab | null }) {
       setDraft((before) => ({ ...before, [key]: value }));
     };
 
+  const withoutKeeping = async <T,>(step: () => Promise<T>): Promise<T> => {
+    keeping.hold();
+    try {
+      return await step();
+    } catch (thrown) {
+      keeping.release();
+      throw thrown;
+    }
+  };
+
+  /** Keeps what she typed while the lab was being saved, as an edit of the saved lab. */
+  const carryOver = async (id: string, content: LabContent): Promise<JustSaved['typedSince']> => {
+    const isMore = (newest: LabEdit) => newest.pickedUnit !== pickedUnit || !sameDraft(newest.draft, draft);
+    let carried = edit;
+    try {
+      while (!keeping.hasEnded() && keeping.newestEdit() !== carried && isMore(keeping.newestEdit())) {
+        carried = keeping.newestEdit();
+        const asSaved = toDraft(labRecordSchema.parse(content));
+        await invoke('labs:keepEdit', { id, edit: { ...carried, from: asSaved } });
+      }
+    } catch {
+      return 'lost';
+    }
+    return carried === edit ? null : 'kept';
+  };
+
   const save = () =>
     run(async () => {
       const content = fromDraft(draft);
       const found = problemIn(content);
       setProblem(found);
       if (found) return;
-      const { id, safetyReset, runsKeepOldPrep } = await invoke('labs:save', { id: lab?.id ?? null, content, unitId });
+      const { id, safetyReset, runsKeepOldPrep } = await withoutKeeping(() =>
+        invoke('labs:save', { id: lab?.id ?? null, content, unitId }),
+      );
       saved.current = true;
-      const state: JustSaved = { safetyStartsOver: safetyReset, runsKeepOldPrep };
+      const typedSince = await carryOver(id, content);
+      // She may have gone somewhere else in the meantime.
+      if (keeping.hasEnded()) return;
+      const state: JustSaved = { safetyStartsOver: safetyReset, runsKeepOldPrep, typedSince };
       void navigate(`/teaching/labs/${id}`, { replace: true, state });
     });
+
+  const discard = () =>
+    run(async () => {
+      await withoutKeeping(keeping.drop);
+      onDiscarded();
+    });
+
+  const leave = () => {
+    keeping.leave();
+    blocker.proceed?.();
+  };
 
   const cancel = () => void navigate(lab ? `/teaching/labs/${lab.id}` : '/teaching/labs', { replace: true });
 
@@ -108,14 +198,25 @@ function Editor({ lab }: { lab: Lab | null }) {
   return (
     <ProblemContext value={problem}>
       <main className="screen lab-editor" ref={screen} onFocus={noteFocus}>
-        <h1>{lab ? 'Edit lab' : 'New lab'}</h1>
+        <h1 ref={heading} tabIndex={-1} aria-describedby={broughtBack ? broughtBackId : undefined}>
+          {lab ? 'Edit lab' : 'New lab'}
+        </h1>
+        {broughtBack && (
+          <BroughtBack
+            textId={broughtBackId}
+            keptAt={broughtBack.keptAt}
+            isNew={lab === null}
+            labChanged={lab !== null && !sameDraft(from, first)}
+            onDiscard={() => void discard()}
+          />
+        )}
         <p className="help">You can save a lab before it is finished. Only the title is needed.</p>
 
         <Section title="About this lab">
-          <TextField path="title" label="Title" value={draft.title} onChange={set('title')} autoFocus />
+          <TextField path="title" label="Title" value={draft.title} onChange={set('title')} autoFocus={!kept} />
           <div className="lab-line">
             <TextField path="topic" label="Topic" value={draft.topic} onChange={set('topic')} />
-            {units.length > 0 && (
+            {units && units.length > 0 && (
               <SelectField
                 label="Unit"
                 value={unitId ?? ''}
@@ -294,12 +395,13 @@ function Editor({ lab }: { lab: Lab | null }) {
 
         <div className="lab-save-bar">
           <ErrorText text={error} />
+          <ErrorText text={keeping.failing ? NOT_KEPT : null} />
           {blocker.state === 'blocked' && (
             <Question
               text="You have changes that are not saved."
               yes="Leave without saving"
               no="Keep editing"
-              onYes={() => blocker.proceed()}
+              onYes={leave}
               onNo={stay}
             />
           )}
