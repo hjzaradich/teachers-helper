@@ -83,3 +83,6 @@ Briefs, reports and review packages sit beside this file and are not versioned.
 - Task 3: minor (deferred): a page could still open a WebRTC TCP connection to this same Mac (127.0.0.1); nothing leaves the Mac. The test title claims more than UDP.
 - Task 3: minor (deferred): the net-log test matches "local" loosely and reads only host and url fields.
 - Task 3: check on the next Mac run: the background-traffic tests pass there.
+- Task 4: fix round 1/5 (3 addressed, 0 open — wrapped key and salt sizes checked; commits 52e5451..b3bc50b)
+- Task 4: complete (commits cedf724..b3bc50b, review clean)
+- Task 4: Ruling (for Task 7): a `vault.keys.json` that is not valid JSON or has missing or impossible fields is reported as `corrupt`, never as a wrong passcode or a raw error — costs a small edit if wrong.
