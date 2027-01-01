@@ -3,6 +3,7 @@ import { Link, Route, Routes } from 'react-router';
 import type { LibraryView, Unit } from '../../../../shared/contract/library';
 import { invoke } from '../../api';
 import { ErrorText } from '../../components/ErrorText';
+import { PlansPanel } from '../plans/PlansPanel';
 import { addToUnit } from './adding';
 import { AddForm } from './AddForm';
 import { AddingText } from './AddingText';
@@ -99,6 +100,7 @@ function AllUnits() {
               )}
             </section>
           )}
+          <PlansPanel unitId={null} />
         </>
       )}
     </main>

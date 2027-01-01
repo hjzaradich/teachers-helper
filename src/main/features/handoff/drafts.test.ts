@@ -15,7 +15,7 @@ import { Vault } from '../../vault/vault';
 import type { FeatureContext } from '../context';
 import { addClaudeLab, getLab, listLabs } from '../labs/labs';
 import { makeApprove, type Approver } from './approve';
-import { addDraft, addJob, decideDraft, getDraft, listBatches, makeBatch, markJob, newJobId, saveDraft } from './store';
+import { addDraft, addJob, decideDraft, getDraft, listBatches, makeBatch, markJob, newJobId, saveDraft, jobOfDraft } from './store';
 import { registerHandoff, type HandoffParts } from '.';
 
 type Listener = (event: unknown, payload: unknown) => Promise<unknown>;
@@ -148,6 +148,7 @@ describe('a kind that writes a file first', () => {
   let prepared: unknown[];
   let during: () => void | Promise<void>;
   let takenBack: unknown[];
+  let inputs: unknown[];
   const approver: Approver = {
     tables: ['lab'],
     prepare: async ({ content }) => {
@@ -156,14 +157,24 @@ describe('a kind that writes a file first', () => {
       await during();
       return 'the file';
     },
-    approve: ({ prepared: file }) => file as string,
+    approve: ({ prepared: file, input }) => {
+      inputs.push(input);
+      return file as string;
+    },
     takeBack: async (file) => void takenBack.push(file),
   };
   const approve = () => makeApprove({ vault, clock: { now: () => now } }, { 'lab-draft': approver } as Parameters<typeof makeApprove>[1], () => {});
   beforeEach(() => {
     prepared = [];
     takenBack = [];
+    inputs = [];
     during = () => {};
+  });
+
+  it('is told what was sent with the job', async () => {
+    const id = receive();
+    await approve()(id);
+    expect(inputs).toEqual([vault.read((db) => jobOfDraft(db, id)).input]);
   });
 
   it('writes one file for two presses', async () => {

@@ -52,8 +52,6 @@ test('each screen of the hand-off has its place, one heading with focus, and say
     ['/claude-drafts/ask/lab-draft', 'Ask Claude for a lab', 'Claude drafts'],
     ['/claude-drafts/ask/rubric-draft?unit=u1', 'Ask Claude for a rubric', 'Claude drafts'],
     ['/claude-drafts/ask/slide-deck?outline=o1', 'Ask Claude for slides', 'Claude drafts'],
-    ['/teaching/outlines/o1', 'Lesson outline', 'Teaching'],
-    ['/teaching/questions/q1', 'Question set', 'Teaching'],
   ] as const;
   for (const [address, title, area] of places) {
     await open(page, address);

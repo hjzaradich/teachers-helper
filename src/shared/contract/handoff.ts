@@ -83,6 +83,8 @@ export interface Draft extends Omit<DraftInfo, 'state'> {
   unitId: string | null;
   /** With her edits, so it may not fit the schema of its type. */
   content: unknown;
+  /** What was sent to Claude with the job: the `input` of its type. */
+  input: unknown;
   /** The places of what she has unticked, such as `hooks.2`. */
   leftOut: string[];
   /** Claude's note to her. */
