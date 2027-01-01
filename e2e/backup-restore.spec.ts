@@ -102,6 +102,17 @@ test('in Settings a wrong passcode changes nothing, and a restore goes back to t
   await giveSecret(page, 'wrong horse');
   await expect(passcodeField(page)).toHaveAccessibleDescription(/That does not open this copy/);
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
+  // Closing the form, either way, takes the error with it.
+  await passcodeField(page).press('Escape');
+  await expect(passcodeField(page)).toHaveCount(0);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await restoreButtons(page).click();
+  await giveSecret(page, 'wrong horse');
+  await expect(passcodeField(page)).toHaveAccessibleDescription(/That does not open this copy/);
+  await restoreButtons(page).click();
+  await expect(passcodeField(page)).toHaveCount(0);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await restoreButtons(page).click();
   await giveSecret(page, 'correct horse');
   await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible();
   await expect(page.getByText('No tasks yet.')).toBeVisible();

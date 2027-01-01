@@ -27,6 +27,7 @@ export function UnitScreen() {
       <p className="back">
         <Link to={ALL_UNITS}>Back to units</Link>
       </p>
+      {error && !data && <h1>Unit</h1>}
       <ErrorText text={error} />
       {data && !unit && (
         <>

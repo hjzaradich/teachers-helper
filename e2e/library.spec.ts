@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { mkdir, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { ElectronApplication, Page } from '@playwright/test';
-import { addTask, completeFirstRun, expect, goTo, test } from './fixtures';
+import { addTask, completeFirstRun, expect, failWith, goTo, test } from './fixtures';
 
 const libraryIn = (documentsDir: string) => path.join(documentsDir, "Teacher's Helper", 'Library');
 const heading = (page: Page, name: string) => page.getByRole('heading', { name, exact: true });
@@ -151,6 +151,14 @@ test('a page of a unit that is not there says so', async ({ launchApp }) => {
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Unit');
   await page.getByRole('link', { name: 'Back to units' }).click();
   await expect(heading(page, 'Units')).toBeVisible();
+});
+
+test('a page of a unit has its title also when the library cannot be read', async ({ launchApp }) => {
+  const ctx = await launchApp(); await completeFirstRun(ctx, 'correct horse'); const { page, app } = ctx;
+  await failWith(app, 'library:get', 'Something went wrong. Try again.');
+  await page.evaluate(() => { window.location.hash = '/teaching/units/none'; });
+  await expect(page.getByRole('alert')).toHaveText('Something went wrong. Try again.');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Unit');
 });
 
 test('two missing units with one name can both be opened from the search box', async ({ launchApp }) => {

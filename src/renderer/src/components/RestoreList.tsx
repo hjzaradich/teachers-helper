@@ -93,7 +93,10 @@ export function RestoreList({ copies, passcode, onStillLocked }: RestoreListProp
     });
 
   const pick = (copy: Copy) => {
-    if (asking === copy.key) return setAsking(null);
+    if (asking === copy.key) {
+      setAsking(null);
+      return void run(async () => {}); // clears the error, unless a restore is still to say how it went
+    }
     if (passcode !== undefined) {
       setAsking(null);
       return void restore(copy, passcode);
