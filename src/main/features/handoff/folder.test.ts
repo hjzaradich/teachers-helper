@@ -4,7 +4,7 @@ import {
   appendFileSync, chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync,
   rmSync, symlinkSync, truncateSync, utimesSync, writeFileSync,
 } from 'node:fs';
-import { open } from 'node:fs/promises';
+import { lstat, open, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -16,7 +16,7 @@ import { attachmentNames, HandoffFolder } from './folder';
 
 vi.mock('node:fs/promises', async (original) => {
   const real = await original<typeof import('node:fs/promises')>();
-  return { ...real, open: vi.fn(real.open) };
+  return { ...real, open: vi.fn(real.open), lstat: vi.fn(real.lstat), rm: vi.fn(real.rm) };
 });
 
 vi.setConfig({ testTimeout: 30_000 });
@@ -24,12 +24,24 @@ vi.setConfig({ testTimeout: 30_000 });
 const SETTLE = 60;
 const NEVER = 3_600_000;
 
+const fail = (code: string) => Object.assign(new Error(code), { code });
+/** Root may read everything, so a refusal by the system is played. */
+async function refuse(what: 'lstat' | 'open' | 'rm', path: string, code: string): Promise<void> {
+  const real = await vi.importActual<typeof import('node:fs/promises')>('node:fs/promises');
+  const original = real[what] as (...args: unknown[]) => unknown;
+  const mocked = vi.mocked({ lstat, open, rm }[what]) as unknown as ReturnType<typeof vi.fn>;
+  mocked.mockImplementation((...args: unknown[]) => (args[0] === path ? Promise.reject(fail(code)) : original(...args)));
+}
+const allowAll = () => [lstat, open, rm].forEach((one) => vi.mocked(one).mockReset());
+const hushed = () => vi.spyOn(console, 'error').mockImplementation(() => {});
+
 let base: string;
 let dir: string;
 let requests: string;
 let results: string;
 let got: { id: string; text: string }[];
 let problems: [string, string][];
+let onProblem: (id: string) => void;
 let answer: (id: string, bytes: Uint8Array) => Promise<boolean>;
 let folder: HandoffFolder;
 const made: HandoffFolder[] = [];
@@ -56,7 +68,10 @@ function make(times: { settleMs?: number; pollMs?: number } = {}): HandoffFolder
       got.push({ id, text: Buffer.from(bytes).toString() });
       return answer(id, bytes);
     },
-    onProblem: (id, why) => problems.push([id, why]),
+    onProblem: (id, why) => {
+      problems.push([id, why]);
+      onProblem(id);
+    },
     settleMs: SETTLE,
     pollMs: NEVER,
     ...times,
@@ -73,12 +88,14 @@ beforeEach(() => {
   mkdirSync(results, { recursive: true });
   got = [];
   problems = [];
+  onProblem = () => {};
   answer = async () => true;
   folder = make();
 });
 afterEach(() => {
   for (const one of made.splice(0)) one.stop();
   vi.restoreAllMocks();
+  allowAll();
   rmSync(base, { recursive: true, force: true });
 });
 
@@ -237,6 +254,53 @@ describe('send', () => {
     mkdirSync(join(requests, '.Not ours.part'));
     await folder.send(request, []);
     expect(readdirSync(requests).sort()).toEqual(['.DS_Store', '.Not ours.part', 'b']);
+  });
+
+  it.each(['requests', 'results'])('writes and deletes nothing through a link in place of %s', async (name) => {
+    hushed();
+    const other = join(base, 'other');
+    mkdirSync(join(other, '.old.part'), { recursive: true });
+    rmSync(join(dir, name), { recursive: true, force: true });
+    symlinkSync(other, join(dir, name));
+    await expect(folder.send(request, [])).rejects.toBeInstanceOf(PlainError);
+    expect(readdirSync(other)).toEqual(['.old.part']);
+    expect(existsSync(join(requests, 'b'))).toBe(false);
+  });
+
+  it('works in a folder she chose that is itself a link', async () => {
+    const real = join(base, 'real');
+    renameSync(dir, real);
+    symlinkSync(real, dir);
+    await folder.send(request, []);
+    expect(existsSync(join(real, 'requests', 'b', 'request.json'))).toBe(true);
+    put('b', 'one');
+    folder.watch(waiting('b'));
+    await folder.lookNow();
+    expect(texts()).toEqual(['one']);
+    expect(await folder.clear('b', [], sha(resultOf('b')))).toBe('cleared');
+    expect(readdirSync(join(real, 'requests'))).toEqual([]);
+  });
+
+  it('is not held up by something left from another batch', async () => {
+    const log = hushed();
+    const left = join(requests, '.old.part');
+    mkdirSync(left, { recursive: true });
+    await refuse('rm', left, 'EACCES');
+    await folder.send(request, []);
+    expect(readdirSync(requests).sort()).toEqual(['.old.part', 'b']);
+    expect(JSON.stringify(log.mock.calls)).toContain('EACCES');
+    expect(JSON.stringify(log.mock.calls)).not.toContain(base);
+  });
+
+  it('answers in plain words when it cannot even tell which folder it is', async () => {
+    hushed();
+    folder = new HandoffFolder({
+      dir: () => { throw new Error('no settings'); },
+      onResult: async () => true,
+      onProblem: () => {},
+    });
+    await expect(folder.send(request, [])).rejects.toBeInstanceOf(PlainError);
+    await expect(folder.clear('b', [], null)).rejects.toBeInstanceOf(PlainError);
   });
 
   it('sends two at the same time', async () => {
@@ -429,6 +493,67 @@ describe('looking for results', () => {
     await until(() => got.length === 1);
   });
 
+  it('notices a folder that was replaced when nothing is waiting', async () => {
+    folder = make({ pollMs: 20 });
+    folder.watch([{ id: 'b', waiting: false }]);
+    await folder.lookNow();
+    // The old folder lives on elsewhere, so its watcher hears of nothing.
+    const fresh = join(base, 'fresh');
+    mkdirSync(join(fresh, 'results'), { recursive: true });
+    writeFileSync(join(fresh, 'results', resultFileName('b')), 'one');
+    renameSync(dir, join(base, 'old'));
+    renameSync(fresh, dir);
+    await until(() => got.length === 1);
+  });
+
+  it('does not look through a link in place of results', async () => {
+    const other = join(base, 'other');
+    put('b', 'one');
+    renameSync(results, other);
+    symlinkSync(other, results);
+    folder.watch(waiting('b'));
+    await folder.lookNow();
+    writeFileSync(join(other, resultFileName('b')), 'two');
+    await sleep(SETTLE * 3);
+    expect(got).toEqual([]);
+    expect(problems).toEqual([]);
+  });
+
+  it('tells no problem of a version that has gone by then', async () => {
+    folder = make({ settleMs: 1000 });
+    symlinkSync(base, resultOf('b'));
+    put('c', 'old');
+    await refuse('open', resultOf('c'), 'EACCES');
+    folder.watch(waiting('b', 'c'));
+    await sleep(100);
+    rmSync(resultOf('b'));
+    put('b', 'one');
+    put('c', 'new');
+    await folder.lookNow();
+    allowAll();
+    await folder.lookNow();
+    await until(() => got.length === 2);
+    // The new version of c can have been refused as well, but the old one is never told of.
+    expect(problems.filter(([id]) => id === 'b')).toEqual([]);
+    expect(problems.length).toBeLessThanOrEqual(1);
+    expect(texts().sort()).toEqual(['new', 'one']);
+  });
+
+  it('goes on with the others when a problem cannot be told, and tells it again', async () => {
+    hushed();
+    writeFileSync(resultOf('b'), '');
+    truncateSync(resultOf('b'), 3e9);
+    put('c', 'one');
+    onProblem = () => {
+      onProblem = () => {};
+      throw new Error('locked');
+    };
+    folder.watch(waiting('b', 'c'));
+    for (let n = 0; n < 3; n++) await folder.lookNow();
+    expect(texts()).toEqual(['one']);
+    expect(problems).toEqual([['b', 'too-big'], ['b', 'too-big']]);
+  });
+
   it('passes nothing on after stop', async () => {
     put('b', 'one');
     const look = (folder.watch(waiting('b')), folder.lookNow());
@@ -483,7 +608,62 @@ describe('clear', () => {
     await folder.clear('b', ['sheet.docx'], sha(resultOf('b')));
     expect(readdirSync(requests)).toEqual([]);
     expect(readdirSync(results)).toEqual([]);
-    await expect(folder.clear('b', ['sheet.docx'], null)).resolves.toBeUndefined();
+    expect(await folder.clear('b', ['sheet.docx'], null)).toBe('cleared');
+  });
+
+  it('removes what Finder leaves in a folder she has looked into', async () => {
+    writeFileSync(join(requests, 'b', '.DS_Store'), 'x');
+    writeFileSync(join(requests, 'b', 'files', '.DS_Store'), 'x');
+    expect(await folder.clear('b', ['sheet.docx'], null)).toBe('cleared');
+    expect(readdirSync(requests)).toEqual([]);
+  });
+
+  it.each(['requests', 'results'])('deletes nothing through a link in place of %s', async (name) => {
+    hushed();
+    const read = sha(resultOf('b'));
+    const other = join(base, 'other');
+    renameSync(join(dir, name), other);
+    symlinkSync(other, join(dir, name));
+    await expect(folder.clear('b', ['sheet.docx'], read)).rejects.toBeInstanceOf(PlainError);
+    expect(existsSync(join(requests, 'b', 'request.json'))).toBe(true);
+    expect(existsSync(resultOf('b'))).toBe(true);
+  });
+
+  it.each(['EACCES', 'EIO'])('does not take a request it cannot reach for one that is gone: %s', async (code) => {
+    hushed();
+    for (const path of [requests, join(requests, 'b'), join(requests, 'b', 'request.json')]) {
+      await refuse('lstat', path, code);
+      await expect(folder.clear('b', ['sheet.docx'], sha(resultOf('b')))).rejects.toBeInstanceOf(PlainError);
+      expect(existsSync(join(requests, 'b', 'request.json'))).toBe(true);
+      expect(existsSync(resultOf('b'))).toBe(true);
+    }
+    allowAll();
+    expect(await folder.clear('b', ['sheet.docx'], sha(resultOf('b')))).toBe('cleared');
+    expect(existsSync(resultOf('b'))).toBe(false);
+  });
+
+  it('is not done while the result cannot be read', async () => {
+    hushed();
+    const read = sha(resultOf('b'));
+    for (const what of ['lstat', 'open'] as const) {
+      await refuse(what, resultOf('b'), 'EACCES');
+      await expect(folder.clear('b', ['sheet.docx'], read)).rejects.toBeInstanceOf(PlainError);
+      allowAll();
+    }
+    expect(await folder.clear('b', ['sheet.docx'], read)).toBe('cleared');
+    expect(existsSync(resultOf('b'))).toBe(false);
+  });
+
+  it('is not done while the result is being written', async () => {
+    hushed();
+    const read = sha(resultOf('b'));
+    const { open: real } = await vi.importActual<typeof import('node:fs/promises')>('node:fs/promises');
+    vi.mocked(open).mockImplementationOnce((...args) => {
+      appendFileSync(resultOf('b'), ' and more');
+      return real(...args);
+    });
+    await expect(folder.clear('b', ['sheet.docx'], read)).rejects.toBeInstanceOf(PlainError);
+    expect(readFileSync(resultOf('b'), 'utf8')).toBe('one and more');
   });
 
   it('clears only what is its own', async () => {
@@ -516,14 +696,22 @@ describe('clear', () => {
     const kept = join(base, 'kept.json');
     renameSync(resultOf('b'), kept);
     symlinkSync(kept, resultOf('b'));
-    await folder.clear('b', ['sheet.docx'], sha(kept));
+    hushed();
+    await expect(folder.clear('b', ['sheet.docx'], sha(kept))).rejects.toBeInstanceOf(PlainError);
     expect(readdirSync(other).sort()).toEqual(['READ ME.txt', 'files', 'request.json']);
     expect(existsSync(kept)).toBe(true);
   });
 
-  it('counts a folder that is not there as cleared', async () => {
-    rmSync(dir, { recursive: true });
-    await expect(folder.clear('b', ['sheet.docx'], 'x')).resolves.toBeUndefined();
+  it('says that the hand-off folder is away, and touches nothing', async () => {
+    const away = join(base, 'away');
+    renameSync(dir, away);
+    expect(await folder.clear('b', ['sheet.docx'], 'x')).toBe('away');
+    expect(existsSync(dir)).toBe(false);
+    renameSync(away, dir);
+    expect(await folder.clear('b', ['sheet.docx'], sha(resultOf('b')))).toBe('cleared');
+    rmSync(requests, { recursive: true });
+    rmSync(results, { recursive: true });
+    expect(await folder.clear('b', ['sheet.docx'], 'x')).toBe('cleared');
   });
 
   it('refuses an id that could lead elsewhere', async () => {

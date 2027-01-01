@@ -10,10 +10,13 @@ import { writeChosenFile } from '../../vault/atomic-write';
 // The folder that the app shares with the teacher's own Claude account. Its layout is in handoff/formats.ts.
 // Anything can turn up in it: other programs write there, and a service may sync it. So nothing found in it
 // is trusted, links are not followed, and only files of the app's own batches are touched, by exact name.
+// The hand-off folder itself is her choice and may be a link.
 
 const REQUEST = 'request.json';
 const README = 'READ ME.txt';
 const FILES = 'files';
+/** Finder makes it in every folder she looks into. */
+const FINDER = '.DS_Store';
 
 const SETTLE_MS = 500;
 const POLL_MS = 5000;
@@ -159,16 +162,19 @@ export class HandoffFolder {
 
   private async write(request: HandoffRequest, files: BatchFile[]): Promise<void> {
     const { batchId } = request;
-    const dir = this.options.dir();
     let part: string | null = null;
     try {
+      const dir = this.options.dir();
       if (!isBatchId(batchId)) throw new Error('Not a batch id');
       if (!files.every(({ name }) => isFinalName(name))) throw new Error('Not a name for an attachment');
       // Not made anew: it may be on a disk that is not connected, or she may have moved it.
-      if (!(await isFolder(dir))) throw new PlainError(NOT_THERE);
+      if (!(await isChosenFolder(dir))) throw new PlainError(NOT_THERE);
       const requests = join(dir, 'requests');
       await mkdir(requests, { recursive: true });
-      await mkdir(join(dir, 'results'), { recursive: true });
+      const results = join(dir, 'results');
+      await mkdir(results, { recursive: true });
+      // A link here would have the app write and delete somewhere else.
+      if (!(await isFolder(requests)) || !(await isFolder(results))) throw new Error('Not a real folder');
       await removeUnfinished(requests);
 
       part = join(requests, `.${batchId}.part`);
@@ -180,7 +186,7 @@ export class HandoffFolder {
 
       const batch = join(requests, batchId);
       // A rename would quietly take the place of an empty folder.
-      if (await exists(batch)) throw new PlainError(SENT_ALREADY);
+      if (await entryAt(batch)) throw new PlainError(SENT_ALREADY);
       await rename(part, batch);
       await flushFolder(requests);
     } catch (error) {
@@ -203,11 +209,21 @@ export class HandoffFolder {
       this.letGo();
       return;
     }
-    this.poll ??= setInterval(() => {
-      // Without a watcher nothing else would tell that the folder is back.
-      if (!this.watcher || [...this.batches.values()].includes(true)) void this.lookNow();
-    }, this.pollMs);
+    this.poll ??= setInterval(() => void this.pollOnce(), this.pollMs);
     void this.lookNow();
+  }
+
+  private async pollOnce(): Promise<void> {
+    if (![...this.batches.values()].includes(true)) {
+      // A watcher does not tell that its folder was replaced, or that one which was away is back.
+      const key = await this.currentKey().catch(() => null);
+      if (this.watcher && this.watcher.key === key) return;
+    }
+    void this.lookNow();
+  }
+
+  private async currentKey(): Promise<string | null> {
+    return folderKey(join(this.options.dir(), 'results'));
   }
 
   /** Nothing is passed on after this, until `watch` is called again. */
@@ -249,12 +265,13 @@ export class HandoffFolder {
     if (this.batches.size === 0) return;
     const results = join(this.options.dir(), 'results');
     // First the watcher, then the files: a change in between is then heard of.
-    await this.followChanges(results);
+    if (!(await this.followChanges(results))) return;
 
     const found: { id: string; path: string; before: Measured }[] = [];
     for (const id of this.batches.keys()) {
       const path = join(results, resultFileName(id));
-      const before = await measure(path);
+      // One that cannot be reached is looked for again next time.
+      const before = await measure(path).catch(() => null);
       if (before && before.version !== this.finished.get(id)) found.push({ id, path, before });
     }
     if (found.length === 0) return;
@@ -264,7 +281,7 @@ export class HandoffFolder {
     let changing = false;
     for (const { id, path, before } of found) {
       if (!this.batches.has(id)) continue;
-      const read = before.ordinary ? await readSettled(path, before.version) : 'unreadable';
+      const read = await readSettled(path, before);
       if (!this.batches.has(id)) continue;
       if (read === 'changing') changing = true;
       else if (typeof read === 'string') this.tell(id, before.version, read);
@@ -279,11 +296,18 @@ export class HandoffFolder {
   }
 
   private tell(id: string, version: string, why: 'too-big' | 'unreadable'): void {
+    if (this.told.get(id) !== version) {
+      try {
+        this.options.onProblem(id, why);
+      } catch (error) {
+        // The other batches still get their turn, and this one is told again next time.
+        console.error('A problem with a result could not be told:', id, codeOf(error));
+        return;
+      }
+      this.told.set(id, version);
+    }
     // One that cannot be read is tried again each time, because the reason may go away by itself.
     if (why === 'too-big') this.finished.set(id, version);
-    if (this.told.get(id) === version) return;
-    this.told.set(id, version);
-    this.options.onProblem(id, why);
   }
 
   private async passOn(id: string, version: string, bytes: Uint8Array): Promise<void> {
@@ -313,16 +337,20 @@ export class HandoffFolder {
     });
   }
 
-  /** Keeps a watcher on the folder that is there now. One on a folder that was removed hears nothing more. */
-  private async followChanges(results: string): Promise<void> {
+  /**
+   * Keeps a watcher on the folder that is there now, because one on a folder that was removed hears nothing
+   * more. False if there is no folder, or a link in its place.
+   */
+  private async followChanges(results: string): Promise<boolean> {
     const key = await folderKey(results);
     if (this.watcher && this.watcher.key !== key) this.watcher.stop();
-    if (this.watcher || key === null || this.batches.size === 0) return;
+    if (key === null) return false;
+    if (this.watcher || this.batches.size === 0) return true;
     let watcher: FSWatcher;
     try {
       watcher = watchFolder(results, () => void this.lookNow());
     } catch {
-      return; // Some disks cannot be watched. The app then looks every few seconds.
+      return true; // Some disks cannot be watched. The app then looks every few seconds.
     }
     const stop = () => {
       watcher.close();
@@ -330,29 +358,28 @@ export class HandoffFolder {
     };
     watcher.on('error', stop);
     this.watcher = { key, stop };
+    return true;
   }
 
   /**
    * Deletes what `send` wrote and then the result, if its SHA-256 in hex is `read`. Anything else stays,
-   * and so does a folder that holds it. A PlainError means that it can be tried again.
+   * and so does a folder that holds it. `away` means that the hand-off folder is not there, for example
+   * because its disk is not connected. After that or a PlainError it has to be tried again.
    */
-  async clear(batchId: string, names: string[], read: string | null): Promise<void> {
+  async clear(batchId: string, names: string[], read: string | null): Promise<'cleared' | 'away'> {
     if (!isBatchId(batchId)) throw new Error('Not a batch id');
-    const dir = this.options.dir();
-    const batch = join(dir, 'requests', batchId);
-    const files = join(batch, FILES);
     try {
+      const dir = this.options.dir();
+      if (!(await isChosenFolder(dir))) return 'away';
+      const requests = join(dir, 'requests');
+      const results = join(dir, 'results');
+      // Both before anything is deleted.
+      const hasRequests = await isRealFolder(requests);
+      const hasResults = await isRealFolder(results);
       // The request goes first: with its result gone, Claude would take it for one that is waiting.
-      if (await isFolder(batch)) {
-        await removeOrdinary(join(batch, REQUEST));
-        await removeOrdinary(join(batch, README));
-        if (await isFolder(files)) {
-          for (const name of names.filter(isFinalName)) await removeOrdinary(join(files, name));
-          await removeIfEmpty(files);
-        }
-        await removeIfEmpty(batch);
-      }
-      if (read !== null) await removeResult(join(dir, 'results', resultFileName(batchId)), read);
+      if (hasRequests) await removeBatch(join(requests, batchId), names);
+      if (hasResults && read !== null) await removeResult(join(results, resultFileName(batchId)), read);
+      return 'cleared';
     } catch (error) {
       console.error('A request could not be cleared:', batchId, codeOf(error));
       throw new PlainError(NOT_CLEARED);
@@ -369,25 +396,33 @@ const sha256 = (bytes: Uint8Array): string => createHash('sha256').update(bytes)
 const codeOf = (error: unknown): string =>
   (error as NodeJS.ErrnoException | null)?.code ?? (error instanceof Error ? error.name : 'unknown');
 
-/** Null if there is nothing, or if the folder around it cannot be reached. */
-const entryAt = (path: string): Promise<BigIntStats | null> => lstat(path, { bigint: true }).catch(() => null);
-
-/** A link to a folder does not count inside the hand-off folder. */
-const isFolder = async (path: string): Promise<boolean> => (await entryAt(path))?.isDirectory() ?? false;
-
-async function exists(path: string): Promise<boolean> {
+/** Null only if there is nothing. Any other reason why it cannot be seen is an error. */
+async function ifThere<T>(found: Promise<T>): Promise<T | null> {
   try {
-    await lstat(path);
-    return true;
+    return await found;
   } catch (error) {
-    if (codeOf(error) === 'ENOENT') return false;
+    if (['ENOENT', 'ENOTDIR'].includes(codeOf(error))) return null;
     throw error;
   }
 }
 
+const entryAt = (path: string): Promise<BigIntStats | null> => ifThere(lstat(path, { bigint: true }));
+
+const isChosenFolder = async (path: string): Promise<boolean> => (await ifThere(stat(path)))?.isDirectory() ?? false;
+
+/** A link to a folder does not count inside the hand-off folder. */
+const isFolder = async (path: string): Promise<boolean> => (await entryAt(path))?.isDirectory() ?? false;
+
+/** False if there is nothing. Anything but a folder is an error. */
+async function isRealFolder(path: string): Promise<boolean> {
+  const found = await entryAt(path);
+  if (found && !found.isDirectory()) throw new Error('Not a real folder');
+  return found !== null;
+}
+
 /** Tells one folder from another that has taken its place. The inode alone can be used again. */
 async function folderKey(path: string): Promise<string | null> {
-  const found = await stat(path, { bigint: true }).catch(() => null);
+  const found = await entryAt(path).catch(() => null);
   return found?.isDirectory() ? `${path} ${found.dev} ${found.ino} ${found.birthtimeNs}` : null;
 }
 
@@ -405,17 +440,26 @@ async function measure(path: string): Promise<Measured | null> {
   return found && { version: versionOf(found), ordinary: found.isFile() };
 }
 
+type Unread = 'changing' | 'too-big' | 'unreadable';
+
 /** The bytes, if the file is still the version that was measured before. Reads no more than the limit. */
-async function readSettled(path: string, version: string): Promise<Uint8Array | 'changing' | 'too-big' | 'unreadable'> {
+async function readSettled(path: string, before: Measured): Promise<Uint8Array | Unread> {
+  const read = before.ordinary ? await readVersion(path, before.version) : 'unreadable';
+  if (read !== 'unreadable') return read;
+  // What could not be read may be another version by now, and that one gets its own turn.
+  const now = await measure(path).catch(() => before);
+  return now?.version === before.version ? read : 'changing';
+}
+
+async function readVersion(path: string, version: string): Promise<Uint8Array | Unread> {
   let file: FileHandle;
   try {
     file = await open(path, READ_NO_LINK);
-  } catch (error) {
-    return codeOf(error) === 'ENOENT' ? 'changing' : 'unreadable';
+  } catch {
+    return 'unreadable';
   }
   try {
     const found = await file.stat({ bigint: true });
-    if (!found.isFile()) return 'unreadable';
     if (versionOf(found) !== version) return 'changing';
     if (found.size > RESULT_MAX_BYTES) return 'too-big';
     const bytes = Buffer.alloc(Number(found.size));
@@ -469,7 +513,11 @@ async function copyAttachment({ name, from }: BatchFile, to: string): Promise<vo
 async function removeUnfinished(requests: string): Promise<void> {
   for (const name of await readdir(requests)) {
     const id = /^\.(.+)\.part$/.exec(name)?.[1];
-    if (id !== undefined && isBatchId(id)) await rm(join(requests, name), { recursive: true, force: true });
+    if (id === undefined || !isBatchId(id)) continue;
+    // One that stays is only in the way of its own batch.
+    await rm(join(requests, name), { recursive: true, force: true }).catch((error) =>
+      console.error('An unfinished request could not be removed:', codeOf(error)),
+    );
   }
 }
 
@@ -486,6 +534,20 @@ async function flushFolder(path: string): Promise<void> {
   } catch (error) {
     console.error('The hand-off folder could not be flushed:', codeOf(error));
   }
+}
+
+async function removeBatch(batch: string, names: string[]): Promise<void> {
+  if (!(await isFolder(batch))) return;
+  await removeOrdinary(join(batch, REQUEST));
+  await removeOrdinary(join(batch, README));
+  const files = join(batch, FILES);
+  if (await isFolder(files)) {
+    for (const name of names.filter(isFinalName)) await removeOrdinary(join(files, name));
+    await removeOrdinary(join(files, FINDER));
+    await removeIfEmpty(files);
+  }
+  await removeOrdinary(join(batch, FINDER));
+  await removeIfEmpty(batch);
 }
 
 /** The app writes only ordinary files, so a link or a folder of that name is not its own. */
@@ -509,11 +571,16 @@ async function removeIfEmpty(path: string): Promise<void> {
   }
 }
 
+/** Leaves a result that is not the one with this SHA-256. One that cannot be told apart is an error. */
 async function removeResult(path: string, sha: string): Promise<void> {
   const found = await measure(path);
-  if (!found?.ordinary) return;
-  const bytes = await readSettled(path, found.version);
-  if (typeof bytes === 'string' || sha256(bytes) !== sha) return;
-  // Claude may have put a newer one in its place just now.
-  if ((await measure(path))?.version === found.version) await unlinkIfThere(path);
+  if (!found) return;
+  const read = await readSettled(path, found);
+  if (read === 'changing' || read === 'unreadable') throw new Error(`The result is ${read}`);
+  // One that is too big was never read, so it is another one.
+  if (read === 'too-big' || sha256(read) !== sha) return;
+  const now = await measure(path);
+  if (now && now.version !== found.version) throw new Error('The result is changing');
+  // Claude could still replace it between that look and this call. The gap is a moment, and is accepted.
+  await unlinkIfThere(path);
 }
