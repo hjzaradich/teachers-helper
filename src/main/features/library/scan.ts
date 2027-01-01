@@ -27,6 +27,11 @@ export interface FoundCourse {
 export interface Found {
   courses: FoundCourse[];
   looseFiles: number;
+  /**
+   * Where a file really is, by its path inside the library as it is listed here. Only for files whose path the
+   * disk spells in another way, such as with split accents.
+   */
+  spelled?: Map<string, string>;
 }
 
 /** In the order Finder lists names. */
@@ -51,6 +56,7 @@ export async function scanLibrary(dir: string): Promise<Found | null> {
 
 async function scanCourses(dir: string): Promise<Found> {
   const found: Found = { courses: [], looseFiles: 0 };
+  const spelled = new Map<string, string>();
   for (const entry of await list(dir)) {
     if (!isFolder(entry)) {
       found.looseFiles++;
@@ -69,14 +75,22 @@ async function scanCourses(dir: string): Promise<Found> {
         found.looseFiles++;
         continue;
       }
-      const unit = await scanUnit(join(dir, entry.name, child.name), nameOf(child));
+      const listed = `${nameOf(entry)}/${nameOf(child)}`;
+      const unit = await scanUnit(join(dir, entry.name, child.name), nameOf(child), (path, onDisk) => {
+        if (onDisk !== join(dir, listed, path)) spelled.set(`${listed}/${path}`, onDisk);
+      });
       if (unit) course.units.push(unit);
     }
   }
-  return found;
+  return spelled.size > 0 ? { ...found, spelled } : found;
 }
 
-async function scanUnit(dir: string, folder: string): Promise<FoundUnit | null> {
+/** `onFile` hears of each file: its path inside the unit, and where it is on the disk. */
+async function scanUnit(
+  dir: string,
+  folder: string,
+  onFile: (path: string, onDisk: string) => void,
+): Promise<FoundUnit | null> {
   const files: FoundFile[] = [];
   const unreadable: string[] = [];
 
@@ -92,8 +106,10 @@ async function scanUnit(dir: string, folder: string): Promise<FoundUnit | null> 
         continue;
       }
       const size = await orUnreadable(() => measure(onDisk, entry));
+      if (size === 'gone') continue;
+      onFile(path, onDisk);
       if (size === 'unreadable') unreadable.push(path);
-      else if (size !== 'gone') files.push({ path, ...size });
+      else files.push({ path, ...size });
     }
   };
 

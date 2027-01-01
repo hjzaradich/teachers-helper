@@ -39,6 +39,9 @@ export interface SearchHit {
   snippet: string | null;
 }
 
+/** How long a search can be, in characters. */
+export const MAX_SEARCH = 200;
+
 export interface LibraryInvoke {
   'library:get': [void, LibraryView];
   'library:rescan': [void, void];
@@ -53,8 +56,8 @@ export interface LibraryInvoke {
   'library:preview': [{ materialId: string }, void];
   /** Shows a file or a unit's folder in Finder. */
   'library:reveal': [{ materialId: string } | { unitId: string }, void];
-  /** `stillReading` is how many files have not been read yet, so more may turn up. */
-  'library:search': [{ text: string }, { hits: SearchHit[]; stillReading: number }];
+  /** At most 50 files, and `more` if there are others. `stillReading` is how many have not been read yet, so more may turn up. */
+  'library:search': [{ text: string }, { hits: SearchHit[]; more: boolean; stillReading: number }];
 }
 
 export const LIBRARY_CHANNELS: Record<keyof LibraryInvoke, true> = {

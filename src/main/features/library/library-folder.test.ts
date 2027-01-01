@@ -26,6 +26,7 @@ let vault: Vault;
 let folder: LibraryFolder;
 let changed: string[][];
 const told = vi.fn();
+const synced = vi.fn();
 
 const put = (path: string, text = 'x') => {
   mkdirSync(dirname(join(dir, path)), { recursive: true });
@@ -58,7 +59,8 @@ beforeEach(async () => {
   changed = [];
   vault.on('changed', (tables) => changed.push(tables));
   told.mockClear();
-  folder = new LibraryFolder({ vault, dir: () => dir, tell: told, answerMs: 200, settleMs: 50 });
+  synced.mockReset();
+  folder = new LibraryFolder({ vault, dir: () => dir, tell: told, synced, answerMs: 200, settleMs: 50 });
 });
 afterEach(async () => {
   folder.stop();
@@ -229,9 +231,28 @@ it('does not say that a folder is silent when only the scan takes long', async (
   put('Biology/Enzymes/notes.pdf');
   const { letGo } = holdScan();
   told.mockClear();
+  synced.mockReset();
   await folder.retry();
   expect(await folder.look()).toMatchObject({ available: true });
   expect(told).toHaveBeenCalled();
   letGo();
   await vi.waitFor(() => expect(unitNames()).toEqual(['Enzymes']));
+});
+
+it('tells of every sync once the vault says the same, also when nothing changed, but not while locked', async () => {
+  put('Biology/Enzymes/notes.pdf');
+  synced.mockImplementation(() => expect(unitNames()).toEqual(['Enzymes']));
+  await folder.rescan();
+  const before = synced.mock.calls.length;
+  expect(before).toBeGreaterThan(0);
+  await folder.rescan();
+  expect(synced).toHaveBeenCalledTimes(before + 1);
+  expect(synced).toHaveBeenLastCalledWith(dir, expect.objectContaining({ courses: expect.any(Array) }));
+  rmSync(dir, { recursive: true });
+  await folder.rescan();
+  expect(synced).toHaveBeenLastCalledWith(dir, null);
+  const { length } = synced.mock.calls;
+  await vault.lock();
+  await folder.rescan();
+  expect(synced).toHaveBeenCalledTimes(length);
 });

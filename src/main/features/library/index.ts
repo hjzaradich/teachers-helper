@@ -1,7 +1,7 @@
 import { app, shell } from 'electron';
-import { isAbsolute } from 'node:path';
+import { isAbsolute, join } from 'node:path';
 import { z } from 'zod';
-import type { MaterialKind } from '../../../shared/contract/library';
+import { MAX_SEARCH, type MaterialKind } from '../../../shared/contract/library';
 import { KIND_LABELS } from '../../../shared/library/kinds';
 import { atMost } from '../../at-most';
 import { broadcast, handle } from '../../ipc/register';
@@ -11,11 +11,15 @@ import { testHooks } from '../../test-hooks';
 import type { FeatureContext } from '../context';
 import { addFiles } from './add-files';
 import { findOnDisk, folderName, makeFolder } from './folders';
+import { LibraryIndex } from './index-client';
+import { forkIndexWorker } from './index-process';
 import { LibraryFolder } from './library-folder';
 import {
-  courseFolder, deleteUnit, listCourses, materialPlace, saveCourse, saveUnit, setKind, unitPlace, type UnitPlace,
+  courseFolder, deleteUnit, listCourses, listForIndex, materialPlace, saveCourse, saveUnit, searchHits, setKind, unitPlace,
+  type UnitPlace,
 } from './library';
 import { insideLibrary, materialPath, whyNotOpen } from './open';
+import type { Found } from './scan';
 
 const NO_LIBRARY =
   'Your library folder cannot be opened. If it is on a drive, plug the drive in. If you moved the folder, choose it again in Settings.';
@@ -29,17 +33,28 @@ const NOT_HERE_YET = 'This file cannot be read yet. It may still have to be down
 // How long a quit waits while a half-made copy is taken away.
 const CLEAN_UP_MS = 2000;
 
+const MOST_HITS = 50;
+
 const unlocked = { requiresUnlocked: true };
 
 /** Called once, at start-up. */
-export function registerLibrary({ vault, settings, onDay, mainWindow }: FeatureContext): void {
+export function registerLibrary({ vault, settings, paths, onDay, mainWindow }: FeatureContext): void {
   const libraryDir = () => settings.get().libraryDir;
-  const folder = new LibraryFolder({
-    vault,
-    dir: libraryDir,
-    // Not a table: whether the folder is there, and how many files are in no unit.
-    tell: () => broadcast('data:changed', { tables: ['library'] }),
-  });
+  // Not a table: whether the folder is there, how many files are in no unit, and that files are being read.
+  const tell = () => broadcast('data:changed', { tables: ['library'] });
+
+  // Its process starts with the first files. There are none before an unlock, so the app is ready by then.
+  const index = new LibraryIndex({ dir: join(paths.userData, 'library-index'), fork: forkIndexWorker });
+  let indexed = false;
+  /** To be called only while unlocked. The index takes the list as the whole truth. */
+  const updateIndex = (dir: string, found: Found | null) => {
+    const reading = index.remaining() > 0;
+    index.update(vault.read((db) => listForIndex(db, dir, found)));
+    indexed = true;
+    // A search on the screen can have new results although the list is the same.
+    if (!reading && index.remaining() > 0) tell();
+  };
+  const folder = new LibraryFolder({ vault, dir: libraryDir, tell, synced: updateIndex });
 
   onDay(() => folder.rescanSoon());
   app.on('browser-window-focus', () => folder.rescanSoon());
@@ -57,6 +72,7 @@ export function registerLibrary({ vault, settings, onDay, mainWindow }: FeatureC
 
   app.on('will-quit', (event) => {
     folder.stop();
+    index.stop();
     if (copies > 0 && !quitting.signal.aborted) {
       // Half a copy is taken away first, and then this runs again.
       event.preventDefault();
@@ -241,6 +257,23 @@ export function registerLibrary({ vault, settings, onDay, mainWindow }: FeatureC
       const path = place && (await folder.answer(findUnit(libraryDir(), place)));
       if (!path) throw new PlainError('The folder for this unit cannot be found.');
       show(path);
+    },
+    unlocked,
+  );
+
+  handle(
+    'library:search',
+    z.strictObject({ text: z.string().max(MAX_SEARCH) }),
+    async ({ text }) => {
+      // The first scan can take long, or never end. What was read earlier is found without it.
+      if (!indexed) updateIndex(libraryDir(), null);
+      const found = await index.search(text, MOST_HITS + 1);
+      if (vault.state() !== 'unlocked') throw new PlainError("Teacher's Helper is locked.");
+      return {
+        hits: vault.read((db) => searchHits(db, found.slice(0, MOST_HITS))),
+        more: found.length > MOST_HITS,
+        stillReading: index.remaining(),
+      };
     },
     unlocked,
   );

@@ -9,6 +9,7 @@ import { FileRow } from './FileRow';
 import { ForgetUnit } from './ForgetUnit';
 import { NoLibrary } from './NoLibrary';
 import { useFileDrop } from './useFileDrop';
+import { FILE_HELP } from './useFileRow';
 import { useLibrary } from './useLibrary';
 
 const ALL_UNITS = '/teaching/units';
@@ -71,7 +72,7 @@ function OneUnit({ courseName, unit, available }: { courseName: string; unit: Un
       {unit.materials.length > 0 && (
         <>
           <p className="help" id={helpId}>
-            Press Enter or double-click to open a file. Press Space to preview it.
+            {FILE_HELP}
           </p>
           <ul className="rows files" aria-label="Files">
             {unit.materials.map((material) => (

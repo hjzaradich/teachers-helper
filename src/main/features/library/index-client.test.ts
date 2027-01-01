@@ -1,46 +1,11 @@
-import { EventEmitter } from 'node:events';
 import { appendFileSync, closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, renameSync, rmSync, statSync, truncateSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { UtilityProcess } from 'electron';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { FakeProcess } from './fake-index-process';
 import { LibraryIndex, type IndexedFile } from './index-client';
-import { serve, type FromWorker, type ToWorker } from './index-worker';
-
-/** Stands in for the process, with the real worker in it. `onAsk` can keep a message from the worker. */
-class FakeProcess extends EventEmitter {
-  readonly asked: ToWorker[] = [];
-  readonly said: FromWorker[] = [];
-  ended = false;
-  private readonly port = new EventEmitter();
-
-  constructor(private readonly onAsk: (message: ToWorker, self: FakeProcess) => 'hold' | void) {
-    super();
-    serve({
-      on: (event, listener) => this.port.on(event, listener),
-      postMessage: (message) => setImmediate(() => this.say(message)),
-    });
-  }
-  say(message: FromWorker) {
-    this.said.push(message);
-    if (!this.ended) this.emit('message', message);
-  }
-  postMessage(message: ToWorker) {
-    this.asked.push(message);
-    if (this.onAsk(message, this) === 'hold') return;
-    setImmediate(() => !this.ended && this.port.emit('message', { data: structuredClone(message) }));
-  }
-  exit() {
-    this.ended = true;
-    this.emit('exit', 1);
-  }
-  kill() {
-    this.ended = true;
-    setImmediate(() => this.emit('exit', 0));
-    return true;
-  }
-  read = () => this.asked.flatMap((m) => (m.do === 'read' ? [m.file.key] : []));
-}
+import type { ToWorker } from './index-worker';
 
 let root: string;
 let cache: string;
@@ -252,6 +217,43 @@ it('tries a file again that the disk did not give, but not at every update', asy
   expect(index!.remaining()).toBe(1);
   await allRead(index!);
   expect(await keys(index!, 'mitosis')).toEqual(['c.txt']);
+});
+
+it('keeps what it read of a file that is missing, does not look for one it never read, and reads that once it is back', async () => {
+  const [known, fresh] = [put('a.txt', 'osmosis'), put('b.txt', 'mitosis')];
+  open().update([known]);
+  await allRead(index!);
+  // After a restart, with the drive unplugged.
+  renameSync(known.path, join(root, 'away a'));
+  renameSync(fresh.path, join(root, 'away b'));
+  const missing = [known, fresh].map((file) => ({ ...file, missing: true }));
+  open().update(missing);
+  await allRead(index!);
+  index!.update(missing);
+  expect(index!.remaining()).toBe(0);
+  expect(reads()).toEqual([]);
+  expect(await keys(index!, 'osmosis')).toEqual(['a.txt']);
+  expect(await keys(index!, 'b.txt')).toEqual(['b.txt']);
+  // Plugged in a moment later: no wait of a minute.
+  renameSync(join(root, 'away a'), known.path);
+  renameSync(join(root, 'away b'), fresh.path);
+  index!.update([known, fresh]);
+  expect(index!.remaining()).toBe(1);
+  await allRead(index!);
+  expect(reads()).toEqual(['b.txt']);
+  expect(await keys(index!, 'mitosis')).toEqual(['b.txt']);
+});
+
+it('tries a file again at once when a drive that was pulled out while it was read is back', async () => {
+  const file = put('a.txt', 'osmosis');
+  renameSync(file.path, join(root, 'away'));
+  open().update([file]);
+  await allRead(index!);
+  index!.update([{ ...file, missing: true }]);
+  renameSync(join(root, 'away'), file.path);
+  index!.update([file]);
+  await allRead(index!);
+  expect(await keys(index!, 'osmosis')).toEqual(['a.txt']);
 });
 
 it('loads what was kept before it reads anything new', async () => {

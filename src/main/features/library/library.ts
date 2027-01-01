@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import type { LibraryView, Material, MaterialKind, Unit } from '../../../shared/contract/library';
+import { join } from 'node:path';
+import type { LibraryView, Material, MaterialKind, SearchHit, Unit } from '../../../shared/contract/library';
 import type { Db } from '../../vault/db';
 import { nameBefore, sameOnDisk, shownName } from './folders';
-import { byName } from './scan';
+import type { IndexedFile } from './index-client';
+import { byName, type Found } from './scan';
 
 // What the database holds about the library. Nothing here looks at the disk.
 
@@ -12,13 +14,16 @@ export interface UnitPlace {
   unitFolder: string;
 }
 
+/** What she reads for a file, from its path inside the unit. */
+const fileName = (path: string): string => shownName(path.slice(path.lastIndexOf('/') + 1));
+
 /** Courses and units in the order they were added, files by name. */
 export function listCourses(db: Db): LibraryView['courses'] {
   const files = new Map<string, Material[]>();
   for (const { unit_id, modified_ms, ...row } of db.all<
     Omit<Material, 'name' | 'modifiedMs'> & { unit_id: string; modified_ms: number }
   >('SELECT id, unit_id, path, kind, bytes, modified_ms FROM material')) {
-    const name = shownName(row.path.slice(row.path.lastIndexOf('/') + 1));
+    const name = fileName(row.path);
     if (!files.has(unit_id)) files.set(unit_id, []);
     files.get(unit_id)!.push({ ...row, name, modifiedMs: modified_ms });
   }
@@ -60,6 +65,43 @@ export const materialPlace = (db: Db, id: string): MaterialPlace | undefined =>
      WHERE material.id = ?`,
     [id],
   );
+
+/**
+ * All files, for the search index. `found` is what a scan of `dir` gave, or null if it gave nothing. Then no file is
+ * there to be read, but all stay in the list, so that what was read earlier is kept.
+ */
+export function listForIndex(db: Db, dir: string, found: Found | null): IndexedFile[] {
+  return db
+    .all<MaterialPlace & { id: string; bytes: number; modified_ms: number; missing: number }>(
+      `SELECT material.id, course.folder AS courseFolder, unit.folder AS unitFolder, unit.missing,
+         material.path, material.bytes, material.modified_ms
+       FROM material JOIN unit ON unit.id = material.unit_id JOIN course ON course.id = unit.course_id
+       ORDER BY course.position, unit.position, material.path`,
+    )
+    .map(({ id, courseFolder: course, unitFolder: unit, path, bytes, modified_ms, missing }) => {
+      const listed = `${course}/${unit}/${path}`;
+      return {
+        key: id,
+        path: found?.spelled?.get(listed) ?? join(dir, listed),
+        name: fileName(path),
+        bytes,
+        modifiedMs: modified_ms,
+        missing: found === null || missing !== 0,
+      };
+    });
+}
+
+/** What the search index found, as the vault knows it now. Files that are no longer in the vault are left out. */
+export function searchHits(db: Db, found: { key: string; snippet: string | null }[]): SearchHit[] {
+  return found.flatMap(({ key, snippet }) => {
+    const row = db.get<{ path: string; unitId: string; unitName: string }>(
+      `SELECT material.path, unit.id AS unitId, unit.name AS unitName
+       FROM material JOIN unit ON unit.id = material.unit_id WHERE material.id = ?`,
+      [key],
+    );
+    return row ? [{ materialId: key, unitId: row.unitId, name: fileName(row.path), unitName: row.unitName, snippet }] : [];
+  });
+}
 
 export const setKind = (db: Db, id: string, kind: MaterialKind): void =>
   db.run('UPDATE material SET kind = ? WHERE id = ?', [kind, id]);

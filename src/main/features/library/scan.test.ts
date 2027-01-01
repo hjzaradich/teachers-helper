@@ -161,3 +161,12 @@ it('keeps a document that is a folder when a file inside it vanishes', async () 
   refuse.set(join(dir, 'Biology/Cells/Mitosis.key'), 'ENOENT');
   expect((await unitsOf())[0].files).toEqual([]);
 });
+
+it('says how the disk spells what it lists in another way', async () => {
+  put('Biology/Enzymes/notes.pdf');
+  put('Biology/Ge\u0301ne\u0301tique/Re\u0301sume\u0301/a.pdf');
+  const { spelled } = (await scanLibrary(dir))!;
+  expect(spelled).toEqual(
+    new Map([['Biology/G\u00e9n\u00e9tique/R\u00e9sum\u00e9/a.pdf', join(dir, 'Biology/Ge\u0301ne\u0301tique/Re\u0301sume\u0301/a.pdf')]]),
+  );
+});

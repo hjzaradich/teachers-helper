@@ -1,0 +1,181 @@
+import { realpathSync } from 'node:fs';
+import { copyFile, mkdir, rm, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import type { ElectronApplication, Page } from '@playwright/test';
+import { completeFirstRun, expect, goTo, test } from './fixtures';
+
+const samples = path.resolve(__dirname, '../src/main/features/library/samples');
+const field = (page: Page) => page.getByRole('searchbox', { name: 'Search inside files' });
+const found = (page: Page) => page.getByRole('list', { name: 'Files found' }).getByRole('listitem');
+const calls = (app: ElectronApplication, name: 'openedPaths' | 'previewedPaths' | 'revealCalls') =>
+  expect.poll(() => app.evaluate((_, key) => (globalThis as any).__thTest[key], name));
+/** How many index processes the app has. */
+const indexProcesses = (app: ElectronApplication) =>
+  app.evaluate(({ app: electron }) => electron.getAppMetrics().filter(({ name }) => name === 'Library index').length);
+
+/** The folder of the course, with each file in its unit. */
+async function fill(documentsDir: string, files: Record<string, string | { sample: string }>): Promise<string> {
+  const course = path.join(documentsDir, "Teacher's Helper", 'Library', 'Biology');
+  for (const [name, content] of Object.entries(files)) {
+    const file = path.join(course, name);
+    await mkdir(path.dirname(file), { recursive: true });
+    if (typeof content === 'string') await writeFile(file, content);
+    else await copyFile(path.join(samples, content.sample), file);
+  }
+  return realpathSync(course);
+}
+
+test('finds a phrase inside a file, opens it, and follows what changes on the disk', async ({ launchApp, documentsDir }) => {
+  const ctx = await launchApp(); await completeFirstRun(ctx, 'correct horse'); const { page, app } = ctx;
+  await goTo(page, 'Teaching');
+  await expect(page.getByRole('heading', { name: 'Start with a course' })).toBeVisible();
+  await expect(field(page)).toHaveCount(0);
+  expect(await indexProcesses(app)).toBe(0);
+  const course = await fill(documentsDir, {
+    'Membranes/Transport notes.docx': { sample: 'a.docx' },
+    'Enzymes/Reading.pdf': { sample: 'a.pdf' },
+  });
+  await expect(page.getByRole('link', { name: 'Membranes', exact: true })).toBeVisible();
+
+  await field(page).fill('a note on Aquaporins');
+  await expect(found(page)).toHaveCount(1);
+  await expect(found(page)).toContainText('Transport notes.docx');
+  await expect(found(page).locator('mark')).toHaveText('A note on aquaporins');
+  await expect(page.getByRole('link', { name: 'Enzymes', exact: true })).toHaveCount(0);
+  expect(page.url()).not.toMatch(/aquaporins/i);
+  await field(page).press('ArrowDown');
+  await expect(found(page)).toBeFocused();
+  await page.keyboard.press('Enter');
+  const notes = path.join(course, 'Membranes', 'Transport notes.docx');
+  await calls(app, 'openedPaths').toEqual([notes]);
+
+  // Without typing again.
+  await field(page).fill('salt water');
+  await expect(page.getByText('No files found.')).toBeVisible();
+  await copyFile(path.join(samples, 'table.docx'), notes);
+  await expect(found(page).locator('mark')).toHaveText('Salt water');
+
+  await field(page).fill('reading');
+  await expect(found(page)).toHaveText([/Reading\.pdf/]);
+  await writeFile(path.join(course, 'Enzymes', 'Reading.pdf'), '%PDF-1.7 damaged');
+  await field(page).fill('membrane');
+  await expect(found(page)).toHaveCount(0);
+  await field(page).fill('reading');
+  await expect(found(page)).toHaveText([/Reading\.pdf/]);
+  await expect(found(page).locator('.snippet')).toHaveCount(0);
+
+  await found(page).getByRole('link', { name: 'Enzymes' }).click();
+  await expect(page.getByRole('heading', { name: 'Enzymes' })).toBeVisible();
+  expect(await indexProcesses(app)).toBe(1);
+});
+
+test('results are walked by keyboard, and the search box leads to the field', async ({ launchApp, documentsDir }) => {
+  const ctx = await launchApp(); await completeFirstRun(ctx, 'correct horse'); const { page, app } = ctx;
+  const course = await fill(documentsDir, {
+    'Enzymes/a &lt;lab.txt': 'x',
+    'Enzymes/lab one.txt': '<img src=x onerror=alert(1)> catalase lab',
+    'Enzymes/lab two.command': 'x',
+  });
+  const choose = async () => {
+    await page.getByRole('button', { name: /^Search/ }).click();
+    await page.getByPlaceholder('Go to a screen or run a command').fill('inside');
+    await page.getByRole('option', { name: 'Search inside files' }).click();
+  };
+  await choose();
+  await expect(page.getByRole('heading', { name: 'Units' })).toBeVisible();
+  await expect(field(page)).toBeFocused();
+  // Also with the page open already.
+  await page.getByRole('link', { name: 'Enzymes', exact: true }).focus();
+  await choose();
+  await expect(field(page)).toBeFocused();
+
+  await page.keyboard.type('lab');
+  await expect(found(page)).toHaveCount(3);
+  await expect(page.getByRole('main').getByRole('status')).toHaveText('3 files found.');
+  await expect(page.locator('main img')).toHaveCount(0);
+  await expect(found(page).filter({ hasText: 'lab one.txt' })).toContainText('<img src=x onerror=alert(1)> catalase lab');
+  const one = found(page).filter({ hasText: 'lab one.txt' });
+  await page.keyboard.press('ArrowDown');
+  await expect(found(page).first()).toBeFocused();
+  for (let i = 0; i < 2 && !(await one.evaluate((li) => li === document.activeElement)); i++) await page.keyboard.press('ArrowDown');
+  await expect(one).toBeFocused();
+  await page.keyboard.press('Space');
+  const path1 = path.join(course, 'Enzymes', 'lab one.txt');
+  await calls(app, 'previewedPaths').toEqual([path1]);
+  await one.getByText('catalase').dblclick();
+  await calls(app, 'openedPaths').toEqual([path1]);
+
+  // The same sentence as on the page of the unit.
+  await found(page).filter({ hasText: 'lab two.command' }).press('Enter');
+  await expect(page.getByRole('alert')).toContainText('This kind of file can start a program');
+  await found(page).first().press('ArrowUp');
+  await expect(field(page)).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(field(page)).toHaveValue('');
+  await expect(page.getByRole('link', { name: 'Enzymes', exact: true })).toBeVisible();
+});
+
+test('says how many files are still being read, and asks again by itself until that is none', async ({ launchApp, documentsDir }) => {
+  const ctx = await launchApp(); await completeFirstRun(ctx, 'correct horse'); const { page, app } = ctx;
+  await fill(documentsDir, { 'Enzymes/a.txt': 'x' });
+  await goTo(page, 'Teaching');
+  await expect(field(page)).toBeVisible();
+  await app.evaluate(({ ipcMain }) => {
+    const state = Object.assign(globalThis, { asked: [] as string[], left: 12, late: null as null | (() => void) });
+    ipcMain.removeHandler('library:search');
+    ipcMain.handle('library:search', async (_, { text }: { text: string }) => {
+      state.asked.push(text);
+      if (text === 'slow') await new Promise<void>((resolve) => (state.late = resolve));
+      const hits = state.left > 0 && text !== 'slow' ? [] : [{ materialId: text, unitId: 'u', name: `${text}.txt`, unitName: 'Enzymes', snippet: null }];
+      return { ok: true, value: { hits, more: text === 'many', stillReading: state.left } };
+    });
+  });
+  const set = (left: number) => app.evaluate((_, n) => void ((globalThis as any).left = n), left);
+  const asked = () => app.evaluate(() => (globalThis as any).asked as string[]);
+
+  await field(page).pressSequentially('osmosis', { delay: 20 });
+  await expect(page.getByText('Still reading 12 files. More may turn up.')).toBeVisible();
+  await expect(page.getByText('No files found')).toBeVisible();
+  expect(await asked()).toEqual(['osmosis']); // once she stopped typing
+  await set(1);
+  await expect(page.getByText('Still reading 1 file. More may turn up.')).toBeVisible();
+  await set(0);
+  await expect(found(page)).toHaveText([/osmosis\.txt/]);
+  await expect(page.getByText('Still reading')).toHaveCount(0);
+  const { length } = await asked();
+  await page.waitForTimeout(2500);
+  expect(await asked()).toHaveLength(length);
+
+  // An answer that comes after a newer one is dropped.
+  await field(page).fill('slow');
+  await expect.poll(async () => (await asked()).at(-1)).toBe('slow');
+  await field(page).fill('many');
+  await expect(found(page)).toHaveText([/many\.txt/]);
+  await expect(page.getByText('More than 1 file found. Type another word to find fewer.')).toBeVisible();
+  await app.evaluate(() => (globalThis as any).late());
+  await page.waitForTimeout(200);
+  await expect(found(page)).toHaveText([/many\.txt/]);
+});
+
+test('finds what was read earlier after a restart without the library', async ({ launchApp, relaunch, documentsDir }) => {
+  const ctx = await launchApp(); await completeFirstRun(ctx, 'correct horse');
+  const course = await fill(documentsDir, { 'Enzymes/a.txt': 'catalase works fast' });
+  await goTo(ctx.page, 'Teaching');
+  await field(ctx.page).fill('catalase');
+  await expect(found(ctx.page)).toHaveCount(1);
+  await ctx.page.waitForTimeout(300); // what was read is kept just after
+  const again = async () => {
+    const { page } = await relaunch();
+    await page.getByLabel('Passcode', { exact: true }).fill('correct horse');
+    await page.getByRole('button', { name: 'Unlock' }).click();
+    await goTo(page, 'Teaching');
+    return page;
+  };
+  await rm(path.dirname(course), { recursive: true });
+  const page = await again();
+  await expect(page.getByRole('heading', { name: 'Your library folder cannot be found' })).toBeVisible();
+  await field(page).fill('catalase');
+  await expect(found(page).locator('mark')).toHaveText('catalase');
+  await found(page).press('Enter');
+  await expect(page.getByRole('alert')).toContainText('Your library folder cannot be opened.');
+});

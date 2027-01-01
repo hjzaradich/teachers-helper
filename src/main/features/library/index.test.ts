@@ -3,7 +3,7 @@ import * as fsp from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import type { LibraryView } from '../../../shared/contract/library';
+import type { LibraryView, SearchHit } from '../../../shared/contract/library';
 import { generateRecoveryCode } from '../../crypto/recovery-code';
 import { configureIpc } from '../../ipc/register';
 import { resolvePaths } from '../../paths';
@@ -11,16 +11,19 @@ import { addTask, listTasks } from '../../repos/tasks';
 import { Vault } from '../../vault/vault';
 import type { FeatureContext } from '../context';
 import { registerLibrary } from '.';
+import { FakeProcess } from './fake-index-process';
+import { saveCourse, saveUnit } from './library';
 
 type Listener = (event: unknown, payload: unknown) => Promise<{ ok: boolean; value?: unknown; message?: string }>;
-const { listeners, appEvents, shown, opened, previewed, quits, system } = vi.hoisted(() => ({
+const { listeners, appEvents, shown, opened, previewed, quits, system, workers } = vi.hoisted(() => ({
   listeners: new Map<string, Listener>(),
   appEvents: new Map<string, (event?: unknown) => void>(),
   shown: [] as string[],
   opened: [] as string[],
   previewed: [] as string[],
   quits: [] as string[],
-  system: { isMac: true, openError: '', copying: null as (() => Promise<void>) | null, reading: null as ((path: string) => unknown) | null },
+  workers: [] as FakeProcess[],
+  system: { isMac: true, busy: false, openError: '', copying: null as (() => Promise<void>) | null, reading: null as ((path: string) => unknown) | null },
 }));
 
 vi.mock('../../platform', () => ({
@@ -41,6 +44,14 @@ vi.mock('node:fs/promises', async (original) => {
   };
   return { ...real, copyFile, open };
 });
+
+vi.mock('./index-process', () => ({
+  forkIndexWorker: () => {
+    const worker = new FakeProcess((message) => (system.busy && message.do === 'search' ? 'hold' : undefined));
+    workers.push(worker);
+    return worker;
+  },
+}));
 
 vi.mock('electron', () => ({
   app: { isPackaged: true, on: (name: string, fn: () => void) => appEvents.set(name, fn), once: () => {}, quit: () => quits.push('quit') },
@@ -72,8 +83,8 @@ const put = (path: string) => {
 
 beforeEach(async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
-  for (const calls of [shown, opened, previewed, quits]) calls.length = 0;
-  Object.assign(system, { isMac: true, openError: '', copying: null, reading: null });
+  for (const calls of [shown, opened, previewed, quits, workers]) calls.length = 0;
+  Object.assign(system, { isMac: true, busy: false, openError: '', copying: null, reading: null });
   root = realpathSync(mkdtempSync(join(tmpdir(), 'th-library-handlers-')));
   dir = join(root, 'Library');
   mkdirSync(dir);
@@ -86,6 +97,7 @@ beforeEach(async () => {
   vault.on('changed', (tables) => changed.push(tables));
   registerLibrary({
     vault,
+    paths: resolvePaths(join(root, 'user'), join(root, 'documents')),
     settings: { get: () => ({ libraryDir: dir }) },
     onDay: (fn: typeof onDay) => (onDay = fn),
     mainWindow: () => ({ previewFile: (path: string) => previewed.push(path) }),
@@ -401,7 +413,88 @@ it('answers nothing while locked, and takes no field it does not know', async ()
   expect(await ask('library:reveal', { unitId: 'x', path: '/etc' })).toMatchObject({ ok: false });
   await vault.lock();
   onDay('2027-01-04');
-  for (const channel of ['get', 'rescan', 'addCourse', 'addUnit', 'forgetUnit', 'reveal', 'addFiles', 'setKind', 'open', 'preview']) {
+  for (const channel of ['get', 'rescan', 'addCourse', 'addUnit', 'forgetUnit', 'reveal', 'addFiles', 'setKind', 'open', 'preview', 'search']) {
     expect(await ask(`library:${channel}`), channel).toEqual({ ok: false, message: "Teacher's Helper is locked." });
   }
+});
+
+type Answer = { hits: SearchHit[]; more: boolean; stillReading: number };
+const search = async (text: string) => (await ask('library:search', { text })).value as Answer;
+const write = (path: string, text: string) => {
+  put(path);
+  writeFileSync(join(dir, path), text);
+};
+const allRead = () => vi.waitFor(async () => expect((await search('x')).stillReading).toBe(0));
+
+it('starts nothing for an empty library, and finds files by what is in them, however the disk spells them', async () => {
+  await get();
+  expect(await search('osmosis')).toEqual({ hits: [], more: false, stillReading: 0 });
+  expect(workers).toHaveLength(0);
+  write('Biology/Ge\u0301ne\u0301tique/Re\u0301sume\u0301.txt', 'Osmosis moves water');
+  await ask('library:rescan');
+  await vi.waitFor(async () => expect((await get()).courses).toHaveLength(1));
+  await allRead();
+  const unit = (await get()).courses[0].units[0];
+  expect(await search('moves water')).toEqual({
+    hits: [
+      { materialId: unit.materials[0].id, unitId: unit.id, name: 'R\u00e9sum\u00e9.txt', unitName: 'G\u00e9n\u00e9tique', snippet: 'Osmosis moves water' },
+    ],
+    more: false,
+    stillReading: 0,
+  });
+  expect(readdirSync(join(root, 'user', 'library-index'))).toHaveLength(1);
+  appEvents.get('will-quit')!({});
+  expect(workers.map(({ ended }) => ended)).toEqual([true]);
+});
+
+it('keeps what it read while the library, or the folder of a unit, is gone', async () => {
+  write('Biology/Enzymes/a.txt', 'osmosis');
+  write('Biology/Cells/b.txt', 'mitosis');
+  await get();
+  await allRead();
+  rmSync(join(dir, 'Biology', 'Cells'), { recursive: true });
+  await ask('library:rescan');
+  expect(await search('mitosis')).toMatchObject({ hits: [{ name: 'b.txt', unitName: 'Cells' }], stillReading: 0 });
+  renameSync(dir, `${dir} away`);
+  await ask('library:rescan');
+  expect((await get()).available).toBe(false);
+  expect(await search('osmosis')).toMatchObject({ hits: [{ name: 'a.txt' }], stillReading: 0 });
+});
+
+it('shows nothing that is no longer in the vault', async () => {
+  write('Biology/Enzymes/a.txt', 'osmosis');
+  const { id } = (await get()).courses[0].units[0];
+  await allRead();
+  vault.write((db) => db.run('DELETE FROM unit WHERE id = ?', [id]), ['unit']);
+  expect((await search('osmosis')).hits).toEqual([]);
+});
+
+it('finds by name before the first look at the disk has ended', async () => {
+  write('Biology/Enzymes/a.txt', 'osmosis');
+  const courseId = vault.write((db) => saveCourse(db, 'Biology', 'Biology'), ['course']);
+  vault.write((db) => {
+    const unitId = saveUnit(db, courseId, 'Enzymes', 'Enzymes');
+    db.run('INSERT INTO material(id, unit_id, path, kind, bytes, modified_ms) VALUES(?, ?, ?, ?, ?, ?)', ['m', unitId, 'a.txt', 'other', 1, 1]);
+  }, ['unit', 'material']);
+  expect((await search('a.txt')).hits).toMatchObject([{ materialId: 'm', snippet: null }]);
+});
+
+it('gives at most 50 files, and says that there are more', async () => {
+  for (let i = 1; i <= 50; i++) put(`Biology/Enzymes/sheet ${i}.png`);
+  await get();
+  expect(await search('sheet')).toMatchObject({ hits: { length: 50 }, more: false });
+  put('Biology/Enzymes/sheet 51.png');
+  await ask('library:rescan');
+  await vi.waitFor(async () => expect(await search('sheet')).toMatchObject({ hits: { length: 50 }, more: true }));
+  expect(await ask('library:search', { text: 'x'.repeat(201) })).toMatchObject({ ok: false });
+});
+
+it('answers a search that a lock came in between with that it is locked', async () => {
+  write('Biology/Enzymes/a.txt', 'osmosis');
+  await get();
+  await allRead();
+  system.busy = true;
+  const answer = ask('library:search', { text: 'osmosis' });
+  await vault.lock();
+  expect(await answer).toEqual({ ok: false, message: "Teacher's Helper is locked." });
 });

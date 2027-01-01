@@ -18,6 +18,11 @@ interface LibraryFolderOptions {
   dir(): string;
   /** Called when something changed that is not in the vault. What is in it is announced by the vault. */
   tell(): void;
+  /**
+   * Called at the end of every sync, also when nothing changed. The vault then lists the files as they are in `dir`,
+   * or as they were last seen if that cannot be read. `found` is null then.
+   */
+  synced(dir: string, found: Found | null): void;
   answerMs?: number;
   /** How long after the last change on the disk to look. */
   settleMs?: number;
@@ -169,14 +174,17 @@ export class LibraryFolder {
       vault.write((db) => applyChanges(db, changes), [...tables]);
     }
     if (before?.available !== this.seen.available || before.looseFiles !== this.seen.looseFiles) tell();
-    if (!found) return this.stopWatching();
-    this.followed = dir;
-    if (this.watch(dir) && !run.rechecked) {
-      // For what was put in after the scan had passed and before the watch began.
-      run.rechecked = true;
-      run.again = true;
+    if (found) {
+      this.followed = dir;
+      if (this.watch(dir) && !run.rechecked) {
+        // For what was put in after the scan had passed and before the watch began.
+        run.rechecked = true;
+        run.again = true;
+      }
+    } else {
+      this.stopWatching();
     }
-    // A sync has ended here: the vault lists the files as they are on the disk.
+    this.options.synced(dir, found);
   }
 
   // True if a watch has begun. The other reasons to scan still work without one, so a failure is only

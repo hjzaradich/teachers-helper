@@ -10,6 +10,11 @@ export interface IndexedFile {
   name: string;
   bytes: number;
   modifiedMs: number;
+  /**
+   * True while its folder or drive is not there. Then it is not looked for, but what was read earlier counts. As soon
+   * as it is back, it is read if it has not been.
+   */
+  missing?: boolean;
 }
 
 interface Hit {
@@ -41,6 +46,7 @@ interface Entry {
   doc: Doc; // without text, for finding it by name here
   file: FileToRead;
   state: State;
+  missing: boolean;
   /** When it was last asked for with `read`. 0: never. */
   triedAt: number;
   /** How often that took too long because it had to be downloaded. */
@@ -79,17 +85,18 @@ export class LibraryIndex {
     if (this.stopped) return;
     const set: Named[] = [];
     const gone = new Set(this.entries.keys());
-    for (const { key, path, name, bytes, modifiedMs } of files) {
+    for (const { key, path, name, bytes, modifiedMs, missing = false } of files) {
       gone.delete(key);
       const before = this.entries.get(key);
       if (before?.doc.name !== name) set.push({ key, name });
       // The type decides how a file is read, so a new one counts as a change.
       const file = { key, path, bytes, stamp: `${FORMAT} ${bytes} ${modifiedMs} ${extname(path).toLowerCase()}` };
       if (before?.file.stamp !== file.stamp) {
-        this.entries.set(key, { doc: { key, name, text: '' }, file, state: 'new', triedAt: 0, timeouts: 0 });
+        this.entries.set(key, { doc: { key, name, text: '' }, file, state: 'new', missing, triedAt: 0, timeouts: 0 });
       } else {
-        const moved = before.file.path !== path;
-        if (before.state === 'unreachable' && (moved || Date.now() - before.triedAt >= retryAfter(before))) before.state = 'unread';
+        const elsewhere = before.file.path !== path || before.missing;
+        if (before.state === 'unreachable' && (elsewhere || Date.now() - before.triedAt >= retryAfter(before))) before.state = 'unread';
+        before.missing = missing;
         before.file = file;
         before.doc.name = name;
       }
@@ -119,7 +126,7 @@ export class LibraryIndex {
   /** How many files may still turn out to hold what she looks for. */
   remaining(): number {
     if (this.stopped || this.isDown()) return 0;
-    return [...this.entries.values()].filter(({ state }) => state === 'new' || state === 'unread').length;
+    return [...this.entries.values()].filter((entry) => entry.state === 'new' || isToRead(entry)).length;
   }
 
   /** Ends the process. After this, files are found by name only. */
@@ -146,7 +153,7 @@ export class LibraryIndex {
     const entries = [...this.entries.values()];
     const entry =
       entries.find(({ state }) => state === 'new') ??
-      entries.filter(({ state }) => state === 'unread').sort((a, b) => a.triedAt - b.triedAt)[0];
+      entries.filter(isToRead).sort((a, b) => a.triedAt - b.triedAt)[0];
     if (!entry) return;
     if (!this.worker) return this.start();
     if (!this.worker.ready) return;
@@ -268,4 +275,5 @@ export class LibraryIndex {
   }
 }
 
+const isToRead = ({ state, missing }: Entry): boolean => state === 'unread' && !missing;
 const retryAfter = ({ timeouts }: Entry): number => Math.min(MAX_RETRY_MS, RETRY_MS * 2 ** Math.max(0, timeouts - 1));
