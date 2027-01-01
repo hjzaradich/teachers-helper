@@ -20,7 +20,7 @@ A Mac app for one high-school biology teacher: rubric grading, quick student not
 ## How work is done
 
 - One plan per milestone, run with `superpowers:subagent-driven-development`: a fresh implementer per task, a fresh reviewer per task, and a whole-branch review at the end. Every task starts with a failing test.
-- Work on the milestone branch the plan names. Do not commit to `main`.
+- Work on the milestone branch the plan names. `main` only receives finished milestones, by merge.
 - Push the branch after every task. Cloud containers are temporary, and work that is not pushed is lost.
 
 ## What needs the project owner
@@ -28,6 +28,8 @@ A Mac app for one high-school biology teacher: rubric grading, quick student not
 Already approved, no need to ask:
 
 - Pushing the milestone branch and `mac-test/*` branches.
+- Merging finished work to `main`: every task complete, the whole-branch review clean, and the Mac run green. Opening a pull request for it is fine too.
+- Technical decisions. Make them, and record them in the ledger.
 
 Only the project owner can do these, in GitHub. Say when one is needed and carry on with other work:
 
@@ -36,8 +38,8 @@ Only the project owner can do these, in GitHub. Say when one is needed and carry
 
 Ask first, every time:
 
-- Merging to `main`.
-- Opening a pull request.
+- A fork in the design that depends on what the teacher needs, a matter of taste, or a question you cannot answer yourself.
+- A technical decision that costs some functionality. Say what the tradeoff is in plain language.
 - Anything that costs money, such as an Apple developer account.
 - Any change to the decisions in section 2 of the spec.
 

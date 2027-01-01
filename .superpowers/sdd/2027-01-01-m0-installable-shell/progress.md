@@ -134,3 +134,5 @@ Briefs, reports and review packages sit beside this file and are not versioned.
 - Task 12: minor (deferred to the first milestone with attachments): a restore reads all attachments into memory, without a time limit of its own, and a quit deadline that passes during that read could cut the replacement short (the copy aside exists by then).
 - Task 12: for the Mac checklist (Task 15): none beyond the plan's item 12.
 - CI: GitHub had no free Mac machine for the run at d47682f either. Repeated at 3700028.
+- Milestone: on 2027-01-01 the project owner approved merging finished work and making technical decisions without asking. CLAUDE.md and docs/handoff.md say so.
+- CI: green on GitHub's Mac at 3700028 (tasks 1 to 12): https://github.com/hjzaradich/teachers-helper/actions/runs/53185759041
