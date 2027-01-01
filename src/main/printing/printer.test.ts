@@ -4,13 +4,16 @@ import { rename } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { PlainError } from '../plain-error';
+import { BACKUP_LIMIT_MS } from '../vault/backup';
 import { html } from './html';
 import { pdfName, Printer } from './printer';
 
 const electron = vi.hoisted(() => ({
   windows: [] as { options: { show: boolean }; destroyed: boolean }[],
   load: async () => {},
-  printed: [true, ''] as [boolean, string],
+  pdf: async () => Buffer.from('%PDF'),
+  printed: [true, ''] as [boolean, string] | null, // null while the print window is open
   save: vi.fn(),
   print: vi.fn(),
 }));
@@ -29,10 +32,10 @@ vi.mock('electron', () => ({
     webContents = {
       on() {},
       setWindowOpenHandler() {},
-      printToPDF: async () => Buffer.from('%PDF'),
+      printToPDF: () => electron.pdf(),
       print: (options: unknown, done: (...result: [boolean, string]) => void) => {
         electron.print(options);
-        done(...electron.printed);
+        if (electron.printed) done(...electron.printed);
       },
     };
     constructor(readonly options: { show: boolean }) {
@@ -58,6 +61,7 @@ beforeEach(() => {
   dir = mkdtempSync(path.join(tmpdir(), 'th-print-'));
   electron.windows.length = 0;
   electron.load = async () => {};
+  electron.pdf = async () => Buffer.from('%PDF');
   electron.printed = [true, ''];
   electron.save.mockReset();
   electron.print.mockReset();
@@ -94,6 +98,45 @@ it('says so when printing fails, and still removes the window', async () => {
   await expect(printer.pdf(doc)).rejects.toThrow(FAILED);
   expect(electron.windows).toHaveLength(2);
   expect(allDestroyed()).toBe(true);
+});
+
+describe('a PDF that never finishes', () => {
+  beforeEach(() => void vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }));
+  afterEach(() => void vi.useRealTimers());
+
+  it.each(['load', 'pdf'] as const)('fails after ten seconds when the %s hangs, and its window goes', async (step) => {
+    electron[step] = () => new Promise<never>(() => {});
+    let error: unknown;
+    void printer.pdf(doc).catch((reason) => (error = reason));
+    await vi.advanceTimersByTimeAsync(9_999);
+    expect(error).toBeUndefined();
+    expect(allDestroyed()).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(error).toEqual(new PlainError(FAILED));
+    expect(allDestroyed()).toBe(true);
+  });
+
+  it('leaves a quit time for its backup, and writes no file', async () => {
+    electron.save.mockResolvedValue({ canceled: false, filePath: path.join(dir, 'mine.pdf') });
+    electron.pdf = () => new Promise<never>(() => {});
+    const saving = expect(printer.output(doc, 'file')).rejects.toThrow(FAILED);
+    while (held.length === 0) await new Promise(setImmediate);
+    let released = false;
+    void held[0]!.catch(() => (released = true));
+    await vi.advanceTimersByTimeAsync(BACKUP_LIMIT_MS - 5_000);
+    expect(released).toBe(true);
+    await saving;
+    expect(readdirSync(dir)).toEqual([]);
+  });
+
+  it('does not hurry a print window that stays open', async () => {
+    electron.printed = null;
+    let ended = false;
+    void printer.output(doc, 'printer').finally(() => (ended = true));
+    await vi.advanceTimersByTimeAsync(3_600_000);
+    expect(electron.print).toHaveBeenCalledOnce();
+    expect(ended).toBe(false);
+  });
 });
 
 describe('saving as PDF', () => {

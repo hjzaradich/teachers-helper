@@ -7,12 +7,11 @@ import { ErrorText } from './ErrorText';
 import { Field } from './Field';
 
 export const BACKUP_PASSCODE_NOTE =
-  'A backup opens with the passcode you had when it was made, or with your recovery code.';
+  'A backup opens with the passcode or recovery code you had when it was made.';
 export const NO_BACKUPS_HERE =
   'There are no copies to restore here. Choose another folder: the one that holds the folders named TH-backup.';
 
-const WRONG_SECRET =
-  'That does not open this copy. Type the passcode you had when it was made, or your recovery code.';
+const WRONG_SECRET = 'That does not open this copy. Type the passcode or recovery code you had when it was made.';
 const STILL_LOCKED = 'Your data is restored. To open it, use your recovery code and choose a new passcode.';
 
 function explain(reason: UnlockFailure): string {

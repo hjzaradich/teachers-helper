@@ -6,7 +6,7 @@ Scope: the "Now" list only. The "In a week" and "Later" lists are in the appendi
 
 ## 1. What this is and why
 
-Teacher's Helper is a Mac app for one person: a high school biology teacher starting at a new school. The first build is due Monday 2027-01-04. It keeps grades, student notes and teaching materials in one place so work done once gets reused. A comment typed while grading becomes a note on that student, and the same note later appears on the family's conference sheet.
+Teacher's Helper is a Mac app for one person: a high school biology teacher. The first build is due Monday 2027-01-04. It keeps grades, student notes and teaching materials in one place so work done once gets reused. A comment typed while grading becomes a note on that student, and the same note later appears on the family's conference sheet.
 
 The point is to give her back grading, conference-prep and lab-prep hours without putting student records anywhere risky, and to make full use of what she already has: her Mac, and a free Claude for Teachers account.
 
@@ -71,7 +71,7 @@ Rewritten from the planning document for a laptop-only, offline app.
 
 - **No Mac on the building side.** The Mac version is built and tested on GitHub's Mac build machines. What those cannot show (installing on her own Mac, dictation, the print dialog) is checked by the teacher against a checklist.
 - **Her Mac is her own.** She can install apps on it, so no school IT department stands between her and the first build.
-- **She is new to the school and knows little about it yet.** The build must be useful before any school fact is known.
+- **Little is known about the school yet.** The build must be useful before any school fact is known.
 - **No real student data until her school says yes.** Until then the app runs on a made-up practice class.
 - **Unsigned at first.** There is no Apple developer account, so macOS shows a security warning on first open. The install page must walk her through it.
 - **Her Mac's model is unknown.** Build for both Apple silicon and Intel.
@@ -123,6 +123,7 @@ Electron 45, TypeScript, React 19, electron-vite, electron-builder. SQLite throu
 |---|---|---|
 | `~/Library/Application Support/Teacher's Helper/vault.thdb` | The database | Yes |
 | `…/vault.keys.json` | Key-wrapping data (no readable key) | n/a |
+| `…/vault.keys.copy.json` | A second copy of it, in case the first is damaged | n/a |
 | `…/attachments/` | Student work samples | Yes |
 | `…/snapshots/` | Recent save generations for crash recovery | Yes |
 | `…/settings.json` | Window size, shortcut, folder locations | No (nothing sensitive) |

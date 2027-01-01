@@ -57,3 +57,11 @@ Each task against itself: arithmetic in A1, A2, B1, C3 worked by hand, agrees. T
 - Task F3: minor (carried to F4): a PDF that hangs while being made can use up the quit limit and cost the quit backup; give the making a limit of its own.
 - Task F3: for the Mac checklist (J2): whether macOS asks about the folder when a PDF is saved.
 - The milestone branch starts here. From now on migration 2 is never edited.
+- Task F4: complete (commits df8cf1d..127a887, review clean)
+- Task F4: minor (for the whole-branch review): writing a PDF to a folder that does not answer can still use up the quit limit.
+- Joins: Track A edits one line each in `e2e/persistence.spec.ts` and `e2e/smoke.spec.ts`; leave them to it. The `.task label` rules in `base.css` have no user once Track A is joined: take them out at J1.
+- Task F6 (asked for by Track A): `Backups.status().lastOkAt` must be right after reopening the app on a day that already has a backup.
+- Task F5: complete (commits 127a887..fb8a604 and e7c3c11, review clean; the second commit, wording and a queued-behind-a-lock check, read by the managing session)
+- Task F5: Ruling: the code page tells her to keep the old code until the new one is saved, and printed sheets carry the date — a sheet whose code was never saved would otherwise look valid — costs a wording change if wrong.
+- Task F5: minor (deferred to J1): `vault:checkPasscode` and `export:checkPasscode` do the same.
+- Task F6: complete (commit 3419bc7, diff read by the managing session)
