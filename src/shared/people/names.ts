@@ -14,6 +14,8 @@ const LAST_HEADERS = ['last', 'last name', 'surname', 'family name', 'student la
 const FIRST_HEADERS = ['first', 'first name', 'given name', 'student first name'];
 const NAME_HEADERS = ['name', 'names', 'student', 'students', 'student name', 'full name'];
 const HEADERS = [...LAST_HEADERS, ...FIRST_HEADERS, ...NAME_HEADERS, 'preferred name'];
+// Words that begin a last name of more than one word: de la Cruz.
+const PARTICLE = /^(de|da|das|del|della|der|den|di|dos|du|la|le|van|von|st\.?)$/i;
 const QUOTED = /^(?:"(.*)"|“(.*)”|”(.*)”|'(.*)'|‘(.*)’)$/;
 // A comma that is not inside double quotes.
 const COMMA = /,(?=(?:[^"“”]*["“”][^"“”]*["“”])*[^"“”]*$)/;
@@ -66,6 +68,22 @@ function typed(first: string, last: string, suffix = ''): TypedName {
   };
 }
 
+/**
+ * Whether "Lee, Sam" may have been split at its comma. A quoted cell is whole. A row with a cell too many
+ * was split, so that "Garcia Lopez, Ana" keeps Ana. Otherwise only a last name alone is joined, and
+ * "Jordan Kim" before a team stays as it is.
+ */
+function isSplit(cell: string, next: string, extra: boolean): boolean {
+  if (QUOTED.test(cell.replace(MARKER, ''))) return false;
+  const after = clean(next);
+  if (SUFFIX.test(after) || (extra && /\p{L}/u.test(after))) return true;
+  const before = words(clean(cell));
+  if (before.length > 1 && SUFFIX.test(before[before.length - 1]!)) before.pop();
+  const lastAlone = before.length > 0 && before.slice(0, -1).every((word) => PARTICLE.test(word));
+  // A grade such as "10th" is no first name.
+  return lastAlone && /^\p{L}\D*$/u.test(after);
+}
+
 /** "Kim, Jordan" is turned round. "Sam Lee, Jr." is not. */
 function fromLine(line: string): TypedName {
   const pieces = line.split(',').map((piece) => words(piece).join(' ')).filter(Boolean);
@@ -104,9 +122,10 @@ export function readPastedNames(text: string): { names: TypedName[]; repeated: s
 
   const names: TypedName[] = [];
   for (const row of rows) {
-    const cells = commas ? row.join(',').split(COMMA).map((cell) => cell.trim()) : row;
+    // With one column, the whole line is the name, commas and all.
+    const cells = commas && heading.length > 1 ? row.join(',').split(COMMA).map((cell) => cell.trim()) : row;
     // An unquoted "Lee, Sam" under one name column takes up two.
-    if (commas && nameColumn >= 0 && cells.length > heading.length && /\p{L}/u.test(cells[nameColumn + 1] ?? '')) {
+    if (commas && nameColumn >= 0 && isSplit(cells[nameColumn] ?? '', cells[nameColumn + 1] ?? '', cells.length > heading.length)) {
       cells.splice(nameColumn, 2, `${cells[nameColumn]}, ${cells[nameColumn + 1]}`);
     }
     let found: TypedName;
