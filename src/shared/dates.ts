@@ -12,10 +12,20 @@ export function addDays(date: string, days: number): string {
   return localDate(new Date(year, month - 1, day + days, 12));
 }
 
-/** True for a day that exists, written as YYYY-MM-DD. */
+const WRITTEN_AS_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** A date field takes "27" as the year 0027 and calls it valid. */
+const yearIsPlausible = (text: string) => text >= '2000' && text < '2101';
+
+/** True for a day that exists, written as YYYY-MM-DD, in the years 2000 to 2100. */
 export function isRealDate(text: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return false;
+  if (!WRITTEN_AS_DATE.test(text) || !yearIsPlausible(text)) return false;
   const date = new Date(`${text}T00:00:00Z`);
   // February 30 becomes March 2, so it does not come back the same.
   return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(text);
+}
+
+/** What to add to a refusal when the year is what is wrong. Empty for any other mistake. */
+export function yearHint(text: string): string {
+  return WRITTEN_AS_DATE.test(text) && !yearIsPlausible(text) ? ' Type the year with four digits.' : '';
 }

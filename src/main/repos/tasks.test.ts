@@ -39,6 +39,21 @@ it('refuses a due date that is not a real day, and adds nothing', () => {
   expect(addTask(db, { title: 'Leap day', dueDate: '2028-02-29' }, now).dueDate).toBe('2028-02-29');
 });
 
+it('says what to do about a year typed with two digits, and only then', () => {
+  const message = 'That due date is not a real date.';
+  const { id } = addTask(db, { title: 'Order yeast' }, now);
+  const refusal = (dueDate: string) => {
+    try {
+      updateTask(db, id, { dueDate });
+    } catch (error) {
+      return (error as Error).message;
+    }
+  };
+  expect(refusal('0027-01-08')).toBe(`${message} Type the year with four digits.`);
+  expect(refusal('2027-02-30')).toBe(message);
+  expect(listTasks(db)[0]?.dueDate).toBeNull();
+});
+
 it('lists a task as it was added, and keeps the order of tasks added in the same moment', () => {
   const tasks = ['c', 'a', 'b'].map((title) => addTask(db, { title }, now));
   expect(listTasks(db)).toEqual(tasks);
