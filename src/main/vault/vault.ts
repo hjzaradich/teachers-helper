@@ -187,10 +187,14 @@ export class Vault extends EventEmitter<VaultEvents> {
     });
   }
 
-  /** The old code then only opens backups made before this. Returns and throws as changePasscode does. */
+  /**
+   * The old code then only opens backups made before this. Returns false only for a wrong passcode.
+   * Throws VaultLockedError if a lock came first: she would not be told that her old code is gone.
+   */
   changeRecoveryCode(passcode: string, recoveryCode: string): Promise<boolean> {
     return this.inTurn(async () => {
       assertRecoveryCode(recoveryCode);
+      this.unlocked();
       return this.rewrapNow(passcode, (keyFile, key) => rewrapRecoveryCode(keyFile, key, recoveryCode));
     });
   }

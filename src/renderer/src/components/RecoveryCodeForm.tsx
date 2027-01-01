@@ -21,6 +21,9 @@ interface RecoveryCodeFormProps {
 // In Settings the tick box and Finish would otherwise start below the edge of the window.
 const showAll = (form: HTMLFormElement | null) => form?.scrollIntoView({ block: 'nearest' });
 
+/** On paper, so that an old sheet and a new one can be told apart. */
+const longDate = () => new Date().toLocaleDateString('en-US', { dateStyle: 'long' });
+
 /** Shows a code once, and goes on only when she says that she has kept it. Print prints nothing else. */
 export function RecoveryCodeForm(props: RecoveryCodeFormProps) {
   const { title, level: Heading, recoveryCode, doneLabel, onDone, onCancel, children } = props;
@@ -43,7 +46,7 @@ export function RecoveryCodeForm(props: RecoveryCodeFormProps) {
 
   return (
     <form className="code-page" ref={showAll} onSubmit={submit}>
-      <p className="print-only">Teacher's Helper</p>
+      <p className="print-only">Teacher's Helper, {longDate()}</p>
       <Heading tabIndex={-1} ref={focusHeading}>
         {title}
       </Heading>

@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmdirSyn
 import { link, open } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { inspect } from 'node:util';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { decryptBytes, encryptBytes } from '../crypto/envelope';
 import { IntegrityError } from '../crypto/errors';
@@ -550,13 +551,24 @@ describe('A new recovery code', () => {
     expect(await v.unlockWithRecovery(code, 'new passcode')).toEqual({ ok: true });
   });
 
-  it('that cannot be saved leaves the old one working', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {});
+  it('that cannot be saved leaves the old one working, and no secret in the log', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
     const before = keys(); const inTheWay = `${paths.keysFile}.tmp`;
     mkdirSync(inTheWay);
+    mkdirSync(`${paths.keysCopyFile}.tmp`);                  // so that putting the copy back fails too, and is logged
     await expect(v.changeRecoveryCode('correct horse', newCode)).rejects.toThrow();
-    rmdirSync(inTheWay); expect(keys()).toEqual(before);
-    await v.lock(); expect(await v.unlockWithRecovery(code, 'new passcode')).toEqual({ ok: true });
+    expect(log).toHaveBeenCalled();
+    for (const secret of [code, newCode, 'correct horse']) expect(inspect(log.mock.calls, { depth: null })).not.toContain(secret);
+    rmdirSync(inTheWay); rmdirSync(`${paths.keysCopyFile}.tmp`);
+    await v.lock(); expect(keys()).toEqual(before);          // the lock puts the copy back
+    expect(await v.unlockWithRecovery(code, 'new passcode')).toEqual({ ok: true });
+  });
+
+  it('is not saved when a lock comes first', async () => {
+    const before = keys(); const locked = v.lock();
+    await expect(v.changeRecoveryCode('correct horse', newCode)).rejects.toThrow(VaultLockedError);
+    await locked; expect(keys()).toEqual(before);
+    expect(await v.unlockWithRecovery(code, 'new passcode')).toEqual({ ok: true });
   });
 
   it('takes its turn with a passcode change, so that neither undoes the other', async () => {

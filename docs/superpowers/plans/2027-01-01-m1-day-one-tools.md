@@ -426,7 +426,7 @@ Runs beside the tracks. `src/main/index.ts` has grown past what one file should 
 
 ### Task F5: A new recovery code
 
-Runs beside the tracks. Settings, Security gets `Make a new recovery code`, behind the passcode: it shows the new code once, with Print and the same tick box as first run, and says `Your old code no longer works here. Backups made before today still need the old code or the passcode you had then.` Nothing changes until she ticks the box and finishes.
+Runs beside the tracks. Settings, Security gets `Make a new recovery code`, behind the passcode: it shows the new code once, with Print and the same tick box as first run, and says `Keep your old code until you see "New recovery code saved." After that it no longer works here, but backups you already have still need it, or the passcode you had then.` The printed sheet carries the date. Nothing changes until she ticks the box and finishes.
 
 ---
 

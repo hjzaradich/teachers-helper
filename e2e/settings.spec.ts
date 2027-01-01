@@ -135,7 +135,7 @@ test('a new recovery code takes the place of the old one at Finish', async ({ la
   const code = await shown.innerText();
   expect(code).not.toBe(old);
   await expect(page.getByRole('heading', { name: 'Your new recovery code' })).toBeFocused();
-  await expect(page.getByText('Your old code no longer works here once you finish. Backups made before today still need the old code or the passcode you had then.')).toBeVisible();
+  await expect(page.getByText('Keep your old code until you see "New recovery code saved." After that it no longer works here, but backups you already have still need it, or the passcode you had then.')).toBeVisible();
   const finish = page.getByRole('button', { name: 'Finish' });
   await expect(finish).toBeDisabled();
   await page.getByRole('button', { name: 'Print' }).click();
@@ -222,8 +222,9 @@ test('only the code is on the printed page, in Settings as in first run', async 
     const { text, totalPages } = await extractText(new Uint8Array(Buffer.from(base64, 'base64')), { mergePages: true });
     return { words: text.replace(/\s+/g, ' ').trim(), totalPages };
   };
+  const today = new Date().toLocaleDateString('en-US', { dateStyle: 'long' });
   const only = (heading: string, code: string) => ({
-    words: `Teacher's Helper ${heading} ${code} If you forget your passcode, this code is the only way back to your data. Nobody else has it.`,
+    words: `Teacher's Helper, ${today} ${heading} ${code} If you forget your passcode, this code is the only way back to your data. Nobody else has it.`,
     totalPages: 1,
   });
   const shown = page.getByTestId('recovery-code');

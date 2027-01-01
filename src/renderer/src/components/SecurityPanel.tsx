@@ -165,8 +165,8 @@ function NewRecoveryCode() {
           onCancel={() => close(false)}
         >
           <p>
-            Your old code no longer works here once you finish. Backups made before today still need the old code or the
-            passcode you had then.
+            Keep your old code until you see "New recovery code saved." After that it no longer works here, but backups
+            you already have still need it, or the passcode you had then.
           </p>
         </RecoveryCodeForm>
       )}
