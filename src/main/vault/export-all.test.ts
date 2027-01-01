@@ -2,6 +2,8 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { blankLab } from '../../shared/lab-record';
+import { saveLab } from '../features/labs/labs';
 import { Db } from './db';
 import { exportAll } from './export-all';
 import { migrate } from './migrations';
@@ -23,6 +25,8 @@ beforeEach(async () => {
 });
 
 afterEach(() => rmSync(tmp, { recursive: true, force: true }));
+
+const addLab = (title: string) => saveLab(db, { id: null, content: blankLab(title), unitId: null }, now);
 
 describe('exportAll', () => {
   it('writes every table, a plain database and a readme', async () => {
@@ -53,10 +57,12 @@ describe('exportAll', () => {
 
   it('has read everything before it first waits, so a lock cannot interrupt it', async () => {
     db.run("INSERT INTO task(id,title,created_at) VALUES('1','Order yeast','2027-01-04T08:00:00Z')");
+    addLab('Enzymes');
     const exporting = exportAll(db, tmp, now, '0.1.0');
     db.close();
     const { path } = await exporting;
     expect(readFileSync(join(path, 'tables/task.csv'), 'utf8')).toContain('Order yeast');
+    expect(existsSync(join(path, 'labs/Enzymes.md'))).toBe(true);
   });
 
   it('never writes into or over what is already there', async () => {
@@ -81,5 +87,31 @@ describe('exportAll', () => {
     const gone = join(tmp, 'unplugged');
     await expect(exportAll(db, gone, now, '0.1.0')).rejects.toThrow('ENOENT');
     expect(existsSync(gone)).toBe(false);
+  });
+
+  it('writes a page for each lab, which the readme and the count include', async () => {
+    addLab('A/B: "test"');
+    addLab('Enzymes');
+    const { path, fileCount } = await exportAll(db, tmp, now, '0.1.0');
+    expect(readdirSync(join(path, 'labs')).sort()).toEqual(['A B test.md', 'Enzymes.md']);
+    expect(readFileSync(join(path, 'labs/Enzymes.md'), 'utf8')).toMatch(/^# Enzymes\n/);
+    expect(fileCount).toBe(TABLES.length + 4);
+    expect(readFileSync(join(path, 'README.txt'), 'utf8')).toMatch(/^labs\/ {2}- {2}one page for each lab/m);
+  });
+
+  it('gives labs a file each, also if a Mac would see their names as equal', async () => {
+    for (const title of ['Yeast', 'Yeast', 'YEAST', 'Yeast 2', 'Caf\u00e9', 'Cafe\u0301', 'Stra\u00dfe', 'STRASSE']) addLab(title);
+    const { path, fileCount } = await exportAll(db, tmp, now, '0.1.0');
+    const names = readdirSync(join(path, 'labs'));
+    expect(names).toHaveLength(8);
+    expect(new Set(names.map((name) => name.normalize('NFC').toUpperCase())).size).toBe(8);
+    expect(names).toEqual(expect.arrayContaining(['Yeast.md', 'Yeast 2.md', 'YEAST 3.md']));
+    expect(fileCount).toBe(TABLES.length + 2 + 8);
+  });
+
+  it('makes no folder for labs, and does not name one, if there are none', async () => {
+    const { path } = await exportAll(db, tmp, now, '0.1.0');
+    expect(existsSync(join(path, 'labs'))).toBe(false);
+    expect(readFileSync(join(path, 'README.txt'), 'utf8')).not.toContain('labs/');
   });
 });

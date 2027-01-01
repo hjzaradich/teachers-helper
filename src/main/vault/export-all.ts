@@ -1,5 +1,7 @@
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { getLab, listLabs } from '../features/labs/labs';
+import { labMarkdown } from '../features/labs/markdown';
 import { toCsv } from './csv';
 import type { Db, SqlValue } from './db';
 
@@ -25,14 +27,16 @@ export async function exportAll(
   appVersion: string,
 ): Promise<{ path: string; fileCount: number }> {
   const tables = tableFiles(db);
+  const labs = labFiles(db);
   const database = { name: DATABASE, content: db.export() };
-  const readme = { name: README, content: readmeText(tables, now, appVersion) };
-  const files: ExportFile[] = [...tables, database, readme];
+  const readme = { name: README, content: readmeText(tables, labs.length > 0, now, appVersion) };
+  const files: ExportFile[] = [...tables, ...labs, database, readme];
 
   const time = `${two(now.getHours())}${two(now.getMinutes())}`;
   const folder = await makeNewFolder(targetDir, `Teacher's Helper export ${day(now)} ${time}`);
   try {
     await mkdir(join(folder, 'tables'));
+    if (labs.length > 0) await mkdir(join(folder, 'labs'));
     for (const { name, content } of files) await writeFile(join(folder, name), content, { flag: 'wx' });
   } catch (error) {
     await rm(folder, { recursive: true, force: true }).catch((left) =>
@@ -59,7 +63,23 @@ function tableFiles(db: Db): ExportFile[] {
   });
 }
 
-function readmeText(tables: ExportFile[], now: Date, appVersion: string): string {
+/** One page for every lab. Labs whose files would have the same name get a number. */
+function labFiles(db: Db): ExportFile[] {
+  const taken = new Set<string>();
+  return listLabs(db).map(({ id }) => {
+    const { fileName, text } = labMarkdown(getLab(db, id));
+    const base = fileName.replace(/\.md$/, '');
+    let name = base;
+    for (let n = 2; taken.has(asOnDisk(name)); n++) name = `${base} ${n}`;
+    taken.add(asOnDisk(name));
+    return { name: `labs/${name}.md`, content: text };
+  });
+}
+
+/** Equal for two names that a Mac takes for the same file: it ignores case and how accents are stored. */
+const asOnDisk = (name: string) => name.normalize('NFD').toUpperCase().toLowerCase().normalize('NFD');
+
+function readmeText(tables: ExportFile[], hasLabs: boolean, now: Date, appVersion: string): string {
   return [
     "Teacher's Helper export",
     `Made on ${day(now)} ${two(now.getHours())}:${two(now.getMinutes())} with Teacher's Helper ${appVersion}.`,
@@ -69,6 +89,7 @@ function readmeText(tables: ExportFile[], now: Date, appVersion: string): string
     'What is here:',
     '',
     ...tables.map(({ name }) => `${name}  -  one table, for a spreadsheet such as Numbers or Excel`),
+    ...(hasLabs ? ['labs/  -  one page for each lab, for a text editor such as TextEdit or Notepad'] : []),
     `${DATABASE}  -  all of the tables together, as an SQLite database`,
     `${README}  -  this page`,
     '',

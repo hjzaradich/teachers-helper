@@ -35,6 +35,12 @@ export function amountText({ amount, unit }: Pick<Material, 'amount' | 'unit'>):
   return `${amount} ${unitText(amount, unit)}`;
 }
 
+/** "2 per group", or "1 for 8 groups" for an eighth. */
+export function perGroupText(perGroup: number): string {
+  const groups = 1 / perGroup;
+  return groups > 1 && Number.isInteger(groups) ? `1 for ${groups} groups` : `${perGroup} per group`;
+}
+
 /** The unit as it follows an amount: "1 drop", "2 drops". */
 export const unitText = (amount: number, unit: Material['unit']): string =>
   amount > 1 ? (PLURALS[unit] ?? unit) : unit;
