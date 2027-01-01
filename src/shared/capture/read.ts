@@ -26,6 +26,7 @@ interface Word {
   key: string;
   /** Where it begins in the line. */
   at: number;
+  dotted: boolean;
 }
 
 // A name is a list of units (first, middle, last), and a unit is a list of parts: Hart-Lee is hart, lee.
@@ -40,7 +41,7 @@ function keyOf(text: string): string {
 function wordsOf(line: string): Word[] {
   return [...line.matchAll(/[^\s,:;]+|[,:;]+/g)]
     .filter((match) => !/^[.,:;!?|/•…–—-]+$/.test(match[0]))
-    .map((match) => ({ key: keyOf(match[0]), at: match.index }));
+    .map((match) => ({ key: keyOf(match[0]), at: match.index, dotted: match[0].endsWith('.') }));
 }
 
 function unitOf(text: string): Unit {
@@ -112,6 +113,43 @@ function oneSlip(a: string, b: string): boolean {
   );
 }
 
+/** Whether a word is the start of a last name, as "k" or "ki" is of Kim. */
+function startsLast(word: Word | undefined, last: string, reserved: Set<string>): boolean {
+  if (!word?.key || reserved.has(word.key)) return false;
+  // "a" and "i" are words too, so they need their dot to be initials.
+  if ((word.key === 'a' || word.key === 'i') && !word.dotted) return false;
+  return last !== word.key && last.startsWith(word.key);
+}
+
+/** After a misheard first name: those whose last name, or its start, comes next. */
+function narrowByLast(words: Word[], students: CaptureStudent[], reserved: Set<string>) {
+  const rest = words.slice(1);
+  const spelled = students.map((student) => {
+    let whole = 0;
+    let part = 0;
+    for (const { units, lastAt } of formsOf(student)) {
+      if (lastAt < 1) continue;
+      const all = match(rest, units.slice(1));
+      if (all.units >= lastAt) whole = Math.max(whole, all.length);
+      const before = match(rest, units.slice(1, lastAt));
+      if (before.units === lastAt - 1 && startsLast(rest[before.length], units[lastAt]!.join(''), reserved)) {
+        part = Math.max(part, before.length + 1);
+      }
+    }
+    return { student, whole, part };
+  });
+
+  // A whole last name counts before the start of one.
+  for (const kind of ['whole', 'part'] as const) {
+    const length = Math.max(0, ...spelled.map((entry) => entry[kind]));
+    if (length) {
+      const narrowed = spelled.filter((entry) => entry[kind] === length).map((entry) => entry.student);
+      return { students: narrowed, length: length + 1 };
+    }
+  }
+  return { students, length: 1 };
+}
+
 function findStudents(words: Word[], students: CaptureStudent[], reserved: Set<string>) {
   const matched = students.map((student) => {
     const forms = formsOf(student);
@@ -122,14 +160,13 @@ function findStudents(words: Word[], students: CaptureStudent[], reserved: Set<s
   if (length) {
     let found = matched.filter((entry) => entry.length === length);
     // Part of a last name, "k" or "ki", only helps to choose between several. A tag is never one.
-    const next = words[length]?.key;
-    if (found.length > 1 && next && !reserved.has(next)) {
+    if (found.length > 1) {
       const narrowed = found.filter((entry) =>
         entry.forms.some(({ units, lastAt }) => {
           if (lastAt < 1) return false;
           const before = match(words, units.slice(0, lastAt));
           const last = units[lastAt]!.join('');
-          return before.units === lastAt && before.length === length && last !== next && last.startsWith(next);
+          return before.units === lastAt && before.length === length && startsLast(words[length], last, reserved);
         }),
       );
       if (narrowed.length) {
@@ -148,7 +185,7 @@ function findStudents(words: Word[], students: CaptureStudent[], reserved: Set<s
       .map(keyOf)
       .some((name) => name && (name.startsWith(first) || oneSlip(first, name))),
   );
-  return { students: near, length: near.length ? 1 : 0, sure: false };
+  return { ...narrowByLast(words, near, reserved), sure: false };
 }
 
 /** A whole tag name, or else its first word, if that fits one tag only. */
