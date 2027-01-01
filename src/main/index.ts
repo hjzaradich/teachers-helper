@@ -20,6 +20,7 @@ import { SaveStatus } from './save-status';
 import { registerAppScheme, serveAppBundle } from './security/app-protocol';
 import { AutoLock } from './security/auto-lock';
 import { installNetworkBlock, restrictChromiumNetworking } from './security/network-block';
+import { refusePermissions } from './security/permissions';
 import { SettingsStore } from './settings';
 import { idleSecondsOverride, nowOverride, onPrintSample, onSetNow, testHooks, testMigrations } from './test-hooks';
 import { BACKUP_LIMIT_MS, Backups } from './vault/backup';
@@ -40,6 +41,7 @@ restrictChromiumNetworking();
 const ready = app.whenReady().then(() => {
   serveAppBundle(path.join(__dirname, '../renderer'));
   installNetworkBlock(session.defaultSession);
+  refusePermissions(session.defaultSession);
 });
 
 // Brings the window forward, making it first if there is none.
@@ -171,7 +173,7 @@ function tellWindows(vault: Vault, days: DayWatch, saveStatus: SaveStatus, safeQ
     if (state === 'locked') saveStatus.locked();
     // A quit locks first. The unlock screen must not flash up just before the window goes.
     if (safeQuit.isQuitting() && state === 'locked') return;
-    broadcast('vault:state', { state });
+    broadcast('vault:state', { state, recoveryCodeBroken: vault.recoveryCodeBroken() });
   });
   vault.on('changed', (tables) => broadcast('data:changed', { tables }));
   vault.on('save-error', (error) => {

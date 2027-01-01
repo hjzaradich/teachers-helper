@@ -83,7 +83,7 @@ test('a passcode change that cannot be made says why, and the passcode stays', a
   await expect(page.getByText('Passcode changed.')).toBeVisible();
   await expect(page.getByRole('alert')).toHaveCount(0);
   for (const field of [current, next, again]) await expect(field).toHaveValue('');
-  await expect(page.getByText('Earlier backups still open with the passcode or recovery code they were made with.')).toBeVisible();
+  await expect(page.getByText('Earlier backups still open with the passcode or recovery code they were made with. If someone else may know your old passcode or code, press Back up now and wait until the new backup is listed. Then delete the earlier backups in Finder. You cannot go back to those days after that.')).toBeVisible();
   await current.fill('b');
   await expect(page.getByText('Passcode changed.')).toHaveCount(0);
 });
@@ -192,6 +192,28 @@ test('Cancel, another screen or a lock before Finish leaves the old recovery cod
   await expect(page.getByRole('alert')).toHaveText('That recovery code is not right.');
   await useRecoveryCode(page, old, 'battery staple');
   await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible();
+});
+
+test('a recovery code that stopped working is reported until there is a new one', async ({ launchApp, userDataDir }) => {
+  const ctx = await launchApp(); await completeFirstRun(ctx, 'correct horse');
+  const { page } = ctx;
+  await lockNow(page);
+  for (const name of ['vault.keys.json', 'vault.keys.copy.json']) {
+    const keys = JSON.parse(readFileSync(join(userDataDir, name), 'utf8'));
+    const { wrapped } = keys.recovery;
+    keys.recovery.wrapped = `${wrapped.slice(0, 40)}${wrapped[40] === 'A' ? 'B' : 'A'}${wrapped.slice(41)}`;
+    writeFileSync(join(userDataDir, name), JSON.stringify(keys));
+  }
+  await unlock(page, 'correct horse');
+  const warning = page.getByText('Your recovery code may no longer work');
+  await expect(warning).toBeVisible();
+  await page.reload();
+  await expect(warning).toBeVisible();
+  await openSettings(page); await startNewCode(page, 'correct horse');
+  await page.getByLabel('I have printed or written down this code').check();
+  await page.getByRole('button', { name: 'Finish' }).click();
+  await expect(page.getByText('New recovery code saved.')).toBeVisible();
+  await expect(warning).toHaveCount(0);
 });
 
 test('a new recovery code that cannot be saved says so', async ({ launchApp }) => {

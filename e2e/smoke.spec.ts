@@ -1,4 +1,6 @@
+import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { addTask, completeFirstRun, expect, test, unlock } from './fixtures';
 
 test('the packaged app starts', async ({ launchApp }) => {
@@ -18,4 +20,15 @@ test('a task survives quitting and reopening, and is not readable on disk', asyn
   await page.getByRole('button', { name: 'Done', exact: true }).click();
   await expect(page.getByRole('checkbox', { name: 'Ask office about roster export' })).toBeChecked();
   expect(readFileSync(`${userDataDir}/vault.thdb`).includes('roster export')).toBe(false);
+});
+
+// Otherwise any program could borrow the folders that she lets this app use.
+test('the packaged app does not run scripts of others', async ({ userDataDir }) => {
+  const { stdout } = spawnSync(path.resolve(process.env.TH_APP_PATH!), ['-e', 'console.log("ran as node")'], {
+    env: { ...process.env, TH_USER_DATA_DIR: userDataDir, ELECTRON_RUN_AS_NODE: '1' },
+    encoding: 'utf8',
+    timeout: 5000, // without the script, the app itself starts
+    killSignal: 'SIGKILL',
+  });
+  expect(stdout).not.toContain('ran as node');
 });

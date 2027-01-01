@@ -13,6 +13,13 @@ extraResources:
   - from: resources
     to: .
 
+# Two ways for another program to run its own scripts as this app, closed in the program itself.
+# The tests of the packaged app need a third, --inspect. child_process.fork does not work with this:
+# use utilityProcess.
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+
 linux:
   target: dir
   # Must stay under linux: at the top level it also renames the Mac app folder.
