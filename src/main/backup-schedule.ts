@@ -42,9 +42,15 @@ export function keepBackups({ vault, backups, tellChanged, tellFailed }: BackupS
       .catch((error) => console.error('The daily backup failed', error));
   };
 
+  const dueToday = async () => {
+    const due = await backups.dueToday();
+    tellChanged(); // the check may have learnt when the last backup was
+    return due;
+  };
+
   vault.on('changed', () => (changedSinceBackup = true));
   vault.on('state', (state) => {
-    if (state === 'unlocked') backUpIfNeeded(() => backups.dueToday());
+    if (state === 'unlocked') backUpIfNeeded(dueToday);
   });
 
   const backupDirChosen = () => {
@@ -52,7 +58,7 @@ export function keepBackups({ vault, backups, tellChanged, tellFailed }: BackupS
     if (vault.state() !== 'unlocked') return;
     tellChanged(); // the list is of another folder now
     // After a failure too, so that the warning goes only once a backup has worked.
-    backUpIfNeeded(async () => (await backups.dueToday()) || backups.status().lastError !== null);
+    backUpIfNeeded(async () => (await dueToday()) || backups.status().lastError !== null);
   };
 
   /** For a quit, after the lock: ends what is running, then backs up what has changed. */

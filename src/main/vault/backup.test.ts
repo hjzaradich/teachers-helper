@@ -211,6 +211,49 @@ describe('the list of backups', () => {
   });
 });
 
+describe('the last backup that worked', () => {
+  const lastOk = () => backups.status().lastOkAt;
+
+  it('is learnt from the folder by the daily check, so it is known after a restart', async () => {
+    seed('TH-backup-2027-01-02T120000', new Date(2027, 0, 2));
+    seed('TH-backup-2027-01-04T070000', new Date(2027, 0, 4, 7));
+    expect(await backups.dueToday()).toBe(false);
+    expect(backups.status()).toEqual({ lastOkAt: new Date(2027, 0, 4, 7).toISOString(), lastError: null });
+  });
+
+  it('stays when another folder is chosen with only older backups, or none', async () => {
+    await backups.run('manual');
+    const made = lastOk();
+    getDir = () => join(tmp, 'empty');
+    await backups.dueToday();
+    expect(lastOk()).toBe(made);
+    backupDir = join(tmp, 'other');
+    getDir = () => backupDir;
+    seed('TH-backup-2027-01-01T120000', new Date(2027, 0, 1));
+    await backups.dueToday();
+    expect(lastOk()).toBe(made);
+    seed('TH-backup-2027-01-05T120000', new Date(2027, 0, 5));
+    await backups.dueToday();
+    expect(lastOk()).toBe(new Date(2027, 0, 5).toISOString());
+  });
+
+  it('stays when the folder cannot be read', async () => {
+    quietly();
+    await backups.run('manual');
+    const made = lastOk();
+    getDir = () => join(tmp, 'x'.repeat(300)); // too long a name to be read
+    expect(await backups.dueToday()).toBe(true);
+    expect(lastOk()).toBe(made);
+  });
+
+  it('is the newest date there is, also one from a clock that was ahead', async () => {
+    seed('TH-backup-2028-06-01T120000', new Date(2028, 5, 1));
+    seed('TH-backup-2027-01-04T070000', new Date(2027, 0, 4, 7));
+    await backups.dueToday();
+    expect(lastOk()).toBe(new Date(2028, 5, 1).toISOString());
+  });
+});
+
 describe('pruning', () => {
   it('keeps the newest of each earlier day and everything from today', async () => {
     for (const [day, hour] of [[3, 9], [3, 17], [4, 9], [4, 11]]) {

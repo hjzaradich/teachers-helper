@@ -96,3 +96,28 @@ it('waits at a quit for work that is held, and backs up after it even if it fail
   await finishing;
   expect(reasons()).toEqual(['quit']);
 });
+
+it('says that something may have changed after the check at an unlock, also when no backup is due', async () => {
+  vault.emit('state', 'unlocked');
+  await schedule.finishBackups();
+  expect(told).toEqual(['changed']);
+  expect(reasons()).toEqual([]);
+});
+
+it('says so once for the check and again after the backup', async () => {
+  dueToday.mockResolvedValue(true);
+  run.mockImplementationOnce(async () => {
+    expect(told).toEqual(['changed']);
+    return made;
+  });
+  vault.emit('state', 'unlocked');
+  await schedule.finishBackups();
+  expect(told).toEqual(['changed', 'changed']);
+});
+
+it('says so at once for a newly chosen folder, and again after its check', async () => {
+  schedule.backupDirChosen();
+  expect(told).toEqual(['changed']);
+  await schedule.finishBackups();
+  expect(told).toEqual(['changed', 'changed']);
+});
