@@ -37,7 +37,7 @@ export function ExportPanel() {
     setExportedTo(null);
     // Checked before the folder dialog, so that she is not asked for a folder and then turned away.
     // The export checks again.
-    if (!(await invoke('export:checkPasscode', { passcode })).ok) return WRONG_PASSCODE;
+    if (!(await invoke('vault:checkPasscode', { passcode })).ok) return WRONG_PASSCODE;
     const targetDir = await invoke('dialog:pickFolder', { title: 'Export everything' });
     // A lock takes the panel off the page. What was asked before it is dropped.
     if (targetDir === null || !onPage.current) return;

@@ -13,12 +13,6 @@ export function registerExportHandlers(vault: Vault, holdQuit: <T>(work: Promise
   let lastExport: string | null = null;
 
   handle(
-    'export:checkPasscode',
-    z.strictObject({ passcode: z.string() }),
-    ({ passcode }) => ({ ok: vault.verifyPasscode(passcode) }),
-    { requiresUnlocked: true },
-  );
-  handle(
     'export:all',
     z.strictObject({ passcode: z.string(), targetDir: folderSchema }),
     async ({ passcode, targetDir }): Promise<IpcInvoke['export:all'][1]> => {

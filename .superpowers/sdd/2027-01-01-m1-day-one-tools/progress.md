@@ -84,3 +84,7 @@ Each task against itself: arithmetic in A1, A2, B1, C3 worked by hand, agrees. T
 - Ruling: migration 3, `unfinished edits`, adds `draft(key, content, updated_at)` with `src/main/repos/drafts.ts`. Track C asked for it: the app locks by itself after 15 minutes, and a half-written lab must not go with it. Milestone 2 takes version 4 — costs an unused table if wrong.
 - Ruling: once the lab editor keeps its edits there, a quit or a closed window needs no question.
 - J2, for the Mac checklist, from Track C: the real print and save windows; whether an exported lab page shows °C right when opened by double-click. J1: one place for safe file names (`fileBase`, `pdfName`, `folderName`).
+- The run at 2f5500d failed in its Linux part (the Mac part passed): focus did not go into the task editor when its title was pressed again in the very moment focus had arrived. A true race in the app, not in the test. Fixed with a test that made it fail each time.
+- J1, done ahead of Track B: one passcode check (`vault:checkPasscode`), the year hint for lab dates (the school dates have it), and the `base.css` rules without a user are gone.
+- Join 5: Track B, all of B1 to B5 (4223e76). Lint and types clean, 1104 unit, 178 end-to-end and the 3 packaged tests pass.
+- The runs at 52b32f9 failed only on the focus race that 1e3d963 fixed.

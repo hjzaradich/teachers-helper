@@ -51,9 +51,9 @@ export const isChanged = (draft: Draft): boolean => Object.keys(changes(draft)).
 
 interface TaskEditorProps {
   draft: Draft;
-  /** True when she has just opened it. Made anew in another list, it leaves focus alone. */
-  takeFocus: boolean;
-  onFocused(): void;
+  /** Set when she has just opened it, to a new object each time. Made anew in another list, it leaves focus alone. */
+  takeFocus: object | null;
+  onFocused(asked: object): void;
   onChange(draft: Draft): void;
   onClose(): void;
 }
@@ -68,7 +68,7 @@ export function TaskEditor({ draft, takeFocus, onFocused, onChange, onClose }: T
   useEffect(() => {
     if (!takeFocus) return;
     title.current?.focus();
-    onFocused();
+    onFocused(takeFocus);
   }, [takeFocus, onFocused]);
 
   const save = (event: FormEvent) => {
