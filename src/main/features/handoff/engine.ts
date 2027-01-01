@@ -6,7 +6,7 @@ import { broadcast } from '../../ipc/register';
 import { PlainError } from '../../plain-error';
 import type { Db } from '../../vault/db';
 import type { FeatureContext, TeachingFiles } from '../context';
-import { attachmentNames, HandoffFolder, type BatchFile } from './folder';
+import { attachmentNames, codeOf, type BatchFile, type HandoffFolder } from './folder';
 import {
   addDraft,
   batchFiles,
@@ -23,6 +23,7 @@ import {
   markJob,
   markRead,
   markWritten,
+  moveBatch,
   oldBatches,
   putBack,
   type StoredBatch,
@@ -30,6 +31,7 @@ import {
 
 // Requests out, answers in, and the folder cleared behind them. The database says what is so, and the folder
 // follows it: nothing goes into the folder, and nothing is deleted there, before the data behind it is saved.
+// She can choose another folder while batches are out, so each batch belongs to the folder it was sent to.
 // While the app is locked the engine does nothing. Work on the disk can go on past a lock, so after each wait
 // it looks again at what the database says by then.
 
@@ -41,6 +43,7 @@ const KEEP_MS = 60 * 24 * 60 * 60 * 1000;
 const DID_NOT_FIT = "Claude's answer did not fit. Ask again.";
 const NOT_SENT = 'This was not sent, because the app was closed or locked in between. Send it again.';
 const NOT_SAVED = 'Your data could not be saved, so this was not sent. Check that the disk is not full, then try again.';
+const GONE = 'Your data was put back to an earlier time while this was being sent, so it was not sent.';
 const CHANGED = 'A request was changed while it was being sent. Send it again.';
 const HAD_ALREADY = 'You have this answer already.';
 
@@ -67,16 +70,19 @@ const BY_HAND: Record<Refusal, string> = {
 interface EngineOptions {
   ctx: FeatureContext;
   files: TeachingFiles;
-  folder: HandoffFolder;
+  /** Makes the one for a hand-off folder in this place. It has to call `fromFolder` and `foundProblem`. */
+  folderAt(dir: string): HandoffFolder;
 }
 
 export class HandoffEngine {
   private readonly vault: FeatureContext['vault'];
   private readonly files: TeachingFiles;
-  private readonly folder: HandoffFolder;
+  private readonly folderAt: EngineOptions['folderAt'];
   private readonly now: () => Date;
   private readonly chosenDir: () => string;
 
+  /** By place: the chosen one, and earlier ones. They stay, because each does its own work in turn. */
+  private readonly folders = new Map<string, HandoffFolder>();
   /** Batches that are being written to the folder just now. */
   private readonly sending = new Set<string>();
   /** Batches that could not be cleared. They wait for the next unlock. */
@@ -87,17 +93,17 @@ export class HandoffEngine {
   private clearing = false;
   private clearAgain = false;
 
-  /** `folder` has to call `fromFolder` and `foundProblem`. */
-  constructor({ ctx, files, folder }: EngineOptions) {
+  constructor({ ctx, files, folderAt }: EngineOptions) {
     this.vault = ctx.vault;
     this.files = files;
-    this.folder = folder;
+    this.folderAt = folderAt;
     this.now = () => ctx.clock.now();
     this.chosenDir = () => ctx.settings.get().handoffDir;
     ctx.onDay(() => this.start());
+    ctx.settings.onChange(() => this.changed()); // the folder may be another
     ctx.vault.on('state', (state) => {
       if (state !== 'locked') return;
-      folder.stop();
+      this.folders.forEach((folder) => folder.stop());
       this.problems.clear();
     });
   }
@@ -115,14 +121,31 @@ export class HandoffEngine {
 
   /** Looks for answers now, for when she may be waiting for one. */
   look(): void {
-    void this.folder.lookNow(); // nothing is watched while locked
+    void this.lookNow();
+  }
+
+  private async lookNow(): Promise<void> {
+    // One that watches nothing, as all do while locked, has nothing to do.
+    await Promise.all([...this.folders.values()].map((folder) => folder.lookNow()));
   }
 
   /** To be called after each change to a job or a draft that the engine has not made itself. */
   changed(): void {
     if (!this.isUnlocked()) return;
-    this.folder.watch(this.batches().map(({ id, waiting }) => ({ id, waiting })));
+    this.watch();
     this.clearSoon();
+  }
+
+  /** Every batch is looked for in the chosen folder, and in the one it was sent to if that is another. */
+  private watch(): void {
+    const batches = this.batches();
+    const chosen = this.chosenDir();
+    for (const dir of new Set([chosen, ...batches.map((batch) => batch.dir)])) {
+      this.at(dir).watch(batches.filter((batch) => dir === chosen || batch.dir === dir).map(({ id, waiting }) => ({ id, waiting })));
+    }
+    for (const [dir, folder] of this.folders) {
+      if (dir !== chosen && !batches.some((batch) => batch.dir === dir)) folder.stop();
+    }
   }
 
   /** At every unlock, and when a new day begins. */
@@ -162,11 +185,18 @@ export class HandoffEngine {
       });
       await this.at(dir).send(request, files);
       // If it was locked meanwhile, the next unlock finds the request in the folder.
-      if (this.isUnlocked()) this.vault.write((db) => markWritten(db, batchId, this.now()), HANDOFF_TABLES);
+      if (this.isUnlocked()) {
+        if (!this.find(batchId)) {
+          // Nobody would know an answer to it.
+          await this.at(dir).clear(batchId, files.map(({ name }) => name), null).catch(() => {}); // logged already
+          throw new PlainError(GONE);
+        }
+        this.vault.write((db) => markWritten(db, batchId, this.now()), HANDOFF_TABLES);
+      }
     } catch (error) {
       const why = error instanceof PlainError ? error.message : NOT_SENT;
-      // False if an answer shows that Claude has it all the same.
-      if (!this.isUnlocked() || this.vault.write((db) => putBack(db, batchId, why), HANDOFF_TABLES)) throw error;
+      // `putBack` gives false if an answer shows that Claude has it all the same.
+      if (!this.find(batchId) || this.vault.write((db) => putBack(db, batchId, why), HANDOFF_TABLES)) throw error;
     } finally {
       this.sending.delete(batchId);
       this.changed();
@@ -214,14 +244,10 @@ export class HandoffEngine {
 
   private async wasWritten({ id, dir }: StoredBatch): Promise<boolean | null> {
     const there = await this.at(dir).has(id);
-    if (there !== true && (await this.movedFrom(dir, id))) return true;
-    return there === 'away' ? null : there;
-  }
-
-  /** True if she moved the folder that a batch was sent to, and chose it again in its new place. */
-  private async movedFrom(dir: string, batchId: string): Promise<boolean> {
+    if (there === true) return true;
     const chosen = this.chosenDir();
-    return chosen !== dir && (await this.at(chosen).has(batchId)) === true;
+    if (chosen !== dir && (await this.at(chosen).has(id)) === true) return true;
+    return there === 'away' ? null : there;
   }
 
   // Import.
@@ -244,8 +270,7 @@ export class HandoffEngine {
   async fromFolder(batchId: string, bytes: Uint8Array): Promise<boolean> {
     if (!this.isUnlocked()) return false;
     const sha = createHash('sha256').update(bytes).digest('hex');
-    const batch = this.batches().find(({ id }) => id === batchId);
-    if (batch?.readSha === sha) {
+    if (this.find(batchId)?.readSha === sha) {
       this.setProblem(batchId, null);
       return true;
     }
@@ -337,7 +362,7 @@ export class HandoffEngine {
   private async clearFinished(): Promise<void> {
     if (this.toClear().length === 0) return;
     // Something can have come that nobody has read yet.
-    await this.folder.lookNow();
+    await this.lookNow();
     for (const batch of this.toClear()) {
       const done = await this.clear(batch).catch((error) => {
         console.error('A request was not cleared:', batch.id, codeOf(error));
@@ -351,24 +376,40 @@ export class HandoffEngine {
   private async clear({ id, dir, readSha }: StoredBatch): Promise<boolean> {
     // What is saved below. If more has come or been decided by then, `changed` was called, and this runs again.
     const isSame = (batch: StoredBatch | undefined) => batch?.finished === true && batch.readSha === readSha;
-    const current = () => this.batches().find((batch) => batch.id === id);
+    const current = () => this.find(id);
     if (!isSame(current())) return true;
+    const chosen = this.chosenDir();
+    const moved = chosen !== dir && (await this.wasMoved(id, dir, chosen));
+    if (!isSame(current())) return true;
+    if (moved) {
+      // Saved before anything is deleted, because nothing would tell of the move after that.
+      this.vault.write((db) => moveBatch(db, id, chosen), ['handoff_batch']);
+      this.watch();
+    }
     const names = this.vault.read((db) => batchFiles(db, id));
     await this.vault.flush();
     if (!isSame(current())) return true;
-    const dirs = (await this.movedFrom(dir, id)) ? [this.chosenDir()] : new Set([dir, this.chosenDir()]);
-    if (!isSame(current())) return true;
-    for (const one of dirs) {
+    for (const one of new Set([moved ? chosen : dir, chosen])) {
       if ((await this.at(one).clear(id, names, readSha)) === 'away') return false;
     }
     if (isSame(current())) this.vault.write((db) => markCleared(db, id, this.now()), ['handoff_batch']);
     return true;
   }
 
+  /** True if she moved the folder that a batch was sent to, and chose it again in its new place. */
+  private async wasMoved(batchId: string, from: string, to: string): Promise<boolean> {
+    return (await this.at(to).has(batchId)) === true && (await this.at(from).has(batchId)) === 'away';
+  }
+
   /** The hand-off folder in this place, which may be one that she chose earlier. */
   private at(dir: string): HandoffFolder {
-    if (dir === this.chosenDir()) return this.folder;
-    return new HandoffFolder({ dir: () => dir, onResult: async () => false, onProblem: () => {} });
+    const folder = this.folders.get(dir) ?? this.folderAt(dir);
+    this.folders.set(dir, folder);
+    return folder;
+  }
+
+  private find(batchId: string): StoredBatch | undefined {
+    return this.batches().find(({ id }) => id === batchId);
   }
 
   /** None while locked. */
@@ -423,7 +464,3 @@ function messageFor(answers: Answer[], news: Answer[], unanswered: number): stri
   ].filter((text) => text !== false);
   return said.length > 0 ? said.join(' ') : null;
 }
-
-/** The code only: a message can hold a path or what she wrote. */
-const codeOf = (error: unknown): string =>
-  (error as NodeJS.ErrnoException | null)?.code ?? (error instanceof Error ? error.name : 'unknown');

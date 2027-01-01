@@ -7,6 +7,7 @@ import { planApprovers } from '../plans/approve';
 import { labApprover } from './approve-lab';
 import { rubricApprover } from './approve-rubric';
 import { HANDOFF_TABLES } from './engine';
+import { codeOf } from './folder';
 import { assertWaiting, decideDraft, getDraft } from './store';
 import type { HandoffParts } from '.';
 
@@ -16,6 +17,16 @@ export interface Approver {
   tables: string[];
   /** Writes a file, before and outside the transaction. What it gives goes to `approve` as `prepared`. */
   prepare?(o: { content: unknown; unitId: string | null }): Promise<unknown>;
+  /**
+   * Undoes what `prepare` did, which gave `prepared`. Called when the approval then does not happen: a newer draft came,
+   * this one was changed, the app was locked, or `approve` failed. If `prepare` itself fails, it cleans up on its own.
+   */
+  takeBack?(prepared: unknown): Promise<void>;
+  /**
+   * Says in a sentence what is missing in a draft that does not fit its schema. Null leaves that to a general one.
+   * `content` can hold anything.
+   */
+  missing?(content: unknown): string | null;
   /** Gives the id of what the draft became. Runs inside the transaction that marks the draft as approved. */
   approve(o: {
     db: Db;
@@ -28,6 +39,8 @@ export interface Approver {
   }): string;
 }
 
+const UNFIT = 'Something in this draft is missing or too long. Put that right, then approve it again.';
+
 export type Approvers = Record<JobTypeName, Approver>;
 
 export const approversWith = (parts: HandoffParts): Approvers => ({
@@ -35,6 +48,14 @@ export const approversWith = (parts: HandoffParts): Approvers => ({
   'rubric-draft': rubricApprover(parts),
   ...planApprovers(parts),
 });
+
+async function takeBack(approver: Approver, type: JobTypeName, prepared: unknown): Promise<void> {
+  try {
+    await approver.takeBack?.(prepared);
+  } catch (error) {
+    console.error('What was made for a draft could not be taken back:', type, codeOf(error));
+  }
+}
 
 /**
  * Makes the function that approves a draft. It does one at a time for each draft, so that two presses give one
@@ -55,24 +76,31 @@ export function makeApprove(
         return getDraft(db, id);
       });
     const { type, content, leftOut, unitId } = look();
-    const fit = JOB_TYPES[type].output.safeParse(content);
-    if (!fit.success) {
-      throw new PlainError('Something in this draft is missing or too long. Put that right, then approve it again.');
-    }
     const approver = approvers[type];
+    const fit = JOB_TYPES[type].output.safeParse(content);
+    if (!fit.success) throw new PlainError(approver.missing?.(content) ?? UNFIT);
     const prepared = await approver.prepare?.({ content: fit.data, unitId });
-    const now = look();
-    if (JSON.stringify([now.content, now.leftOut, now.unitId]) !== JSON.stringify([content, leftOut, unitId])) {
-      throw new PlainError('This draft was changed while it was being approved. Approve it again.');
+    const finish = () => {
+      const now = look();
+      if (JSON.stringify([now.content, now.leftOut, now.unitId]) !== JSON.stringify([content, leftOut, unitId])) {
+        throw new PlainError('This draft was changed while it was being approved. Approve it again.');
+      }
+      return vault.write(
+        (db) => {
+          const became = approver.approve({ db, content: fit.data, leftOut, unitId, prepared, now: clock.now() });
+          decideDraft(db, id, { state: 'approved', becameId: became }, clock.now());
+          return became;
+        },
+        [...HANDOFF_TABLES, ...approver.tables],
+      );
+    };
+    let becameId: string;
+    try {
+      becameId = finish();
+    } catch (error) {
+      if (approver.prepare) await takeBack(approver, type, prepared);
+      throw error;
     }
-    const becameId = vault.write(
-      (db) => {
-        const became = approver.approve({ db, content: fit.data, leftOut, unitId, prepared, now: clock.now() });
-        decideDraft(db, id, { state: 'approved', becameId: became }, clock.now());
-        return became;
-      },
-      [...HANDOFF_TABLES, ...approver.tables],
-    );
     decided();
     return { becameId };
   };

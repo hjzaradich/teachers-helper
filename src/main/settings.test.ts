@@ -128,3 +128,14 @@ it('does not log a missing or damaged file as unreadable', () => {
   expect(log).not.toHaveBeenCalled();
   log.mockRestore();
 });
+
+it('tells of a change once it is saved, and a listener that fails does not undo it', () => {
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const store = new SettingsStore(file, defaults);
+  const seen: string[] = [];
+  store.onChange(() => { throw new Error('no'); });
+  store.onChange(() => seen.push(store.get().handoffDir));
+  expect(store.update({ handoffDir: '/h' }).handoffDir).toBe('/h');
+  expect(seen).toEqual(['/h']);
+  log.mockRestore();
+});

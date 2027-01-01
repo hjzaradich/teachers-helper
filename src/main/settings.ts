@@ -22,6 +22,7 @@ export class SettingsStore {
   private current: Settings;
   /** False while the file is there but could not be read. Writing then would lose what it holds. */
   private fileRead = true;
+  private readonly listeners: (() => void)[] = [];
 
   constructor(
     private readonly file: string,
@@ -52,7 +53,20 @@ export class SettingsStore {
     renameSync(temp, this.file);
     this.current = next;
     this.fileRead = true;
+    for (const listener of this.listeners) {
+      try {
+        listener();
+      } catch (error) {
+        // The settings are saved by now, so a faulty listener must not make it look failed.
+        console.error('A change of the settings could not be followed:', error instanceof Error ? error.name : 'unknown');
+      }
+    }
     return this.get();
+  }
+
+  /** Calls `fn` after every change that was saved. */
+  onChange(fn: () => void): void {
+    this.listeners.push(fn);
   }
 }
 

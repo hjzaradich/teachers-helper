@@ -139,8 +139,8 @@ export class HandoffFolder {
   private endPause: ((inFull: boolean) => void) | null = null;
   private watcher: { key: string; stop: () => void } | null = null;
 
-  /** Batch id and SHA-256 of every result that was taken. */
-  private readonly taken = new Set<string>();
+  /** The SHA-256 of each batch's file, if the last thing that was passed on or told about it is that it was taken. */
+  private readonly taken = new Map<string, string>();
   /** The version of each batch's file that needs no second reading. */
   private readonly finished = new Map<string, string>();
   /** The version of each batch's file that `onProblem` has been told about. */
@@ -309,21 +309,23 @@ export class HandoffFolder {
         return;
       }
       this.told.set(id, version);
+      this.taken.delete(id);
     }
     // One that cannot be read is tried again each time, because the reason may go away by itself.
     if (why === 'too-big') this.finished.set(id, version);
   }
 
   private async passOn(id: string, version: string, bytes: Uint8Array): Promise<void> {
-    const key = `${id} ${sha256(bytes)}`;
-    if (!this.taken.has(key)) {
+    const sha = sha256(bytes);
+    if (this.taken.get(id) !== sha) {
       try {
         if (!(await this.options.onResult(id, bytes))) return;
       } catch (error) {
         console.error('A result could not be taken in:', id, codeOf(error));
         return;
       }
-      this.taken.add(key);
+      this.taken.set(id, sha);
+      this.told.delete(id);
     }
     this.finished.set(id, version);
   }
@@ -406,7 +408,8 @@ const isFinalName = (name: string): boolean => attachmentNames([name])[0] === na
 
 const sha256 = (bytes: Uint8Array): string => createHash('sha256').update(bytes).digest('hex');
 
-const codeOf = (error: unknown): string =>
+/** The code only: a message can hold a path or what she wrote. */
+export const codeOf = (error: unknown): string =>
   (error as NodeJS.ErrnoException | null)?.code ?? (error instanceof Error ? error.name : 'unknown');
 
 /** Null only if there is nothing. Any other reason why it cannot be seen is an error. */

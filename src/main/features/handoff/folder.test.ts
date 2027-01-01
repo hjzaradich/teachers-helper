@@ -405,6 +405,16 @@ describe('looking for results', () => {
     expect(texts()).toEqual(['one', 'two']);
   });
 
+  it('passes a version on again when another has been there since, good or bad', async () => {
+    folder.watch(waiting('b'));
+    for (const text of ['one', 'two', 'one', 'x'.repeat(RESULT_MAX_BYTES + 1), 'one']) {
+      put('b', text);
+      await folder.lookNow();
+    }
+    expect(texts()).toEqual(['one', 'two', 'one', 'one']);
+    expect(problems).toEqual([['b', 'too-big']]);
+  });
+
   it('offers a result again until it is taken', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const answers = [async () => false, () => Promise.reject(new Error('locked')), async () => true];

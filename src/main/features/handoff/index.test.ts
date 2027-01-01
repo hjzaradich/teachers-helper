@@ -11,14 +11,15 @@ import { configureIpc } from '../../ipc/register';
 import { resolvePaths } from '../../paths';
 import { Vault } from '../../vault/vault';
 import type { FeatureContext } from '../context';
+import { HandoffEngine } from './engine';
 import { addDraft, addJob, makeBatch, markJob, newJobId, saveDraft } from './store';
 import { registerHandoff, type HandoffParts } from '.';
 
 type Listener = (event: unknown, payload: unknown) => Promise<unknown>;
-const { listeners } = vi.hoisted(() => ({ listeners: new Map<string, Listener>() }));
+const { listeners, focus } = vi.hoisted(() => ({ listeners: new Map<string, Listener>(), focus: [] as (() => void)[] }));
 
 vi.mock('electron', () => ({
-  app: { isPackaged: true, on: () => {} },
+  app: { isPackaged: true, on: (event: string, fn: () => void) => void (event === 'browser-window-focus' && focus.push(fn)) },
   BrowserWindow: { getAllWindows: () => [] },
   ipcMain: { handle: (channel: string, listener: Listener) => listeners.set(channel, listener) },
 }));
@@ -55,7 +56,7 @@ beforeEach(async () => {
     vault,
     clock: { now: () => now },
     onDay: () => {},
-    settings: { get: () => ({ handoffDir }) } as unknown as FeatureContext['settings'],
+    settings: { get: () => ({ handoffDir }), onChange: () => {} } as unknown as FeatureContext['settings'],
   };
   registerHandoff(context as FeatureContext, {} as HandoffParts);
   await vault.create('correct horse', generateRecoveryCode());
@@ -130,6 +131,12 @@ it.each<[string, unknown, string]>([
 
 it('refuses a batch id that leads to another folder', async () => {
   expect(await ask('handoff:showRequest', { batchId: '../..' })).toEqual(REFUSED);
+});
+
+it('looks for answers when the window gets the focus', () => {
+  const look = vi.spyOn(HandoffEngine.prototype, 'look');
+  focus.at(-1)!();
+  expect(look).toHaveBeenCalledTimes(1);
 });
 
 it('shows the outbox, and whether the hand-off folder is there', async () => {

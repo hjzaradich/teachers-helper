@@ -53,7 +53,7 @@ beforeEach(async () => {
   configureIpc({ isUnlocked: () => vault.state() === 'unlocked' });
   const context: Partial<FeatureContext> = {
     vault, clock: { now: () => now }, onDay: () => {},
-    settings: { get: () => ({ handoffDir }) } as unknown as FeatureContext['settings'],
+    settings: { get: () => ({ handoffDir }), onChange: () => {} } as unknown as FeatureContext['settings'],
   };
   registerHandoff(context as FeatureContext, {} as HandoffParts);
   await vault.create('correct horse', generateRecoveryCode());
@@ -97,6 +97,14 @@ it('asks again with a new request, and closes the one that failed', async () => 
   expect(job(id).state).toBe('closed');
   expect(job(jobId)).toMatchObject({ state: 'outbox', ask: form(), job: { id: jobId } });
   await vi.waitFor(() => expect(readdirSync(join(handoffDir, 'requests'))).toEqual([]));
+});
+
+it('asks again for something that was answered, and leaves that as it is', async () => {
+  const id = await add();
+  await valueOf('handoff:send', { jobIds: [id] });
+  vault.write((db) => markJob(db, id, 'answered', now), []);
+  const { jobId } = await valueOf<{ jobId: string }>('handoff:askAgain', { jobId: id });
+  expect([job(id).state, job(jobId).state]).toEqual(['answered', 'outbox']);
 });
 
 it('removes one from the outbox, and gives up on one that was sent', async () => {

@@ -1,6 +1,6 @@
 // The whole round trip, with a real vault and a real folder. The test plays Claude.
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -41,6 +41,8 @@ let dir: string;
 let now: Date;
 let vault: Vault;
 let folder: HandoffFolder;
+let folderAt: (place: string) => HandoffFolder;
+let chosen: () => void;
 let engine: HandoffEngine;
 let arrived: number[];
 let newDay: () => void;
@@ -56,18 +58,30 @@ function start(): void {
   const days: ((today: string) => void)[] = [];
   newDay = () => days.forEach((fn) => fn(localDate(now)));
   const ctx = {
-    vault, clock: { now: () => now }, settings: { get: () => ({ handoffDir: dir }) }, onDay: (fn: (today: string) => void) => days.push(fn),
+    vault, clock: { now: () => now }, settings: { get: () => ({ handoffDir: dir }), onChange: (fn: () => void) => (chosen = fn) }, onDay: (fn: (today: string) => void) => days.push(fn),
   } as unknown as FeatureContext;
-  folder = new HandoffFolder({
-    dir: () => dir,
-    onResult: (id, bytes) => engine.fromFolder(id, bytes),
-    onProblem: (id, why) => engine.foundProblem(id, why),
-    settleMs: 15, pollMs: 40,
-  });
-  engine = new HandoffEngine({ ctx, folder, files: { pathOf: (id: string) => pathOf(id) } as TeachingFiles });
+  const folders = new Map<string, HandoffFolder>();
+  folderAt = (place) => {
+    const one = folders.get(place) ?? new HandoffFolder({
+      dir: () => place,
+      onResult: (id, bytes) => engine.fromFolder(id, bytes),
+      onProblem: (id, why) => engine.foundProblem(id, why),
+      settleMs: 15, pollMs: 40,
+    });
+    folders.set(place, one);
+    return one;
+  };
+  folder = folderAt(dir);
+  engine = new HandoffEngine({ ctx, folderAt, files: { pathOf: (id: string) => pathOf(id) } as TeachingFiles });
   arrived = [];
   engine.onArrival((added) => arrived.push(added));
   vault.on('state', (state) => void (state === 'unlocked' && newDay()));
+}
+/** She chooses another hand-off folder in the settings, which makes it if it is not there. */
+function choose(place: string): void {
+  mkdirSync(place, { recursive: true });
+  dir = place;
+  chosen();
 }
 const unlock = async () => expect(await vault.unlock(PASSCODE)).toEqual({ ok: true });
 async function unlockAgain(): Promise<void> {
@@ -96,6 +110,9 @@ afterEach(async () => {
   vi.restoreAllMocks();
   rmSync(root, { recursive: true, force: true });
 });
+
+/** An earlier test can still be at work on its own folder, so a test asks for what is its own. */
+const logged = () => JSON.stringify(errors.mock.calls);
 
 const write = <T>(fn: Parameters<typeof vault.write<T>>[0]) => vault.write(fn, []);
 function add(title = 'Foam lab', files: JobFile[] = [], unitId: string | null = null): string {
@@ -234,6 +251,62 @@ describe('send', () => {
     expect(batches()).toMatchObject([{ writtenAt: now.toISOString() }]);
   });
 
+  it('writes to the folder that was chosen when she sent, also if she chooses another while it waits its turn', async () => {
+    let letGo = () => {};
+    const held = new Promise<void>((resolve) => (letGo = resolve));
+    writeFileSync(join(root, 'm'), 'm');
+    pathOf = async () => ({ path: join(root, 'm'), name: 'm', bytes: 1 });
+    const flush = vault.flush.bind(vault);
+    vi.spyOn(vault, 'flush').mockImplementationOnce(async () => { await flush(); await held; });
+    const first = dir;
+    const both = [engine.send([add('One')]), engine.send([add('Two', [{ name: 'm', materialId: 'm' }])])];
+    await until(() => batches().length === 2);
+    choose(join(root, 'another'));
+    letGo();
+    await Promise.all(both);
+    expect(readdirSync(join(first, 'requests'))).toHaveLength(2);
+    expect(readdirSync(dir)).toEqual([]);
+    expect(batches().map((one) => one.dir)).toEqual([first, first]);
+  });
+
+  it('does not say that it sent a batch that the data no longer has', async () => {
+    const id = add();
+    await vault.lock();
+    const { vaultFile } = resolvePaths(join(root, 'user'), join(root, 'documents'));
+    const old = readFileSync(vaultFile);
+    await unlock();
+    for (const fails of [false, true]) {
+      const real = HandoffFolder.prototype.send.bind(folder);
+      vi.spyOn(folder, 'send').mockImplementationOnce(async (...args) => {
+        await vault.lock();
+        writeFileSync(vaultFile, old);
+        await unlock();
+        if (fails) throw new PlainError('No.');
+        await real(...args);
+      });
+      await expect(engine.send([id])).rejects.toBeInstanceOf(PlainError);
+      expect([job(id).state, batches()]).toEqual(['outbox', []]);
+      if (!fails) expect(readdirSync(join(dir, 'requests'))).toEqual([]);
+    }
+  });
+
+  it('does not clear a batch that is still being written when she gives up on it', async () => {
+    let letGo = () => {};
+    const held = new Promise<void>((resolve) => (letGo = resolve));
+    const real = folder.send.bind(folder);
+    vi.spyOn(folder, 'send').mockImplementation(async (...args) => { await held; await real(...args); });
+    const id = add();
+    const sending = engine.send([id]);
+    await until(() => vi.mocked(folder.send).mock.calls.length === 1);
+    giveUp(id);
+    await sleep(80);
+    expect(batches()[0]!.clearedAt).toBeNull();
+    letGo();
+    await sending;
+    await until(() => batches()[0]!.clearedAt !== null);
+    expect(readdirSync(join(dir, 'requests'))).toEqual([]);
+  });
+
   it('finds out at the next unlock when the app was locked while it wrote', async () => {
     let letGo = () => {};
     const held = new Promise<void>((resolve) => (letGo = resolve));
@@ -270,6 +343,22 @@ describe('after a crash between saving and writing', () => {
     mkdirSync(requestPath(id), { recursive: true });
     await unlockAgain();
     await until(() => batch(id)!.writtenAt !== null);
+  });
+
+  it('leaves it for the next unlock when the app is locked while it looks', async () => {
+    const id = crashed(add());
+    const has = folder.has.bind(folder);
+    vi.spyOn(folder, 'has').mockImplementationOnce(async (one) => {
+      const found = await has(one);
+      await vault.lock();
+      return found;
+    });
+    await unlockAgain();
+    await until(() => vault.state() === 'locked');
+    await sleep(40);
+    expect(logged()).not.toMatch(/could not be (checked|looked for)/);
+    await unlock();
+    await until(() => batch(id) === undefined);
   });
 
   it('does not put back what was answered by hand', async () => {
@@ -362,7 +451,7 @@ describe('answers', () => {
     put(id, result);
     expect(await engine.fromFolder(id, result)).toBe(false);
     await sleep(80);
-    expect(errors).not.toHaveBeenCalled();
+    expect(logged()).not.toContain(id);
     await unlock();
     await until(() => waiting().length === 1);
   });
@@ -406,6 +495,64 @@ describe('answers', () => {
     engine.take(resultFor(id, null, { title: 'Second' }));
     expect(titles()).toEqual(['First', 'Second']);
     expect(lists().failed).toMatchObject([{ id: jobs[2] }]);
+  });
+
+  it('shows the newest reason when a job fails again', async () => {
+    const id = await send();
+    engine.take(resultFor(id, { failed: 'One.' }));
+    expect(engine.take(resultFor(id, { failed: 'Two.' })).message).toContain('could not do 1');
+    expect(lists().failed).toMatchObject([{ reason: 'Two.' }]);
+  });
+
+  it('sees an answer in the folder that the batch was sent to, also after she has chosen another', async () => {
+    const id = await send();
+    const first = dir;
+    choose(join(root, 'another'));
+    put(id, resultFor(id, { title: 'First' }), first);
+    await until(() => titles().length === 1);
+    const second = resultFor(id, { title: 'Second' });
+    await vault.lock();
+    put(id, second, first);
+    await unlock();
+    await until(() => titles()[0] === 'Second');
+    discardAll();
+    await until(() => batch(id)!.clearedAt !== null);
+    expect([existsSync(requestPath(id, first)), existsSync(resultPath(id, first))]).toEqual([false, false]);
+  });
+
+  it('looks in both folders when the window gets the focus', async () => {
+    await send();
+    const looks = [folder, folderAt(join(root, 'another'))].map((one) => vi.spyOn(one, 'lookNow'));
+    choose(join(root, 'another'));
+    looks.forEach((look) => look.mockClear());
+    engine.look();
+    for (const look of looks) expect(look).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not take a damaged file for the last word when the one before is put back', async () => {
+    const id = await send(add('One'), add('Two'));
+    const part = resultFor(id, { title: 'First' }, null);
+    put(id, part);
+    await until(() => titles().length === 1);
+    for (const bad of ['{"half', 'x'.repeat(2_000_001)]) {
+      put(id, bad);
+      await until(() => engine.problem() !== null);
+      put(id, part);
+      await until(() => engine.problem() === null);
+    }
+  });
+
+  it('clears the version that is there when an older one was put back', async () => {
+    const id = await send();
+    const [v1, v2] = ['First', 'Second'].map((title) => resultFor(id, { title }));
+    for (const one of [v1!, v2!, v1!]) {
+      put(id, one);
+      await until(() => batch(id)!.readSha === sha(one));
+    }
+    expect(titles()).toEqual(['Second']);
+    discardAll();
+    await until(() => batch(id)!.clearedAt !== null);
+    expect(existsSync(resultPath(id))).toBe(false);
   });
 
   it('does not let a failure undo an answer', async () => {
@@ -463,8 +610,7 @@ describe('answers', () => {
     await until(() => engine.problem() !== null);
     giveUp(lists().sent[0]!.jobs[0]!.id);
     await until(() => batch(id)!.clearedAt !== null);
-    const logged = JSON.stringify(errors.mock.calls);
-    for (const word of ['Foam', root]) expect(logged).not.toContain(word);
+    for (const word of ['Foam', root]) expect(logged()).not.toContain(word);
   });
 });
 
@@ -509,6 +655,87 @@ describe('clear', () => {
     await until(() => !existsSync(resultPath(id)));
   });
 
+  it('takes a last look in the folder the batch was sent to, before it clears that', async () => {
+    const id = await send();
+    const first = dir;
+    put(id, resultFor(id, { title: 'First' }));
+    await until(() => titles().length === 1);
+    choose(join(root, 'another'));
+    put(id, resultFor(id, { title: 'Second' }), first);
+    discardAll();
+    await until(() => titles().includes('Second'));
+    await sleep(80);
+    expect([existsSync(requestPath(id, first)), batch(id)!.clearedAt]).toEqual([true, null]);
+  });
+
+  it('goes again when another file with the same answer came during the save', async () => {
+    const id = await send();
+    const result = resultFor(id, { title: 'First' });
+    put(id, result);
+    await until(() => titles().length === 1);
+    const flush = vault.flush.bind(vault);
+    vi.spyOn(vault, 'flush').mockImplementationOnce(async () => {
+      await flush();
+      const again = Buffer.from(JSON.stringify(JSON.parse(result.toString()), null, 2));
+      put(id, again);
+      await engine.fromFolder(id, again);
+    });
+    discardAll();
+    await until(() => batch(id)!.clearedAt !== null);
+    await sleep(80);
+    expect(existsSync(resultPath(id))).toBe(false);
+  });
+
+  it('does not call it cleared when a new answer came while it cleared', async () => {
+    const id = await send();
+    engine.take(resultFor(id, { title: 'First' }));
+    const clear = folder.clear.bind(folder);
+    vi.spyOn(folder, 'clear').mockImplementationOnce(async (...args) => {
+      const done = await clear(...args);
+      const late = resultFor(id, { title: 'Late' });
+      put(id, late);
+      await engine.fromFolder(id, late);
+      return done;
+    });
+    discardAll();
+    await until(() => titles().includes('Late'));
+    await sleep(80);
+    expect(batch(id)!.clearedAt).toBeNull();
+    discardAll();
+    await until(() => !existsSync(resultPath(id)));
+  });
+
+  it('remembers that a folder was moved, when a lock comes in the middle of clearing it', async () => {
+    const id = await send();
+    const result = resultFor(id, { title: 'First' });
+    const moved = join(root, 'moved');
+    renameSync(dir, moved);
+    choose(moved);
+    put(id, result);
+    await until(() => titles().length === 1);
+    const clear = vi.spyOn(folderAt(moved), 'clear').mockImplementationOnce(async () => {
+      rmSync(requestPath(id), { recursive: true });
+      await vault.lock();
+      throw new PlainError('No.');
+    });
+    discardAll();
+    await until(() => vault.state() === 'locked');
+    expect(clear).toHaveBeenCalledTimes(1);
+    await unlock();
+    await until(() => batch(id)!.clearedAt !== null);
+    expect([batch(id)!.dir, existsSync(resultPath(id))]).toEqual([moved, false]);
+  });
+
+  it('clears both when she copied the folder and chose the copy', async () => {
+    const id = await send();
+    const first = dir;
+    cpSync(first, join(root, 'copy'), { recursive: true });
+    choose(join(root, 'copy'));
+    giveUp(lists().sent[0]!.jobs[0]!.id);
+    await until(() => batch(id)!.clearedAt !== null);
+    expect([existsSync(requestPath(id, first)), existsSync(requestPath(id))]).toEqual([false, false]);
+  });
+
   it('does not clear when the data cannot be saved, and tries again at the next unlock', async () => {
     const id = await send();
     vi.spyOn(vault, 'flush').mockRejectedValueOnce(new Error('disk'));
@@ -550,8 +777,7 @@ describe('clear', () => {
   it('clears a batch where it was sent, also when she has chosen another folder since', async () => {
     const id = await send();
     const first = dir;
-    dir = join(root, 'another');
-    mkdirSync(dir);
+    choose(join(root, 'another'));
     giveUp(lists().sent[0]!.jobs[0]!.id);
     await until(() => batch(id)!.clearedAt !== null);
     expect(existsSync(requestPath(id, first))).toBe(false);
@@ -561,7 +787,7 @@ describe('clear', () => {
     const id = await send();
     const moved = join(root, 'moved');
     renameSync(dir, moved);
-    dir = moved;
+    choose(moved);
     put(id, resultFor(id, { title: 'First' }));
     await until(() => waiting().length === 1);
     discardAll();
@@ -573,8 +799,7 @@ describe('clear', () => {
     const id = await send();
     const first = dir;
     renameSync(first, `${first} away`);
-    dir = join(root, 'another');
-    mkdirSync(dir);
+    choose(join(root, 'another'));
     giveUp(lists().sent[0]!.jobs[0]!.id);
     await sleep(120);
     expect(batch(id)!.clearedAt).toBeNull();

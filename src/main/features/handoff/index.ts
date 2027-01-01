@@ -19,20 +19,20 @@ export interface HandoffParts {
 /** Called once, at start-up. */
 export function registerHandoff(context: FeatureContext, parts: HandoffParts): void {
   const { vault, settings } = context;
-  const handoffDir = () => settings.get().handoffDir;
-  const folder = new HandoffFolder({
-    dir: handoffDir,
-    onResult: (batchId, bytes) => engine.fromFolder(batchId, bytes),
-    onProblem: (batchId, why) => engine.foundProblem(batchId, why),
-  });
-  const engine: HandoffEngine = new HandoffEngine({ ctx: context, files: parts.files, folder });
+  const folderAt = (dir: string) =>
+    new HandoffFolder({
+      dir: () => dir,
+      onResult: (batchId, bytes) => engine.fromFolder(batchId, bytes),
+      onProblem: (batchId, why) => engine.foundProblem(batchId, why),
+    });
+  const engine: HandoffEngine = new HandoffEngine({ ctx: context, files: parts.files, folderAt });
   app.on('browser-window-focus', () => engine.look());
 
   handle(
     'handoff:get',
     z.void(),
     async () => {
-      const folderOk = await isFolder(handoffDir());
+      const folderOk = await isFolder(settings.get().handoffDir);
       return { ...vault.read(handoffLists), folderOk, problem: engine.problem() };
     },
     { requiresUnlocked: true },

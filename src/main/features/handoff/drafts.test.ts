@@ -49,7 +49,7 @@ beforeEach(async () => {
   configureIpc({ isUnlocked: () => vault.state() === 'unlocked' });
   const context: Partial<FeatureContext> = {
     vault, clock: { now: () => now }, onDay: () => {},
-    settings: { get: () => ({ handoffDir }) } as unknown as FeatureContext['settings'],
+    settings: { get: () => ({ handoffDir }), onChange: () => {} } as unknown as FeatureContext['settings'],
   };
   registerHandoff(context as FeatureContext, { addClaudeLab } as HandoffParts);
   await vault.create('correct horse', generateRecoveryCode());
@@ -146,20 +146,23 @@ it.each(['rubric-draft', 'lesson-outline', 'slide-deck', 'question-set'] as cons
 
 describe('a kind that writes a file first', () => {
   let prepared: unknown[];
-  let during: () => void;
+  let during: () => void | Promise<void>;
+  let takenBack: unknown[];
   const approver: Approver = {
     tables: ['lab'],
     prepare: async ({ content }) => {
       prepared.push(content);
       await Promise.resolve();
-      during();
+      await during();
       return 'the file';
     },
     approve: ({ prepared: file }) => file as string,
+    takeBack: async (file) => void takenBack.push(file),
   };
   const approve = () => makeApprove({ vault, clock: { now: () => now } }, { 'lab-draft': approver } as Parameters<typeof makeApprove>[1], () => {});
   beforeEach(() => {
     prepared = [];
+    takenBack = [];
     during = () => {};
   });
 
@@ -169,6 +172,7 @@ describe('a kind that writes a file first', () => {
     const both = await Promise.allSettled([approveDraft(id), approveDraft(id)]);
     expect(both).toMatchObject([{ status: 'fulfilled', value: { becameId: 'the file' } }, { status: 'rejected' }]);
     expect(prepared).toHaveLength(1);
+    expect(takenBack).toEqual([]);
   });
 
   it('looks again before it approves', async () => {
@@ -177,6 +181,7 @@ describe('a kind that writes a file first', () => {
     during = () => void receive(jobId, 'Second', id);
     await expect(approve()(id)).rejects.toThrow(NEWER);
     expect(vault.read((db) => getDraft(db, id)).state).toBe('replaced');
+    expect(takenBack).toEqual(['the file']);
   });
 
   it('does not write for one that is decided already, or that changed meanwhile', async () => {
@@ -186,14 +191,39 @@ describe('a kind that writes a file first', () => {
     write((db) => decideDraft(db, id, { state: 'discarded' }, now));
     await expect(approve()(id)).rejects.toThrow(PlainError);
     expect(prepared).toHaveLength(1);
+    expect(takenBack).toEqual(['the file']);
   });
 
-  it('can be tried again after a failure, and when the app was locked meanwhile', async () => {
+  it('can be tried again after a failure, which leaves nothing to take back', async () => {
     const id = receive();
     const approveDraft = approve();
     during = () => { throw new PlainError('The folder is gone.'); };
     await expect(approveDraft(id)).rejects.toThrow('The folder is gone.');
+    expect(takenBack).toEqual([]);
     during = () => {};
     await expect(approveDraft(id)).resolves.toEqual({ becameId: 'the file' });
+  });
+
+  it('takes the file back when the app was locked, or approving failed, and logs no words if that fails too', async () => {
+    const id = receive();
+    during = () => vault.lock();
+    await expect(approve()(id)).rejects.toThrow();
+    await vault.unlock('correct horse');
+    during = () => {};
+    const failing: Approver = { ...approver, approve: () => { throw new PlainError('No.'); }, takeBack: async (file) => { takenBack.push(file); throw new Error('secret'); } };
+    await expect(makeApprove({ vault, clock: { now: () => now } }, { 'lab-draft': failing } as unknown as Parameters<typeof makeApprove>[1], () => {})(id)).rejects.toThrow('No.');
+    expect(takenBack).toEqual(['the file', 'the file']);
+    expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain('secret');
+    expect(vault.read((db) => getDraft(db, id)).state).toBe('waiting');
+  });
+
+  it('says itself what is missing, or leaves that to the general sentence', async () => {
+    const id = receive();
+    write((db) => saveDraft(db, id, { content: { title: '' }, leftOut: [] }));
+    for (const [words, said] of [['Give it a title.', 'Give it a title.'], [null, 'Something in this draft is missing']] as const) {
+      const own = { ...approver, missing: (content: unknown) => ((content as { title: string }).title === '' ? words : 'wrong') };
+      await expect(makeApprove({ vault, clock: { now: () => now } }, { 'lab-draft': own } as Parameters<typeof makeApprove>[1], () => {})(id)).rejects.toThrow(said);
+    }
+    expect(prepared).toEqual([]);
   });
 });

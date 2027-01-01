@@ -269,6 +269,10 @@ export function listBatches(db: Db): StoredBatch[] {
     }));
 }
 
+/** For a hand-off folder that she moved with the batch in it. */
+export const moveBatch = (db: Db, batchId: string, dir: string): void =>
+  db.run('UPDATE handoff_batch SET dir = ? WHERE id = ?', [dir, batchId]);
+
 export const markWritten = (db: Db, batchId: string, now: Date): void =>
   db.run('UPDATE handoff_batch SET written_at = ? WHERE id = ?', [now.toISOString(), batchId]);
 
