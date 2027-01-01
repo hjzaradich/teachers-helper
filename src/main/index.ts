@@ -1,6 +1,11 @@
 import { app, Menu, powerMonitor, session, type BrowserWindow } from 'electron';
 import path from 'node:path';
 import { atMost } from './at-most';
+import { DayWatch } from './day';
+import type { FeatureContext } from './features/context';
+import { registerLabs } from './features/labs';
+import { registerLibrary } from './features/library';
+import { registerToday } from './features/today';
 import { registerBackupHandlers } from './ipc/handlers/backup';
 import { registerExportHandlers } from './ipc/handlers/export';
 import { registerSettingsHandlers } from './ipc/handlers/settings';
@@ -8,11 +13,12 @@ import { registerTaskHandlers } from './ipc/handlers/tasks';
 import { registerVaultHandlers } from './ipc/handlers/vault';
 import { broadcast, configureIpc } from './ipc/register';
 import { resolvePaths } from './paths';
+import { Printer } from './printing/printer';
 import { registerAppScheme, serveAppBundle } from './security/app-protocol';
 import { AutoLock } from './security/auto-lock';
 import { installNetworkBlock, restrictChromiumNetworking } from './security/network-block';
 import { SettingsStore } from './settings';
-import { idleSecondsOverride, testHooks, testMigrations } from './test-hooks';
+import { idleSecondsOverride, nowOverride, onSetNow, testHooks, testMigrations } from './test-hooks';
 import { BACKUP_LIMIT_MS, Backups, type BackupReason, type BackupResult } from './vault/backup';
 import { Vault } from './vault/vault';
 import { buildAppMenu } from './windows/app-menu';
@@ -73,8 +79,9 @@ function start() {
     autoLockMinutes: 15,
     shortcut: 'Control+Alt+N',
     windowBounds: null,
+    reminderTime: '07:30',
   });
-  const clock = { now: () => new Date() };
+  const clock = { now: () => nowOverride() ?? new Date() };
   const backups = new Backups({
     paths,
     getBackupDir: () => settings.get().backupDir,
@@ -100,7 +107,11 @@ function start() {
     if (!(await lockVault(vault))) open();
   };
 
-  configureIpc({ isUnlocked: () => vault.state() === 'unlocked' });
+  const isUnlocked = () => vault.state() === 'unlocked';
+  const days = new DayWatch({ now: clock.now, isUnlocked });
+  onSetNow(() => days.look());
+
+  configureIpc({ isUnlocked });
   registerVaultHandlers(vault, lock);
   registerSettingsHandlers(settings, backupDirChosen);
   registerTaskHandlers(vault);
@@ -114,7 +125,23 @@ function start() {
     isQuitting: () => quitting,
     holdQuit,
   });
-  tellWindows(vault);
+  const features: FeatureContext = {
+    vault,
+    settings,
+    clock,
+    paths,
+    printer: new Printer(),
+    backups,
+    onDay: (fn) => days.onDay(fn),
+    mainWindow: () => mainWindow,
+    openMainWindow: open,
+  };
+  registerToday(features);
+  registerLibrary(features);
+  registerLabs(features);
+  tellWindows(vault, days);
+  days.start();
+  app.on('will-quit', () => days.stop());
   lockBeforeQuitting(vault, backups, open, finishBackups);
   void ready.then(() => {
     lockWhenAway(vault, settings);
@@ -131,8 +158,10 @@ function trayIconFile(): string {
 }
 
 // Passes what happens to the data on to every window.
-function tellWindows(vault: Vault) {
+function tellWindows(vault: Vault, days: DayWatch) {
   vault.on('state', (state) => {
+    // First, so that no screen is drawn without what starts on this day.
+    if (state === 'unlocked') days.unlocked();
     if (state === 'locked') {
       saveError = null;
       lockFailed = false;

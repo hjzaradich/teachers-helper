@@ -1,18 +1,26 @@
-import { useEffect, useRef, useState, type ReactElement } from 'react';
-import { HashRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router';
+import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+import { createHashRouter, Navigate, Route, RouterProvider, Routes, useLocation, useNavigate } from 'react-router';
 import { invoke } from './api';
 import { Banners } from './components/Banners';
 import { CommandPalette, isPaletteShortcut, PALETTE_SHORTCUT } from './components/CommandPalette';
 import { ErrorText } from './components/ErrorText';
 import { SHOW_EXPORT } from './components/ExportPanel';
 import { Sidebar } from './components/Sidebar';
+import { Palette as LabsPalette } from './features/labs/Palette';
+import { Palette as LibraryPalette } from './features/library/Palette';
+import { Checklists } from './features/today/Checklists';
+import { SchoolSetup } from './features/today/SchoolSetup';
 import { useVaultStatus } from './hooks/useVaultStatus';
-import { registerPaletteCommand, ROUTES } from './routes';
+import { ROUTES, useAddPaletteCommands } from './routes';
 import { FirstRun } from './screens/FirstRun';
 import { Placeholder } from './screens/Placeholder';
 import { Settings } from './screens/Settings';
+import { Teaching } from './screens/Teaching';
 import { Today } from './screens/Today';
 import { Unlock } from './screens/Unlock';
+
+// Not <HashRouter>: with that, a screen could not use useBlocker to ask before changes are lost.
+const router = createHashRouter([{ path: '*', element: <Shell /> }]);
 
 export function App() {
   const status = useVaultStatus();
@@ -20,7 +28,7 @@ export function App() {
 
   // Every unlock lands on Today.
   useEffect(() => {
-    if (state === 'locked') window.history.replaceState(null, '', '#/today');
+    if (state === 'locked') void router.navigate('/today', { replace: true });
   }, [state]);
 
   if (status === 'unknown') {
@@ -37,19 +45,17 @@ export function App() {
     case 'locked':
       return <Unlock />;
     case 'unlocked':
-      return (
-        <HashRouter>
-          <Shell />
-        </HashRouter>
-      );
+      return <RouterProvider router={router} />;
     default:
       return null;
   }
 }
 
-/** The screens that are built. The others say that they arrive later. */
+/** The areas that are built. The others say that they arrive later. */
 const SCREENS: Record<string, ReactElement> = {
   '/today': <Today />,
+  '/teaching': <Teaching />,
+  '/school-setup': <SchoolSetup />,
   '/settings': <Settings />,
 };
 
@@ -63,28 +69,26 @@ function Shell() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
 
-  useEffect(
-    () =>
-      registerPaletteCommand({
-        id: 'back-up-now',
-        label: 'Back up now',
-        run: () => {
-          // A failure raises the banner. Settings shows when the last backup was made.
-          void invoke('backup:runNow', undefined).catch(() => {});
-          void navigate('/settings');
+  useAddPaletteCommands(
+    useMemo(
+      () => [
+        {
+          id: 'back-up-now',
+          label: 'Back up now',
+          run: () => {
+            // A failure raises the banner. Settings shows when the last backup was made.
+            void invoke('backup:runNow', undefined).catch(() => {});
+            void navigate('/settings');
+          },
         },
-      }),
-    [navigate],
-  );
-
-  useEffect(
-    () =>
-      registerPaletteCommand({
-        id: 'export-everything',
-        label: 'Export everything',
-        run: () => void navigate('/settings', { state: SHOW_EXPORT }),
-      }),
-    [navigate],
+        {
+          id: 'export-everything',
+          label: 'Export everything',
+          run: () => void navigate('/settings', { state: SHOW_EXPORT }),
+        },
+      ],
+      [navigate],
+    ),
   );
 
   useEffect(() => {
@@ -118,13 +122,17 @@ function Shell() {
         <Banners />
         <div className="content" ref={content} tabIndex={-1}>
           <Routes>
+            {/* With /*, so that an area can have pages of its own, as Teaching does. */}
             {ROUTES.map(({ path, label }) => (
-              <Route key={path} path={path} element={SCREENS[path] ?? <Placeholder label={label} />} />
+              <Route key={path} path={`${path}/*`} element={SCREENS[path] ?? <Placeholder label={label} />} />
             ))}
+            <Route path="/today/checklists" element={<Checklists />} />
             <Route path="*" element={<Navigate to="/today" replace />} />
           </Routes>
         </div>
       </div>
+      <LibraryPalette />
+      <LabsPalette />
       {searching && <CommandPalette onLock={lock} onClose={() => setSearching(false)} />}
     </div>
   );

@@ -59,6 +59,8 @@ export const test = base.extend<Fixtures>({
       executablePath: packagedApp,
       args: packagedApp ? sandboxArgs : [...sandboxArgs, projectRoot],
       env: (extra) => ({
+        // Without a UTF-8 locale, Chromium on Linux does not find files with accents in their names.
+        LC_ALL: 'C.UTF-8',
         ...(process.env as Record<string, string>),
         TH_USER_DATA_DIR: userDataDir,
         TH_DOCUMENTS_DIR: documentsDir,
@@ -102,7 +104,7 @@ export const test = base.extend<Fixtures>({
   },
 });
 
-// The three helpers below also run on the packaged app, which has no test hooks.
+// The helpers up to addTask also run on the packaged app, which has no test hooks.
 
 /** Goes through first run and ends on Today. */
 export async function completeFirstRun({ page }: Ctx, passcode: string): Promise<{ recoveryCode: string }> {
@@ -116,6 +118,10 @@ export async function completeFirstRun({ page }: Ctx, passcode: string): Promise
   await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible();
   return { recoveryCode };
 }
+
+/** Opens one of the areas in the sidebar. */
+export const goTo = (page: Page, label: string): Promise<void> =>
+  page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: label, exact: true }).click();
 
 /** Unlocks with the passcode and ends on Today. */
 export async function unlock(page: Page, passcode: string): Promise<void> {
@@ -131,6 +137,10 @@ export async function addTask(page: Page, title: string): Promise<void> {
   await field.press('Enter');
   await expect(page.getByRole('checkbox', { name: title, exact: true })).toBeVisible();
 }
+
+/** Stops the app's clock at a time, as in '2027-01-04T07:30'. Null starts the real one again. */
+export const setNow = (app: ElectronApplication, iso: string | null): Promise<void> =>
+  app.evaluate((_, time) => (globalThis as any).__thTest.setNow(time), iso);
 
 /** Makes the main process answer a channel with an error. */
 export const failWith = (app: ElectronApplication, channel: string, message: string) =>

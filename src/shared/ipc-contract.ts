@@ -1,7 +1,13 @@
+import { LABS_CHANNELS, type LabsInvoke } from './contract/labs';
+import { LIBRARY_CHANNELS, type LibraryInvoke } from './contract/library';
+import { TODAY_CHANNELS, type TodayInvoke } from './contract/today';
 import type { BackupInfo, BackupStatus, Settings, Task, TaskLink, UnlockResult, VaultStatus } from './types';
 
-/** What a window can ask of the main process: channel → [request, response]. */
-export interface IpcInvoke {
+/**
+ * What a window can ask of the main process: channel → [request, response].
+ * The channels of the day-one tools are in `contract/`.
+ */
+export interface IpcInvoke extends TodayInvoke, LibraryInvoke, LabsInvoke {
   'vault:status': [void, VaultStatus];
   /** Makes up a code. Nothing is stored until vault:create. */
   'vault:newRecoveryCode': [void, { recoveryCode: string }];
@@ -85,6 +91,9 @@ export const INVOKE_CHANNELS: Record<keyof IpcInvoke, true> = {
   'tasks:setStarred': true,
   'tasks:setDone': true,
   'tasks:delete': true,
+  ...TODAY_CHANNELS,
+  ...LIBRARY_CHANNELS,
+  ...LABS_CHANNELS,
 };
 
 export const EVENT_CHANNELS: Record<keyof IpcEvents, true> = {
@@ -104,4 +113,6 @@ export interface ThBridge {
   invoke<K extends keyof IpcInvoke>(channel: K, req: IpcInvoke[K][0]): Promise<IpcInvoke[K][1]>;
   /** Returns a function that stops listening. */
   on<K extends keyof IpcEvents>(channel: K, cb: (payload: IpcEvents[K]) => void): () => void;
+  /** Where files that she chose or dropped are on the disk, in the same order. '' for one that is not on it. */
+  pathsOf(files: File[]): string[];
 }

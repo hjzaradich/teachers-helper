@@ -36,6 +36,8 @@ export interface Settings {
   handoffDir: string;
   autoLockMinutes: number;
   shortcut: string;
+  /** When to remind her of what is due, as 'HH:MM' on a 24-hour clock. Null is off. */
+  reminderTime: string | null;
   windowBounds: { x: number; y: number; width: number; height: number } | null;
 }
 

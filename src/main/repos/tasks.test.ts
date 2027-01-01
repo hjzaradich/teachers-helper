@@ -156,3 +156,11 @@ it('holds titles, dates and notes to the same limits when a task is changed', ()
   }
   expect(listTasks(db)).toEqual([added]);
 });
+
+it('says so when the task to change is gone', () => {
+  const { id } = addTask(db, { title: 'Mix' }, now);
+  deleteTask(db, id);
+  const gone = 'That task is no longer there.';
+  for (const patch of [{ title: 'Stir' }, {}]) expect(() => updateTask(db, id, patch)).toThrow(gone);
+  for (const starred of [true, false]) expect(() => setTaskStarred(db, id, starred)).toThrow(gone);
+});

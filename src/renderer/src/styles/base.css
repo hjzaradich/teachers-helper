@@ -209,6 +209,33 @@ kbd {
   outline: none;
 }
 
+/* The parts of one area, above the one that is open. They look like the sidebar. */
+
+.parts {
+  display: flex;
+  gap: var(--space-1);
+  /* The words, not the shapes around them, line up with the screen below. */
+  padding: var(--space-4) calc(var(--space-6) - var(--space-3)) 0;
+  user-select: none;
+}
+
+.parts a {
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius);
+  color: inherit;
+  text-decoration: none;
+  cursor: default;
+}
+
+.parts a:hover {
+  background: var(--hover);
+}
+
+.parts a[aria-current='page'] {
+  background: var(--selected);
+  font-weight: 600;
+}
+
 /* The search box */
 
 .palette {

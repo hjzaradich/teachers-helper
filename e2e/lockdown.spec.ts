@@ -107,7 +107,7 @@ test('a page cannot send WebRTC packets', async ({ launchApp }) => {
   }
 });
 
-test('the page reaches the main process only through invoke and on, for known channels', async ({ launchApp }) => {
+test('the page reaches the main process only through invoke and on, for known channels, and can ask where a file is', async ({ launchApp }) => {
   const { page } = await launchApp();
   const seen = await page.evaluate(async () => {
     const { th } = window as any;
@@ -122,5 +122,5 @@ test('the page reaches the main process only through invoke and on, for known ch
       ],
     };
   });
-  expect(seen).toEqual({ keys: ['invoke', 'on'], status: { state: 'none' }, refusals: Array(3).fill('Unknown channel') });
+  expect(seen).toEqual({ keys: ['invoke', 'on', 'pathsOf'], status: { state: 'none' }, refusals: Array(3).fill('Unknown channel') });
 });

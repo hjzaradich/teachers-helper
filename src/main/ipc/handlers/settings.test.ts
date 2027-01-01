@@ -37,6 +37,7 @@ it('refuses an unknown setting, and then creates and saves nothing', async () =>
     autoLockMinutes: 15,
     shortcut: 'Control+Alt+N',
     windowBounds: null,
+    reminderTime: null,
   };
   registerSettingsHandlers(new SettingsStore(file, defaults), () => {});
   const update = (patch: unknown) =>

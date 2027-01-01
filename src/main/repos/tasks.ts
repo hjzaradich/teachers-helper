@@ -69,6 +69,7 @@ export function updateTask(
   id: string,
   patch: { title?: string; dueDate?: string | null; notes?: string; link?: LinkTarget | null },
 ): void {
+  assertExists(db, id);
   // Everything is checked before anything is written.
   const changes: [column: string, value: SqlValue][] = [];
   if (patch.title !== undefined) changes.push(['title', checkTitle(patch.title)]);
@@ -91,9 +92,9 @@ export function setTaskDone(db: Db, id: string, done: boolean): void {
 }
 
 export function setTaskStarred(db: Db, id: string, starred: boolean): void {
+  assertExists(db, id);
   if (starred) {
-    const task = db.get<{ done: number }>('SELECT done FROM task WHERE id = ?', [id]);
-    if (task?.done) throw new PlainError('A finished task cannot have a star.');
+    if (db.get('SELECT 1 FROM task WHERE id = ? AND done', [id])) throw new PlainError('A finished task cannot have a star.');
     const { others } = db.get<{ others: number }>('SELECT count(*) AS others FROM task WHERE starred AND id <> ?', [id])!;
     if (others >= MAX_STARRED) {
       throw new PlainError('You have three starred tasks already. Take a star off one first.');
@@ -104,6 +105,10 @@ export function setTaskStarred(db: Db, id: string, starred: boolean): void {
 
 export function deleteTask(db: Db, id: string): void {
   db.run('DELETE FROM task WHERE id = ?', [id]);
+}
+
+function assertExists(db: Db, id: string): void {
+  if (!db.get('SELECT 1 FROM task WHERE id = ?', [id])) throw new PlainError('That task is no longer there.');
 }
 
 function toTask(row: TaskRow): Task {

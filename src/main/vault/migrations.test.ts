@@ -33,4 +33,34 @@ describe('migrate', () => {
     expect(db.all('SELECT name FROM sqlite_master')).toEqual([]);
     expect(latestVersion([step(2), step(1)])).toBe(2);
   });
+
+  it('takes along what belongs to a row that is deleted, and only unlinks the rest', async () => {
+    const db = await Db.create();
+    migrate(db);
+    db.run(`
+      INSERT INTO course(id, name, folder, position) VALUES('c', 'Biology', 'Biology', 0);
+      INSERT INTO unit(id, course_id, name, folder, position) VALUES('u', 'c', 'Cells', 'Cells', 0);
+      INSERT INTO material(id, unit_id, path, kind, bytes, modified_ms) VALUES('m', 'u', 'notes.pdf', 'reading', 1, 1);
+      INSERT INTO lab(id, unit_id, title, content, source, created_at, updated_at) VALUES('l', 'u', 'Enzymes', '{}', 'own', '', '');
+      INSERT INTO lab_safety(lab_id, step, confirmed_at) VALUES('l', 'sds', '');
+      INSERT INTO lab_run(id, lab_id, date, sections, groups_per_section, spare_percent, created_at) VALUES('r', 'l', '2027-01-11', 1, 6, 10, '');
+      INSERT INTO checklist_template(id, title, repeat, draft, created_at) VALUES('t', 'Mondays', '{}', 0, '');
+      INSERT INTO checklist_template_item(id, template_id, text, position) VALUES('ti', 't', 'Feed the fish', 0);
+      INSERT INTO checklist(id, template_id, title, started_on) VALUES('k', 't', 'Mondays', '2027-01-04');
+      INSERT INTO checklist_item(id, checklist_id, text, position) VALUES('ki', 'k', 'Feed the fish', 0);
+    `);
+    const count = (table: string) => db.get<{ n: number }>(`SELECT count(*) AS n FROM ${table}`)!.n;
+
+    db.run('DELETE FROM course');
+    expect(['unit', 'material'].map(count)).toEqual([0, 0]);
+    expect(db.all('SELECT id, unit_id FROM lab')).toEqual([{ id: 'l', unit_id: null }]);
+
+    db.run('DELETE FROM lab');
+    expect(['lab_safety', 'lab_run'].map(count)).toEqual([0, 0]);
+
+    db.run('DELETE FROM checklist_template');
+    expect(count('checklist_template_item')).toBe(0);
+    expect(db.all('SELECT id, template_id FROM checklist')).toEqual([{ id: 'k', template_id: null }]);
+    expect(count('checklist_item')).toBe(1);
+  });
 });

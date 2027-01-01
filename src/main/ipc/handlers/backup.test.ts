@@ -55,6 +55,7 @@ beforeEach(async () => {
     autoLockMinutes: 15,
     shortcut: 'Control+Alt+N',
     windowBounds: null,
+    reminderTime: null,
   });
   registerBackupHandlers({
     vault,
