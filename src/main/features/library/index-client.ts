@@ -1,0 +1,271 @@
+import { extname } from 'node:path';
+import type { UtilityProcess } from 'electron';
+import { find, type Doc } from '../../../shared/library/match';
+import type { FileToRead, FromWorker, Named, ToWorker } from './index-worker';
+
+export interface IndexedFile {
+  /** Stays the same when the file is renamed or moved. */
+  key: string;
+  path: string;
+  name: string;
+  bytes: number;
+  modifiedMs: number;
+}
+
+interface Hit {
+  key: string;
+  snippet: string | null;
+}
+
+/** For one file, and for the start of the process. */
+const TIMEOUT_MS = 30_000;
+/** After this a search is answered from the names, because the process is busy with a file. */
+const SEARCH_MS = 1500;
+/**
+ * A file that the disk did not give is asked for again with an update, but not more often than this. If it took too
+ * long, the process had to be ended for it, so the wait doubles each time.
+ */
+const RETRY_MS = 60_000;
+const MAX_RETRY_MS = 60 * 60_000;
+/** A process that ends by itself this many times, each time within a minute, is not started again. */
+const MAX_ENDS = 3;
+const MINUTE = 60_000;
+
+/** Raise this when more or other text is read from files, so that all are read again. */
+const FORMAT = 1;
+
+/** `new`: what was kept earlier has not been looked at. `gaveUp`: reading it ended the process, or took too long. */
+type State = 'new' | 'unread' | 'done' | 'unreachable' | 'gaveUp';
+
+interface Entry {
+  doc: Doc; // without text, for finding it by name here
+  file: FileToRead;
+  state: State;
+  /** When it was last asked for with `read`. 0: never. */
+  triedAt: number;
+  /** How often that took too long because it had to be downloaded. */
+  timeouts: number;
+}
+
+interface Worker {
+  child: UtilityProcess;
+  ready: boolean;
+  startedAt: number;
+}
+
+/**
+ * Finds files by their name and by the text in them. The work is done in a process of its own, one file at a time.
+ * If that process is busy, being restarted or cannot run at all, files are still found by name.
+ */
+export class LibraryIndex {
+  private readonly entries = new Map<string, Entry>();
+  private worker: Worker | null = null;
+  /** The file that the process has been asked for. */
+  private current: { file: FileToRead; reading: boolean; away: boolean } | null = null;
+  private clock: NodeJS.Timeout | undefined;
+  private ends = 0;
+  private stopped = false;
+  private readonly searches = new Map<number, (hits: Hit[] | null) => void>();
+  private searchId = 0;
+  private toldOfSaveError = false;
+
+  constructor(private readonly options: { dir: string; fork(): UtilityProcess; timeoutMs?: number }) {}
+
+  /**
+   * Takes the whole list of files. What was kept for a file that is not in it is deleted, so a library that cannot
+   * be reached for now is no reason to pass an empty list.
+   */
+  update(files: IndexedFile[]): void {
+    if (this.stopped) return;
+    const set: Named[] = [];
+    const gone = new Set(this.entries.keys());
+    for (const { key, path, name, bytes, modifiedMs } of files) {
+      gone.delete(key);
+      const before = this.entries.get(key);
+      if (before?.doc.name !== name) set.push({ key, name });
+      // The type decides how a file is read, so a new one counts as a change.
+      const file = { key, path, bytes, stamp: `${FORMAT} ${bytes} ${modifiedMs} ${extname(path).toLowerCase()}` };
+      if (before?.file.stamp !== file.stamp) {
+        this.entries.set(key, { doc: { key, name, text: '' }, file, state: 'new', triedAt: 0, timeouts: 0 });
+      } else {
+        const moved = before.file.path !== path;
+        if (before.state === 'unreachable' && (moved || Date.now() - before.triedAt >= retryAfter(before))) before.state = 'unread';
+        before.file = file;
+        before.doc.name = name;
+      }
+    }
+    for (const key of gone) this.entries.delete(key);
+    if (this.worker && (set.length > 0 || gone.size > 0)) this.send({ do: 'files', set, removed: [...gone] });
+    this.next();
+  }
+
+  /** Always answers, and within two seconds. By name only if the process cannot answer. */
+  search(query: string, limit: number): Promise<Hit[]> {
+    if (!this.worker?.ready) return Promise.resolve(this.byName(query, limit));
+    const id = ++this.searchId;
+    return new Promise((resolve) => {
+      const answer = (hits: Hit[] | null) => {
+        clearTimeout(timer);
+        this.searches.delete(id);
+        // The process may not have heard yet that a file is gone.
+        resolve(hits?.filter(({ key }) => this.entries.has(key)) ?? this.byName(query, limit));
+      };
+      const timer = setTimeout(() => answer(null), SEARCH_MS);
+      this.searches.set(id, answer);
+      this.send({ do: 'search', id, query, limit });
+    });
+  }
+
+  /** How many files may still turn out to hold what she looks for. */
+  remaining(): number {
+    if (this.stopped || this.isDown()) return 0;
+    return [...this.entries.values()].filter(({ state }) => state === 'new' || state === 'unread').length;
+  }
+
+  /** Ends the process. After this, files are found by name only. */
+  stop(): void {
+    this.stopped = true;
+    this.release()?.child.kill();
+  }
+
+  private byName(query: string, limit: number): Hit[] {
+    return find([...this.entries.values()].map(({ doc }) => doc), query, limit);
+  }
+
+  private isDown(): boolean {
+    return this.ends >= MAX_ENDS;
+  }
+
+  private send(message: ToWorker): void {
+    this.worker?.child.postMessage(message);
+  }
+
+  /** Asks for the next file, if the process is free. What was kept comes first, because that takes no time, then what was never tried. */
+  private next(): void {
+    if (this.stopped || this.isDown() || this.current) return;
+    const entries = [...this.entries.values()];
+    const entry =
+      entries.find(({ state }) => state === 'new') ??
+      entries.filter(({ state }) => state === 'unread').sort((a, b) => a.triedAt - b.triedAt)[0];
+    if (!entry) return;
+    if (!this.worker) return this.start();
+    if (!this.worker.ready) return;
+    const reading = entry.state === 'unread';
+    this.current = { file: entry.file, reading, away: false };
+    this.startClock();
+    this.send({ do: reading ? 'read' : 'load', file: entry.file });
+  }
+
+  private start(): void {
+    let child: UtilityProcess;
+    try {
+      child = this.options.fork();
+    } catch {
+      return this.ended();
+    }
+    const worker: Worker = { child, ready: false, startedAt: Date.now() };
+    this.worker = worker;
+    child.on('message', (message: FromWorker) => {
+      if (this.worker === worker) this.receive(message);
+    });
+    child.on('exit', () => {
+      if (this.worker === worker) this.ended();
+    });
+    // Without a listener this would be thrown in the app. 'exit' follows.
+    child.on('error', () => {});
+    // A new process knows no text, so what was read has to be loaded again.
+    for (const entry of this.entries.values()) if (entry.state === 'done') entry.state = 'new';
+    this.startClock();
+    this.send({ do: 'start', dir: this.options.dir, files: [...this.entries.values()].map(({ doc }) => ({ key: doc.key, name: doc.name })) });
+  }
+
+  private receive(message: FromWorker): void {
+    switch (message.is) {
+      case 'ready':
+        this.stopClock();
+        this.worker!.ready = true;
+        for (const { state, file } of this.entries.values()) if (state === 'gaveUp') this.send({ do: 'giveUp', file });
+        this.next();
+        break;
+      case 'reading':
+        if (this.current?.file.key === message.key) this.current.away = message.away;
+        break;
+      case 'file':
+        this.fileDone(message);
+        break;
+      case 'hits':
+        this.searches.get(message.id)?.(message.hits);
+        break;
+    }
+  }
+
+  private fileDone({ key, result, saveError }: Extract<FromWorker, { is: 'file' }>): void {
+    const { file: asked, reading } = this.current ?? {};
+    if (asked?.key !== key) return;
+    this.stopClock();
+    this.current = null;
+    if (saveError !== undefined && !this.toldOfSaveError) {
+      this.toldOfSaveError = true;
+      console.error('The library index could not be saved:', saveError);
+    }
+    const entry = this.entries.get(key);
+    // A file that changed meanwhile is read again, and so is one that was not found because it was moved.
+    if (entry?.file.stamp === asked.stamp && !(result === 'unreachable' && entry.file.path !== asked.path)) {
+      entry.state = result;
+      if (reading) entry.triedAt = Date.now();
+    }
+    this.next();
+  }
+
+  /** The process has ended by itself, could not be started, or was ended because it took too long. */
+  private ended(tookTooLong = false): void {
+    const asked = this.current;
+    const worker = this.release();
+    const entry = asked && this.entries.get(asked.file.key);
+    if (entry && entry.file.stamp === asked.file.stamp) {
+      // Loading what was kept says nothing about the file, so then it is read anew. A slow download does not either.
+      if (!asked.reading) {
+        entry.state = 'unread';
+      } else {
+        const slowDownload = tookTooLong && asked.away;
+        entry.state = slowDownload ? 'unreachable' : 'gaveUp';
+        entry.triedAt = Date.now();
+        if (slowDownload) entry.timeouts++;
+      }
+    }
+    if (!asked?.reading) {
+      const lasted = worker?.ready && Date.now() - worker.startedAt >= MINUTE;
+      this.ends = lasted ? 1 : this.ends + 1;
+    }
+    if (this.stopped || this.entries.size === 0) return;
+    if (this.isDown()) console.error('The library index does not run. Files are found by name only.');
+    else this.start();
+  }
+
+  /** Lets go of the process, and answers the searches it was asked for. */
+  private release(): Worker | null {
+    const worker = this.worker;
+    this.worker = null;
+    this.current = null;
+    this.stopClock();
+    for (const answer of [...this.searches.values()]) answer(null);
+    return worker;
+  }
+
+  /** Counts in steps, so that the time a sleeping Mac is away is not held against the file. */
+  private startClock(): void {
+    const steps = 10;
+    let left = steps;
+    this.clock = setInterval(() => {
+      if (--left > 0) return;
+      this.worker?.child.kill();
+      this.ended(true);
+    }, (this.options.timeoutMs ?? TIMEOUT_MS) / steps);
+  }
+
+  private stopClock(): void {
+    clearInterval(this.clock);
+  }
+}
+
+const retryAfter = ({ timeouts }: Entry): number => Math.min(MAX_RETRY_MS, RETRY_MS * 2 ** Math.max(0, timeouts - 1));
