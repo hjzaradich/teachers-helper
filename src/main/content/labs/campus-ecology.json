@@ -1,0 +1,370 @@
+{
+  "key": "campus-ecology",
+  "lab": {
+    "title": "Life in one square meter",
+    "topic": "Ecology",
+    "drivingQuestion": "How much lives in one square meter of our campus?",
+    "summary": "Students mark out square plots in a mowed and an unmowed part of the campus, count the kinds of plants and small animals they find, and compare the two.",
+    "periods": {
+      "min": 2,
+      "max": 2
+    },
+    "studentsPerGroup": 4,
+    "costPerGroup": 1,
+    "equipment": [
+      {
+        "name": "Quadrat frame, 1 m × 1 m",
+        "perGroup": 1,
+        "note": "Four meter-long pieces of plastic pipe, or a loop of string tied at 4 m with the corners marked."
+      },
+      {
+        "name": "Measuring tape, 20 m or longer",
+        "perGroup": 0.25,
+        "note": "Two for each of the two areas, so four for the class."
+      },
+      {
+        "name": "Hand lens",
+        "perGroup": 2,
+        "note": ""
+      },
+      {
+        "name": "Clipboard",
+        "perGroup": 1,
+        "note": ""
+      },
+      {
+        "name": "Timer",
+        "perGroup": 1,
+        "note": ""
+      },
+      {
+        "name": "Thermometer",
+        "perGroup": 1,
+        "note": "Alcohol or digital, not mercury."
+      },
+      {
+        "name": "First aid kit",
+        "perGroup": 0.125,
+        "note": "One for the class. Take it outside with you."
+      }
+    ],
+    "materials": [
+      {
+        "name": "Recording sheet",
+        "amount": 2,
+        "unit": "each",
+        "per": "group",
+        "sds": false,
+        "note": "One for each plot, on plain or graph paper."
+      },
+      {
+        "name": "Disposable nitrile gloves, pair",
+        "amount": 4,
+        "unit": "each",
+        "per": "group",
+        "sds": false,
+        "note": "Not latex. For anyone who handles plants or soil."
+      },
+      {
+        "name": "Small paper or plastic cup",
+        "amount": 1,
+        "unit": "each",
+        "per": "group",
+        "sds": false,
+        "note": "Clear, for looking at a small animal for a moment before letting it go."
+      }
+    ],
+    "procedures": {
+      "full": {
+        "intro": "You walk past hundreds of living things on the way to class. Today you will count them. A quadrat is a square frame that lets you study a small piece of ground closely and use it to estimate what the whole area is like. You will compare a mowed area with an unmowed one. Predict which will have more kinds of living things, and say why.",
+        "steps": [
+          "Day 1, indoors. Share out the jobs: one finder, one counter, one recorder and one safety lead, who watches the time and the boundaries. Go over what the harmful plants in our area look like.",
+          "Cover your arms, legs and feet. Collect your equipment, and stay with your group inside the area your teacher has marked.",
+          "In the mowed area, two measuring tapes are laid out at right angles. Your teacher will give you two random numbers. Walk that many meters along each tape to find your spot.",
+          "Look before you reach or kneel. If you see broken glass, a wasp nest, poison ivy or anything else that worries you, move away and tell your teacher, who will give you a new spot.",
+          "Lay the quadrat flat on the ground. Do not throw it.",
+          "Record the air temperature, how sunny it is, how damp the soil feels, and how tall the plants are.",
+          "Spend 10 minutes on the plants. Count how many kinds you can see. You do not need their names: give each kind a letter and draw or photograph one leaf. Estimate how much of the square each kind covers, as a percentage, and how much is bare ground.",
+          "Spend 3 minutes looking for small animals such as ants, beetles, spiders and worms. Look without touching. Count each kind.",
+          "Leave everything as you found it. Do not pick plants or take animals away.",
+          "Repeat in the unmowed area, with two new random numbers.",
+          "Return the equipment. Brush off your clothes, check them for ticks, and wash your hands with soap and water.",
+          "Day 2. Share your results in the class table. For each area, work out the average number of kinds in a square meter.",
+          "Draw a bar graph that compares the two areas."
+        ]
+      },
+      "questionOnly": {
+        "intro": "A quadrat is a square frame that lets you study a small piece of ground closely and use it to estimate what a whole area is like.\n\nPlan an investigation that answers this question: does mowing change how many kinds of living things are found in one square meter? You may use a 1 m quadrat, measuring tapes, random numbers, hand lenses and a thermometer, in the areas your teacher has marked.\n\nYour plan needs a hypothesis, how you will choose your spots fairly, what you will count and how, what else you will measure at each spot, how many spots the class needs, and a data table. Look without picking or catching, cover your arms, legs and feet, and stay inside the boundaries. Your teacher must approve the plan before you go outside.",
+        "steps": []
+      },
+      "studentDesigned": {
+        "intro": "A quadrat is a square frame that lets you study a small piece of ground closely. Choose your own question about what lives on our campus and why, and design the whole investigation. You might compare shade and sun, the edge and the middle of a field, near and far from a path, or the same plot on different days.\n\nLimits for every plan: stay inside the areas your teacher has checked and marked, work in groups and never alone, leave plants and animals where they are, no digging without permission, and no photographs of people. Your teacher must approve your question, your procedure and your safety plan before you start.",
+        "steps": []
+      }
+    },
+    "dataTables": [
+      {
+        "title": "Plot record (one for each plot)",
+        "columns": [
+          "Kind (letter or name)",
+          "Plant or animal",
+          "Number, or % cover",
+          "Sketch or notes"
+        ],
+        "rows": [
+          [
+            "",
+            "",
+            "",
+            ""
+          ],
+          [
+            "",
+            "",
+            "",
+            ""
+          ],
+          [
+            "",
+            "",
+            "",
+            ""
+          ],
+          [
+            "",
+            "",
+            "",
+            ""
+          ],
+          [
+            "",
+            "",
+            "",
+            ""
+          ],
+          [
+            "",
+            "",
+            "",
+            ""
+          ],
+          [
+            "",
+            "",
+            "",
+            ""
+          ],
+          [
+            "",
+            "",
+            "",
+            ""
+          ],
+          [
+            "",
+            "",
+            "",
+            ""
+          ],
+          [
+            "",
+            "",
+            "",
+            ""
+          ]
+        ]
+      },
+      {
+        "title": "Conditions",
+        "columns": [
+          "Area",
+          "Air temperature (°C)",
+          "Light",
+          "Soil",
+          "Plant height (cm)",
+          "Bare ground (%)"
+        ],
+        "rows": [
+          [
+            "Mowed",
+            "",
+            "",
+            "",
+            "",
+            ""
+          ],
+          [
+            "Unmowed",
+            "",
+            "",
+            "",
+            "",
+            ""
+          ]
+        ]
+      },
+      {
+        "title": "Class results: number of kinds in one square meter",
+        "columns": [
+          "Group",
+          "Mowed: plants",
+          "Mowed: animals",
+          "Unmowed: plants",
+          "Unmowed: animals"
+        ],
+        "rows": [
+          [
+            "1",
+            "",
+            "",
+            "",
+            ""
+          ],
+          [
+            "2",
+            "",
+            "",
+            "",
+            ""
+          ],
+          [
+            "3",
+            "",
+            "",
+            "",
+            ""
+          ],
+          [
+            "4",
+            "",
+            "",
+            "",
+            ""
+          ],
+          [
+            "5",
+            "",
+            "",
+            "",
+            ""
+          ],
+          [
+            "6",
+            "",
+            "",
+            "",
+            ""
+          ],
+          [
+            "7",
+            "",
+            "",
+            "",
+            ""
+          ],
+          [
+            "8",
+            "",
+            "",
+            "",
+            ""
+          ],
+          [
+            "Average",
+            "",
+            "",
+            "",
+            ""
+          ]
+        ]
+      }
+    ],
+    "analysisQuestions": [
+      {
+        "question": "Which area had more kinds of living things, on average? By how much?",
+        "answer": "Answers depend on the site. Look for class averages and not just one group's plot. An unmowed area often has more, but not always."
+      },
+      {
+        "question": "The number of kinds is called species richness. Why does it not tell you everything about a community?",
+        "answer": "It does not show how many there are of each kind. A plot with ten kinds that is 95% grass is very different from one with ten kinds in equal shares. That second idea is called evenness, and diversity takes in both."
+      },
+      {
+        "question": "Why did you use random numbers to choose your spots?",
+        "answer": "To avoid bias. People tend to choose spots that look interesting, or easy."
+      },
+      {
+        "question": "Why is an average from the whole class better than your own two plots?",
+        "answer": "One plot can be unusual. More plots give a better picture of the whole area."
+      },
+      {
+        "question": "Choose one difference between the areas, such as plant height or bare ground. How might it explain your results?",
+        "answer": "Examples: mowing cuts tall plants before they can flower or set seed and favors grasses that grow low; taller plants give shade, shelter and food to insects."
+      },
+      {
+        "question": "Name two living (biotic) and two nonliving (abiotic) factors in your plot, and one way in which two of them affect each other.",
+        "answer": "Biotic: grass, ants, fungi. Abiotic: light, temperature, soil moisture. Example: tall grass shades the soil, so it stays damper."
+      },
+      {
+        "question": "The mowed area measures 500 m². Use the class data to estimate how many of one kind of plant or animal live there. What could make your estimate wrong?",
+        "answer": "Average number in one square meter × 500. It could be wrong if the living things are clumped, if few plots were used, if small or hidden animals were missed, or if a kind was wrongly identified."
+      }
+    ],
+    "teacherNotes": "Before you go outside\n- Get permission to take the class out, and ask the grounds staff about mowing. Ask exactly when pesticide, herbicide or fertilizer was last used, and when it will be used next. Stay off treated ground until the label says people may go back on it, and choose another place if you cannot find out.\n- Walk both areas the day before, and again that morning. Look for broken glass, holes, sprinkler heads, wasp and ant nests, poison ivy, poison oak or poison sumac, needles, animal waste and traffic. Mark the boundaries. If you find a needle, do not touch it. Follow the school's rules.\n- Find pictures of the harmful plants, ticks and biting or stinging animals in your own area, and show them to students.\n- Tell the office where you will be. Take a phone or radio, a first aid kit, the class list and water.\n\nHealth\n- Ask about sting, pollen and plant allergies and asthma in the private way your school uses. Emergency medicine such as an inhaler or epinephrine must go outside with the student or with you, as the school's plan says.\n- Insect repellent and sunscreen: follow your school's rules. In many schools families must supply them. Use only repellent registered with the EPA.\n- Any student may choose to record data from a path instead of working in the grass.\n- Watch the weather. Go in for thunder, high heat or poor air quality.\n- Send a note home asking for long pants, closed shoes and socks, and asking families to do a full tick check that evening.\n\nRunning it\n- Allow 5 minutes to get out, 15 minutes for each plot and 5 minutes to get back. If your period is short, have half the groups do each area.\n- Random numbers: draw numbered cards, or use any random number generator.\n- If nothing on campus is left unmowed, compare the middle of a lawn with a fence line, a ditch or a flower bed. You could also ask for a small strip to be left unmowed for a few weeks.\n- In winter or in a dry season there may be little to count. Early fall and spring are best.\n- Students do not need names. \"Plant A, three round leaflets\" is enough. If you use an identification app, check your school's rules first and keep people out of the photos.\n\nTrial run\n- Do one plot in each area yourself and time it.\n\nCommon wrong ideas to listen for\n- \"Grass is one kind of plant.\"\n- \"There's nothing living here.\"\n- \"Only animals count as living things.\"\n- \"More plants means more diversity.\"",
+    "hazards": [
+      {
+        "hazard": "Ticks can carry disease.",
+        "precaution": "Wear long pants tucked into your socks, and closed shoes. Stay out of tall brush. Check your clothes and skin for ticks when you come in, and do a full check at home that evening."
+      },
+      {
+        "hazard": "Poison ivy, poison oak and poison sumac cause a rash.",
+        "precaution": "Learn what they look like. Do not touch a plant you do not know. If you think you touched one, tell the teacher and wash with soap and water straight away."
+      },
+      {
+        "hazard": "Bees, wasps, ants and spiders can sting or bite, and some people have a serious allergic reaction.",
+        "precaution": "Look before you reach or kneel, and never disturb a nest. Tell the teacher privately, before the lab, about any sting allergy. Tell the teacher at once if anyone is stung, feels ill or has trouble breathing."
+      },
+      {
+        "hazard": "There may be broken glass, needles, holes or animal waste on the ground.",
+        "precaution": "Do not pick up trash or anything sharp. Move away and tell the teacher."
+      },
+      {
+        "hazard": "Sun and heat can make you ill, and pollen can set off allergies or asthma.",
+        "precaution": "Bring water and a hat. Carry your inhaler if you use one. Tell the teacher if you feel dizzy, sick or short of breath."
+      },
+      {
+        "hazard": "Grass may have been treated with chemicals, and soil holds germs.",
+        "precaution": "Work only where the teacher has checked. Do not eat or touch your face outside. Wear gloves if you handle plants or soil, cover cuts, and wash your hands with soap when you come in."
+      },
+      {
+        "hazard": "Cars, and people who are not part of the class, may be nearby.",
+        "precaution": "Stay with your group, inside the marked area and in sight of the teacher."
+      }
+    ],
+    "prepSteps": [
+      {
+        "text": "Get permission for outdoor work. Ask the grounds staff about mowing and when any chemicals are used.",
+        "daysBefore": 14
+      },
+      {
+        "text": "Send a note home about clothing, water and tick checks. Ask about allergies and asthma in the private way your school uses.",
+        "daysBefore": 7
+      },
+      {
+        "text": "Make or find a 1 m quadrat for each group.",
+        "daysBefore": 7
+      },
+      {
+        "text": "Do a trial run with one plot in each area. Choose and measure the two areas.",
+        "daysBefore": 3
+      },
+      {
+        "text": "Walk both areas and check for hazards. Check the weather. Print recording sheets and pictures of harmful plants.",
+        "daysBefore": 1
+      },
+      {
+        "text": "Walk both areas again. Lay out the tapes, mark the boundaries, and pack the first aid kit, phone, class list and water.",
+        "daysBefore": 0
+      }
+    ]
+  }
+}

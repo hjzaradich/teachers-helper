@@ -1,0 +1,302 @@
+{
+  "key": "gel-electrophoresis",
+  "lab": {
+    "title": "Whose sample matches? Gel electrophoresis",
+    "topic": "Biotechnology",
+    "drivingQuestion": "Whose sample matches?",
+    "summary": "Students separate mixtures of food dyes on an agarose gel and compare the bands to decide which suspect's sample matches the evidence.",
+    "periods": {
+      "min": 2,
+      "max": 2
+    },
+    "studentsPerGroup": 4,
+    "costPerGroup": 2,
+    "equipment": [
+      {
+        "name": "Chemical splash goggles",
+        "perGroup": 4,
+        "note": "Chemical-resistant, indirectly vented, marked Z87 and D3. One for each student and adult in the room."
+      },
+      {
+        "name": "Lab apron",
+        "perGroup": 4,
+        "note": ""
+      },
+      {
+        "name": "Gel electrophoresis chamber with tray and comb",
+        "perGroup": 1,
+        "note": "With a lid that cuts the power when it is lifted. The comb needs at least 6 teeth."
+      },
+      {
+        "name": "Electrophoresis power supply",
+        "perGroup": 0.5,
+        "note": "Two chambers can usually share one. Check its manual."
+      },
+      {
+        "name": "Micropipette, 2–20 µL",
+        "perGroup": 1,
+        "note": ""
+      },
+      {
+        "name": "Ruler",
+        "perGroup": 1,
+        "note": ""
+      },
+      {
+        "name": "Timer",
+        "perGroup": 1,
+        "note": ""
+      },
+      {
+        "name": "Microwave oven",
+        "perGroup": 0.125,
+        "note": "For the teacher, to melt agarose. One for the room, never used for food."
+      },
+      {
+        "name": "Heat-resistant gloves, pair",
+        "perGroup": 0.125,
+        "note": "For the teacher."
+      },
+      {
+        "name": "Digital balance",
+        "perGroup": 0.125,
+        "note": "For the teacher, to weigh agarose. One for the room."
+      }
+    ],
+    "materials": [
+      {
+        "name": "Agarose",
+        "amount": 0.5,
+        "unit": "g",
+        "per": "group",
+        "sds": true,
+        "note": "Makes one 50 mL gel at 1%."
+      },
+      {
+        "name": "TAE buffer, 50× concentrate",
+        "amount": 7,
+        "unit": "mL",
+        "per": "group",
+        "sds": true,
+        "note": "Makes 350 mL at working strength (1×): 50 mL for the gel and about 300 mL for the chamber. Check how much your chamber holds."
+      },
+      {
+        "name": "Distilled water",
+        "amount": 343,
+        "unit": "mL",
+        "per": "group",
+        "sds": false,
+        "note": "To dilute the buffer."
+      },
+      {
+        "name": "Liquid food coloring, red, yellow and blue",
+        "amount": 1,
+        "unit": "each",
+        "per": "run",
+        "sds": true,
+        "note": "One grocery set of small bottles. Liquid, not gel."
+      },
+      {
+        "name": "Glycerol",
+        "amount": 3,
+        "unit": "mL",
+        "per": "run",
+        "sds": true,
+        "note": "Makes the samples heavy enough to sink into the wells."
+      },
+      {
+        "name": "Micropipette tip",
+        "amount": 12,
+        "unit": "each",
+        "per": "group",
+        "sds": false,
+        "note": "A new one for each sample, with spares for practice."
+      },
+      {
+        "name": "Microcentrifuge tube, 1.5 mL",
+        "amount": 5,
+        "unit": "each",
+        "per": "group",
+        "sds": false,
+        "note": "For the evidence and four suspects."
+      },
+      {
+        "name": "Disposable nitrile gloves, pair",
+        "amount": 8,
+        "unit": "each",
+        "per": "group",
+        "sds": false,
+        "note": "For two days. Not latex."
+      },
+      {
+        "name": "Paper towels",
+        "amount": 6,
+        "unit": "each",
+        "per": "group",
+        "sds": false,
+        "note": ""
+      }
+    ],
+    "procedures": {
+      "full": {
+        "intro": "A cupcake has gone missing, and a smear of colored frosting was left on the plate. Four suspects each had frosting on their hands. Every sample is a mixture of dyes. Gel electrophoresis pulls a mixture apart: electricity drags charged molecules through a jelly-like gel, and different molecules travel different distances. Scientists use the same method to compare DNA. Your job is to find out which suspect's sample matches the evidence, and to say how sure you are.",
+        "steps": [
+          "Day 1. Put on goggles, an apron and gloves. Set up the gel tray and comb as your teacher shows you, on a level bench.",
+          "Your teacher will pour the warm, melted agarose into your tray. Do not touch or move the tray for about 20 minutes, while it sets and turns cloudy.",
+          "While you wait, practice with the micropipette. Draw up 10 µL of practice dye and let it out slowly onto a paper towel. Do this until every person can do it without bubbles.",
+          "Look at the five samples. Write down the color of each and predict which dyes are in it.",
+          "When the gel is firm, pull the comb straight up, slowly. Your teacher will store the gel in buffer until next time.",
+          "Day 2. Put on goggles, an apron and fresh gloves. Put the gel, on its tray, in the chamber with the wells at the black (negative) end. Check that the power supply is switched off and unplugged.",
+          "Pour in buffer until it covers the gel by about 2 mm.",
+          "Load 10 µL of each sample into its own well, with a new tip each time: Evidence, Suspect 1, Suspect 2, Suspect 3, Suspect 4. Hold the tip just inside the top of the well, and do not poke through the bottom. Write down which sample is in which well.",
+          "Dry your hands and the bench. Put the lid on, and connect black to black and red to red. Call your teacher to check before any power goes on.",
+          "When your teacher says so, switch on the power supply at 100 volts. Small bubbles at the wires show that it is working. Start the timer.",
+          "Watch for 15 to 25 minutes without touching the chamber. Stop when the colors are clearly apart, and before the fastest one reaches the end.",
+          "Switch off the power supply and unplug it. Then disconnect the leads, and only then take off the lid.",
+          "Lift out the tray. Measure from the front edge of each well to the middle of each band, in millimeters, and record the color. Draw or photograph the gel straight away, because the bands blur.",
+          "Put the gel, tips and gloves in the trash. Return the buffer to your teacher, wipe the bench, and wash your hands."
+        ]
+      },
+      "questionOnly": {
+        "intro": "A smear of colored frosting was left at the scene of a missing cupcake, and four suspects had frosting on their hands. Each sample is a mixture of dyes. Gel electrophoresis separates charged molecules by pulling them through a gel with electricity.\n\nPlan an experiment that answers this question: whose sample matches the evidence? You may use one agarose gel, the chamber and power supply, a micropipette, and the five samples.\n\nYour plan needs the order of your samples on the gel, what you will measure, what would count as a match, what would rule a suspect out, and a data table. Your teacher must approve the plan, pours the gel, and checks every chamber before the power goes on.",
+        "steps": []
+      },
+      "studentDesigned": {
+        "intro": "Gel electrophoresis separates charged molecules by pulling them through a gel with electricity. Choose your own question about how it works, and design the whole investigation. You might ask which dyes are in a brand of drink or candy, whether food colorings from two brands are the same, or how gel strength changes how far dyes travel.\n\nLimits for every plan: food dyes only, no more than 100 volts, agarose melted and poured by your teacher, and nothing eaten or drunk. Your teacher checks every chamber before the power goes on. Your teacher must approve your question, your procedure and your safety plan before you start.",
+        "steps": []
+      }
+    },
+    "dataTables": [
+      {
+        "title": "Bands on the gel",
+        "columns": [
+          "Well",
+          "Sample",
+          "Band 1: color and distance (mm)",
+          "Band 2: color and distance (mm)",
+          "Band 3: color and distance (mm)"
+        ],
+        "rows": [
+          [
+            "1",
+            "Evidence",
+            "",
+            "",
+            ""
+          ],
+          [
+            "2",
+            "Suspect 1",
+            "",
+            "",
+            ""
+          ],
+          [
+            "3",
+            "Suspect 2",
+            "",
+            "",
+            ""
+          ],
+          [
+            "4",
+            "Suspect 3",
+            "",
+            "",
+            ""
+          ],
+          [
+            "5",
+            "Suspect 4",
+            "",
+            "",
+            ""
+          ]
+        ]
+      }
+    ],
+    "analysisQuestions": [
+      {
+        "question": "Which suspect's sample matches the evidence? Give your claim, your evidence from the gel, and your reasoning.",
+        "answer": "With the teacher notes' recipe, Suspect 2. Good answers compare the number of bands, their colors and their distances, and say why each of the others is ruled out."
+      },
+      {
+        "question": "Which way did the dyes move? What does that tell you about their charge?",
+        "answer": "Toward the red, positive end. They are negatively charged, because opposite charges attract."
+      },
+      {
+        "question": "Two dyes both moved the same way, but one went further. Suggest two reasons.",
+        "answer": "It may be smaller, so it slips through the gel more easily, or it may carry more negative charge for its size. Shape also matters."
+      },
+      {
+        "question": "The mixtures were already colored. What did the gel tell you that looking at the tubes could not?",
+        "answer": "How many dyes are in each mixture and which ones. Two samples can look alike and be made of different dyes."
+      },
+      {
+        "question": "DNA is also negatively charged. How would DNA pieces of different lengths separate on a gel?",
+        "answer": "All of them move toward the positive end. Shorter pieces move through the gel faster and travel further."
+      },
+      {
+        "question": "Does a match prove that the suspect took the cupcake? What else would you want to know?",
+        "answer": "No. It shows that the samples contain the same dyes. Other people may have used the same frosting, and samples can be mixed up or contaminated. You would want to know how common the mixture is, how samples were handled, and other evidence."
+      },
+      {
+        "question": "What was gained by running all the samples on one gel?",
+        "answer": "They had the same gel, voltage and time, so the distances can be compared fairly."
+      }
+    ],
+    "teacherNotes": "The case\n- Mix the samples ahead of time. Each tube of stock is 1 mL: 0.5 mL of glycerol, the drops of food coloring below, and water to make 1 mL. That is enough for more than 50 wells, allowing for waste.\n- Suspect 1: 4 drops red, 2 drops blue.\n- Suspect 2, and the Evidence: 2 drops red, 2 drops yellow, 2 drops blue.\n- Suspect 3: 3 drops red, 3 drops yellow.\n- Suspect 4: 4 drops yellow, 2 drops blue.\n- Hand out about 15 µL of each in a labeled tube. Students may guess from the color. Use that: ask them to commit to a guess, then to say what the gel adds. To make it harder, change the drops until the samples look more alike.\n- To change the answer between classes, relabel the suspects.\n\nFood coloring\n- Read the label. Grocery colors often mix dyes, so \"green\" is usually yellow plus blue, and \"red\" may hold two reds. The dyes in common US liquid colors (Red 40, Yellow 5, Blue 1) carry a negative charge, so they all run toward the red end. Put the wells at the black end.\n- Expect yellow to travel furthest and blue the least, but brands differ, so find out in your trial run.\n- Food dyes are used here on purpose. Some dyes sold for electrophoresis are harmful, and some run the opposite way. Never use ethidium bromide with students.\n\nGels and buffer\n- Working buffer: 20 mL of 50× TAE made up to 1 liter with distilled water. Make about 350 mL for each group.\n- Gel, 1%: 0.5 g of agarose in 50 mL of working buffer, not water. Use a flask two to four times bigger than the volume. Cover it loosely. Microwave in short bursts, swirling gently in between, until no specks are left. Wear heat-resistant gloves, goggles and an apron.\n- Agarose can get hotter than boiling without bubbling, then boil over suddenly when moved. Let it stand before you swirl it. Cool to about 55 to 60 °C before pouring.\n- You melt and pour. Students do not handle hot agarose.\n- Gels keep for a few days in a sealed container of buffer in a lab refrigerator.\n\nPower\n- Use only chambers with a lid that cuts the power when it is lifted, in good repair, with no cracks and no bare wire on the leads. Check each one yourself before it is switched on.\n- 100 volts through salty water can give a dangerous shock. Order every time: power off, unplug, leads off, lid off.\n- If there are no bubbles at the wires, switch off and unplug before you look for the fault.\n\nTrial run\n- Run all the samples once at 100 volts, and note the time at which the colors are clearly apart. Your chamber's manual decides the highest voltage.\n\nCommon wrong ideas to listen for\n- \"A match proves guilt.\"\n- \"Bigger pieces go further because they are heavier.\"\n- \"The gel shows the genes.\"\n\nDisposal\n- Gels, tips and gloves go in the trash. Used TAE buffer normally goes down the sink with plenty of water, and it can be used two or three times first. Check your school's rules.",
+    "hazards": [
+      {
+        "hazard": "The power supply can give a serious electric shock, because the buffer conducts electricity.",
+        "precaution": "Your teacher checks the chamber before the power goes on. Never open the lid or touch the buffer while it is running. Switch off, unplug, take off the leads, and then lift the lid. Keep your hands and the bench dry."
+      },
+      {
+        "hazard": "Melted agarose is hot enough to cause bad burns.",
+        "precaution": "Only the teacher heats and pours it. Do not touch the tray until the gel has set."
+      },
+      {
+        "hazard": "Buffer, dyes and glycerol can irritate eyes, and dyes stain skin and clothes.",
+        "precaution": "Wear splash goggles, gloves and an apron. If anything gets in an eye, tell the teacher and rinse at the eyewash for at least 15 minutes."
+      },
+      {
+        "hazard": "Spilled buffer is slippery, and is dangerous near electricity.",
+        "precaution": "Wipe up spills before anything is plugged in. If liquid spills near the power supply, step back and tell the teacher."
+      },
+      {
+        "hazard": "Food coloring used in a lab is not food.",
+        "precaution": "Do not taste anything. Wash your hands with soap before you leave."
+      }
+    ],
+    "prepSteps": [
+      {
+        "text": "Count chambers, combs, power supplies and micropipettes. Check every lid, lead and wire for damage. Order agarose, TAE, glycerol and tips.",
+        "daysBefore": 14
+      },
+      {
+        "text": "Read the Safety Data Sheets for agarose, TAE buffer, glycerol and the food coloring, and the chamber's manual.",
+        "daysBefore": 7
+      },
+      {
+        "text": "Do a trial run with all five samples and note the best running time.",
+        "daysBefore": 4
+      },
+      {
+        "text": "Mix the evidence and suspect samples, and put about 15 µL of each into labeled tubes for every group.",
+        "daysBefore": 1
+      },
+      {
+        "text": "Dilute the buffer: 20 mL of 50× TAE made up to 1 liter with distilled water.",
+        "daysBefore": 1
+      },
+      {
+        "text": "Just before class, melt the agarose in buffer and cool it to about 55 to 60 °C.",
+        "daysBefore": 0
+      },
+      {
+        "text": "After Day 1, store the gels covered in buffer in the lab refrigerator, labeled by group.",
+        "daysBefore": 0
+      }
+    ]
+  }
+}

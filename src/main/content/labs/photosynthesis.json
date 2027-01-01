@@ -1,0 +1,377 @@
+{
+  "key": "photosynthesis",
+  "lab": {
+    "title": "Floating leaf disks",
+    "topic": "Photosynthesis",
+    "drivingQuestion": "Can you watch a leaf make oxygen?",
+    "summary": "Students pull the air out of small spinach disks so they sink, then time how fast the disks float again under different light as photosynthesis fills them with oxygen.",
+    "periods": {
+      "min": 1,
+      "max": 2
+    },
+    "studentsPerGroup": 4,
+    "costPerGroup": 1,
+    "equipment": [
+      {
+        "name": "Chemical splash goggles",
+        "perGroup": 4,
+        "note": "Chemical-resistant, indirectly vented, marked Z87 and D3. One for each student and adult in the room."
+      },
+      {
+        "name": "Lab apron",
+        "perGroup": 4,
+        "note": ""
+      },
+      {
+        "name": "Plastic syringe, 10 mL or larger, no needle",
+        "perGroup": 2,
+        "note": "Never one that has had a needle on it."
+      },
+      {
+        "name": "Hole punch",
+        "perGroup": 1,
+        "note": "A single-hole paper punch."
+      },
+      {
+        "name": "250 mL beaker",
+        "perGroup": 4,
+        "note": "Clear plastic cups also work."
+      },
+      {
+        "name": "Lamp with LED bulb",
+        "perGroup": 1,
+        "note": "A bright LED bulb, 1,500 lumens or more. LED bulbs stay much cooler than older kinds."
+      },
+      {
+        "name": "Ruler",
+        "perGroup": 1,
+        "note": ""
+      },
+      {
+        "name": "Timer",
+        "perGroup": 1,
+        "note": ""
+      },
+      {
+        "name": "100 mL graduated cylinder",
+        "perGroup": 1,
+        "note": ""
+      },
+      {
+        "name": "Digital balance",
+        "perGroup": 0.125,
+        "note": "For the teacher, to weigh baking soda. One for the room."
+      }
+    ],
+    "materials": [
+      {
+        "name": "Fresh spinach leaf",
+        "amount": 6,
+        "unit": "each",
+        "per": "group",
+        "sds": false,
+        "note": "Flat, firm leaves. Young ivy also works, but its sap can irritate skin."
+      },
+      {
+        "name": "Baking soda",
+        "amount": 0.8,
+        "unit": "g",
+        "per": "group",
+        "sds": true,
+        "note": "Makes 400 mL of 0.2% solution. It supplies the carbon dioxide."
+      },
+      {
+        "name": "Dish soap",
+        "amount": 5,
+        "unit": "mL",
+        "per": "run",
+        "sds": true,
+        "note": "Used diluted: 5 mL in 250 mL of water for everyone. Each beaker gets one drop of that."
+      },
+      {
+        "name": "Aluminum foil, 30 cm square",
+        "amount": 1,
+        "unit": "each",
+        "per": "group",
+        "sds": false,
+        "note": "Covers the dark cup."
+      },
+      {
+        "name": "Masking tape for labels",
+        "amount": 1,
+        "unit": "each",
+        "per": "section",
+        "sds": false,
+        "note": "One roll."
+      },
+      {
+        "name": "Paper towels",
+        "amount": 4,
+        "unit": "each",
+        "per": "group",
+        "sds": false,
+        "note": ""
+      }
+    ],
+    "procedures": {
+      "full": {
+        "intro": "Leaves have air spaces inside, so they float. If you replace that air with liquid, a piece of leaf sinks. When the leaf carries out photosynthesis it makes oxygen, which fills the spaces again, and the piece floats up. The faster the pieces rise, the faster the photosynthesis. You will compare bright light, dimmer light and darkness. Write a hypothesis before you start.",
+        "steps": [
+          "Put on goggles and an apron. Keep the lamp cord and plug dry and away from the cups.",
+          "Label four beakers: Bright, Dim, Dark, and No baking soda.",
+          "Pour 100 mL of baking soda solution into Bright, Dim and Dark. Pour 100 mL of plain water into the fourth. Add 1 drop of diluted soap to each and swirl gently. Try not to make suds.",
+          "Punch 40 disks from the spinach. Avoid the thick veins.",
+          "Take the plunger out of one syringe. Drop in 10 disks, put the plunger back, and push it down gently without crushing them.",
+          "Draw in about 5 mL of solution from the Bright beaker. Point the tip up and push out the air.",
+          "Cover the tip with a finger and pull the plunger back. Hold for 10 seconds while you swirl, then let go of the plunger and take your finger away. Air comes out of the disks and solution goes in.",
+          "Repeat until the disks sink, but no more than 3 times, because the disks can be damaged. Tip them into the Bright beaker.",
+          "Do the same for the other beakers, drawing liquid from the beaker the disks will go into. Use the second syringe only for the beaker with no baking soda.",
+          "Check that 10 disks lie on the bottom of every beaker. Replace any that float.",
+          "Put Bright and No baking soda side by side, 15 cm from the lamp. Put Dim 45 cm from the lamp. Wrap Dark completely in foil, top included.",
+          "Turn on the lamp and start the timer. Every minute, count the floating disks in the three uncovered beakers. Give each a small swirl first, to free disks that are stuck.",
+          "Stop when all the disks in Bright are floating, or after 20 minutes. Then unwrap Dark and count its floating disks straight away.",
+          "Turn off the lamp and let it cool. Pour the liquids down the sink, put the disks in the trash, rinse everything, and wash your hands."
+        ]
+      },
+      "questionOnly": {
+        "intro": "A disk punched from a leaf floats because of the air inside it. If you pull the air out with a syringe, it sinks. When it carries out photosynthesis, it makes oxygen and floats up again.\n\nPlan an experiment that answers this question: how does the amount of light affect the rate of photosynthesis? You may use spinach, a hole punch, syringes without needles, 0.2% baking soda solution (which supplies carbon dioxide), diluted soap, a lamp, foil and cups.\n\nYour plan needs a hypothesis, the variable you will change, the variable you will measure, at least three things you will keep the same, a control, and a data table. Keep the lamp and its cord away from water. Your teacher must approve the plan before you start.",
+        "steps": []
+      },
+      "studentDesigned": {
+        "intro": "Sunken leaf disks float when photosynthesis fills them with oxygen, so you can time photosynthesis with a cup and a clock. Choose your own question about what affects it, and design the whole investigation. You might look at light color, distance from the lamp, the amount of baking soda, kinds of leaves, or what happens when floating disks are put in the dark.\n\nLimits for every plan: baking soda solution no stronger than 1%, water no hotter than 40 °C, syringes without needles, only leaves your teacher has checked, and lamps and cords kept away from water. Your teacher must approve your question, your procedure and your safety plan before you start.",
+        "steps": []
+      }
+    },
+    "dataTables": [
+      {
+        "title": "Number of disks floating (out of 10)",
+        "columns": [
+          "Time (min)",
+          "Bright, 15 cm",
+          "Dim, 45 cm",
+          "No baking soda, 15 cm"
+        ],
+        "rows": [
+          [
+            "0",
+            "",
+            "",
+            ""
+          ],
+          [
+            "1",
+            "",
+            "",
+            ""
+          ],
+          [
+            "2",
+            "",
+            "",
+            ""
+          ],
+          [
+            "3",
+            "",
+            "",
+            ""
+          ],
+          [
+            "4",
+            "",
+            "",
+            ""
+          ],
+          [
+            "5",
+            "",
+            "",
+            ""
+          ],
+          [
+            "6",
+            "",
+            "",
+            ""
+          ],
+          [
+            "7",
+            "",
+            "",
+            ""
+          ],
+          [
+            "8",
+            "",
+            "",
+            ""
+          ],
+          [
+            "9",
+            "",
+            "",
+            ""
+          ],
+          [
+            "10",
+            "",
+            "",
+            ""
+          ],
+          [
+            "11",
+            "",
+            "",
+            ""
+          ],
+          [
+            "12",
+            "",
+            "",
+            ""
+          ],
+          [
+            "13",
+            "",
+            "",
+            ""
+          ],
+          [
+            "14",
+            "",
+            "",
+            ""
+          ],
+          [
+            "15",
+            "",
+            "",
+            ""
+          ],
+          [
+            "16",
+            "",
+            "",
+            ""
+          ],
+          [
+            "17",
+            "",
+            "",
+            ""
+          ],
+          [
+            "18",
+            "",
+            "",
+            ""
+          ],
+          [
+            "19",
+            "",
+            "",
+            ""
+          ],
+          [
+            "20",
+            "",
+            "",
+            ""
+          ]
+        ]
+      },
+      {
+        "title": "Dark beaker",
+        "columns": [
+          "Time unwrapped (min)",
+          "Disks floating (out of 10)"
+        ],
+        "rows": [
+          [
+            "",
+            ""
+          ]
+        ]
+      }
+    ],
+    "analysisQuestions": [
+      {
+        "question": "Graph the number of floating disks against time. Draw one line for each uncovered beaker.",
+        "answer": "Time goes across the bottom and floating disks (0 to 10) up the side. The Bright line should climb first."
+      },
+      {
+        "question": "For each beaker, find the time when 5 of the 10 disks were floating. Why is this a better measure than the time for all 10?",
+        "answer": "The halfway time does not depend on one slow or damaged disk. Scientists call it the ET50. A shorter time means faster photosynthesis. If 5 disks never floated, say so."
+      },
+      {
+        "question": "What gas made the disks float, and where did it come from?",
+        "answer": "Oxygen. It comes from water molecules that are split during the light-dependent reactions of photosynthesis."
+      },
+      {
+        "question": "What did the beaker with no baking soda show?",
+        "answer": "Light alone is not enough. Without a supply of carbon dioxide, photosynthesis is very slow and few or no disks rise."
+      },
+      {
+        "question": "What did the dark beaker show? Were the leaf cells in it doing anything?",
+        "answer": "Without light there is no photosynthesis, so disks stay down. The cells were still alive and carrying out cellular respiration, which uses oxygen."
+      },
+      {
+        "question": "Cells in the lit disks were respiring too. What does floating really tell you about the two processes?",
+        "answer": "The disks made oxygen faster than they used it. The lab measures net photosynthesis."
+      },
+      {
+        "question": "The Bright beaker was closer to the lamp. Besides light, what else might have been different, and how could you control it?",
+        "answer": "Temperature. A lamp can warm the nearer beaker. Controls: an LED bulb, a clear container of water between lamp and beaker to absorb heat, or a thermometer in each beaker."
+      }
+    ],
+    "teacherNotes": "Solutions\n- Baking soda solution, 0.2%: 2 g in every 1 liter of water. Make about 400 mL for each group. Make it the same day.\n- Diluted soap: 5 mL of dish soap in 250 mL of water, for the whole class. One drop in each beaker is enough. Too much makes suds that hold disks up.\n\nTrial run\n- Spinach varies a lot. Test your bag the day before. If nothing rises in 15 minutes under bright light, leave the leaves in the light for 30 minutes before class, use a brighter bulb, or buy fresher spinach.\n- Practice the syringe step. It is the part students find hardest, and a short demonstration saves a lot of time.\n\nWhat to expect\n- Under bright light the first disks often rise within about 5 to 10 minutes. Dim is slower. No baking soda and Dark should stay down, or nearly so.\n- Room light reaches every uncovered beaker, so dim the room lights if you can do so safely.\n\nTiming\n- One period if solutions are ready and the syringe step goes well. For two periods, use the first to practice the syringe step and plan, and the second for the timed run and graph.\n\nGoing further\n- Put a beaker of floating disks in the dark and check it now and then. They sink again as respiration uses up the oxygen.\n\nCommon wrong ideas to listen for\n- \"Plants photosynthesize and animals respire.\" Plants do both.\n- \"The oxygen comes from the carbon dioxide.\" It comes from water.\n- \"The baking soda made the bubbles.\" The control with plain water, and the dark beaker with baking soda, argue against it.\n\nDisposal\n- All liquids go down the sink, and the leaves in the trash.",
+    "hazards": [
+      {
+        "hazard": "Water near a lamp, cord or outlet can give an electric shock.",
+        "precaution": "Keep cords dry and off the wet part of the bench. Dry your hands before you touch the lamp or plug. Plug lamps only into outlets with shock protection (GFCI)."
+      },
+      {
+        "hazard": "Bulbs can get hot, and bright light is uncomfortable to look at.",
+        "precaution": "Do not touch the bulb or look straight into it. Do not drip water on it. Let it cool before you move it."
+      },
+      {
+        "hazard": "Liquid can squirt from a syringe.",
+        "precaution": "Wear splash goggles. Never point a syringe at anyone, and never use one that has had a needle on it."
+      },
+      {
+        "hazard": "Spilled water makes floors slippery.",
+        "precaution": "Wipe up spills at once."
+      },
+      {
+        "hazard": "The spinach and baking soda are lab materials now, not food.",
+        "precaution": "Do not eat or taste anything. Wash your hands before you leave."
+      }
+    ],
+    "prepSteps": [
+      {
+        "text": "Check that you have syringes without needles, hole punches, and a lamp with a bright LED bulb for each group. Look over cords and plugs for damage.",
+        "daysBefore": 7
+      },
+      {
+        "text": "Read the Safety Data Sheets for baking soda and dish soap.",
+        "daysBefore": 7
+      },
+      {
+        "text": "Buy fresh spinach. Do a trial run with it and the lamp you will use.",
+        "daysBefore": 1
+      },
+      {
+        "text": "Make the 0.2% baking soda solution (2 g in each liter of water) and the diluted soap (5 mL in 250 mL).",
+        "daysBefore": 0
+      },
+      {
+        "text": "Put the spinach in bright light for 30 minutes before class.",
+        "daysBefore": 0
+      },
+      {
+        "text": "Set up lamps on outlets with GFCI protection, with cords away from where students walk.",
+        "daysBefore": 0
+      }
+    ]
+  }
+}
