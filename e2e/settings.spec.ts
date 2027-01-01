@@ -83,7 +83,7 @@ test('a passcode change that cannot be made says why, and the passcode stays', a
   await expect(page.getByText('Passcode changed.')).toBeVisible();
   await expect(page.getByRole('alert')).toHaveCount(0);
   for (const field of [current, next, again]) await expect(field).toHaveValue('');
-  await expect(page.getByText('Earlier backups still open with the passcode or recovery code they were made with.')).toBeVisible();
+  await expect(page.getByText('Earlier backups still open with the passcode or recovery code they were made with. If someone else may know an old one, press Back up now, then delete the earlier backups in Finder.')).toBeVisible();
   await current.fill('b');
   await expect(page.getByText('Passcode changed.')).toHaveCount(0);
 });

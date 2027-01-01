@@ -20,6 +20,7 @@ import { SaveStatus } from './save-status';
 import { registerAppScheme, serveAppBundle } from './security/app-protocol';
 import { AutoLock } from './security/auto-lock';
 import { installNetworkBlock, restrictChromiumNetworking } from './security/network-block';
+import { refusePermissions } from './security/permissions';
 import { SettingsStore } from './settings';
 import { idleSecondsOverride, nowOverride, onPrintSample, onSetNow, testHooks, testMigrations } from './test-hooks';
 import { BACKUP_LIMIT_MS, Backups } from './vault/backup';
@@ -40,6 +41,7 @@ restrictChromiumNetworking();
 const ready = app.whenReady().then(() => {
   serveAppBundle(path.join(__dirname, '../renderer'));
   installNetworkBlock(session.defaultSession);
+  refusePermissions(session.defaultSession);
 });
 
 // Brings the window forward, making it first if there is none.

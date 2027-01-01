@@ -116,6 +116,7 @@ function ChangePasscode() {
       <div role="status">{changed && <p className="changed">Passcode changed.</p>}</div>
       <p className="help">
         Earlier backups still open with the passcode or recovery code they were made with.
+        If someone else may know an old one, press Back up now, then delete the earlier backups in Finder.
       </p>
     </form>
   );

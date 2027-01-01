@@ -111,7 +111,13 @@ At first, your backups are on the same Mac as your data. If the Mac is lost or b
 2. Under **Folders**, click **Change…** next to **Backups**.
 3. Pick a folder on an external drive, or one that is synced, such as iCloud Drive.
 
-Backups are encrypted. Nobody can read them without your passcode or your recovery code, so a synced folder is fine.
+Backups are encrypted, and open only with your passcode or your recovery code. Choose a passcode that is hard to guess, and do not use it anywhere else.
+
+Also check that your Mac encrypts its own disk. This protects everything on it if the Mac is lost:
+
+1. Click the Apple menu and choose **System Settings**.
+2. Click **Privacy & Security**, then **FileVault**.
+3. If it is off, turn it on. Keep the key it gives you somewhere safe, away from the Mac.
 
 ## Removing the app
 
