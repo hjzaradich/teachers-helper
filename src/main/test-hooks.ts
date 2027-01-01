@@ -9,7 +9,8 @@ type TestHooks = {
   setIdleSeconds(n: number): void;
 };
 
-let idleSeconds: number | null = null;
+// Zero until a test says otherwise, so that an untouched test machine never locks the app by itself.
+let idleSeconds = 0;
 
 /** Null except in an unpackaged app started by the tests. */
 export const testHooks: TestHooks | null =
@@ -24,8 +25,8 @@ export const testHooks: TestHooks | null =
 
 if (testHooks) Object.assign(globalThis, { __thTest: testHooks });
 
-/** The idle time a test has set, or null to use the real one. */
-export const idleSecondsOverride = (): number | null => idleSeconds;
+/** The idle time as the tests have it, or null to use the real one. */
+export const idleSecondsOverride = (): number | null => (testHooks ? idleSeconds : null);
 
 /** With TH_TEST_EXTRA_MIGRATION=1, one migration more than this version has, to make data from a "newer" one. */
 export function testMigrations(): Migration[] | undefined {

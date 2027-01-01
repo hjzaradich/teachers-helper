@@ -1,4 +1,4 @@
-import { app, Menu, session, type BrowserWindow } from 'electron';
+import { app, Menu, powerMonitor, session, type BrowserWindow } from 'electron';
 import path from 'node:path';
 import { registerSettingsHandlers } from './ipc/handlers/settings';
 import { registerTaskHandlers } from './ipc/handlers/tasks';
@@ -6,9 +6,10 @@ import { registerVaultHandlers } from './ipc/handlers/vault';
 import { broadcast, configureIpc } from './ipc/register';
 import { resolvePaths } from './paths';
 import { registerAppScheme, serveAppBundle } from './security/app-protocol';
+import { AutoLock } from './security/auto-lock';
 import { installNetworkBlock, restrictChromiumNetworking } from './security/network-block';
 import { SettingsStore } from './settings';
-import { testMigrations } from './test-hooks';
+import { idleSecondsOverride, testHooks, testMigrations } from './test-hooks';
 import { Vault } from './vault/vault';
 import { buildAppMenu } from './windows/app-menu';
 import { bringForward, createMainWindow } from './windows/main-window';
@@ -79,6 +80,7 @@ function start() {
   tellWindows(vault);
   lockBeforeQuitting(vault, open);
   void ready.then(() => {
+    lockWhenAway(vault, settings);
     Menu.setApplicationMenu(Menu.buildFromTemplate(buildAppMenu({ lock, quit })));
     vault.on('state', createTray(trayIconFile(), vault.state(), { open, lock, quit }));
   });
@@ -132,6 +134,24 @@ async function lockVault(vault: Vault): Promise<boolean> {
     tellSaveStatus();
     return false;
   }
+}
+
+// Locks on idle, sleep and screen lock. Must wait until the app is ready.
+function lockWhenAway(vault: Vault, settings: SettingsStore) {
+  const autoLock = new AutoLock({
+    getIdleSeconds: () => idleSecondsOverride() ?? powerMonitor.getSystemIdleTime(),
+    getMinutes: () => settings.get().autoLockMinutes,
+    isUnlocked: () => vault.state() === 'unlocked',
+    // Not the `lock` that brings the window forward on a failure: that would show data while she is away.
+    // A failure leaves the vault unlocked, so the next poll past the idle limit tries again.
+    lock: () => void lockVault(vault),
+    pollMs: testHooks ? 500 : undefined,
+  });
+  // The system does not wait for the save before sleeping. The save is atomic, so that is safe.
+  powerMonitor.on('suspend', () => autoLock.onSystemEvent('suspend'));
+  powerMonitor.on('lock-screen', () => autoLock.onSystemEvent('lock-screen'));
+  autoLock.start();
+  app.on('will-quit', () => autoLock.stop());
 }
 
 // Holds every quit back until the data is saved and locked, then quits for real.
