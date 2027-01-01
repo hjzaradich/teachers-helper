@@ -6,6 +6,7 @@ const { cpSync, mkdirSync, rmSync, writeFileSync } = require('node:fs');
 const { join, resolve } = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { chromium } = require('@playwright/test');
+const { buildSkill } = require('./build-skill');
 
 const root = resolve(__dirname, '..');
 const name = 'Teachers-Helper-Claude-trial';
@@ -22,7 +23,7 @@ async function main() {
   mkdirSync(kit, { recursive: true });
 
   // Zipped again inside the kit, so that Safari, which opens downloaded zips, leaves it whole.
-  zip(join(kit, 'teachers-helper-skill.zip'), join(root, 'skill'), 'teachers-helper');
+  buildSkill(join(kit, 'teachers-helper-skill.zip'));
 
   const handoff = join(kit, 'Claude hand-off');
   cpSync(join(root, 'trial-kit', 'Claude hand-off'), handoff, { recursive: true });
