@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { IpcInvoke } from '../../../../shared/ipc-contract';
-import { invoke, messageOf } from '../../api';
+import { invoke, messageOf, on } from '../../api';
 import { ErrorText } from '../../components/ErrorText';
 import { useQuery } from '../../hooks/useQuery';
 import { DataSummary } from './DataSummary';
@@ -11,9 +11,15 @@ type Answered = IpcInvoke['school:get'][1][number];
 /** How soon after typing an answer is saved. */
 const SAVE_MS = 800;
 
-// Answers that were refused, as when too long or when a lock from the menu came first. Kept in memory
-// only, so that leaving the screen or locking does not lose what she typed.
+// Answers that were refused, as when too long. Kept in memory only, so that leaving the screen does not
+// lose what she typed. A lock drops them: nothing typed may stay, and it could overwrite a restored answer.
 const refused = new Map<Answered['key'], string>();
+let locks = 0;
+on('vault:state', ({ state }) => {
+  if (state === 'unlocked') return;
+  locks++;
+  refused.clear();
+});
 
 export function SchoolSetup() {
   const { data, error } = useQuery('school:get', undefined, ['school_answer']);
@@ -48,6 +54,8 @@ function Question({ question }: { question: Answered }) {
   const unsent = useRef(typed);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const sends = useRef(0);
+  // A lock closes the screen, so what this field still sends or hears after one is not to be kept.
+  const [locksBefore] = useState(() => locks);
   const id = useId();
   const aboutId = `${id}-about`;
   const errorId = `${id}-error`;
@@ -57,7 +65,7 @@ function Question({ question }: { question: Answered }) {
     clearTimeout(timer.current);
     timer.current = undefined;
     const answer = unsent.current;
-    if (answer === null) return;
+    if (answer === null || locks !== locksBefore) return;
     unsent.current = null;
     const turn = ++sends.current;
     invoke('school:setAnswer', { key, answer }).then(
@@ -67,13 +75,13 @@ function Question({ question }: { question: Answered }) {
         setError(null);
       },
       (thrown) => {
-        if (turn !== sends.current) return;
+        if (turn !== sends.current || locks !== locksBefore) return;
         unsent.current ??= answer; // tried again when she leaves the field
         refused.set(key, unsent.current);
         setError(messageOf(thrown));
       },
     );
-  }, [key]);
+  }, [key, locksBefore]);
 
   // A refused answer is tried again when the screen comes back, and an unsaved one is sent as it goes.
   useEffect(() => {

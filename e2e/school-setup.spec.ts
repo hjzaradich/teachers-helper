@@ -58,7 +58,7 @@ test('an answer is saved after a pause, on leaving the screen, and removed when 
   await expect(page.getByRole('link', { name: 'New school 1 of 14' })).toBeVisible();
 });
 
-test('an answer that is too long says so, and is kept through leaving and locking', async ({ launchApp }) => {
+test('an answer that is too long says so, is kept on leaving the screen, and is dropped at a lock', async ({ launchApp }) => {
   const { page } = await start(launchApp);
   const long = 'x'.repeat(5001);
   await field(page, GRADEBOOK).fill(long);
@@ -75,22 +75,54 @@ test('an answer that is too long says so, and is kept through leaving and lockin
   await lockButton(page).click();
   await unlock(page, PASSCODE);
   await goTo(page, 'School setup');
-  await expect(field(page, GRADEBOOK)).toHaveValue(long);
+  await expect(field(page, GRADEBOOK)).toHaveValue('');
+  await expect(alert).toHaveCount(0);
 
+  await field(page, GRADEBOOK).fill(long);
+  await expect(alert).toBeVisible();
   await field(page, GRADEBOOK).fill('Short enough');
   await expect(alert).toHaveCount(0);
   await expect.poll(() => saved(page, 'gradebook')).toBe('Short enough');
 });
 
-// The menu item locks from the main process, so the field does not lose focus first.
-test('a lock that takes no focus from the field loses nothing that was typed', async ({ launchApp }) => {
+// The menu item locks from the main process, so the field does not lose focus first. What was typed in
+// the last moment is then sent after the lock and refused. Kept, it could overwrite a restored answer.
+test('nothing typed stays in the window after a lock that takes no focus from the field', async ({ launchApp }) => {
   const { page } = await start(launchApp);
-  await field(page, GRADEBOOK).fill('Typed as the menu locked');
+  await field(page, GRADEBOOK).fill('Saved before');
+  await expect.poll(() => saved(page, 'gradebook')).toBe('Saved before');
+  await field(page, GRADEBOOK).fill('x'.repeat(5001)); // refused whenever it is sent, before the lock or after
   await page.evaluate(() => (window as any).th.invoke('vault:lock'));
   await unlock(page, PASSCODE);
   await goTo(page, 'School setup');
-  await expect(field(page, GRADEBOOK)).toHaveValue('Typed as the menu locked');
-  await expect.poll(() => saved(page, 'gradebook')).toBe('Typed as the menu locked');
+  await expect(field(page, GRADEBOOK)).toHaveValue('Saved before');
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await goTo(page, 'Today');
+  expect(await saved(page, 'gradebook')).toBe('Saved before');
+});
+
+test('typing on while a save comes back loses nothing', async ({ launchApp }) => {
+  const { app, page } = await start(launchApp);
+  // A slow save, so that its answer comes while she types.
+  await app.evaluate(({ ipcMain }) => {
+    const handlers = (ipcMain as any)._invokeHandlers as Map<string, (...args: unknown[]) => unknown>;
+    const save = handlers.get('school:setAnswer')!;
+    const sent: string[] = ((globalThis as any).sentAnswers = []);
+    handlers.set('school:setAnswer', async (...args) => {
+      sent.push((args[1] as { answer: string }).answer);
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      return save(...args);
+    });
+  });
+  const text = 'A gradebook that takes files, and that the whole school uses';
+  await field(page, GRADEBOOK).pressSequentially(text, { delay: 50 }); // about 3 seconds
+  await expect(field(page, GRADEBOOK)).toHaveValue(text);
+  await expect.poll(() => saved(page, 'gradebook')).toBe(text);
+  await expect(field(page, GRADEBOOK)).toHaveValue(text);
+  await expect(field(page, GRADEBOOK)).toBeFocused();
+  const sent: string[] = await app.evaluate(() => (globalThis as any).sentAnswers);
+  expect(sent.length).toBeGreaterThan(2);
+  expect(sent.every((answer) => text.startsWith(answer))).toBe(true);
 });
 
 test('the summary for whoever approves apps is one page, and can be printed or saved', async ({ launchApp }) => {
