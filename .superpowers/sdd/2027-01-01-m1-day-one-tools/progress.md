@@ -35,3 +35,9 @@ Each task against itself: arithmetic in A1, A2, B1, C3 worked by hand, agrees. T
 
 ## Tasks
 
+- Starter content merged at 0fd5bde (all nine labs). Trial kit (build plan item 13) merged at the start instead of at J1; a change to `labContentSchema` needs `npx vitest run src/main/handoff -u`.
+- Ruling: equipment keeps only `perGroup`. One for the whole class is written as a fraction and rounded up per section — at most one thing too many on a prep sheet — costs a schema change in three places if wrong.
+- Task F1: complete (commits 39ae44a..b063dcc, review clean)
+- Task F1: Ruling: notes are kept as typed; a finished task cannot be starred; a link to something that is gone is refused — costs nothing if wrong.
+- Task F1: minor (carried to F2): changing a task that is gone must say so; a test of the cascades in migration 2, which cannot be edited once pushed to the milestone branch.
+- Tracks: deleting a unit or lab clears task links, so announce `task` as changed too.
