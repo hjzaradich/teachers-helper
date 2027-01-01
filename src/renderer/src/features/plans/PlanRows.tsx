@@ -22,6 +22,9 @@ interface PlanRowsProps<T> {
 
 type Does = 'up' | 'down' | 'remove';
 
+let keysMade = 0;
+const newKey = () => (keysMade += 1);
+
 /**
  * A list she can add to, remove from and put in another order. Focus goes along with a row that is moved, to the
  * first field of a new one, and to the row in the place of a removed one.
@@ -30,6 +33,10 @@ export function PlanRows<T>({ items, onChange, blank, name, of, max, level, asid
   const list = useRef<HTMLUListElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
   const focusNext = useRef<{ row: number; on: Does | 'field' } | null>(null);
+  // A row keeps its key when it moves, and so does all that is open inside it, such as a question about a row of its own.
+  const [keys, setKeys] = useState(() => items.map(newKey));
+  if (keys.length !== items.length) setKeys(items.map((_, i) => keys[i] ?? newKey()));
+  /** The key of the row that the question is about. */
   const [asking, setAsking] = useState<number | null>(null);
   const id = useId();
 
@@ -48,16 +55,19 @@ export function PlanRows<T>({ items, onChange, blank, name, of, max, level, asid
     (target ?? addButton.current)?.focus();
   });
 
-  const change = (next: T[], row: number, on: Does | 'field') => {
+  /** `arrange` does the same to the rows and to their keys. */
+  const change = (arrange: <R>(rows: R[], added: () => R) => R[], row: number, on: Does | 'field') => {
     focusNext.current = { row, on };
     setAsking(null);
-    onChange(next);
+    setKeys(arrange(keys, newKey));
+    onChange(arrange(items, () => blank));
   };
-  const add = (index: number) => change([...items.slice(0, index), blank, ...items.slice(index)], index, 'field');
-  const remove = (index: number) => change(items.filter((_, i) => i !== index), index, 'field');
+  const add = (index: number) =>
+    change((rows, added) => [...rows.slice(0, index), added(), ...rows.slice(index)], index, 'field');
+  const remove = (index: number) => change((rows) => rows.filter((_, i) => i !== index), index, 'field');
   const move = (index: number, does: 'up' | 'down') => {
     const to = does === 'up' ? index - 1 : index + 1;
-    change(moved(items, index, to), to, does);
+    change((rows) => moved(rows, index, to), to, does);
   };
   const keep = (index: number) => {
     focusNext.current = { row: index, on: 'remove' };
@@ -75,8 +85,7 @@ export function PlanRows<T>({ items, onChange, blank, name, of, max, level, asid
             const which = `${label.toLowerCase()}${of ? ` of ${of}` : ''}`;
             const headingId = `${id}-${index}`;
             return (
-              // The rows keep nothing that must go with them, so their place can be their key.
-              <li key={index}>
+              <li key={keys[index]}>
                 <div role="group" aria-labelledby={headingId}>
                   <div className="plan-row-head">
                     <Heading id={headingId}>{label}</Heading>
@@ -87,7 +96,7 @@ export function PlanRows<T>({ items, onChange, blank, name, of, max, level, asid
                     index,
                     label: which,
                   })}
-                  {asking === index && (
+                  {asking === keys[index] && (
                     <Question
                       text={`Remove ${which} and everything in it? You cannot get it back.`}
                       yes={`Remove ${label.toLowerCase()}`}
@@ -122,7 +131,7 @@ export function PlanRows<T>({ items, onChange, blank, name, of, max, level, asid
                       type="button"
                       data-does="remove"
                       aria-label={`Remove ${which}`}
-                      onClick={() => (askFirst?.(item) ? setAsking(index) : remove(index))}
+                      onClick={() => (askFirst?.(item) ? setAsking(keys[index]!) : remove(index))}
                     >
                       Remove
                     </button>

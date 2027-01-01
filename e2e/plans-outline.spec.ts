@@ -201,6 +201,36 @@ test('parts are moved, added and removed by keyboard, and the focus goes along',
   expect(text).not.toContain(dayOne[0]!.title);
 });
 
+test('a question about removing stays with the part it is about when days move', async ({ launchApp, relaunch, appProcess, userDataDir, documentsDir }) => {
+  const { page } = await withOutline({ launchApp, relaunch, appProcess, userDataDir, documentsDir });
+  const [one, two] = outline.days.map(({ segments }) => segments[1]!.title) as [string, string];
+  const question = (day: number, n: number) => part(page, day, n).getByRole('alertdialog');
+  await button(page, 'Remove part 2 of day 1').click();
+  await expect(question(1, 2)).toBeVisible();
+  await button(page, 'Move down day 1').click();
+  await expect(button(page, 'Move up day 2')).toBeFocused();
+  await expect(part(page, 1, 2).getByLabel('Title')).toHaveValue(two);
+  await expect(question(1, 2)).toHaveCount(0);
+  await expect(page.getByRole('alertdialog')).toHaveText(/^Remove part 2 of day 2 /);
+
+  await button(page, 'Insert below day 1').click();
+  await expect(group(page, 'Day 2').getByLabel('Title of the day')).toBeFocused();
+  await expect(group(page, 'Day 2').getByRole('alertdialog')).toHaveCount(0);
+  await expect(part(page, 3, 2).getByLabel('Title')).toHaveValue(one);
+  await button(question(3, 2), 'Remove part 2').click();
+  await expect(part(page, 3, 2).getByLabel('Title')).toHaveValue(outline.days[0]!.segments[2]!.title);
+  await expect(part(page, 1, 2).getByLabel('Title')).toHaveValue(two);
+
+  // A check-in with text in it asks too, and one without does not.
+  const checkIn = 'check-in 1 of part 2 of day 3';
+  await button(page, `Insert below ${checkIn}`).click();
+  await button(page, 'Remove check-in 2 of part 2 of day 3').click();
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
+  await button(page, `Remove ${checkIn}`).click();
+  await button(page, 'Keep it').click();
+  await expect(button(page, `Remove ${checkIn}`)).toBeFocused();
+});
+
 test('an outline can change its unit, is listed under the units once that is deleted, and asks before it goes', async ({ launchApp, relaunch, appProcess, userDataDir, documentsDir }) => {
   const { page } = await withOutline({ launchApp, relaunch, appProcess, userDataDir, documentsDir });
   await titleField(page).fill('Water on the move');
@@ -214,9 +244,18 @@ test('an outline can change its unit, is listed under the units once that is del
   await expect(page.getByRole('link', { name: 'Cell transport', exact: true })).toBeVisible();
   await expect(without).toHaveCount(0);
 
+  // Its unit goes while she is on the page and has typed.
+  await openOutline(page, 'Water on the move');
+  await titleField(page).fill('Water moves');
+  await titleField(page).fill('Water on the move');
+  const slides = page.getByRole('link', { name: 'Ask Claude for slides' });
+  await expect(slides).toHaveAttribute('href', /&unit=/);
+  const unitId = await page.getByLabel('Unit', { exact: true }).inputValue();
   await rm(path.join(documentsDir, "Teacher's Helper", 'Library', 'Biology', 'Cell transport'), { recursive: true });
-  await page.getByRole('button', { name: 'Forget this unit…' }).click();
-  await button(page, 'Forget unit').click();
+  await expect(page.getByLabel('Unit', { exact: true })).toContainText('folder missing');
+  await invoke(page, 'library:forgetUnit', { id: unitId });
+  await expect(slides).toHaveAttribute('href', /outline=[\w-]+$/);
+  await goTo(page, 'Teaching');
   await without.getByRole('link', { name: 'Water on the move' }).click();
   await expect(page.getByRole('link', { name: 'Ask Claude for slides' })).toHaveAttribute('href', /outline=[\w-]+$/);
 

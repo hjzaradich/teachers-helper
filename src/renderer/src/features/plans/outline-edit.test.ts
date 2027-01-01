@@ -54,6 +54,13 @@ it('says how the minutes of a day compare with the class', () => {
   expect(totalText(of(1), null)).toBe('1 minute');
 });
 
+it('counts only whole minutes of 0 or more, so that no start goes backwards', () => {
+  const segments = [20, 2.5, -5, NaN, 30].map((minutes) => ({ ...BLANK_SEGMENT, minutes }));
+  expect(segments.map(minutesOf)).toEqual([20, 0, 0, 0, 30]);
+  expect(startsOf(segments)).toEqual([0, 20, 20, 20, 20]);
+  expect(totalText(segments, 50)).toBe('50 of 50 minutes');
+});
+
 it('takes one thing from each line', () => {
   expect(linesOf('Board\n\n  \nRed, blue pens\n')).toEqual(['Board', 'Red, blue pens']);
   expect(linesOf('')).toEqual([]);

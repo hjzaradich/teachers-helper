@@ -216,6 +216,7 @@ function SegmentFields({ segment, change, label }: { segment: SegmentEdit; chang
         of={label}
         max={MAX.checkIns}
         level={4}
+        askFirst={(checkIn) => Object.values(checkIn).some((text: string) => text.trim() !== '')}
       >
         {(checkIn, row) => <CheckInFields checkIn={checkIn} change={row.change} />}
       </PlanRows>

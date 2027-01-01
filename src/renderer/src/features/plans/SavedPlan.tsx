@@ -6,7 +6,6 @@ import { ErrorText } from '../../components/ErrorText';
 import { Question } from '../../components/Question';
 import { focusHeading } from '../../focus-heading';
 import { useAction } from '../../hooks/useAction';
-import { useUnits } from '../../hooks/useUnits';
 import { savedText } from '../../saved-text';
 import { SelectField } from '../labs/fields';
 import type { PlanChannels, useSavedPlan } from './useSavedPlan';
@@ -42,7 +41,7 @@ interface SavedPlanProps {
 }
 
 export function SavedPlan({ channels, plan, editing, uses, actions, children }: SavedPlanProps) {
-  const units = useUnits();
+  const { units } = editing;
   return (
     <>
       <h1 tabIndex={-1} ref={focusHeading}>
@@ -53,7 +52,7 @@ export function SavedPlan({ channels, plan, editing, uses, actions, children }: 
         <div className="lab-editor plan-unit">
           <SelectField
             label="Unit"
-            value={units.find(({ id }) => id === editing.unitId)?.id ?? ''}
+            value={editing.unitId ?? ''}
             options={[{ value: '', label: 'No unit' }, ...units.map(({ id, label }) => ({ value: id, label }))]}
             onChange={(id) => editing.change({ unitId: id || null })}
           />

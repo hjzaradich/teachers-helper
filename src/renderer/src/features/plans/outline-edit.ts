@@ -86,8 +86,9 @@ export function moved<T>(items: T[], from: number, to: number): T[] {
 export const minutesFrom = (typed: string): number | string =>
   /^\s*\d{1,5}\s*$/.test(typed) ? Number(typed) : typed;
 
-/** For adding up. */
-export const minutesOf = ({ minutes }: SegmentEdit): number => (typeof minutes === 'number' ? minutes : 0);
+/** For adding up. What no part can take, such as 2.5 or -5, counts as nothing. */
+export const minutesOf = ({ minutes }: SegmentEdit): number =>
+  typeof minutes === 'number' && Number.isInteger(minutes) && minutes > 0 ? minutes : 0;
 
 /** When each part starts, in minutes from the start of class. */
 export const startsOf = (segments: SegmentEdit[]): number[] =>
