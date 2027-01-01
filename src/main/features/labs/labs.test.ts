@@ -2,11 +2,13 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { LabContent, StarterLab } from '../../../shared/content-formats';
 import { blankLab } from '../../../shared/lab-record';
 import { SAFETY_STEPS } from '../../../shared/labs/words';
+import type { SafetyStep } from '../../../shared/types';
 import { starterLabs } from '../../content';
 import { addTask, listTasks } from '../../repos/tasks';
 import { Db } from '../../vault/db';
 import { migrate } from '../../vault/migrations';
 import { deleteLab, getLab, listLabs, saveLab, seedLabs, setLabVerified, unseeded } from './labs';
+import { confirmSafety } from './safety';
 
 const now = new Date('2027-01-08T15:00:00Z');
 const later = new Date('2027-01-09T15:00:00Z');
@@ -22,10 +24,8 @@ beforeEach(async () => {
 
 const addLab = (into: Db, content: LabContent = enzymes.lab) =>
   saveLab(into, { id: null, content, unitId: null }, now).id;
-function confirm(into: Db, id: string, steps: readonly string[]) {
-  for (const step of steps) {
-    into.run('INSERT INTO lab_safety(lab_id, step, confirmed_at) VALUES(?, ?, ?)', [id, step, now.toISOString()]);
-  }
+function confirm(into: Db, id: string, steps: readonly SafetyStep[]) {
+  for (const step of steps) confirmSafety(into, id, step, true, now);
 }
 const confirmAll = (into: Db, id: string) => confirm(into, id, SAFETY_STEPS);
 function addUnit() {
@@ -40,7 +40,6 @@ describe('saveLab', () => {
     ['title', 'New', false],
     ['topic', 'x', false],
     ['drivingQuestion', 'x', false],
-    ['prepSteps', [], false],
     ['analysisQuestions', [], false],
     ['dataTables', [], false],
     ['costPerGroup', null, false],
@@ -48,6 +47,7 @@ describe('saveLab', () => {
     ['equipment', [], true],
     ['procedures', blankLab('x').procedures, true],
     ['hazards', [], true],
+    ['prepSteps', [], true],
   ] as const)('a change to %s resets the check: %s', (field, value, reset) => {
     const id = addLab(db);
     confirmAll(db, id);
@@ -68,6 +68,22 @@ describe('saveLab', () => {
     expect(listLabs(db)[0]!.safetyDone).toBe(0);
   });
 
+  it('resets for the words of a prep step, not for its day or its place', () => {
+    const [mix, fill] = [{ text: 'Mix', daysBefore: 1 }, { text: 'Fill', daysBefore: 0 }];
+    const id = addLab(db, { ...enzymes.lab, prepSteps: [mix, fill] });
+    const resets = (prepSteps: LabContent['prepSteps']) => {
+      saveLab(db, { id, content: { ...enzymes.lab, prepSteps: [mix, fill] }, unitId: null }, now);
+      confirmAll(db, id);
+      return saveLab(db, { id, content: { ...enzymes.lab, prepSteps }, unitId: null }, now).safetyReset;
+    };
+    expect(resets([{ ...mix, daysBefore: 3 }, fill])).toBe(false);
+    expect(resets([fill, mix])).toBe(false);
+    expect(resets([mix, fill, { text: '', daysBefore: 0 }])).toBe(false); // nothing is written in it
+    expect(resets([mix, { ...fill, text: 'Fill the baths' }])).toBe(true);
+    expect(resets([mix])).toBe(true);
+    expect(resets([mix, fill, mix])).toBe(true);
+  });
+
   it('says that the check starts over only if something was confirmed', () => {
     const id = addLab(db);
     const save = (content: LabContent) => saveLab(db, { id, content, unitId: null }, now).safetyReset;
@@ -75,6 +91,26 @@ describe('saveLab', () => {
     confirm(db, id, ['risks']);
     expect(save(enzymes.lab)).toBe(true);
     expect(save({ ...enzymes.lab, hazards: [] })).toBe(false);
+  });
+
+  it('says that planned runs keep their prep tasks, only if prep changed and a run is still to come', () => {
+    const [mix, fill] = [{ text: 'Mix', daysBefore: 1 }, { text: 'Fill', daysBefore: 0 }];
+    const lab = { ...enzymes.lab, prepSteps: [mix, fill] };
+    const id = addLab(db, lab);
+    const addRun = (labId: string, date: string) =>
+      db.run('INSERT INTO lab_run VALUES(?, ?, ?, 5, 8, 10, ?)', [date, labId, date, now.toISOString()]);
+    const keeps = (prepSteps: LabContent['prepSteps']) => {
+      saveLab(db, { id, content: lab, unitId: null }, now);
+      return saveLab(db, { id, content: { ...lab, prepSteps }, unitId: null }, now).runsKeepOldPrep;
+    };
+    addRun(id, '2027-01-07');
+    addRun(addLab(db), '2027-01-20');
+    expect(keeps([mix])).toBe(false);
+    addRun(id, '2027-01-08'); // today
+    expect(keeps([mix])).toBe(true);
+    expect(keeps([{ ...mix, daysBefore: 2 }, fill])).toBe(true);
+    expect(keeps([fill, mix])).toBe(false);
+    expect(saveLab(db, { id, content: { ...lab, prepSteps: [fill, mix], hazards: [] }, unitId: null }, now).runsKeepOldPrep).toBe(false);
   });
 
   it('leaves the check of another lab alone', () => {
@@ -203,7 +239,8 @@ describe('listLabs and getLab', () => {
 
   it('counts the four steps of the check and nothing else', () => {
     const id = addLab(db);
-    confirm(db, id, ['sds', 'risks', 'an older step']);
+    confirm(db, id, ['sds', 'risks']);
+    db.run("INSERT INTO lab_safety(lab_id, step, confirmed_at) VALUES(?, 'an older step', '')", [id]);
     expect(listLabs(db)[0]!.safetyDone).toBe(2);
     expect(getLab(db, id).safety).toEqual({
       sds: now.toISOString(),

@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { addDays, localDate } from '../src/shared/dates';
-import { longDate } from '../src/shared/labs/words';
+import { longDate, ROUNDED_NOTE } from '../src/shared/labs/words';
 import { completeFirstRun, expect, failWith, goTo, test } from './fixtures';
 
 const ENZYMES = 'Enzymes and temperature';
@@ -13,7 +13,7 @@ const amounts = (page: Page) => page.getByRole('table', { name: 'Materials for a
 const equipment = (page: Page) => page.getByRole('table', { name: 'Equipment, used again by each section' });
 const row = (page: Page, name: string) => amounts(page).getByRole('row').filter({ has: page.getByRole('rowheader', { name, exact: true }) });
 const runs = (page: Page) => page.getByRole('list', { name: 'Planned runs' }).getByRole('listitem');
-const notice = (page: Page) => page.getByRole('region', { name: 'Planned runs' }).getByRole('status');
+const notice = (page: Page) => page.getByRole('region', { name: 'Planned runs' }).getByRole('status').first(); // each run has one too
 const invoke = (page: Page, channel: string, payload?: unknown): Promise<any> =>
   page.evaluate(([c, p]) => (window as any).th.invoke(c, p), [channel, payload] as const);
 const prepDates = async (page: Page): Promise<string[]> =>
@@ -45,9 +45,10 @@ test('she plans the enzyme lab, sees the amounts as she types, and gets dated pr
   await page.getByLabel('Class sections').fill('5');
   await page.getByLabel('Groups in each section').fill('8');
   await expect(row(page, 'Hydrogen peroxide, 3%')).toContainText('1.32 L');
+  await expect(page.getByText(ROUNDED_NOTE)).toBeVisible();
   await expect(row(page, 'Hydrogen peroxide, 3%')).toContainText('Read its Safety Data Sheet.');
   await expect(row(page, 'Hydrogen peroxide, 3%')).toContainText('Do not buy hair developer');
-  await expect(row(page, 'Masking tape for labels')).toContainText('6');
+  await expect(row(page, 'Masking tape for labels')).toContainText('2');
   await expect(equipment(page).getByRole('row', { name: /^Hot plate 1 / })).toBeVisible();
   await page.getByLabel('Groups in each section').fill('9');
   await expect(row(page, 'Hydrogen peroxide, 3%')).toContainText('1.49 L');
@@ -108,6 +109,71 @@ test('she moves a run, then deletes it after being asked, and its tasks follow',
   await expect(notice(page)).toHaveText(`The run on ${written(inDays(40))} and its prep tasks are deleted.`);
   await expect(page.getByRole('heading', { name: 'Planned runs' })).toBeFocused();
   expect(await prepDates(page)).toEqual([23, 23, 28, 29, 30, 30, 30].map(inDays));
+});
+
+test('planning late says how many prep tasks were put on today for that', async ({ launchApp }) => {
+  const ctx = await launchApp(); await completeFirstRun(ctx, 'correct horse'); const { page } = ctx;
+  await openEnzymes(page);
+  await plan(page, inDays(3));
+  await expect(notice(page)).toHaveText(
+    `Planned for ${written(inDays(3))}. Its 7 prep tasks are on Today. 2 of them are due today, because their day has passed.`,
+  );
+  expect(await prepDates(page)).toEqual([0, 0, 1, 2, 3, 3, 3].map(inDays));
+});
+
+test('after prep steps change, she is told that planned runs keep their tasks', async ({ launchApp }) => {
+  const ctx = await launchApp(); await completeFirstRun(ctx, 'correct horse'); const { page } = ctx;
+  const stays = page.getByText('Planned runs keep the prep tasks they have. To get the new ones, delete the run and plan it again.');
+  const step = page.getByRole('group', { name: 'Prep step 1', exact: true });
+  await openEnzymes(page);
+  await button(page, 'Edit').click();
+  await step.getByLabel('Days before the lab').fill('8');
+  await button(page, 'Save').click();
+  await expect(page.getByText('Saved.')).toBeVisible();
+  await expect(stays).toHaveCount(0); // nothing is planned
+
+  await plan(page, inDays(10));
+  await expect(runs(page)).toHaveCount(1);
+  await button(page, 'Edit').click();
+  await page.getByLabel('Topic').fill('Something else');
+  await button(page, 'Save').click();
+  await expect(page.getByText('Saved.')).toBeVisible();
+  await expect(stays).toHaveCount(0);
+
+  for (const [label, text] of [['What to do', 'Order the yeast'], ['Days before the lab', '9']] as const) {
+    const before = await prepDates(page);
+    await button(page, 'Edit').click();
+    await step.getByLabel(label).fill(text);
+    await button(page, 'Save').click();
+    await expect(stays).toBeVisible();
+    await expect(page.getByRole('heading', { name: ENZYMES, level: 1 })).toHaveAccessibleDescription(/Planned runs keep the prep tasks/);
+    expect(await prepDates(page)).toEqual(before);
+  }
+});
+
+test('two runs on one day can be told apart before one is deleted', async ({ launchApp }) => {
+  const ctx = await launchApp(); await completeFirstRun(ctx, 'correct horse'); const { page } = ctx;
+  await openEnzymes(page);
+  const day = written(inDays(7));
+  await plan(page, inDays(7));
+  await expect(button(page, `Delete the run on ${day}`)).toBeVisible();
+  await button(page, 'Plan a run').click();
+  await page.getByLabel('Class sections').fill('3');
+  await page.getByLabel('Date').fill(inDays(7));
+  await button(page, 'Save this run').click();
+  await expect(runs(page)).toHaveCount(2);
+
+  const larger = `${day} (3 sections, 8 groups in each)`;
+  for (const name of ['Amounts for', 'Move the run on', 'Delete the run on']) {
+    await expect(button(page, `${name} ${larger}`)).toBeVisible();
+    await expect(button(page, `${name} ${day} (1 section, 8 groups in each)`)).toBeVisible();
+  }
+  await button(page, `Delete the run on ${larger}`).click();
+  await expect(page.getByRole('alertdialog')).toContainText(`Delete the run on ${larger}?`);
+  await button(page, 'Delete run').click();
+  await expect(notice(page)).toHaveText(`The run on ${larger} and its prep tasks are deleted.`);
+  await expect(button(page, `Delete the run on ${day}`)).toBeVisible();
+  await expect(runs(page)).toContainText('1 section ·');
 });
 
 test('what does not fit is said beside the field, and nothing is planned', async ({ launchApp }) => {

@@ -1,14 +1,12 @@
 import { randomUUID } from 'node:crypto';
-import { isDeepStrictEqual } from 'node:util';
 import type { LabContent, StarterLab } from '../../../shared/content-formats';
-import type { Lab, LabRun, LabSummary } from '../../../shared/contract/labs';
+import type { Lab, LabRun, LabSummary, SavedLab } from '../../../shared/contract/labs';
+import { localDate } from '../../../shared/dates';
+import { changesPrep, restartsSafetyCheck } from '../../../shared/labs/changes';
 import { SAFETY_STEPS } from '../../../shared/labs/words';
 import type { SafetyStep } from '../../../shared/types';
 import { PlainError } from '../../plain-error';
 import type { Db } from '../../vault/db';
-
-/** A change to one of these can make a lab less safe, so the safety check starts over. */
-const SAFETY_FIELDS = ['materials', 'equipment', 'procedures', 'hazards'] as const satisfies (keyof LabContent)[];
 
 interface LabRow {
   id: string;
@@ -69,14 +67,15 @@ export function saveLab(
   db: Db,
   input: { id: string | null; content: LabContent; unitId: string | null },
   now: Date,
-): { id: string; safetyReset: boolean } {
+): SavedLab {
   const { content, unitId } = input;
   const before = input.id === null ? null : contentOf(findLab(db, input.id));
   if (unitId !== null && !db.get('SELECT 1 FROM unit WHERE id = ?', [unitId])) {
     throw new PlainError('That unit is no longer there. Choose another one.');
   }
   if (input.id === null || !before) {
-    return { id: insertLab(db, { content, unitId, source: 'own', verified: true }, now), safetyReset: false };
+    const newId = insertLab(db, { content, unitId, source: 'own', verified: true }, now);
+    return { id: newId, safetyReset: false, runsKeepOldPrep: false };
   }
 
   const { id } = input;
@@ -87,12 +86,14 @@ export function saveLab(
     now.toISOString(),
     id,
   ]);
-  // Not by comparing the stored texts: the same content can have its keys in another order.
-  const mayBeLessSafe = SAFETY_FIELDS.some((field) => !isDeepStrictEqual(content[field], before[field]));
+  const mayBeLessSafe = restartsSafetyCheck(before, content);
   const safetyReset = mayBeLessSafe && Object.values(safetyOf(db, id)).some(Boolean);
   if (mayBeLessSafe) db.run('DELETE FROM lab_safety WHERE lab_id = ?', [id]);
-  return { id, safetyReset };
+  return { id, safetyReset, runsKeepOldPrep: changesPrep(before, content) && hasRunFrom(db, id, localDate(now)) };
 }
+
+const hasRunFrom = (db: Db, labId: string, today: string): boolean =>
+  db.get('SELECT 1 FROM lab_run WHERE lab_id = ? AND date >= ?', [labId, today]) !== undefined;
 
 /** One that is verified already keeps its time. */
 export function setLabVerified(db: Db, id: string, verified: boolean, now: Date): void {

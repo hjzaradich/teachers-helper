@@ -226,6 +226,7 @@ describe('readCapture', () => {
     expect(options('ana kim was late', who)).toEqual(['Ana Ruiz', 'Anna Kim']);
     expect(read('ana kim was late', who).text).toBe('Was late');
     expect(options('ann kim was late', who)).toEqual(['Anna Kim']);
+    expect(read('ask kim about roster', [s('Ash Kim')]).text).toBe('ask kim about roster');
     expect(options('ana kim praise', [...who, s('Ana Lopez'), s('Ana Diaz')])).toEqual(['Anna Kim', 'Ana Diaz', 'Ana Lopez']);
     expect(options('sam lee praise', [s('Sam Ott'), s('Samuel Lee')])).toEqual(['Sam Ott', 'Samuel Lee']);
     // Without that last name, short names are as before.

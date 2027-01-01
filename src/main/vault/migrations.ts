@@ -63,6 +63,13 @@ export const MIGRATIONS: Migration[] = [
   },
   {
     version: 3,
+    name: 'unfinished edits',
+    up(db) {
+      db.run('CREATE TABLE draft(key TEXT PRIMARY KEY, content TEXT NOT NULL, updated_at TEXT NOT NULL)');
+    },
+  },
+  {
+    version: 4,
     name: 'students',
     up(db) {
       // A student who leaves a class gets enrolment.left_on and keeps everything; coming back clears it.

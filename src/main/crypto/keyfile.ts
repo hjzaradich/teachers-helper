@@ -1,4 +1,4 @@
-import { randomBytes, scryptSync } from 'node:crypto';
+import { createHmac, randomBytes, scryptSync } from 'node:crypto';
 import { z } from 'zod';
 import { assertEnvelope, decryptBytes, encryptBytes } from './envelope';
 import { IntegrityError, WrongSecretError } from './errors';
@@ -23,6 +23,8 @@ export interface KeyFile {
   kdf: KdfParams;
   passcode: WrappedKey;
   recovery: WrappedKey;
+  /** Shows whether `recovery` is as it was made, without the code. A file from before 0.2.0 has none. */
+  recoveryCheck?: string; // base64
 }
 
 const LABEL = 'datakey';
@@ -47,6 +49,7 @@ const keyFileSchema = z.looseObject({
     .refine(({ N, r, p }) => Number.isInteger(Math.log2(N)) && 128 * r * (N + p + 2) <= MAX_KDF_MEMORY),
   passcode: wrappedKeySchema,
   recovery: wrappedKeySchema,
+  recoveryCheck: z.string().optional(),
 });
 
 /** Throws IntegrityError unless the text is a keys file this app could have written. Unknown fields are kept. */
@@ -105,17 +108,31 @@ function unwrap(part: WrappedKey, secret: string, kdf: KdfParams): Buffer {
   }
 }
 
+function checkOf(dataKey: Buffer, { salt, wrapped }: WrappedKey, { name, N, r, p }: KdfParams): string {
+  return createHmac('sha256', dataKey).update(JSON.stringify([salt, wrapped, name, N, r, p])).digest('base64');
+}
+
+/**
+ * False if the recovery code can no longer open this file. The passcode still can, so nobody would
+ * notice until the code is needed.
+ */
+export function recoveryIsIntact({ recovery, kdf, recoveryCheck }: KeyFile, dataKey: Buffer): boolean {
+  return recoveryCheck === undefined || recoveryCheck === checkOf(dataKey, recovery, kdf);
+}
+
 export function createKeyFile(
   passcode: string,
   recoveryCode: string,
   kdf: KdfParams = DEFAULT_KDF,
 ): { keyFile: KeyFile; dataKey: Buffer } {
   const dataKey = randomBytes(DATA_KEY_BYTES);
+  const recovery = wrap(dataKey, normalizeRecoveryCode(recoveryCode), kdf);
   const keyFile: KeyFile = {
     version: 1,
     kdf: { ...kdf },
     passcode: wrap(dataKey, normalizePasscode(passcode), kdf),
-    recovery: wrap(dataKey, normalizeRecoveryCode(recoveryCode), kdf),
+    recovery,
+    recoveryCheck: checkOf(dataKey, recovery, kdf),
   };
   return { keyFile, dataKey };
 }
@@ -133,5 +150,6 @@ export function rewrapPasscode(keyFile: KeyFile, dataKey: Buffer, newPasscode: s
 }
 
 export function rewrapRecoveryCode(keyFile: KeyFile, dataKey: Buffer, newCode: string): KeyFile {
-  return { ...keyFile, recovery: wrap(dataKey, normalizeRecoveryCode(newCode), keyFile.kdf) };
+  const recovery = wrap(dataKey, normalizeRecoveryCode(newCode), keyFile.kdf);
+  return { ...keyFile, recovery, recoveryCheck: checkOf(dataKey, recovery, keyFile.kdf) };
 }

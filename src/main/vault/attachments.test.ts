@@ -96,7 +96,7 @@ describe('Attachments', () => {
     const db = await Db.create();
     migrate(db);
     db.run("INSERT INTO student(id, code, name, sort_name, practice, created_at) VALUES('s','AAAA','Made Up','up made',1,'')");
-    db.run("INSERT INTO sample(id, student_id, title, type, bytes, day, at) VALUES('known','s','t','image/jpeg',1,'','')");
+    db.run("INSERT INTO sample(id, student_id, title, type, bytes, day, at, key) VALUES('known','s','t','image/jpeg',1,'','',x'00')");
     for (const id of ['known', 'stray']) await files.write(id, 'file', key, text('x'));
     await sweepAttachments({ read: (fn) => fn(db) }, files, new Date(Date.now() + 31 * 86_400_000));
     expect(readdirSync(dir)).toEqual(['known.tha']);
