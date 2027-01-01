@@ -6,7 +6,9 @@ import {
   SCHOOL_QUESTION_KEYS,
   schoolQuestionSchema,
   starterChecklistSchema,
+  starterCommentSchema,
   starterLabSchema,
+  starterRubricSchema,
 } from '../../shared/content-formats';
 
 const read = (path: string): unknown => JSON.parse(readFileSync(join(__dirname, path), 'utf8'));
@@ -72,16 +74,8 @@ describe('other starter content', () => {
     expect(steps.map((s) => s.key)).toEqual(['sds', 'risks', 'actions', 'trial-run']);
   });
 
-  // Milestone 2 builds the real schemas for these two. Until then this is their shape.
   it('has valid rubric templates', () => {
-    const level = z.strictObject({ points: z.int().min(0), description: z.string().min(1) });
-    const criterion = z.strictObject({
-      name: z.string().min(1),
-      weight: z.number().positive(),
-      levels: z.array(level).min(2),
-    });
-    const rubric = z.strictObject({ key: z.string(), title: z.string(), criteria: z.array(criterion).min(1) });
-    const rubrics = z.array(rubric).parse(read('rubrics.json'));
+    const rubrics = z.array(starterRubricSchema).parse(read('rubrics.json'));
     expect(rubrics.map((r) => r.key)).toEqual(['lab-report', 'claim-evidence-reasoning', 'model', 'project']);
     for (const { levels } of rubrics.flatMap((r) => r.criteria)) {
       expect(levels.map((l) => l.points)).toEqual([4, 3, 2, 1]);
@@ -89,14 +83,8 @@ describe('other starter content', () => {
   });
 
   it('has a valid comment bank', () => {
-    const entry = z.strictObject({
-      kind: z.enum(['praise', 'next-step', 'misconception']),
-      topic: z.string().min(1),
-      // {name} is replaced by the student's preferred name.
-      text: z.string().includes('{name}'),
-      unit: z.string().min(1).optional(),
-    });
-    const entries = z.array(entry).parse(read('comments.json'));
+    const entries = z.array(starterCommentSchema).parse(read('comments.json'));
+    expect(entries.every((e) => e.text.includes('{name}'))).toBe(true);
     unique(entries.map((e) => e.text));
     // Topic labels are counted in "What came up", so each misconception needs its own.
     unique(entries.filter((e) => e.kind === 'misconception').map((e) => e.topic));
