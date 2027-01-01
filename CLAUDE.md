@@ -46,7 +46,7 @@ Ask first, every time:
 
 ## Commands
 
-Available once Task 1 of Milestone 0 lands:
+The first two exist once Task 1 of Milestone 0 lands, the third once Task 2 does:
 
 ```bash
 npm run lint && npm run typecheck && npm test

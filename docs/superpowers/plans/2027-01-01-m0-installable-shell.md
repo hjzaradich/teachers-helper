@@ -140,7 +140,7 @@ Expected: FAIL, nothing to launch.
 
 - [ ] **Step 3: Scaffold the project and the fixture**
 
-`package.json`: `"main": "out/main/index.js"`, `"productName": "Teacher's Helper"`, versions from Tech Stack, `sql.js` and `zod` in `dependencies`, everything else in `devDependencies`, and a `"postinstall": "install-electron"` script (Electron 45 has no install script of its own, so without this `npm ci` does not fetch the Electron program). In `src/main/index.ts`, in this order before `app.whenReady()`: if `TH_USER_DATA_DIR` is set call `app.setPath('userData', …)`; then `app.requestSingleInstanceLock()`, exiting with code 0 if it returns false; on `second-instance`, show and focus the main window. Playwright config: `testDir: '.'`, `workers: 2`, `timeout: 30_000`, `use: { trace: 'off' }`.
+`package.json`: `"main": "out/main/index.js"`, `"productName": "Teacher's Helper"`, versions from Tech Stack, `sql.js` and `zod` in `dependencies`, everything else in `devDependencies`, and a `"postinstall": "install-electron"` script (Electron 45 has no install script of its own, so without this `npm ci` does not fetch the Electron program). Do not set `"type": "module"`: electron-vite then builds main and preload as CommonJS, which a sandboxed preload requires. In `src/main/index.ts`, in this order before `app.whenReady()`: if `TH_USER_DATA_DIR` is set call `app.setPath('userData', …)`; then `app.requestSingleInstanceLock()`, exiting with code 0 if it returns false; on `second-instance`, show and focus the main window. Playwright config: `testDir: '.'`, `workers: 2`, `timeout: 30_000`, `use: { trace: 'off' }`.
 
 - [ ] **Step 4: Run all checks**
 
