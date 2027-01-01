@@ -12,6 +12,12 @@ const COPY = constants.COPYFILE_EXCL | constants.COPYFILE_FICLONE;
 
 const MAX_NAME_BYTES = 255;
 
+// What a copy is called until it is whole.
+const hiddenName = () => `.adding-${randomUUID()}`;
+const HIDDEN = /^\.adding-[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/;
+// A copy that is still being made is never this old. On a shared disk, another computer can be making one.
+const LEFT_MS = 24 * 60 * 60 * 1000;
+
 // In "1. Cells and membranes", what follows the dot is no extension.
 const MAX_EXTENSION = 20;
 
@@ -32,6 +38,7 @@ interface Added {
  */
 export async function addFiles(unitDir: string, sources: string[], signal?: AbortSignal): Promise<Added> {
   const result: Added = { added: 0, refused: [] };
+  await sweep(unitDir);
   for (const source of new Set(sources)) {
     try {
       const left = await addOne(unitDir, source, signal);
@@ -52,7 +59,8 @@ export async function addFiles(unitDir: string, sources: string[], signal?: Abor
  */
 export async function addBytes(unitDir: string, name: string, bytes: Uint8Array, signal?: AbortSignal): Promise<string> {
   const safe = safeFileName(name);
-  const hidden = join(unitDir, `.adding-${randomUUID()}`);
+  const hidden = join(unitDir, hiddenName());
+  await sweep(unitDir);
   try {
     signal?.throwIfAborted();
     await unlessStopped(writeFile(hidden, bytes, { flag: 'wx', flush: true }), signal);
@@ -69,11 +77,34 @@ export async function addBytes(unitDir: string, name: string, bytes: Uint8Array,
   }
 }
 
-/** Its ending stays, and the rest becomes what a unit's name would. Throws a PlainError if nothing is left of that. */
+/** Its ending stays, and the rest becomes what a unit's name would. One without a letter or digit gets another name. */
 function safeFileName(name: string): string {
-  const extension = /\.[a-z\d]{1,10}$/i.exec(name)?.[0] ?? '';
-  const start = safeName(name.slice(0, name.length - extension.length));
+  const shown = withoutInvisible(name);
+  const extension = /\.[a-z\d]{1,10}$/i.exec(shown)?.[0] ?? '';
+  const wanted = shown.slice(0, shown.length - extension.length);
+  const hasName = /[\p{L}\p{N}]/u.test(wanted);
+  // Once more, because a long name can have been cut inside an emoji.
+  const start = hasName ? withoutInvisible(safeName(wanted)) : /^\.pptx$/i.test(extension) ? 'Slides' : 'File';
   return `${isHidden(start) ? '_' : ''}${start}${extension}`;
+}
+
+/** Without signs that are not seen or that turn the text around, but for the one that joins emoji into one. */
+const withoutInvisible = (text: string): string =>
+  text.replace(/(?<=\p{Extended_Pictographic}[\ufe0f\p{Emoji_Modifier}]?)(\u200d)(?=\p{Extended_Pictographic})|\p{Cf}/gu, (_, joiner = '') => joiner);
+
+/** Removes half copies that a crash left here long ago. */
+async function sweep(unitDir: string): Promise<void> {
+  try {
+    for (const name of await readdir(unitDir)) {
+      if (!HIDDEN.test(name)) continue;
+      const path = join(unitDir, name);
+      // Not the time of the content, which a copy takes over from its original.
+      const { ctimeMs } = await lstat(path);
+      if (Date.now() - ctimeMs > LEFT_MS) await rm(path, { recursive: true, force: true });
+    }
+  } catch (error) {
+    logFailure(error); // no reason not to add anything
+  }
 }
 
 /** Returns the parts of a folder that could not be copied. Throws if nothing was added. */
@@ -89,7 +120,7 @@ async function addOne(unitDir: string, source: string, signal?: AbortSignal): Pr
   if (unit.includes(from[0])) throw new Error('The unit is inside this folder');
   if (from.includes(unit[0])) return 'there already';
 
-  const hidden = join(unitDir, `.adding-${randomUUID()}`);
+  const hidden = join(unitDir, hiddenName());
   try {
     const left = await unlessStopped(copy(source, hidden, entry.isDirectory(), signal), signal);
     await putInPlace(hidden, unitDir, name, entry.isDirectory());

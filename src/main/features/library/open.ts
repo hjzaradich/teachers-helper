@@ -1,4 +1,4 @@
-import { realpath, stat } from 'node:fs/promises';
+import { lstat, realpath, stat } from 'node:fs/promises';
 import { extname, isAbsolute, relative, sep } from 'node:path';
 import { PlainError } from '../../plain-error';
 import { isMac } from '../../platform';
@@ -11,15 +11,19 @@ const GONE = 'This file cannot be found. It may have been moved, renamed or dele
 
 /**
  * The real path of what is at `names` in the library folder, one folder in the next, or null if it is not
- * there. Throws a PlainError if a link leads out of the library. The library folder itself may be a link.
+ * there. Throws a PlainError if any of them is a link, because what it leads to is not what she sees in the list.
+ * The library folder itself may be a link.
  */
 export async function insideLibrary(libraryDir: string, names: string[]): Promise<string | null> {
   const root = await realpath(libraryDir);
   let path = root;
+  let linked = false;
   try {
     for (const name of names) {
       const next = await findOnDisk(path, name);
       if (next === null) return null;
+      // Asked of the disk and not told from the names, which a Mac can spell in more than one way.
+      linked ||= (await lstat(next)).isSymbolicLink();
       path = next;
     }
     path = await realpath(path);
@@ -30,6 +34,9 @@ export async function insideLibrary(libraryDir: string, names: string[]): Promis
   const inside = relative(root, path);
   if (inside === '..' || inside.startsWith(`..${sep}`) || isAbsolute(inside)) {
     throw new PlainError('This is a link to something outside your library folder, so it is not used from here.');
+  }
+  if (linked) {
+    throw new PlainError('This is a link to something else in your library, so it is not used from here. Put the real file or folder in its place.');
   }
   return path;
 }

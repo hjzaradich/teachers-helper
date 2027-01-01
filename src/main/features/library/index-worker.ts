@@ -7,7 +7,7 @@ import { find, prepare, type Doc } from '../../../shared/library/match';
 import { writeFileAtomic } from '../../vault/atomic-write';
 import { isAway } from './away';
 import { cut, type Beginning } from './cut';
-import { canRead, extractText, MAX_TEXT } from './extract';
+import { canRead, extractText, MAX_TEXT, TooLargeError } from './extract';
 
 /** Larger files are found by name only. */
 export const MAX_BYTES = 200 * 1024 * 1024;
@@ -45,9 +45,10 @@ export type FromWorker =
   | { is: 'reading'; key: string; away: boolean }
   /**
    * The answer to `load` and `read`. `unread`: nothing was kept. `done`: also for a file found by name only.
-   * `unreachable`: the disk did not give the file, which says nothing about what is in it.
+   * `unreachable`: the disk did not give the file, which says nothing about what is in it. `gaveUp`: it is too
+   * large, or reading it was given up earlier, so it may have text that nobody has seen.
    */
-  | { is: 'file'; key: string; result: 'unread' | 'done' | 'unreachable'; saveError?: string }
+  | { is: 'file'; key: string; result: 'unread' | 'done' | 'unreachable' | 'gaveUp'; saveError?: string }
   | { is: 'hits'; id: number; hits: { key: string; snippet: string | null }[] }
   /** As it was written. Null if there is none. */
   | { is: 'text'; id: number; text: Beginning | null };
@@ -57,10 +58,12 @@ export interface Port {
   postMessage(message: FromWorker): void;
 }
 
-/** `text` is null for a file that could not be read. */
+/** `text` is null for a file without text, and for one that was given up. */
 interface Kept {
   stamp: string;
   text: string | null;
+  /** Older versions did not write this, so there nobody can say which of the two a null means. */
+  gaveUp?: boolean;
 }
 
 export function serve(port: Port): void {
@@ -100,16 +103,18 @@ export function serve(port: Port): void {
   const load = async ({ key, path, bytes, stamp }: FileToRead) => {
     if (!canRead(path) || bytes > MAX_BYTES) {
       setText(key, null);
-      return port.postMessage({ is: 'file', key, result: 'done' });
+      return port.postMessage({ is: 'file', key, result: canRead(path) ? 'gaveUp' : 'done' });
     }
     const kept = await readKept(keptFile(key));
-    if (kept?.stamp !== stamp) return port.postMessage({ is: 'file', key, result: 'unread' });
+    const unclear = kept?.text === null && kept.gaveUp === undefined;
+    if (kept?.stamp !== stamp || unclear) return port.postMessage({ is: 'file', key, result: 'unread' });
     setText(key, kept.text);
-    port.postMessage({ is: 'file', key, result: 'done' });
+    port.postMessage({ is: 'file', key, result: kept.gaveUp ? 'gaveUp' : 'done' });
   };
 
   const read = async ({ key, path, stamp }: FileToRead) => {
     let text: string | null = null;
+    let gaveUp = false;
     try {
       port.postMessage({ is: 'reading', key, away: isAway(await stat(path)) });
       text = await extractText(path);
@@ -118,10 +123,11 @@ export function serve(port: Port): void {
       if (typeof (error as NodeJS.ErrnoException).syscall === 'string') {
         return port.postMessage({ is: 'file', key, result: 'unreachable' });
       }
+      gaveUp = error instanceof TooLargeError;
     }
     setText(key, text);
-    const saveError = docs.has(key) ? await keep(key, { stamp, text }) : undefined;
-    port.postMessage({ is: 'file', key, result: 'done', saveError });
+    const saveError = docs.has(key) ? await keep(key, { stamp, text, gaveUp }) : undefined;
+    port.postMessage({ is: 'file', key, result: gaveUp ? 'gaveUp' : 'done', saveError });
   };
 
   /** Deletes what was kept for files that are gone, and what a crash left half written. */
@@ -156,7 +162,7 @@ export function serve(port: Port): void {
         void queue(() => read(message.file));
         break;
       case 'giveUp':
-        void queue(() => keep(message.file.key, { stamp: message.file.stamp, text: null }));
+        void queue(() => keep(message.file.key, { stamp: message.file.stamp, text: null, gaveUp: true }));
         break;
       case 'search':
         port.postMessage({ is: 'hits', id: message.id, hits: find([...docs.values()], message.query, message.limit) });

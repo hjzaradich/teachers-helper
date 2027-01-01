@@ -328,8 +328,8 @@ it('looks again where the unit is when its turn comes', async () => {
     return held;
   };
   void ask('library:addFiles', { unitId, paths: [source('a.pdf')] });
+  await vi.waitFor(() => expect(begun).toBe(true)); // or else the second one could get the first turn
   const second = ask('library:addFiles', { unitId, paths: [source('b.pdf')] });
-  await vi.waitFor(() => expect(begun).toBe(true));
   await new Promise((resolve) => setTimeout(resolve, 50)); // the second one has been let in
   renameSync(unitDir, join(root, 'away'));
   symlinkSync(join(root, 'away'), unitDir);
@@ -654,6 +654,65 @@ it('does not take a file that leads out of the library', async () => {
   symlinkSync(join(root, 'secret.txt'), join(unitDir, 'notes.txt'));
   expect(await refusal(files.textOf(materialId, 100))).toContain('outside your library');
   expect(await refusal(files.pathOf(materialId))).toContain('outside your library');
+});
+
+it('neither reads nor writes through a link to another place in the library', async () => {
+  const { unitId, materialId, unitDir, source } = await withFile('notes.txt');
+  write('Chemistry/Acids/key.txt', 'answers');
+  const acids = join(dir, 'Chemistry', 'Acids');
+  rmSync(join(unitDir, 'notes.txt'));
+  symlinkSync(join(acids, 'key.txt'), join(unitDir, 'notes.txt'));
+  expect(await refusal(files.textOf(materialId, 100))).toContain('link to something else');
+  expect(await refusal(files.pathOf(materialId))).toContain('link to something else');
+
+  rmSync(unitDir, { recursive: true });
+  symlinkSync(acids, unitDir);
+  expect(await refusal(files.addFile(unitId, 'Enzymes.pptx', new Uint8Array(1)))).toContain('link to something else');
+  expect(await ask('library:addFiles', { unitId, paths: [source('a.pdf')] })).toMatchObject({ ok: false, message: /link to something else/ });
+  expect(readdirSync(acids)).toEqual(['key.txt']);
+});
+
+it('works in a library that is itself reached through a link', async () => {
+  const { unitId, materialId, unitDir } = await withFile('notes.txt');
+  const real = dir;
+  dir = join(root, 'Way');
+  symlinkSync(real, dir);
+  expect(await files.textOf(materialId, 100)).toEqual({ text: 'x', complete: true });
+  expect(await files.pathOf(materialId)).toMatchObject({ path: join(unitDir, 'notes.txt') });
+  expect(await files.addFile(unitId, 'Enzymes.pptx', new Uint8Array(1))).toEqual({ path: join(unitDir, 'Enzymes.pptx') });
+});
+
+it('says that a file could not be read when it is too large to look into, and not that it has no text', async () => {
+  const { materialId, unitDir } = await withFile('notes.txt');
+  system.isMac = false; // on a Mac, a file without room on the disk is one in iCloud
+  truncateSync(join(unitDir, 'notes.txt'), 201 * 1024 * 1024);
+  expect(await refusal(files.textOf(materialId, 100))).toContain('could not be read');
+});
+
+it('says plainly when the library cannot be looked through, or the file changes all the time', async () => {
+  const { materialId, unitDir } = await withFile('notes.txt');
+  const path = join(unitDir, 'notes.txt');
+  const read = vault.read.bind(vault);
+  appendFileSync(path, 'more');
+  // The first read finds the file, and the next one belongs to the scan.
+  let reads = 0;
+  const broken = vi.spyOn(vault, 'read').mockImplementation((fn) => {
+    if (++reads > 1) throw new Error('/secret');
+    return read(fn);
+  });
+  expect(await refusal(files.textOf(materialId, 100))).toContain('could not be looked through');
+  broken.mockRestore();
+
+  // The scan is over by the time it reads the vault, so what it found no longer holds.
+  const busy = vi.spyOn(vault, 'read').mockImplementation((fn) => {
+    appendFileSync(path, 'more');
+    return read(fn);
+  });
+  const message = await refusal(files.textOf(materialId, 100));
+  expect(message).toContain('changing');
+  expect(message).not.toContain('iCloud');
+  busy.mockRestore();
+  expect(await files.textOf(materialId, 100)).toMatchObject({ complete: true });
 });
 
 it('says that text cannot be read when the process does not run', async () => {
