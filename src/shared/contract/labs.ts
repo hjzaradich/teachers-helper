@@ -47,7 +47,7 @@ export interface Lab {
 export interface LabsInvoke {
   'labs:list': [void, LabSummary[]];
   'labs:get': [{ id: string }, Lab];
-  /** Without an id, a new one. `safetyReset` is true if the change made the safety check start over. */
+  /** Without an id, a new one. `safetyReset` is true if steps of the safety check were confirmed and no longer are. */
   'labs:save': [{ id: string | null; content: LabContent; unitId: string | null }, { id: string; safetyReset: boolean }];
   'labs:delete': [{ id: string }, void];
   'labs:setVerified': [{ id: string; verified: boolean }, void];
