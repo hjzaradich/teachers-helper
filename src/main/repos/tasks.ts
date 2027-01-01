@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { isRealDate } from '../../shared/dates';
+import { isRealDate, yearHint } from '../../shared/dates';
 import type { Task, TaskLink, TaskSource } from '../../shared/types';
 import { PlainError } from '../plain-error';
 import type { Db, SqlValue } from '../vault/db';
@@ -157,7 +157,9 @@ function checkNotes(notes: string): string {
 }
 
 function checkDueDate(dueDate: string | null): string | null {
-  if (dueDate !== null && !isRealDate(dueDate)) throw new PlainError('That due date is not a real date.');
+  if (dueDate !== null && !isRealDate(dueDate)) {
+    throw new PlainError(`That due date is not a real date.${yearHint(dueDate)}`);
+  }
   return dueDate;
 }
 

@@ -131,3 +131,7 @@ export function unlockWithRecoveryCode(keyFile: KeyFile, code: string): Buffer {
 export function rewrapPasscode(keyFile: KeyFile, dataKey: Buffer, newPasscode: string): KeyFile {
   return { ...keyFile, passcode: wrap(dataKey, normalizePasscode(newPasscode), keyFile.kdf) };
 }
+
+export function rewrapRecoveryCode(keyFile: KeyFile, dataKey: Buffer, newCode: string): KeyFile {
+  return { ...keyFile, recovery: wrap(dataKey, normalizeRecoveryCode(newCode), keyFile.kdf) };
+}

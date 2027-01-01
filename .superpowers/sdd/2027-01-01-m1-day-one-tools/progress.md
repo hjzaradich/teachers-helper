@@ -57,3 +57,23 @@ Each task against itself: arithmetic in A1, A2, B1, C3 worked by hand, agrees. T
 - Task F3: minor (carried to F4): a PDF that hangs while being made can use up the quit limit and cost the quit backup; give the making a limit of its own.
 - Task F3: for the Mac checklist (J2): whether macOS asks about the folder when a PDF is saved.
 - The milestone branch starts here. From now on migration 2 is never edited.
+- Task F4: complete (commits df8cf1d..127a887, review clean)
+- Task F4: minor (for the whole-branch review): writing a PDF to a folder that does not answer can still use up the quit limit.
+- Joins: Track A edits one line each in `e2e/persistence.spec.ts` and `e2e/smoke.spec.ts`; leave them to it. The `.task label` rules in `base.css` have no user once Track A is joined: take them out at J1.
+- Task F6 (asked for by Track A): `Backups.status().lastOkAt` must be right after reopening the app on a day that already has a backup.
+- Task F5: complete (commits 127a887..fb8a604 and e7c3c11, review clean; the second commit, wording and a queued-behind-a-lock check, read by the managing session)
+- Task F5: Ruling: the code page tells her to keep the old code until the new one is saved, and printed sheets carry the date — a sheet whose code was never saved would otherwise look valid — costs a wording change if wrong.
+- Task F5: minor (deferred to J1): `vault:checkPasscode` and `export:checkPasscode` do the same.
+- Task F6: complete (commit 3419bc7, diff read by the managing session)
+- J2: `main` has no green Mac run yet: the one at 59e14ee was cancelled for lack of a free Mac, though the same code passed at 61bcbd2. `v0.2.0` may be published only after a green Mac run on `main`.
+- Join 1: Track C, tasks C1 to C3 (16c7545). 545 unit and 119 end-to-end tests pass. The Mac run at 476b1b6, before the join, is green.
+- Join: the four other Claude draft types for Milestone 3 (05a79a0). No screen uses them. Unit tests only, since nothing on a screen changed.
+- Asked for by Track A: `isRealDate` refuses years outside 2000 to 2100, since a date field takes "27" as the year 0027 and calls it valid. `yearHint` adds what to do about it. Ruling: the range — she plans this year and the next — costs one line if wrong.
+- J1: `src/main/features/labs/runs.ts` refuses such a year through `isRealDate`, but without the hint: add `yearHint` there, and to the school dates.
+- J1: from `progress-c.md`: unit picker, unit name and unit filter with Track B's `library:get`; a prep task due weeks ahead must be findable on Today as the plan page says.
+- J1: Checklists in the search box; consider a task's unit or lab on every row; the shared `folderName`.
+- J2, for the Mac checklist, from Track A: is the data-handling summary one page; does the notification appear in an unsigned build, and does a click open the app; does locking take a notification that names a task away; if the permission question swallowed the first reminder, try the next day.
+- The Mac run at ec31221 (Join 1) is green.
+- When Milestone 1 is on `main`, tell the threads "Build the students milestone" and "Prepare the other Claude drafts" (early Milestone 3 pieces, `claude/project-thread-s839ru`, kept out of this milestone; `v0.2.0` ships without the Claude skill).
+- Join 2: Track A, all of A1 to A5 (7fc3ab4). The merged code is the same as Track A's tip, where all 144 end-to-end tests passed (one sentence on Today changed after that run, and today.spec.ts passed again). Here: lint, type check, unit tests and the packaged app passed.
+- J1, from Track A: save one real link from a task to a unit; the data-handling summary describes the search index, the library and the reminder, so reword it if one is cut; move `features/labs/Question.tsx` to `components`; watch `e2e/shell.spec.ts:66`, which failed once.

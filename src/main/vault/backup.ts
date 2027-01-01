@@ -125,12 +125,21 @@ export class Backups {
     }
   }
 
-  /** True if there is no backup from today, or if nobody can tell. */
+  /**
+   * True if there is no backup from today, or if nobody can tell. Also learns the last backup that
+   * worked from the folder, as after a restart there may be none made to tell it.
+   */
   async dueToday(): Promise<boolean> {
     await this.settled();
     const today = localDate(this.options.clock.now());
     try {
-      return !(await this.list()).some(({ createdAt }) => localDate(new Date(createdAt)) === today);
+      const found = await this.list();
+      const [newest] = found;
+      // Never back: another folder, chosen since, may hold only older ones.
+      if (newest && !(Date.parse(newest.createdAt) <= Date.parse(this.lastOkAt ?? ''))) {
+        this.lastOkAt = newest.createdAt;
+      }
+      return !found.some(({ createdAt }) => localDate(new Date(createdAt)) === today);
     } catch {
       return true;
     }
