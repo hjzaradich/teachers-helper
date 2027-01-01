@@ -187,7 +187,7 @@ function textOfHtml(html: string): string {
   for (let open = html.indexOf('<'); open >= 0; open = html.indexOf('<', at)) {
     text += html.slice(at, open);
     if (html.startsWith('<!--', open)) {
-      const end = html.indexOf('-->', open + 4);
+      const end = html.indexOf('-->', open + 2); // `<!-->` is a whole comment
       if (end < 0) return text;
       at = end + 3;
       continue;

@@ -431,3 +431,49 @@ it('sees before reading whether a file is on the disk', async () => {
     { is: 'reading', key: 'empty.txt', away: false },
   ]);
 });
+
+it('reads what it never tried before it tries slow downloads again, and tries those less and less often', async () => {
+  // Real steps of the worker, but a clock that is turned by hand.
+  vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'] });
+  const settle = async (until: () => boolean) => {
+    for (let i = 0; i < 5000 && !until(); i++) await new Promise((resolve) => setImmediate(resolve));
+    expect(until()).toBe(true);
+  };
+  const tries: { key: string; minute: number }[] = [];
+  const begin = Date.now();
+  const hang = (message: ToWorker, self: FakeProcess) => {
+    if (message.do !== 'read') return;
+    tries.push({ key: message.file.key, minute: (Date.now() - begin) / 60_000 });
+    if (!message.file.key.startsWith('away')) return;
+    setImmediate(() => self.say({ is: 'reading', key: message.file.key, away: true }));
+    return 'hold' as const;
+  };
+  const isAway = (p?: FakeProcess) => !!p && p.said.some((m) => m.is === 'reading' && m.key.startsWith('away'));
+  /** An update every minute, also while files are being tried. */
+  const run = async (files: IndexedFile[], minutes: number) => {
+    for (let half = 0; half < minutes * 2; half++) {
+      if (half % 2 === 0) index!.update(files);
+      await settle(() => index!.remaining() === 0 || isAway(started.at(-1)));
+      await vi.advanceTimersByTimeAsync(30_000);
+    }
+  };
+
+  const away = Array.from({ length: 5 }, (_, i) => put(`away ${i}.txt`, 'osmosis'));
+  const local = put('local.txt', 'osmosis');
+  open(hang);
+  await run([...away, local], 10);
+  const firstLocal = tries.findIndex(({ key }) => key === 'local.txt');
+  expect(firstLocal).toBe(5); // after one try of each, not behind the second tries
+  expect(await keys(index!, 'osmosis')).toEqual(['local.txt']);
+
+  open(hang);
+  tries.length = 0;
+  const one = [put('away alone.txt', 'osmosis')];
+  const start = (Date.now() - begin) / 60_000;
+  await run(one, 360);
+  const times = tries.map(({ minute }) => minute - start);
+  const waits = times.slice(1).map((time, i) => Math.round(time - times[i]));
+  // Each is the wait, the half minute it took, and the time until the next update.
+  expect(waits).toEqual([2, 3, 5, 9, 17, 33, 61, 61, 61, 61]);
+  expect(started).toHaveLength(tries.length + 1);
+});

@@ -51,8 +51,8 @@ it('reads a web page', async () => {
   );
   const odd = await make('odd.HTM', "<p title=it's>One</p>a < b &amp;lt; &nope; &#0;<script>never closed <p>x</p>");
   expect(await read(odd)).toBe('one a < b &lt; &nope; &#0;');
-  const stray = await make('stray.html', `<p title=it's>One</p><p title = "a > b" class='c>d'>Two</p><p title=it's>mem<!-- -->brane</p><p title="never closed>Three</p>`);
-  expect(await read(stray)).toBe('one two membrane three');
+  const stray = await make('stray.html', `<p title=it's>One</p><p title = "a > b" class='c>d'>Two</p><p title=it's>mem<!-- -->brane</p><!--><p>three</p><!---><p>four</p><!-- five --><p title="never closed>Three</p>`);
+  expect(await read(stray)).toBe('one two membrane three four three');
 });
 
 it('reads a text box in Word once', async () => {

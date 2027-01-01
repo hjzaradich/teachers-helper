@@ -21,8 +21,12 @@ interface Hit {
 const TIMEOUT_MS = 30_000;
 /** After this a search is answered from the names, because the process is busy with a file. */
 const SEARCH_MS = 1500;
-/** A file that the disk did not give is asked for again with an update, but not more often than this. */
+/**
+ * A file that the disk did not give is asked for again with an update, but not more often than this. If it took too
+ * long, the process had to be ended for it, so the wait doubles each time.
+ */
 const RETRY_MS = 60_000;
+const MAX_RETRY_MS = 60 * 60_000;
 /** A process that ends by itself this many times, each time within a minute, is not started again. */
 const MAX_ENDS = 3;
 const MINUTE = 60_000;
@@ -37,7 +41,10 @@ interface Entry {
   doc: Doc; // without text, for finding it by name here
   file: FileToRead;
   state: State;
+  /** When it was last asked for with `read`. 0: never. */
   triedAt: number;
+  /** How often that took too long because it had to be downloaded. */
+  timeouts: number;
 }
 
 interface Worker {
@@ -79,10 +86,10 @@ export class LibraryIndex {
       // The type decides how a file is read, so a new one counts as a change.
       const file = { key, path, bytes, stamp: `${FORMAT} ${bytes} ${modifiedMs} ${extname(path).toLowerCase()}` };
       if (before?.file.stamp !== file.stamp) {
-        this.entries.set(key, { doc: { key, name, text: '' }, file, state: 'new', triedAt: 0 });
+        this.entries.set(key, { doc: { key, name, text: '' }, file, state: 'new', triedAt: 0, timeouts: 0 });
       } else {
         const moved = before.file.path !== path;
-        if (before.state === 'unreachable' && (moved || Date.now() - before.triedAt >= RETRY_MS)) before.state = 'unread';
+        if (before.state === 'unreachable' && (moved || Date.now() - before.triedAt >= retryAfter(before))) before.state = 'unread';
         before.file = file;
         before.doc.name = name;
       }
@@ -133,11 +140,13 @@ export class LibraryIndex {
     this.worker?.child.postMessage(message);
   }
 
-  /** Asks for the next file, if the process is free. What was kept comes first, because that takes no time. */
+  /** Asks for the next file, if the process is free. What was kept comes first, because that takes no time, then what was never tried. */
   private next(): void {
     if (this.stopped || this.isDown() || this.current) return;
     const entries = [...this.entries.values()];
-    const entry = entries.find(({ state }) => state === 'new') ?? entries.find(({ state }) => state === 'unread');
+    const entry =
+      entries.find(({ state }) => state === 'new') ??
+      entries.filter(({ state }) => state === 'unread').sort((a, b) => a.triedAt - b.triedAt)[0];
     if (!entry) return;
     if (!this.worker) return this.start();
     if (!this.worker.ready) return;
@@ -191,7 +200,7 @@ export class LibraryIndex {
   }
 
   private fileDone({ key, result, saveError }: Extract<FromWorker, { is: 'file' }>): void {
-    const asked = this.current?.file;
+    const { file: asked, reading } = this.current ?? {};
     if (asked?.key !== key) return;
     this.stopClock();
     this.current = null;
@@ -203,7 +212,7 @@ export class LibraryIndex {
     // A file that changed meanwhile is read again, and so is one that was not found because it was moved.
     if (entry?.file.stamp === asked.stamp && !(result === 'unreachable' && entry.file.path !== asked.path)) {
       entry.state = result;
-      entry.triedAt = Date.now();
+      if (reading) entry.triedAt = Date.now();
     }
     this.next();
   }
@@ -215,9 +224,14 @@ export class LibraryIndex {
     const entry = asked && this.entries.get(asked.file.key);
     if (entry && entry.file.stamp === asked.file.stamp) {
       // Loading what was kept says nothing about the file, so then it is read anew. A slow download does not either.
-      if (!asked.reading) entry.state = 'unread';
-      else entry.state = tookTooLong && asked.away ? 'unreachable' : 'gaveUp';
-      entry.triedAt = Date.now();
+      if (!asked.reading) {
+        entry.state = 'unread';
+      } else {
+        const slowDownload = tookTooLong && asked.away;
+        entry.state = slowDownload ? 'unreachable' : 'gaveUp';
+        entry.triedAt = Date.now();
+        if (slowDownload) entry.timeouts++;
+      }
     }
     if (!asked?.reading) {
       const lasted = worker?.ready && Date.now() - worker.startedAt >= MINUTE;
@@ -253,3 +267,5 @@ export class LibraryIndex {
     clearInterval(this.clock);
   }
 }
+
+const retryAfter = ({ timeouts }: Entry): number => Math.min(MAX_RETRY_MS, RETRY_MS * 2 ** Math.max(0, timeouts - 1));
