@@ -65,3 +65,14 @@ Branch: `claude/project-thread-2jpna3`, from `m1-day-one-tools` at 0dff59e. The 
 - Task A4: complete (commits 6a8fd90..e4080b0). Minor (deferred to the final fix wave), all in data-summary.ts: "The data file is encrypted", not "The data"; the 12 months are those that have a backup; some recovery copies stay until removed by hand; one over-long line; whether the notification sentence still holds after A5's fix.
 - Task A5: fix round 1/5 (6 addressed; commits e4080b0..f6a357b), being checked with the whole track. Held dates: 18 ms to 2 ms on small data, 279 ms to 15 ms on very large. Ruling: no index on `checklist_item` — 15 ms only with years of lists — costs one migration later if wrong.
 - Task A5: for J2's Mac checklist: does a lock take the notification out of Notification Center?
+- Task A5: complete (commits a84e3ef..8c6ea8f and e4080b0..f6a357b, review clean)
+- Final review of 74bbe6c..1f050ff: nothing Critical, six Important. One fix wave.
+- R10 Ruling: R8 holds for weekly lists too, with 3 days, and for monthly ones, with 7: a list begun on a Friday or Sunday is the one for Monday, and keeps its ticks. The days are counted only from a list begun since `active_since`, which also settles the deferred line under A2. The screen shows when a list in use starts again — a Friday list turned on that Wednesday is the one for that Friday — costs two numbers if wrong.
+- R11 Ruling: a prep task shows the weekday only from today to six days ahead, otherwise its date, and says when it is overdue, though the plan names only the weekday — costs nothing if wrong.
+- R12 Ruling: leaving a screen with something typed and not saved asks first (task editor, checklist editor, school dates). A lock does not ask and drops it, because nothing typed may stay readable and a lock must never wait — costs unsaved typing when the Mac is left for 15 minutes with an editor open.
+- R13 Ruling: deleting a task that has notes, and `Start now` when the list in use has ticks, ask once — costs a click if wrong.
+- A year such as 0027, typed as "27", passes for a real date. `isRealDate` and `repos/tasks.ts` belong to the joining session, which is asked.
+- Final review: minor (for J1): Checklists in the search box; a task's link on its row outside `Lab prep`, and for a prep task in `Top three`. Minor (for J2): item on the reminder should say to try again the next day.
+- Final fix wave: 28b729c..5021160, in re-review. Ruling: turning a weekly or monthly list off and on again keeps one begun just before the period — no ticks lost — costs nothing if wrong.
+- For J1: `features/labs/Question.tsx` is now used by `features/today` too and could move to `components`.
+- Minor (accepted): a list begun and then changed to a school-date rule on the same day still counts as that start; the screen says what will happen. Text left in `New task` or a date under `Make a task` is not asked about.
