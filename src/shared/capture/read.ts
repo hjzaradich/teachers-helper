@@ -1,6 +1,6 @@
 // What a captured line means: which student, which tag, and what to keep.
 
-import { plainName } from '../people/names';
+import { plainName, withoutBrackets } from '../people/names';
 
 export interface CaptureStudent {
   id: string;
@@ -27,21 +27,34 @@ interface Word {
   /** Where it begins in the line. */
   at: number;
   dotted: boolean;
+  raw: string;
+  /** Punctuation or the end of the line comes after it. */
+  closed: boolean;
 }
 
 // A name is a list of units (first, middle, last), and a unit is a list of parts: Hart-Lee is hart, lee.
 type Unit = string[];
 
 const SUFFIX = /^(jr|sr|ii|iii|iv)$/;
+const PUNCTUATION = /^[.,:;!?|/•…–—-]+$/;
+// Words that are also last names, or the start of one.
+const SHORT = new Set(
+  'is in so an on as at am be he she her his do did was had has can may to the not no my we it if or of and but'.split(' '),
+);
 
 function keyOf(text: string): string {
   return plainName(text).replace(/[^\p{L}\p{N}]/gu, '');
 }
 
 function wordsOf(line: string): Word[] {
-  return [...line.matchAll(/[^\s,:;]+|[,:;]+/g)]
-    .filter((match) => !/^[.,:;!?|/•…–—-]+$/.test(match[0]))
-    .map((match) => ({ key: keyOf(match[0]), at: match.index, dotted: match[0].endsWith('.') }));
+  const all = [...line.matchAll(/[^\s,:;]+|[,:;]+/g)];
+  return all.flatMap((match, i) => {
+    const raw = match[0];
+    if (PUNCTUATION.test(raw)) return [];
+    const next = all[i + 1]?.[0];
+    const closed = /[^\p{L}\p{N}]$/u.test(raw) || !next || PUNCTUATION.test(next);
+    return [{ key: keyOf(raw), at: match.index, dotted: raw.endsWith('.'), raw, closed }];
+  });
 }
 
 function unitOf(text: string): Unit {
@@ -50,14 +63,17 @@ function unitOf(text: string): Unit {
 
 /** The ways a student may be named: as units in order, and which of them is the last name. */
 function formsOf(student: CaptureStudent): { units: Unit[]; lastAt: number }[] {
-  const all = student.name.split(/\s+/).filter(Boolean);
+  const name = withoutBrackets(student.name);
+  const all = name.split(/\s+/).filter(Boolean);
   const suffix = all.length > 2 && SUFFIX.test(keyOf(all[all.length - 1]!)) ? [unitOf(all.pop()!)] : [];
   const [first = '', ...rest] = all;
   const givens = [first, student.preferredName].map(unitOf).filter((unit) => unit.length);
+  // "Mary Jane" may be typed as one word, whether Jane is a middle or a last name.
+  if (all.length > 2) givens.push([keyOf(all.slice(0, -1).join(''))]);
   const last = unitOf(rest[rest.length - 1] ?? '');
   const middle = unitOf(rest.slice(0, -1).join(' '));
 
-  const forms: { units: Unit[]; lastAt: number }[] = [];
+  const forms: { units: Unit[]; lastAt: number }[] = [{ units: [[keyOf(name)]], lastAt: 0 }];
   for (const given of givens) {
     if (!last.length) {
       forms.push({ units: [given], lastAt: -1 });
@@ -113,12 +129,25 @@ function oneSlip(a: string, b: string): boolean {
   );
 }
 
-/** Whether a word is the start of a last name, as "k" or "ki" is of Kim. */
-function startsLast(word: Word | undefined, last: string, reserved: Set<string>): boolean {
-  if (!word?.key || reserved.has(word.key)) return false;
-  // "a" and "i" are words too, so they need their dot to be initials.
-  if ((word.key === 'a' || word.key === 'i') && !word.dotted) return false;
-  return last !== word.key && last.startsWith(word.key);
+/** "a" and "i" are words too, so they need their dot to be initials. */
+function bareWord(word: Word): boolean {
+  return (word.key === 'a' || word.key === 'i') && !word.dotted;
+}
+
+/** An ordinary short word, which is not taken for a name unless dotted. */
+function shortWord(word: Word): boolean {
+  return SHORT.has(word.key) && !word.dotted;
+}
+
+/** Whether the word at i is the start of a last name, as "k" or "ki" is of Kim. */
+function startsLast(words: Word[], i: number, last: string, reserved: Set<string>): boolean {
+  const word = words[i];
+  if (!word?.key || reserved.has(word.key) || bareWord(word)) return false;
+  if (word.key === last || !last.startsWith(word.key)) return false;
+  // One letter or a dot says initial. Longer bare words must be followed by what ends a name.
+  if (word.key.length === 1 || word.dotted) return true;
+  const next = words[i + 1];
+  return !SHORT.has(word.key) && (word.closed || (next !== undefined && reserved.has(next.key)));
 }
 
 /** After a misheard first name: those whose last name, or its start, comes next. */
@@ -130,9 +159,11 @@ function narrowByLast(words: Word[], students: CaptureStudent[], reserved: Set<s
     for (const { units, lastAt } of formsOf(student)) {
       if (lastAt < 1) continue;
       const all = match(rest, units.slice(1));
-      if (all.units >= lastAt) whole = Math.max(whole, all.length);
+      if (all.units >= lastAt && !(students.length > 1 && shortWord(rest[all.length - 1]!))) {
+        whole = Math.max(whole, all.length);
+      }
       const before = match(rest, units.slice(1, lastAt));
-      if (before.units === lastAt - 1 && startsLast(rest[before.length], units[lastAt]!.join(''), reserved)) {
+      if (before.units === lastAt - 1 && startsLast(rest, before.length, units[lastAt]!.join(''), reserved)) {
         part = Math.max(part, before.length + 1);
       }
     }
@@ -150,15 +181,93 @@ function narrowByLast(words: Word[], students: CaptureStudent[], reserved: Set<s
   return { students, length: 1 };
 }
 
-function findStudents(words: Word[], students: CaptureStudent[], reserved: Set<string>) {
+function byName(students: CaptureStudent[]): CaptureStudent[] {
+  return [...students].sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** Whether a typed first word is this student's first or preferred name, or near it. */
+function nearFirst(student: CaptureStudent, typed: string): boolean {
+  return [student.name.split(/\s+/).find(Boolean) ?? '', student.preferredName]
+    .map(keyOf)
+    .some((name) => name && (name === typed || (typed.length >= 4 && (name.startsWith(typed) || oneSlip(typed, name)))));
+}
+
+/** Everyone whose name starts the line, and how many words of it each one takes. */
+function matchStudents(words: Word[], students: CaptureStudent[]) {
   const matched = students.map((student) => {
     const forms = formsOf(student);
     return { student, forms, length: Math.max(0, ...forms.map((form) => match(words, form.units).length)) };
   });
 
+  // With several of one first name, "so" in "jordan so happy" is not taken for the last name So.
+  return matched.map((entry) => {
+    const lengths = entry.forms.map(({ units, lastAt }) => {
+      const all = match(words, units);
+      if (lastAt < 1 || all.units <= lastAt) return all.length;
+      const end = match(words, units.slice(0, lastAt + 1)).length;
+      if (!shortWord(words[end - 1]!)) return all.length;
+      const before = match(words, units.slice(0, lastAt)).length;
+      const several = matched.some(
+        (other) => other.length >= before && keyOf(other.student.name) !== keyOf(entry.student.name),
+      );
+      return several ? before : all.length;
+    });
+    return { ...entry, length: Math.max(0, ...lengths) };
+  });
+}
+
+/**
+ * One student fits the first name, but the next word points elsewhere: an initial that is not theirs, or the
+ * last name of someone whose first name is as near. Gives everyone it could then be.
+ */
+function contradiction(
+  words: Word[],
+  length: number,
+  found: ReturnType<typeof matchStudents>[number],
+  students: CaptureStudent[],
+  reserved: Set<string>,
+) {
+  const word = words[length];
+  const givenOnly = found.forms.some(({ units, lastAt }) => {
+    if (lastAt === 0) return false;
+    const before = match(words, lastAt < 0 ? units : units.slice(0, lastAt));
+    return before.length === length && before.units === (lastAt < 0 ? units.length : lastAt);
+  });
+  if (!word || !givenOnly || reserved.has(word.key) || bareWord(word)) return null;
+
+  const initial = /^\p{L}\.*$/u.test(word.raw);
+  const lasts = (forms: { units: Unit[]; lastAt: number }[]) =>
+    forms.filter((form) => form.lastAt > 0).map((form) => form.units.slice(form.lastAt));
+  const fits = (forms: { units: Unit[]; lastAt: number }[]) =>
+    initial && lasts(forms).some((last) => last[0]!.join('').startsWith(word.key));
+
+  let taken = 1;
+  const others = students.filter((student) => {
+    if (student === found.student || !nearFirst(student, words[0]!.key)) return false;
+    const forms = formsOf(student);
+    let whole = 0;
+    for (const last of lasts(forms)) {
+      const spelled = match(words.slice(length), last);
+      if (spelled.units > 0 && !shortWord(words[length + spelled.length - 1]!)) whole = Math.max(whole, spelled.length);
+    }
+    taken = Math.max(taken, whole);
+    return whole > 0 || fits(forms);
+  });
+
+  if (!others.length && !(initial && !fits(found.forms))) return null;
+  return { students: [found.student, ...byName(others)], length: length + taken, sure: false };
+}
+
+function findStudents(words: Word[], students: CaptureStudent[], reserved: Set<string>) {
+  const matched = matchStudents(words, students);
+
   let length = Math.max(0, ...matched.map((entry) => entry.length));
   if (length) {
     let found = matched.filter((entry) => entry.length === length);
+    if (found.length === 1) {
+      const other = contradiction(words, length, found[0]!, students, reserved);
+      if (other) return other;
+    }
     // Part of a last name, "k" or "ki", only helps to choose between several. A tag is never one.
     if (found.length > 1) {
       const narrowed = found.filter((entry) =>
@@ -166,7 +275,7 @@ function findStudents(words: Word[], students: CaptureStudent[], reserved: Set<s
           if (lastAt < 1) return false;
           const before = match(words, units.slice(0, lastAt));
           const last = units[lastAt]!.join('');
-          return before.units === lastAt && before.length === length && startsLast(words[length], last, reserved);
+          return before.units === lastAt && before.length === length && startsLast(words, length, last, reserved);
         }),
       );
       if (narrowed.length) {
@@ -174,18 +283,15 @@ function findStudents(words: Word[], students: CaptureStudent[], reserved: Set<s
         length += 1;
       }
     }
-    return { students: found.map((entry) => entry.student), length, sure: true };
+    return { students: byName(found.map((entry) => entry.student)), length, sure: true };
   }
 
   // A near miss on a first name is asked about, never taken.
   const first = words[0]?.key ?? '';
   if (first.length < 4) return { students: [], length: 0, sure: false };
-  const near = students.filter((student) =>
-    [student.name.split(/\s+/).find(Boolean) ?? '', student.preferredName]
-      .map(keyOf)
-      .some((name) => name && (name.startsWith(first) || oneSlip(first, name))),
-  );
-  return { ...narrowByLast(words, near, reserved), sure: false };
+  const near = students.filter((student) => nearFirst(student, first));
+  const narrowed = narrowByLast(words, near, reserved);
+  return { students: byName(narrowed.students), length: narrowed.length, sure: false };
 }
 
 /** A whole tag name, or else its first word, if that fits one tag only. */
@@ -213,7 +319,7 @@ export function readCapture<T extends { name: string }>(
   const who: WhoReading =
     found.sure && found.students.length === 1
       ? { kind: 'one', student }
-      : { kind: 'choose', options: [...found.students].sort((a, b) => a.name.localeCompare(b.name)).slice(0, 3) };
+      : { kind: 'choose', options: found.students.slice(0, 3) };
 
   let rest = words.slice(found.length);
   const contact = rest[0]?.key === 'contact';

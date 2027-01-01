@@ -10,10 +10,13 @@ const SUFFIX = /^(jr|sr|ii|iii|iv)\.?$/i;
 // Numbering such as "12." or "12)", and bullets.
 const MARKER = /^(\d+\s*[.)]|[•‣▪◦●·*–—-])\s*/;
 
-const LAST_HEADERS = ['last', 'last name', 'surname', 'family name'];
-const FIRST_HEADERS = ['first', 'first name', 'given name'];
+const LAST_HEADERS = ['last', 'last name', 'surname', 'family name', 'student last name'];
+const FIRST_HEADERS = ['first', 'first name', 'given name', 'student first name'];
 const NAME_HEADERS = ['name', 'names', 'student', 'students', 'student name', 'full name'];
-const HEADERS = [...LAST_HEADERS, ...FIRST_HEADERS, ...NAME_HEADERS, 'preferred name', 'last, first', 'last name, first name'];
+const HEADERS = [...LAST_HEADERS, ...FIRST_HEADERS, ...NAME_HEADERS, 'preferred name'];
+const QUOTED = /^(?:"(.*)"|“(.*)”|”(.*)”|'(.*)'|‘(.*)’)$/;
+// A comma that is not inside double quotes.
+const COMMA = /,(?=(?:[^"“”]*["“”][^"“”]*["“”])*[^"“”]*$)/;
 
 /** For comparing names: lower case, no accents, straight apostrophes, single spaces. */
 export function plainName(text: string): string {
@@ -30,9 +33,20 @@ function words(text: string): string[] {
   return text.split(/\s+/).filter(Boolean);
 }
 
+/** A nickname or note in brackets is not part of the name proper. */
+export function withoutBrackets(name: string): string {
+  return words(name.replace(/\([^()]*\)|\[[^[\]]*\]/g, ' ')).join(' ') || name;
+}
+
+/** A pasted cell without its quotes, numbering or bullet. */
+function clean(cell: string): string {
+  const unquoted = (text: string) => text.trim().replace(QUOTED, '$1$2$3$4$5').trim();
+  return unquoted(unquoted(cell).replace(MARKER, ''));
+}
+
 /** The name as first name, last name and any "Jr." */
 function parts(name: string): { given: string[]; last: string; suffix: string } {
-  const all = words(name);
+  const all = words(withoutBrackets(name));
   const suffix = all.length > 2 && SUFFIX.test(all[all.length - 1]!) ? all.pop()! : '';
   const last = all.length > 1 ? all.pop()! : '';
   return { given: all, last: last.replace(/,$/, ''), suffix };
@@ -48,7 +62,7 @@ function typed(first: string, last: string, suffix = ''): TypedName {
   const surname = [last, suffix].filter(Boolean).join(' ');
   return {
     name: [first, surname].filter(Boolean).join(' '),
-    sortName: first && surname ? `${surname}, ${first}` : first || surname,
+    sortName: first && surname ? `${withoutBrackets(surname)}, ${withoutBrackets(first)}` : first || surname,
   };
 }
 
@@ -76,7 +90,11 @@ export function readPastedNames(text: string): { names: TypedName[]; repeated: s
     .map((line) => line.split('\t').map((cell) => cell.trim()))
     .filter((cells) => cells.some(Boolean));
 
-  const heading = (rows[0] ?? []).map(plainName);
+  const headingOf = (cells: string[]) => cells.map((cell) => plainName(clean(cell)));
+  let heading = headingOf(rows[0] ?? []);
+  // "Student Name, Grade" heads a list with commas between its columns.
+  const commas = heading.length === 1 && headingOf(heading[0]!.split(COMMA)).some((cell) => HEADERS.includes(cell));
+  if (commas) heading = headingOf(heading[0]!.split(COMMA));
   const hasHeader = heading.some((cell) => HEADERS.includes(cell));
   if (hasHeader) rows.shift();
   const column = (titles: string[]) => (hasHeader ? heading.findIndex((cell) => titles.includes(cell)) : -1);
@@ -85,14 +103,19 @@ export function readPastedNames(text: string): { names: TypedName[]; repeated: s
   const nameColumn = column(NAME_HEADERS);
 
   const names: TypedName[] = [];
-  for (const cells of rows) {
+  for (const row of rows) {
+    const cells = commas ? row.join(',').split(COMMA).map((cell) => cell.trim()) : row;
+    // An unquoted "Lee, Sam" under one name column takes up two.
+    if (commas && nameColumn >= 0 && cells.length > heading.length && /\p{L}/u.test(cells[nameColumn + 1] ?? '')) {
+      cells.splice(nameColumn, 2, `${cells[nameColumn]}, ${cells[nameColumn + 1]}`);
+    }
     let found: TypedName;
     if (lastColumn >= 0 && firstColumn >= 0) {
-      const cell = (i: number) => words((cells[i] ?? '').replace(MARKER, '')).join(' ');
+      const cell = (i: number) => words(clean(cells[i] ?? '')).join(' ');
       found = typed(cell(firstColumn), cell(lastColumn));
     } else {
-      const usable = cells.map((cell) => cell.replace(MARKER, '')).filter((cell) => /\p{L}/u.test(cell));
-      const named = (cells[nameColumn] ?? '').replace(MARKER, '');
+      const usable = cells.map(clean).filter((cell) => /\p{L}/u.test(cell));
+      const named = clean(cells[nameColumn] ?? '');
       found = fromLine(/\p{L}/u.test(named) ? named : (usable[0] ?? ''));
     }
     if (!/\p{L}/u.test(found.name)) continue;
@@ -136,7 +159,7 @@ function groupBy<T>(items: T[], key: (item: T) => string): T[][] {
 /** What to show for each student, by id, so that no two look alike. */
 export function shownNames(students: { id: string; name: string; preferredName: string }[]): Map<string, string> {
   const entries = students.map((student) => {
-    const first = student.preferredName.trim() || (words(student.name)[0] ?? '');
+    const first = student.preferredName.trim() || (words(withoutBrackets(student.name))[0] ?? '');
     return { id: student.id, last: parts(student.name).last, shown: first };
   });
 

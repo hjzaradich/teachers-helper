@@ -110,7 +110,84 @@ describe('readCapture', () => {
     }
     expect(read('Jordan A. was late', who)).toMatchObject({ who: one('Jordan Adams'), text: 'Was late' });
     expect(read('Jordan I., praise', who)).toMatchObject({ who: one('Jordan Ito'), tag: { name: 'Praise' } });
-    expect(read('jordan ad was late', who)).toMatchObject({ who: one('Jordan Adams'), text: 'Was late' });
+    expect(options('jordan ad was late', who)).toHaveLength(3);
+    expect(read('jordan ad was late', who).text).toBe('Ad was late');
+  });
+
+  const jordans = (...lasts: string[]) => lasts.map((last) => s(`Jordan ${last}`));
+
+  it.each([
+    ['jordan ki praise good', 'Kim', 'Good'],
+    ['jordan k explained it', 'Kim', 'Explained it'],
+    ['jordan ki', 'Kim', ''],
+    ['jordan ki, explained it', 'Kim', 'Explained it'],
+    ['jordan ki - explained it', 'Kim', 'Explained it'],
+    ['jordan ki. explained it', 'Kim', 'Explained it'],
+    ['jordan ki contact phoned', 'Kim', 'Phoned'],
+    ['Jordan Is. was late', 'Isaacs', 'Was late'],
+    ['jordan isaacs is late', 'Isaacs', 'Is late'],
+  ])('settles on one: %s', (line, last, text) => {
+    expect(read(line, jordans('Kim', 'Isaacs'))).toMatchObject({ who: one(`Jordan ${last}`), text });
+  });
+
+  it.each([
+    ['jordan is late', 'Isaacs', 'Is late'],
+    ['jordan so happy', 'Song', 'So happy'],
+    ['jordan in lab late', 'Ingram', 'In lab late'],
+    ['jordan was late', 'Washington', 'Was late'],
+    ['jordan an excellent lab', 'Anders', 'An excellent lab'],
+    ['jordan is', 'Isaacs', 'Is'],
+    ['jordan ki explained it', 'Kimura', 'Ki explained it'],
+    ['jordan so happy', 'So', 'So happy'],
+    ['jordan so, praise', 'So', 'So, praise'],
+  ])('asks, and keeps the words: %s (%s)', (line, last, text) => {
+    expect(options(line, jordans('Kim', last))).toEqual(['Jordan Kim', `Jordan ${last}`].sort());
+    expect(read(line, jordans('Kim', last)).text).toBe(text);
+  });
+
+  it('takes a short last name when it is dotted, or the only one there', () => {
+    expect(read('Jordan So. praise', jordans('Kim', 'So'))).toMatchObject({ who: one('Jordan So'), text: '' });
+    expect(read('jordan so praise', jordans('So'))).toMatchObject({ who: one('Jordan So'), tag: { name: 'Praise' } });
+    const twice = [s('Jordan So'), s('Jordan So', '', 'Period 2')];
+    expect(read('jordan so praise', twice)).toMatchObject({ who: { kind: 'choose' }, tag: { name: 'Praise' } });
+  });
+
+  it('asks when the next word points away from the only one', () => {
+    for (const line of ['Jordan S. praise good', 'jordan s praise good', 'Jordan A. praise good']) {
+      expect(options(line, jordans('Kim')), line).toEqual(['Jordan Kim']);
+      expect(read(line, jordans('Kim')), line).toMatchObject({ tag: { name: 'Praise' }, text: 'Good' });
+    }
+    expect(options('cher b. praise', [s('Cher')])).toEqual(['Cher']);
+    for (const line of ['jordan a bit late', 'jordan i think', 'jordan k praise', 'jordan 5 minutes late']) {
+      expect(read(line, jordans('Kim')).who, line).toMatchObject(one('Jordan Kim'));
+    }
+    expect(read('jordan b+ on the quiz', jordans('Kim'))).toMatchObject({ who: one('Jordan Kim'), text: 'B+ on the quiz' });
+    expect(read('kim s praise', jordans('Kim')).who).toMatchObject(one('Jordan Kim'));
+  });
+
+  it('asks when the next word is the last name of someone with a near first name', () => {
+    const who = [s('Jorden Smith'), s('Jordan Kim'), s('Jordan Lee')];
+    for (const line of ['jorden k praise', 'jorden kim praise', 'Jorden K. praise']) {
+      expect(options(line, who), line).toEqual(['Jorden Smith', 'Jordan Kim']);
+      expect(read(line, who), line).toMatchObject({ tag: { name: 'Praise' }, text: '' });
+    }
+    // The initial fits the exact one, and the near one too.
+    expect(options('jorden s praise', [s('Jorden Smith'), s('Jordan Sato')])).toEqual(['Jorden Smith', 'Jordan Sato']);
+    expect(read('jorden smith praise', who).who).toMatchObject(one('Jorden Smith'));
+    expect(read('jorden so happy', [s('Jorden Smith'), s('Jordan So')])).toMatchObject({
+      who: one('Jorden Smith'),
+      text: 'So happy',
+    });
+  });
+
+  it('finds a first name of two words written as one', () => {
+    for (const who of [[s('Mary Jane Watson')], [s('Mary Jane')], [s('Mary Watson', 'Mary Jane')]]) {
+      expect(read('maryjane praise', who), who[0]!.name).toMatchObject({ who: { kind: 'one' }, tag: { name: 'Praise' } });
+    }
+  });
+
+  it('leaves a part in brackets out of the name', () => {
+    expect(read('jordan kim praise', [s('Jordan Kim (Jordy)')])).toMatchObject({ who: { kind: 'one' }, text: '' });
   });
 
   it('does not guess from a short word or a far one', () => {

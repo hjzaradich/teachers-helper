@@ -21,6 +21,13 @@ describe('readPastedNames', () => {
     ['12) Jordan  Kim\n- Ana Ruiz\n•\tLi Wei\n3.\tSam Lee\n---\n42', ['Jordan Kim', 'Ana Ruiz', 'Li Wei', 'Sam Lee']],
     ['Kim,\nLee Jr., Sam\nSam Ott, Jr.\nOtt, Max, III', ['Kim', 'Sam Lee Jr.', 'Sam Ott Jr.', 'Max Ott III']],
     ['', []],
+    ['Student Name, Grade\nJordan Kim, 10\n"Ruiz, Ana",11\nLee, Sam, 9', ['Jordan Kim', 'Ana Ruiz', 'Sam Lee']],
+    ['Last Name, First Name, Grade\nKim, Jordan, 10', ['Jordan Kim']],
+    ['Last, First\nKim, Jordan', ['Jordan Kim']],
+    ['Student Last Name\tStudent First Name\nKim\tJordan', ['Jordan Kim']],
+    ['"Kim, Jordan"\n“Ana Ruiz”\n\'Li Wei\'\n‘Sam Lee’', ['Jordan Kim', 'Ana Ruiz', 'Li Wei', 'Sam Lee']],
+    ['7\t"Jordan Kim"', ['Jordan Kim']],
+    ['Jordan “JJ” Kim', ['Jordan “JJ” Kim']],
   ])('also reads %j', (text, names) => expect(readPastedNames(text).names.map((n) => n.name)).toEqual(names));
 
   it('keeps the last name she gave for sorting', () => {
@@ -46,6 +53,14 @@ it('sorts by last name', () => {
   expect(sortNameOf('Ana Lucía Ruiz')).toBe('Ruiz, Ana Lucía');
   expect(sortNameOf('Cher')).toBe('Cher');
   expect(sortNameOf('  Sam  Lee Jr. ')).toBe('Lee Jr., Sam');
+});
+
+it('does not sort by a part in brackets', () => {
+  expect(sortNameOf('Jordan Kim (Jordy)')).toBe('Kim, Jordan');
+  expect(readPastedNames('Jordan Kim (Jordy)\nRuiz (she/her), Ana [new]').names).toEqual([
+    { name: 'Jordan Kim (Jordy)', sortName: 'Kim, Jordan' },
+    { name: 'Ana [new] Ruiz (she/her)', sortName: 'Ruiz, Ana' },
+  ]);
 });
 
 it('makes a name plain', () => {
