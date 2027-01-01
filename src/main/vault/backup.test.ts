@@ -1,17 +1,17 @@
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { open, rm } from 'node:fs/promises';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import { open, rm, utimes } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resolvePaths, type Paths } from '../paths';
 import { PlainError } from '../plain-error';
-import { Attachments, newFileKey } from './attachments';
+import { Attachments, newFileKey, whileAttachmentsHeld } from './attachments';
 import { Backups } from './backup';
 
-// Real files throughout; a test can make `open` or `rm` fail.
+// Real files throughout; a test can make `open`, `rm` or `utimes` fail.
 vi.mock('node:fs/promises', async (original) => {
   const actual = await original<typeof import('node:fs/promises')>();
-  return { ...actual, open: vi.fn(actual.open), rm: vi.fn(actual.rm) };
+  return { ...actual, open: vi.fn(actual.open), rm: vi.fn(actual.rm), utimes: vi.fn(actual.utimes) };
 });
 
 let now: Date;
@@ -353,8 +353,12 @@ describe('a restore', () => {
     quietly();
     await backups.run('manual'); changeEverything();
     const [{ id }] = await backups.list();
-    vi.mocked(open).mockRejectedValueOnce(new Error('full'));
+    const actual = await vi.importActual<typeof import('node:fs/promises')>('node:fs/promises');
+    vi.mocked(open).mockImplementation((...args) =>
+      String(args[0]).includes('pre-restore-') ? Promise.reject(new Error('full')) : actual.open(...args),
+    );
     await expect(backups.restore(id)).rejects.toThrow(/Nothing was changed/);
+    vi.mocked(open).mockImplementation(actual.open);
     rmSync(join(backupDir, id, 'vault.thdb'));
     await expect(backups.restore(id)).rejects.toThrow(/Nothing was changed/);
     expect(contents(paths.userData)).toMatchObject(AFTER);
@@ -625,7 +629,186 @@ describe('attachments in backups', () => {
     expect(await open_('a', 'thumb')).toBe('after');
   });
 
+  describe('a restore from a folder that is slow or stops answering', () => {
+    const staging = () => join(paths.userData, 'restore-staging');
+    const limited = (limitMs: number) =>
+      new Backups({ paths, getBackupDir: () => backupDir, clock, appVersion: '0.1.0', limitMs });
+    /** `open` does what `instead` says for the files in a folder of the backups. */
+    const onRead = async (folder: () => string, instead: (path: string, real: () => ReturnType<typeof open>) => ReturnType<typeof open>) => {
+      const actual = await vi.importActual<typeof import('node:fs/promises')>('node:fs/promises');
+      vi.mocked(open).mockImplementation((...args) => {
+        const path = String(args[0]);
+        return path.startsWith(folder()) ? instead(path, () => actual.open(...args)) : actual.open(...args);
+      });
+      return () => vi.mocked(open).mockImplementation(actual.open);
+    };
+    const never = () => new Promise<never>(() => {});
+    const backedUp = async (...ids: string[]) => {
+      for (const id of ids) await addFile(id);
+      const info = await run();
+      await files.remove(ids);
+      writeFileSync(paths.vaultFile, VAULT_2);
+      return info;
+    };
+
+    it('counts a file that never answers as missing, and ends', async () => {
+      quietly();
+      const info = await backedUp('a', 'b', 'c');
+      const again = await onRead(shared, (path, real) => (path.endsWith('a.tha') ? never() : real()));
+      const restoring = limited(100);
+      expect(restoring.leftReading()).toBe(false);
+      expect((await restoring.restore(info.id)).missing).toBe(1);
+      expect(restoring.leftReading()).toBe(true);
+      await restoring.replaced();
+      again();
+      expect(localNames()).toEqual(['b.tha', 'c.tha']);
+      expect(readFileSync(paths.vaultFile, 'utf8')).toBe(VAULT_1);
+      expect(existsSync(staging())).toBe(false);
+    });
+
+    it('stops asking a folder that answers nothing, so that few reads are left hanging', async () => {
+      quietly();
+      const info = await backedUp('a', 'b', 'c', 'd', 'e');
+      let asked = 0;
+      const again = await onRead(shared, () => (asked++, never()));
+      expect((await limited(50).restore(info.id)).missing).toBe(5);
+      again();
+      expect(asked).toBe(2);
+      expect(readFileSync(paths.vaultFile, 'utf8')).toBe(VAULT_1);
+    });
+
+    it('takes as long as it needs while files keep coming', async () => {
+      const info = await backedUp('a', 'b', 'c', 'd');
+      const again = await onRead(shared, (_path, real) => new Promise((done) => setTimeout(() => done(real()), 60)));
+      expect((await limited(150).restore(info.id)).missing).toBe(0);
+      again();
+      expect(localNames()).toEqual(['a.tha', 'b.tha', 'c.tha', 'd.tha']);
+    });
+
+    it('is abandoned by a quit, with nothing changed', async () => {
+      quietly();
+      const info = await backedUp('a', 'b');
+      let reached = () => {};
+      const hanging = new Promise<void>((resolve) => (reached = resolve));
+      const again = await onRead(shared, (path, real) => (path.endsWith('b.tha') ? (reached(), never()) : real()));
+      const result = backups.restore(info.id); // with the real limit
+      await hanging;
+      await backups.replaced(); // nothing is being replaced yet
+      backups.abandonRestore();
+      await expect(result).rejects.toThrow('Nothing was restored');
+      await backups.settled();
+      expect(backups.leftReading()).toBe(true);
+      again();
+      expect(readFileSync(paths.vaultFile, 'utf8')).toBe(VAULT_2);
+      expect(localNames()).toEqual([]);
+      expect(existsSync(staging())).toBe(false);
+      expect(readdirSync(paths.userData).some((name) => name.startsWith('pre-restore-'))).toBe(false);
+    });
+
+    it('does the same with a backup that has its own copies', async () => {
+      quietly();
+      const old = join(backupDir, 'TH-backup-2027-01-01T120000');
+      seed('TH-backup-2027-01-01T120000', new Date(2027, 0, 1));
+      writeFileSync(join(old, 'vault.thdb'), VAULT_2); writeFileSync(join(old, 'vault.keys.json'), KEYS_2);
+      mkdirSync(join(old, 'attachments'));
+      for (const name of ['a1', 'a2']) writeFileSync(join(old, 'attachments', name), name);
+      const again = await onRead(() => join(old, 'attachments'), (path, real) => (path.endsWith('a1') ? never() : real()));
+      expect((await limited(100).restore('TH-backup-2027-01-01T120000')).missing).toBe(1);
+      again();
+      expect(localNames()).toEqual(['a2']);
+      expect(readFileSync(paths.vaultFile, 'utf8')).toBe(VAULT_2);
+    });
+
+    it('leaves no staged files behind, also not those of a crash', async () => {
+      mkdirSync(staging(), { recursive: true }); writeFileSync(join(staging(), '0'), 'left by a crash');
+      await limited(100).settled();
+      expect(existsSync(staging())).toBe(false);
+    });
+  });
+
+  describe('files that a restored database does not know', () => {
+    const longAgo = () => {
+      const then = new Date(now.getTime() - 40 * 86_400_000);
+      for (const name of localNames()) utimesSync(join(paths.attachmentsDir, name), then, then);
+    };
+
+    it('get 30 days from the restore, not from when they were made', async () => {
+      const older = await run();
+      await addFile('a'); tomorrow(); const newer = await run();
+      longAgo();
+      await backups.restore(older.id);
+      expect(await files.sweep(new Set(), now)).toBe(0);
+      expect(await open_('a')).toBe('sample a');
+      await backups.restore(newer.id);
+      expect(await open_('a')).toBe('sample a');
+      expect(await files.sweep(new Set(), new Date(now.getTime() + 31 * 86_400_000))).toBe(1);
+    });
+
+    it('are restored around even if their time cannot be set', async () => {
+      quietly();
+      await addFile('a'); const info = await run();
+      vi.mocked(utimes).mockRejectedValueOnce(new Error('no'));
+      expect((await backups.restore(info.id)).missing).toBe(0);
+    });
+
+    it('are left alone by a sweep while they are put in place, as the two take turns', async () => {
+      const info = await run();
+      writeFileSync(paths.vaultFile, VAULT_2);
+      let release = () => {};
+      const held = whileAttachmentsHeld(paths.attachmentsDir, () => new Promise<void>((done) => (release = done)));
+      const result = backups.restore(info.id);
+      await new Promise((done) => setTimeout(done, 100));
+      expect(readFileSync(paths.vaultFile, 'utf8')).toBe(VAULT_2);
+      release();
+      await Promise.all([held, result]);
+      expect(readFileSync(paths.vaultFile, 'utf8')).toBe(VAULT_1);
+    });
+  });
+
+  it.each([
+    ['a vault but no manifest', 'vault.thdb'],
+    ['only an iCloud placeholder for its vault', '.vault.thdb.icloud'],
+  ])('removes no shared file while a backup of the last days has %s', async (_name, file) => {
+    await addFile('a'); await run(); await files.remove(['a']);
+    rmSync(join(backupDir, 'TH-backup-2027-01-04T153000'), { recursive: true });
+    mkdirSync(join(backupDir, 'TH-backup-2027-01-03T120000'));
+    writeFileSync(join(backupDir, 'TH-backup-2027-01-03T120000', file), VAULT_1);
+    await backups.prune();
+    expect(sharedNames()).toEqual(['a.tha']);
+    clock.set(new Date(2027, 0, 9));
+    await backups.prune();
+    expect(sharedNames()).toEqual([]);
+  });
+
   describe('removeAll', () => {
+    it('does not claim to be done while a sample is only in iCloud', async () => {
+      quietly();
+      await addFile('a'); await run();
+      writeFileSync(join(shared(), '.b.tha.icloud'), '');
+      await expect(backups.removeAll()).rejects.toThrow('TH-attachments');
+      expect(readdirSync(shared())).toEqual(['.b.tha.icloud']);
+    });
+
+    it('does not claim to be done when a shared file cannot be deleted', async () => {
+      quietly();
+      await addFile('a'); await addFile('b'); await run();
+      const actual = await vi.importActual<typeof import('node:fs/promises')>('node:fs/promises');
+      vi.mocked(rm).mockImplementation(async (path, options) => {
+        if (String(path).endsWith('a.tha')) throw new Error('busy');
+        return actual.rm(path, options);
+      });
+      await expect(backups.removeAll()).rejects.toThrow(PlainError);
+      vi.mocked(rm).mockImplementation(actual.rm);
+      expect(sharedNames()).toEqual(['a.tha']);
+    });
+
+    it('does not claim to be done while it cannot tell what is still needed', async () => {
+      quietly();
+      await addFile('a'); await run();
+      seed('renamed', now, '{');
+      await expect(backups.removeAll()).rejects.toThrow(PlainError);
+    });
+
     it('deletes only its own backups', async () => {
       await addFile('a'); await setThumb('a', 'x');
       mkdirSync(backupDir); writeFileSync(join(backupDir, 'holiday.jpg'), '');

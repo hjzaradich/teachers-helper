@@ -22,6 +22,7 @@ import {
 import { normalizeRecoveryCode, RECOVERY_CODE_PATTERN } from '../crypto/recovery-code';
 import type { Paths } from '../paths';
 import { cleanStaleTemp, removeFile, writeFileAtomic } from './atomic-write';
+import { restartStrayClocks, whileAttachmentsHeld } from './attachments';
 import { Db } from './db';
 import { latestVersion, migrate, MIGRATIONS, NewerVersionError, type Migration } from './migrations';
 import { Persistence } from './persistence';
@@ -269,7 +270,12 @@ export class Vault extends EventEmitter<VaultEvents> {
       if (!loaded.ok) return loaded;
       loaded.value.db.close();
       await this.keepDamagedFile();
-      await writeFileAtomic(this.paths.vaultFile, loaded.value.encrypted);
+      const { attachmentsDir, vaultFile } = this.paths;
+      await whileAttachmentsHeld(attachmentsDir, async () => {
+        // The snapshot may not know the newest samples. First, so that no crash leaves them to a sweep.
+        await restartStrayClocks(attachmentsDir, this.clock.now());
+        await writeFileAtomic(vaultFile, loaded.value.encrypted);
+      });
       return this.unlockNow(passcode);
     });
   }

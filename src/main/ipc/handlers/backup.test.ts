@@ -289,3 +289,14 @@ it('says how many attachments could not be brought back', async () => {
   expect(await ask('backup:restore', { id, passcode: 'correct horse' })).toEqual({ ok: true, value: { ok: true, missingFiles: 1 } });
   expect(vault.state()).toBe('unlocked');
 });
+
+it('does not start a restore for a quit that arrives as it is about to', async () => {
+  const whileLocked = vault.whileLocked.bind(vault);
+  vi.spyOn(vault, 'whileLocked').mockImplementation((step) => {
+    quitting = true;
+    return whileLocked(step);
+  });
+  const replace = vi.spyOn(backups, 'restore');
+  expect(await restore('correct horse')).toMatchObject({ ok: false, message: expect.stringContaining('is closing') });
+  expect(replace).not.toHaveBeenCalled();
+});

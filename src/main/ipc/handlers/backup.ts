@@ -71,7 +71,11 @@ export function registerBackupHandlers(options: BackupHandlersOptions): void {
     // The app could be used during the backup. What was added then must be in the list too.
     if (wasOpen && hasNewChanges()) await backUpFirst();
     if (isQuitting()) throw new PlainError(CLOSING);
-    const { missing } = await vault.whileLocked(() => backups.restore(req.id, req.dir));
+    // Asked again inside: a quit from here on finds the restore there, and abandons it.
+    const { missing } = await vault.whileLocked(async () => {
+      if (isQuitting()) throw new PlainError(CLOSING);
+      return backups.restore(req.id, req.dir);
+    });
     const done: UnlockResult = missing ? { ok: true, missingFiles: missing } : { ok: true };
     if (firstRun) await makeFolders(settings.get());
     if (isQuitting()) return done; // and stay locked

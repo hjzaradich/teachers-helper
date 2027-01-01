@@ -11,7 +11,7 @@ const HIDE_AFTER_MS = 500;
 
 interface SafeQuitOptions {
   vault: Pick<Vault, 'lock' | 'state'>;
-  backups: Pick<Backups, 'replaced'>;
+  backups: Pick<Backups, 'replaced' | 'abandonRestore' | 'leftReading'>;
   saveStatus: Pick<SaveStatus, 'lockRefused'>;
   /** Ends what is running, then backs up what has changed. */
   finishBackups(): Promise<void>;
@@ -68,6 +68,8 @@ export class SafeQuit {
     const { vault, backups, finishBackups, limitMs, open, hideWindow, quit, killAtQuit } = this.options;
     const limit = limitMs();
     const deadline = Date.now() + limit;
+    // One that is still reading from the backup folder has changed nothing, and must not start to now.
+    backups.abandonRestore();
     const locking = this.lockVault();
     // A lock can wait behind a restore that hangs. The vault is locked then, so there is nothing to save.
     const answered = await atMost(limit, locking);
@@ -85,11 +87,12 @@ export class SafeQuit {
     clearTimeout(hide);
     if (!finished) {
       console.error('The backup folder does not answer. Quitting without the last backup.');
-      // Files that are being put in place are never left half done. That needs no backup folder.
+      // Files that are being put in place are never left half done. That needs no backup folder:
+      // a restore has everything on this computer before it starts on them.
       await backups.replaced();
-      // A file operation that hangs would also keep the process from ending by itself.
-      killAtQuit();
     }
+    // A file operation that hangs would also keep the process from ending by itself.
+    if (!finished || backups.leftReading()) killAtQuit();
     this.ready = true;
     quit();
   }

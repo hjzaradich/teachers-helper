@@ -2,7 +2,7 @@
 // that names the file keeps. So write the file before its row, and delete a row before its file.
 import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { mkdir, readdir, readFile, stat } from 'node:fs/promises';
+import { mkdir, readdir, readFile, stat, utimes } from 'node:fs/promises';
 import { join } from 'node:path';
 import { decryptBytes, encryptBytes } from '../crypto/envelope';
 import { removeFile, writeFileAtomic } from './atomic-write';
@@ -25,9 +25,35 @@ export const isAttachmentName = (name: string): boolean => OWN_FILE.test(name) &
 
 export const isThumbName = (name: string): boolean => name.endsWith('.thumb.tha');
 
-export class Attachments {
-  private lastStep: Promise<unknown> = Promise.resolve();
+// By folder, so that everything that changes one takes turns: a sweep must not run in the middle of
+// a restore.
+const turns = new Map<string, Promise<unknown>>();
 
+/** Runs `step` while nothing else writes or removes attachments in this folder. */
+export function whileAttachmentsHeld<T>(dir: string, step: () => Promise<T>): Promise<T> {
+  const result = (turns.get(dir) ?? Promise.resolve()).then(step);
+  turns.set(dir, result.catch(() => {}));
+  return result;
+}
+
+/**
+ * Gives every attachment 30 days from `now` before a sweep may remove it. For when an older database
+ * is put in place, which may not know them. Never rejects.
+ */
+export async function restartStrayClocks(dir: string, now: Date): Promise<void> {
+  const failed = (error: NodeJS.ErrnoException) => {
+    if (error.code !== 'ENOENT') console.error('The time of an attachment could not be set', error.code);
+  };
+  const names = await readdir(dir).catch((error) => {
+    failed(error);
+    return [];
+  });
+  for (const name of names) {
+    if (OWN_FILE.test(name)) await utimes(join(dir, name), now, now).catch(failed);
+  }
+}
+
+export class Attachments {
   constructor(private readonly options: { dir: string }) {}
 
   /** A thumbnail can be written again. A file cannot. */
@@ -65,7 +91,10 @@ export class Attachments {
     });
   }
 
-  /** Removes files of ids that no row knows, once they are 30 days old. Returns how many. */
+  /**
+   * Removes files of ids that no row knows, 30 days after they were written or, if later, after an
+   * older database was put in place. Returns how many.
+   */
   sweep(known: Set<string>, now: Date): Promise<number> {
     return this.inTurn(async () => {
       let removed = 0;
@@ -97,9 +126,7 @@ export class Attachments {
 
   // One change at a time: two writes of one file would share its temporary file.
   private inTurn<T>(step: () => Promise<T>): Promise<T> {
-    const result = this.lastStep.then(step);
-    this.lastStep = result.catch(() => {});
-    return result;
+    return whileAttachmentsHeld(this.options.dir, step);
   }
 }
 
