@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from 'react';
-import type { Settings } from '../../../shared/types';
 import { invoke } from '../api';
 import { ActionLink } from '../components/ActionLink';
 import { ErrorText } from '../components/ErrorText';
 import { Field } from '../components/Field';
+import { FolderTable, type Folders } from '../components/FolderTable';
 import {
   BACKUP_PASSCODE_NOTE,
   backupCopy,
@@ -14,14 +14,6 @@ import {
 import { useAction } from '../hooks/useAction';
 import { useQuery } from '../hooks/useQuery';
 import { canUsePasscode, mismatchHelp } from '../new-passcode';
-
-type Folders = Pick<Settings, 'libraryDir' | 'backupDir' | 'handoffDir'>;
-
-const FOLDER_ROWS: { key: keyof Folders; label: string }[] = [
-  { key: 'libraryDir', label: 'Teaching library' },
-  { key: 'backupDir', label: 'Backups' },
-  { key: 'handoffDir', label: 'Claude hand-off' },
-];
 
 // Steps after the first have no text field to start in. Focus goes to the heading, so that a
 // screen reader reads the new step and Tab starts at its top.
@@ -176,12 +168,6 @@ interface FoldersStepProps {
 function FoldersStep({ folders, onChange, onDone }: FoldersStepProps) {
   const { error, run } = useAction();
 
-  const change = (key: keyof Folders, label: string) =>
-    run(async () => {
-      const picked = await invoke('dialog:pickFolder', { title: label, defaultPath: folders[key] });
-      if (picked !== null) onChange({ ...folders, [key]: picked });
-    });
-
   const submit = (event: FormEvent) => {
     event.preventDefault();
     void run(onDone);
@@ -192,23 +178,7 @@ function FoldersStep({ folders, onChange, onDone }: FoldersStepProps) {
       <h1 tabIndex={-1} ref={focusHeading}>
         Where things are kept
       </h1>
-      <table className="folders">
-        <tbody>
-          {FOLDER_ROWS.map(({ key, label }) => (
-            <tr key={key}>
-              <th scope="row" id={key}>
-                {label}
-              </th>
-              <td className="path">{folders[key]}</td>
-              <td>
-                <button type="button" aria-describedby={key} onClick={() => void change(key, label)}>
-                  Change…
-                </button>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <FolderTable folders={folders} run={run} onPicked={(key, dir) => onChange({ ...folders, [key]: dir })} />
       <ErrorText text={error} />
       <div className="actions">
         <button className="primary">Finish</button>

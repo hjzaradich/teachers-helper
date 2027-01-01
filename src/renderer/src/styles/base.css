@@ -292,6 +292,26 @@ kbd {
   margin-top: 0;
 }
 
+.narrow-form {
+  max-width: 360px;
+}
+
+.narrow-form [role='alert'] {
+  margin-top: 0;
+}
+
+.field input[type='number'] {
+  width: 7em;
+}
+
+.changed {
+  margin: var(--space-3) 0 0;
+}
+
+.exported {
+  margin-top: var(--space-4);
+}
+
 .copies {
   margin: 0 0 var(--space-4);
   padding: 0;
@@ -429,8 +449,17 @@ kbd {
   overflow-wrap: anywhere;
 }
 
+.folders td:last-child {
+  text-align: right;
+}
+
 .folders .path {
+  width: 100%;
   padding-right: var(--space-4);
+}
+
+.folders .help {
+  font-size: var(--text-small);
 }
 
 /* Paper: black on white, without anything to click. */

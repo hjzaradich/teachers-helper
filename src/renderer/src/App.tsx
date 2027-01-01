@@ -4,6 +4,7 @@ import { invoke } from './api';
 import { Banners } from './components/Banners';
 import { CommandPalette, isPaletteShortcut, PALETTE_SHORTCUT } from './components/CommandPalette';
 import { ErrorText } from './components/ErrorText';
+import { SHOW_EXPORT } from './components/ExportPanel';
 import { Sidebar } from './components/Sidebar';
 import { useVaultStatus } from './hooks/useVaultStatus';
 import { registerPaletteCommand, ROUTES } from './routes';
@@ -72,6 +73,16 @@ function Shell() {
           void invoke('backup:runNow', undefined).catch(() => {});
           void navigate('/settings');
         },
+      }),
+    [navigate],
+  );
+
+  useEffect(
+    () =>
+      registerPaletteCommand({
+        id: 'export-everything',
+        label: 'Export everything',
+        run: () => void navigate('/settings', { state: SHOW_EXPORT }),
       }),
     [navigate],
   );

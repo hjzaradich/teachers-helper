@@ -134,3 +134,14 @@ Briefs, reports and review packages sit beside this file and are not versioned.
 - Task 12: minor (deferred to the first milestone with attachments): a restore reads all attachments into memory, without a time limit of its own, and a quit deadline that passes during that read could cut the replacement short (the copy aside exists by then).
 - Task 12: for the Mac checklist (Task 15): none beyond the plan's item 12.
 - CI: GitHub had no free Mac machine for the run at d47682f either. Repeated at 3700028.
+- Milestone: on 2027-01-01 the project owner approved merging finished work and making technical decisions without asking. CLAUDE.md and docs/handoff.md say so.
+- CI: green on GitHub's Mac at 3700028 (tasks 1 to 12): https://github.com/hjzaradich/teachers-helper/actions/runs/53185759041
+- Task 13: fix round 1/5 (1 Important and 3 minors addressed, 0 open — the passcode check could reopen a vault that was locking; commit 9b8733f, diff read by the managing session)
+- Task 13: complete (commits aa0d757..9b8733f, review clean)
+- Task 13: Ruling: new channel `export:checkPasscode`, so a wrong passcode is told before the folder window opens — costs nothing if wrong.
+- Task 13: minor (deferred to the roster import): CSV values that start with `=`, `+`, `-` or `@` are read as formulas by spreadsheet apps.
+- Task 14: Ruling: choosing a new backup folder makes a backup there at once if that folder has none from today — the old folder may be the one that failed — costs one extra backup.
+- Task 14: complete (commits eca6754..c1ac18a, review clean)
+- Task 14: Ruling: a new backup folder also gets a backup when the last one failed — otherwise the warning would stay although the folder is fixed — costs one extra backup.
+- Task 14: minor (for the final review to weigh): a passcode change alone does not lead to a quit backup; no test for a failed keys-file write in the passcode change; a fixed 500 ms wait in settings.spec.ts; two quick edits of the idle minutes can leave the field showing the unsaved one.
+- Milestone 1's foundation starts from c1ac18a in another thread. Tell it what the final review changes.

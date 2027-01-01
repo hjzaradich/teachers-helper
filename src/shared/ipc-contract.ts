@@ -9,6 +9,8 @@ export interface IpcInvoke {
   'vault:unlock': [{ passcode: string }, UnlockResult];
   'vault:unlockWithRecovery': [{ recoveryCode: string; newPasscode: string }, UnlockResult];
   'vault:lock': [void, void];
+  /** `ok` is false if `current` is wrong. Only while unlocked. */
+  'vault:changePasscode': [{ current: string; next: string }, { ok: boolean }];
   'vault:recoverOptions': [void, { id: string; takenAt: string }[]];
   'vault:recoverFrom': [{ id: string; passcode: string }, UnlockResult];
   /** Without `dir`, the backup folder in the settings. */
@@ -21,6 +23,16 @@ export interface IpcInvoke {
   'settings:update': [Partial<Settings>, Settings];
   'dialog:pickFolder': [{ title: string; defaultPath?: string }, string | null];
   'print:window': [void, void];
+  'app:version': [void, string];
+  /** Only checks. Unlike vault:unlock it can never open the vault. */
+  'export:checkPasscode': [{ passcode: string }, { ok: boolean }];
+  /** Writes everything, unencrypted, into a new folder in `targetDir`. */
+  'export:all': [
+    { passcode: string; targetDir: string },
+    { ok: true; path: string; fileCount: number } | { ok: false; reason: 'wrong-passcode' | 'write-failed' },
+  ];
+  /** Shows the newest export of this run in Finder. A window cannot say which folder. */
+  'export:reveal': [void, void];
   'tasks:list': [void, Task[]];
   'tasks:add': [{ title: string; dueDate?: string | null }, Task];
   'tasks:setDone': [{ id: string; done: boolean }, void];
@@ -46,6 +58,7 @@ export const INVOKE_CHANNELS: Record<keyof IpcInvoke, true> = {
   'vault:unlock': true,
   'vault:unlockWithRecovery': true,
   'vault:lock': true,
+  'vault:changePasscode': true,
   'vault:recoverOptions': true,
   'vault:recoverFrom': true,
   'backup:list': true,
@@ -56,6 +69,10 @@ export const INVOKE_CHANNELS: Record<keyof IpcInvoke, true> = {
   'settings:update': true,
   'dialog:pickFolder': true,
   'print:window': true,
+  'app:version': true,
+  'export:checkPasscode': true,
+  'export:all': true,
+  'export:reveal': true,
   'tasks:list': true,
   'tasks:add': true,
   'tasks:setDone': true,

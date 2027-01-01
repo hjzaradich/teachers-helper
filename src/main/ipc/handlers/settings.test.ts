@@ -38,7 +38,7 @@ it('refuses an unknown setting, and then creates and saves nothing', async () =>
     shortcut: 'Control+Alt+N',
     windowBounds: null,
   };
-  registerSettingsHandlers(new SettingsStore(file, defaults));
+  registerSettingsHandlers(new SettingsStore(file, defaults), () => {});
   const update = (patch: unknown) =>
     listeners.get('settings:update')!({ senderFrame: { url: 'app://bundle/index.html' } }, patch);
 

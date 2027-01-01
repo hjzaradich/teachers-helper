@@ -1,4 +1,4 @@
-import { BrowserWindow, dialog, type OpenDialogOptions, type WebContents } from 'electron';
+import { app, BrowserWindow, dialog, type OpenDialogOptions, type WebContents } from 'electron';
 import { constants } from 'node:fs';
 import { access, mkdir } from 'node:fs/promises';
 import { z } from 'zod';
@@ -8,18 +8,23 @@ import { settingsPatchSchema, type SettingsStore } from '../../settings';
 import { testHooks } from '../../test-hooks';
 import { handle } from '../register';
 
-export function registerSettingsHandlers(settings: SettingsStore): void {
+/** `backupDirChosen` is called once a backup folder has been saved. It must not throw. */
+export function registerSettingsHandlers(settings: SettingsStore, backupDirChosen: () => void): void {
+  handle('app:version', z.void(), () => app.getVersion());
   handle('settings:get', z.void(), () => settings.get());
   handle('settings:update', settingsPatchSchema, async (patch) => {
     for (const dir of [patch.libraryDir, patch.backupDir, patch.handoffDir]) {
       if (dir !== undefined) await makeUsable(dir);
     }
+    let saved: Settings;
     try {
-      return settings.update(patch);
+      saved = settings.update(patch);
     } catch (error) {
       console.error('The settings could not be saved', error);
       throw new PlainError('Your settings could not be saved. Please try again.');
     }
+    if (patch.backupDir !== undefined) backupDirChosen();
+    return saved;
   });
   handle(
     'dialog:pickFolder',
