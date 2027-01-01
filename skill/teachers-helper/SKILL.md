@@ -41,7 +41,7 @@ The teacher may instead attach a `request.json` to the chat. Then that is the on
    ```
 
    Answer every job in the request once. Use `failed` when a job cannot be done well, for example because the teacher does not have a missing attachment or is not there to ask. One failed job does not stop the others.
-4. **Read it through once as the teacher would.** The script in the next step knows the format, not the subject. Look for amounts that do not add up, things used but not listed, and steps that refer to something that is not there.
+4. **Read it through once as the teacher would.** The script in the next step knows the format, not the subject. Look for amounts, minutes or points that do not add up, things used but not listed, answers that do not fit their question, and text that refers to something that is not there. Finish this before you save: the app may take the file as soon as it is in `results/`.
 5. **Check it** with the script, which is in this skill's folder:
 
    ```bash
@@ -74,5 +74,5 @@ Finish with a short message in plain words, without file formats or schema talk:
 
 - what you made, one line for each job, and what to look at first in each
 - any job that is not done, and what would fix it
-- that these are drafts for the teacher to check and approve, and that a lab still needs their own safety check
+- that these are drafts for the teacher to check and approve, and, if there is a lab, that it still needs their own safety check
 - where the result is
