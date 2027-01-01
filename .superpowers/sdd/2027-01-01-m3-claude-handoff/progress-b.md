@@ -23,3 +23,6 @@ Spec: docs/superpowers/specs/2027-01-01-teachers-helper-design.md (read). Branch
 
 ## Progress
 
+- Task B1: built (1fdfa12), shared pieces merged in (b0f37a0; the row in `index.test.ts` that said importing a file is not ready was taken out there). Review: one important (a double-click on `Bring it back` approves the draft), six minors. Fix round 1 takes the important one and minors 1, 2, 4 and 6.
+- RB5: a file she picks herself in the file window may be a link — "links are not followed" is about what lies in the hand-off folder, and what is read is held to the same limits and checks — costs nothing known.
+- Task B1: minor (deferred): if an answer comes through the folder in the same moment as she brings one in, the link after the import can name the other draft.
