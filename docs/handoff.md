@@ -86,16 +86,16 @@ The project owner, in GitHub:
 2. Under "Choose a tag", type the version the session gave, such as `v0.0.1`, and choose "Create new tag on publish".
 3. Under "Target", pick the branch the session named.
 4. Use the version as the title. For a trial build (`v0.0.x`), tick "Set as a pre-release".
-5. Choose "Publish release". GitHub then builds the two installer files and adds them to the release. That takes about 15 minutes.
+5. Choose "Publish release". GitHub then builds three files and adds them to the release: the two installers and `teachers-helper-skill.zip`, the Claude skill. That takes about 15 minutes.
 6. Tell the session it is published.
 
-The session then checks that the release holds both installer files:
+The session then checks that the release holds all three files:
 
 ```bash
 gh api 'repos/{owner}/{repo}/releases/tags/v0.0.1' --jq '[.prerelease, (.assets | length)]'
 ```
 
-Expected: `[true,2]` for a trial and `[false,2]` for a milestone release. If the count is still 0 after 30 minutes, read the run:
+Expected: `[true,3]` for a trial and `[false,3]` for a milestone release. A build from a branch that does not have `scripts/build-skill.js` yet holds the two installers only. If the count is still 0 after 30 minutes, read the run:
 
 ```bash
 gh api 'repos/{owner}/{repo}/actions/runs?branch=v0.0.1&per_page=1' --jq '.workflow_runs[0] | [.status, .conclusion, .html_url]'
@@ -133,7 +133,8 @@ Milestone 1, task 13. It finds out whether the teacher's Claude account can do t
 - Checked on 2027-01-01 with Claude playing the teacher's session, never in a real teacher account: with the skill and a folder, and in a normal chat with neither the skill nor files. Both gave results the app's format accepts.
 - Anthropic's help pages say on that date that Claude for Teachers includes Cowork, and that a teacher account is a Team plan, where code execution is on by default. Cowork runs in the cloud and reaches her folder through the Claude Mac app, so that app has to be open.
 - The teacher tried it on 2027-01-01 on her own Mac: she could add the skill, the shared folder worked, and the result file came back in about 10 minutes. It passes the checker and the app's own schema. It works on a Pro plan. So the folder is the main route, and a normal chat the second. The result file itself is not in the repository.
-- Left for Milestone 3: what the app does when the result file of a batch it has already imported changes, and attaching the skill to each release.
+- Left for Milestone 3: what the app does when the result file of a batch it has already imported changes.
+- `npm run skill` makes `dist/teachers-helper-skill.zip`, and the release job attaches it to each release. The trial kit holds the same zip.
 
 ## The other Claude drafts
 
