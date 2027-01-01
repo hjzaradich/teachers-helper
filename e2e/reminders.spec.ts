@@ -82,6 +82,33 @@ test('the time is changed in Settings, and the reminder turned off', async ({ la
   expect(await stored()).toBe('08:15');
 });
 
+test('a typed time is saved without leaving the field, and a half-typed one is not', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  const { page } = ctx;
+  await completeFirstRun(ctx, 'correct horse');
+  await goTo(page, 'Settings');
+  const panel = page.getByRole('region', { name: 'Reminders', exact: true });
+  const time = panel.getByLabel('Reminder time');
+  const status = panel.getByRole('status');
+  const stored = () => page.evaluate(async () => (await (window as any).th.invoke('settings:get')).reminderTime);
+  await expect(time).toHaveValue('07:30');
+  await expect(status).toBeEmpty();
+
+  await time.fill('08:15');
+  await expect(status).toHaveText('Saved.');
+  await expect(time).toBeFocused();
+  await expect(time).toHaveValue('08:15');
+  expect(await stored()).toBe('08:15');
+
+  await time.press('Backspace'); // the hour
+  await expect(time).toHaveValue('');
+  await expect(status).toBeEmpty();
+  await page.waitForTimeout(1500);
+  expect(await stored()).toBe('08:15');
+  await expect(time).toHaveValue(''); // what she is typing stays as it is
+  await expect(status).toBeEmpty();
+});
+
 test('a click on the switch right after typing a time is not lost', async ({ launchApp }) => {
   const ctx = await launchApp();
   const { app, page } = ctx;

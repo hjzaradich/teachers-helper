@@ -7,6 +7,9 @@ import './style.css';
 
 const DEFAULT_TIME = '07:30';
 
+// How long after her last change a typed time is saved, if she stays in the field.
+const SAVE_AFTER_MS = 1000;
+
 /** The Reminders section of Settings. */
 export function ReminderPanel() {
   const { settings, error: loadError, update } = useSettings();
@@ -22,23 +25,36 @@ export function ReminderPanel() {
   const [choice, setChoice] = useState<{ time: string | null }>();
   const queue = useRef(Promise.resolve());
   const newest = useRef(0);
+  const [saved, setSaved] = useState(false);
+  const typing = useRef<number>(undefined);
 
   const current = choice ? choice.time : (settings?.reminderTime ?? null);
 
   // One save after another, because `run` drops what comes while it is busy, and her last choice must win.
   const choose = (time: string | null) => {
     const mine = ++newest.current;
+    window.clearTimeout(typing.current);
+    setSaved(false);
     setChoice({ time });
     setTyped(null);
     queue.current = queue.current.then(() =>
       run(async () => {
         try {
           await update({ reminderTime: time });
+          if (mine === newest.current) setSaved(true);
         } finally {
           if (mine === newest.current) setChoice(undefined);
         }
       }),
     );
+  };
+
+  const type = (time: string) => {
+    window.clearTimeout(typing.current);
+    setSaved(false);
+    setTyped(time);
+    // One that is only partly filled in reads as empty.
+    if (time !== '') typing.current = window.setTimeout(() => choose(time), SAVE_AFTER_MS);
   };
 
   const save = () => {
@@ -71,11 +87,15 @@ export function ReminderPanel() {
             type="time"
             disabled={current === null}
             value={typed ?? current ?? lastTime}
-            onChange={setTyped}
+            onChange={type}
             onBlur={save}
             onKeyDown={(event) => event.key === 'Enter' && save()}
             errorId={error ? errorId : undefined}
           />
+          {/* Always there, so that the word is announced when it comes. */}
+          <p role="status" className="help">
+            {saved && 'Saved.'}
+          </p>
           <ErrorText text={error} id={errorId} />
         </div>
       )}
