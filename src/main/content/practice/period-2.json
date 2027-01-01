@@ -8,10 +8,10 @@
       "key": "samantha-greer",
       "name": "Samantha Greer",
       "preferredName": "Sam",
-      "seat": {"row": 0, "column": 5},
+      "seat": {"row": 3, "column": 3},
       "notes": [
-        {"when": {"weeksAgo": 2, "weekday": 3, "time": "09:22"}, "tag": "Participation", "text": "Ran the class vote on which band pattern matched.", "source": "seat"},
-        {"when": {"weeksAgo": 1, "weekday": 2, "time": "09:10"}, "tag": "Lab skills", "text": "Poured the gel without a single bubble.", "source": "capture"}
+        {"when": {"weeksAgo": 1, "weekday": 2, "time": "09:35"}, "tag": "Lab skills", "text": "Pulled the comb straight up without tearing a well.", "source": "capture"},
+        {"when": {"weeksAgo": 1, "weekday": 4, "time": "09:37"}, "tag": "Participation", "text": "Ran the class vote on which band pattern matched.", "source": "page"}
       ],
       "contacts": [],
       "samples": []
@@ -20,10 +20,10 @@
       "key": "sam-whitaker",
       "name": "Sam Whitaker",
       "preferredName": "Sam",
-      "seat": {"row": 0, "column": 2},
+      "seat": {"row": 4, "column": 1},
       "notes": [
-        {"when": {"weeksAgo": 6, "weekday": 5, "time": "09:39"}, "tag": "Concern", "text": "Forgot the lab notebook twice this week.", "source": "capture"},
-        {"when": {"weeksAgo": 1, "weekday": 3, "time": "09:41"}, "tag": "Participation", "text": "Stayed with the questions to the end today.", "source": "seat"}
+        {"when": {"weeksAgo": 6, "weekday": 5, "time": "09:04"}, "tag": "Concern", "text": "Forgot the lab notebook twice this week.", "source": "capture"},
+        {"when": {"weeksAgo": 1, "weekday": 3, "time": "09:46"}, "tag": "Participation", "text": "Stayed with the questions to the end today.", "source": "seat"}
       ],
       "contacts": [],
       "samples": []
@@ -33,15 +33,15 @@
       "name": "Samir Nasser",
       "preferredName": "Samir",
       "pronunciation": "sah-MEER",
-      "seat": {"row": 1, "column": 0},
+      "seat": {"row": 3, "column": 4},
       "notes": [
-        {"when": {"weeksAgo": 11, "weekday": 2, "time": "09:43"}, "tag": "Lab skills", "text": "Kept the egg data for the whole table and shared it neatly.", "source": "capture"},
-        {"when": {"weeksAgo": 2, "weekday": 2, "time": "09:49"}, "tag": "Praise", "text": "Showed the group how to work out a percent change and let them do the next one.", "source": "capture"}
+        {"when": {"weeksAgo": 11, "weekday": 2, "time": "09:47"}, "tag": "Lab skills", "text": "Kept the egg data for the whole table and shared it neatly.", "source": "seat"},
+        {"when": {"weeksAgo": 1, "weekday": 5, "time": "09:27"}, "tag": "Praise", "text": "Helped two others read the distances off the gel photo, then let them do the next one.", "source": "seat"}
       ],
       "contacts": [],
       "samples": [
         {"file": "osmosis-diagram.png", "title": "Osmosis in salt water and in fresh water", "assignment": "seawater-answer"},
-        {"file": "enzyme-graph.png", "title": "Foam height, hot to cold", "assignment": "enzyme-lab-report"}
+        {"file": "enzyme-graph.png", "title": "Foam height by temperature", "assignment": "enzyme-lab-report"}
       ]
     },
     {
@@ -49,10 +49,10 @@
       "name": "Daniel Nguyen",
       "preferredName": "Daniel",
       "pronunciation": "WIN",
-      "seat": {"row": 4, "column": 5},
+      "seat": {"row": 1, "column": 1},
       "notes": [
-        {"when": {"weeksAgo": 5, "weekday": 4, "time": "09:23"}, "tag": "Participation", "text": "Asked why bread rises if the yeast is not growing.", "source": "seat"},
-        {"when": {"weeksAgo": 1, "weekday": 1, "time": "09:14"}, "tag": "Lab skills", "text": "Loaded the dye slowly and kept the tip out of the gel.", "source": "capture"}
+        {"when": {"weeksAgo": 5, "weekday": 4, "time": "09:08"}, "tag": "Participation", "text": "Asked why bread rises if the yeast is not growing.", "source": "capture"},
+        {"when": {"weeksAgo": 1, "weekday": 3, "time": "09:23"}, "tag": "Lab skills", "text": "Loaded the dye slowly and kept the tip out of the gel.", "source": "page"}
       ],
       "contacts": [],
       "samples": []
@@ -61,10 +61,10 @@
       "key": "abigail-thornbury",
       "name": "Abigail Thornbury",
       "preferredName": "Abby",
-      "seat": {"row": 2, "column": 0},
+      "seat": {"row": 0, "column": 0},
       "notes": [
-        {"when": {"weeksAgo": 8, "weekday": 2, "time": "09:25"}, "tag": "Praise", "text": "Found the mistake in our class average before I did.", "source": "capture"},
-        {"when": {"weeksAgo": 2, "weekday": 4, "time": "09:34"}, "tag": "Participation", "text": "Summed up the strawberry lab in two sentences for the class.", "source": "capture"}
+        {"when": {"weeksAgo": 8, "weekday": 2, "time": "09:23"}, "tag": "Praise", "text": "Found the mistake in our class average before I did.", "source": "capture"},
+        {"when": {"weeksAgo": 2, "weekday": 4, "time": "09:23"}, "tag": "Participation", "text": "Summed up the strawberry lab in two sentences for the class.", "source": "page"}
       ],
       "contacts": [],
       "samples": []
@@ -73,15 +73,15 @@
       "key": "logan-pierce",
       "name": "Logan Pierce",
       "preferredName": "Logan",
-      "seat": {"row": 1, "column": 3},
+      "seat": {"row": 2, "column": 1},
       "notes": [
-        {"when": {"weeksAgo": 7, "weekday": 1, "time": "09:34"}, "tag": "Concern", "text": "Off task with Tristan during the disk count.", "source": "capture"},
-        {"when": {"weeksAgo": 2, "weekday": 5, "time": "09:46"}, "tag": "Lab skills", "text": "Good hands at the bench. Careful with the glass stirring rod.", "source": "page"},
-        {"when": {"weeksAgo": 1, "weekday": 4, "time": "09:39"}, "tag": "Concern", "text": "Two assignments missing now. He agreed to start with the enzyme report.", "source": "page"}
+        {"when": {"weeksAgo": 7, "weekday": 2, "time": "09:36"}, "tag": "Concern", "text": "Off task with Tristan during the disk count.", "source": "capture"},
+        {"when": {"weeksAgo": 2, "weekday": 5, "time": "09:22"}, "tag": "Lab skills", "text": "Good hands at the bench. Careful with the glass stirring rod.", "source": "seat"},
+        {"when": {"weeksAgo": 1, "weekday": 4, "time": "09:02"}, "tag": "Concern", "text": "Two assignments missing now. He agreed to start with the enzyme report.", "source": "capture"}
       ],
       "contacts": [
-        {"when": {"weeksAgo": 7, "weekday": 2, "time": "15:36"}, "method": "email", "topic": "Missing enzyme report", "outcome": "No reply yet"},
-        {"when": {"weeksAgo": 2, "weekday": 1, "time": "15:13"}, "method": "phone", "topic": "Two missing assignments", "outcome": "Will use lunch on Tuesdays to catch up"}
+        {"when": {"weeksAgo": 7, "weekday": 2, "time": "15:23"}, "method": "email", "topic": "Missing enzyme report", "outcome": "No reply yet"},
+        {"when": {"weeksAgo": 1, "weekday": 5, "time": "15:55"}, "method": "phone", "topic": "Two missing assignments", "outcome": "Will use lunch on Tuesdays to catch up"}
       ],
       "samples": []
     },
@@ -89,10 +89,10 @@
       "key": "tristan-vale",
       "name": "Tristan Vale",
       "preferredName": "Tristan",
-      "seat": {"row": 3, "column": 1},
+      "seat": {"row": 0, "column": 2},
       "notes": [
-        {"when": {"weeksAgo": 7, "weekday": 1, "time": "09:07"}, "tag": "Concern", "text": "Off task with Logan. Both finished after I split them up.", "source": "seat"},
-        {"when": {"weeksAgo": 1, "weekday": 5, "time": "09:33"}, "tag": "Participation", "text": "Gave a fair summary of a point he disagreed with.", "source": "page"}
+        {"when": {"weeksAgo": 7, "weekday": 3, "time": "09:01"}, "tag": "Concern", "text": "Off task with Logan again. Both finished after I split them up.", "source": "seat"},
+        {"when": {"weeksAgo": 1, "weekday": 5, "time": "09:22"}, "tag": "Participation", "text": "Gave a fair summary of a point he disagreed with.", "source": "capture"}
       ],
       "contacts": [],
       "samples": []
@@ -102,11 +102,11 @@
       "name": "Imani Caldwell",
       "preferredName": "Imani",
       "pronunciation": "ih-MAH-nee",
-      "seat": {"row": 3, "column": 4},
+      "seat": {"row": 2, "column": 5},
       "notes": [
-        {"when": {"weeksAgo": 9, "weekday": 3, "time": "09:08"}, "tag": "Participation", "text": "Led her group through the temperature plan.", "source": "capture"},
-        {"when": {"weeksAgo": 4, "weekday": 1, "time": "09:38"}, "tag": "Lab skills", "text": "Rinsed and dried every tube so that leftover sugar could not spoil the results.", "source": "capture"},
-        {"when": {"weeksAgo": 1, "weekday": 2, "time": "09:27"}, "tag": "Praise", "text": "Wrote the clearest explanation of a gel I have read this year. Asked to share it.", "source": "seat"}
+        {"when": {"weeksAgo": 9, "weekday": 3, "time": "09:48"}, "tag": "Participation", "text": "Led her group through the temperature plan.", "source": "seat"},
+        {"when": {"weeksAgo": 4, "weekday": 1, "time": "09:31"}, "tag": "Lab skills", "text": "Rinsed and dried every tube so that leftover sugar could not spoil the results.", "source": "capture"},
+        {"when": {"weeksAgo": 1, "weekday": 5, "time": "09:39"}, "tag": "Praise", "text": "Clearest explanation of a gel I have read this year. Asked to share it.", "source": "seat"}
       ],
       "contacts": [],
       "samples": [
@@ -118,9 +118,9 @@
       "key": "oscar-lindgren",
       "name": "Oscar Lindgren",
       "preferredName": "Oscar",
-      "seat": {"row": 1, "column": 5},
+      "seat": {"row": 1, "column": 4},
       "notes": [
-        {"when": {"weeksAgo": 2, "weekday": 1, "time": "09:25"}, "tag": "Lab skills", "text": "Wiped up a spill at once and told the next table. Good safety sense.", "source": "capture"}
+        {"when": {"weeksAgo": 2, "weekday": 1, "time": "09:06"}, "tag": "Lab skills", "text": "Wiped up a spill at once and told the next table.", "source": "seat"}
       ],
       "contacts": [],
       "samples": []
@@ -130,10 +130,10 @@
       "name": "Fatima Siddiqui",
       "preferredName": "Fatima",
       "pronunciation": "FAH-tih-mah sih-DEE-kee",
-      "seat": {"row": 2, "column": 2},
+      "seat": {"row": 1, "column": 0},
       "notes": [
-        {"when": {"weeksAgo": 6, "weekday": 3, "time": "09:07"}, "tag": "Lab skills", "text": "Timed the disks for three groups at once.", "source": "capture"},
-        {"when": {"weeksAgo": 2, "weekday": 2, "time": "09:05"}, "tag": "Participation", "text": "Asked whether strawberries have more DNA than people.", "source": "capture"}
+        {"when": {"weeksAgo": 6, "weekday": 3, "time": "09:25"}, "tag": "Lab skills", "text": "Timed the disks for three groups at once.", "source": "capture"},
+        {"when": {"weeksAgo": 2, "weekday": 2, "time": "09:48"}, "tag": "Participation", "text": "Asked whether strawberries have more DNA than people.", "source": "capture"}
       ],
       "contacts": [],
       "samples": []
@@ -142,10 +142,10 @@
       "key": "gavin-holloway",
       "name": "Gavin Holloway",
       "preferredName": "Gavin",
-      "seat": {"row": 1, "column": 4},
+      "seat": {"row": 4, "column": 0},
       "notes": [
-        {"when": {"weeksAgo": 3, "weekday": 2, "time": "09:12"}, "tag": "Concern", "text": "Missed the first project checkpoint.", "source": "seat"},
-        {"when": {"weeksAgo": 1, "weekday": 3, "time": "09:01"}, "tag": "Praise", "text": "Turned in the project late, but the revision was worth the wait.", "source": "capture"}
+        {"when": {"weeksAgo": 3, "weekday": 2, "time": "09:11"}, "tag": "Concern", "text": "Missed the first project checkpoint.", "source": "seat"},
+        {"when": {"weeksAgo": 1, "weekday": 3, "time": "09:05"}, "tag": "Praise", "text": "Turned in the project late, but the revision was worth the wait.", "source": "capture"}
       ],
       "contacts": [],
       "samples": []
@@ -155,10 +155,10 @@
       "name": "Juliet Marchetti",
       "preferredName": "Juliet",
       "pronunciation": "mar-KET-ee",
-      "seat": {"row": 2, "column": 4},
+      "seat": {"row": 2, "column": 3},
       "notes": [
-        {"when": {"weeksAgo": 10, "weekday": 2, "time": "09:13"}, "tag": "Participation", "text": "Good partner work on the egg graph.", "source": "capture"},
-        {"when": {"weeksAgo": 1, "weekday": 1, "time": "09:11"}, "tag": "Participation", "text": "Connected the gel to last month's talk about charge on molecules.", "source": "capture"}
+        {"when": {"weeksAgo": 10, "weekday": 2, "time": "09:06"}, "tag": "Participation", "text": "good partner work on the egg graph", "source": "capture"},
+        {"when": {"weeksAgo": 1, "weekday": 1, "time": "09:47"}, "tag": "Participation", "text": "Connected the gel to last month's talk about charge on molecules.", "source": "capture"}
       ],
       "contacts": [],
       "samples": []
@@ -167,9 +167,9 @@
       "key": "kenji-morrow",
       "name": "Kenji Morrow",
       "preferredName": "Kenji",
-      "seat": {"row": 0, "column": 0},
+      "seat": {"row": 2, "column": 4},
       "notes": [
-        {"when": {"weeksAgo": 2, "weekday": 3, "time": "09:02"}, "tag": "Lab skills", "text": "Chilled the alcohol ahead of time without being asked.", "source": "capture"}
+        {"when": {"weeksAgo": 2, "weekday": 3, "time": "09:48"}, "tag": "Lab skills", "text": "Chilled the alcohol ahead of time without being asked.", "source": "capture"}
       ],
       "contacts": [],
       "samples": []
@@ -178,10 +178,10 @@
       "key": "brianna-stokes",
       "name": "Brianna Stokes",
       "preferredName": "Brianna",
-      "seat": {"row": 0, "column": 3},
+      "seat": {"row": 4, "column": 5},
       "notes": [
-        {"when": {"weeksAgo": 9, "weekday": 5, "time": "09:02"}, "tag": "Praise", "text": "Strong enzyme talk today. She used her own data to settle an argument.", "source": "seat"},
-        {"when": {"weeksAgo": 2, "weekday": 4, "time": "09:08"}, "tag": "Concern", "text": "Work is thinner than in the first units. She says the project took all her time.", "source": "capture"}
+        {"when": {"weeksAgo": 9, "weekday": 5, "time": "09:40"}, "tag": "Praise", "text": "Strong enzyme talk today. She used her own data to settle an argument.", "source": "page"},
+        {"when": {"weeksAgo": 2, "weekday": 4, "time": "09:00"}, "tag": "Concern", "text": "Work is thinner than in the first units. She says the project took all her time.", "source": "capture"}
       ],
       "contacts": [],
       "samples": []
@@ -191,10 +191,10 @@
       "name": "Nathan Ostrowski",
       "preferredName": "Nate",
       "pronunciation": "oh-STROFF-skee",
-      "seat": {"row": 4, "column": 4},
+      "seat": {"row": 0, "column": 5},
       "notes": [
-        {"when": {"weeksAgo": 5, "weekday": 2, "time": "09:44"}, "tag": "Participation", "text": "Shared a good example of fermentation from baking.", "source": "seat"},
-        {"when": {"weeksAgo": 1, "weekday": 5, "time": "09:05"}, "tag": "Lab skills", "text": "Noticed the gel was in backwards and turned it before the power went on.", "source": "capture"}
+        {"when": {"weeksAgo": 5, "weekday": 2, "time": "09:46"}, "tag": "Participation", "text": "Shared a good example of fermentation from baking.", "source": "seat"},
+        {"when": {"weeksAgo": 1, "weekday": 3, "time": "09:15"}, "tag": "Lab skills", "text": "Noticed the gel was in backwards. Turned it before the power went on.", "source": "capture"}
       ],
       "contacts": [],
       "samples": []
@@ -204,23 +204,23 @@
       "name": "Camila Restrepo Vega",
       "sortName": "Restrepo Vega, Camila",
       "preferredName": "Camila",
-      "seat": {"row": 4, "column": 0},
+      "seat": {"row": 3, "column": 2},
       "notes": [
-        {"when": {"weeksAgo": 2, "weekday": 5, "time": "09:29"}, "tag": "Participation", "text": "Pulled a quiet partner into the discussion.", "source": "capture"}
+        {"when": {"weeksAgo": 2, "weekday": 5, "time": "09:00"}, "tag": "Participation", "text": "Pulled a quiet partner into the discussion.", "source": "capture"}
       ],
       "contacts": [],
       "samples": [
-        {"file": "plant-cell-model.png", "title": "Plant cell with arrows showing what moves where", "assignment": "cell-model"}
+        {"file": "plant-cell-model.png", "title": "Plant cell, parts and jobs", "assignment": "cell-model"}
       ]
     },
     {
       "key": "harper-nash",
       "name": "Harper Nash",
       "preferredName": "Harper",
-      "seat": {"row": 3, "column": 3},
+      "seat": {"row": 0, "column": 3},
       "notes": [
-        {"when": {"weeksAgo": 13, "weekday": 3, "time": "09:00"}, "tag": "Participation", "text": "Found a good comparison for the cell wall.", "source": "capture"},
-        {"when": {"weeksAgo": 6, "weekday": 2, "time": "09:04"}, "tag": "Lab skills", "text": "Careful with the syringe and patient with the disks.", "source": "capture"}
+        {"when": {"weeksAgo": 13, "weekday": 3, "time": "09:38"}, "tag": "Participation", "text": "Found a good comparison for the cell wall.", "source": "capture"},
+        {"when": {"weeksAgo": 6, "weekday": 2, "time": "09:22"}, "tag": "Lab skills", "text": "Careful with the syringe and patient with the disks.", "source": "capture"}
       ],
       "contacts": [],
       "samples": []
@@ -230,10 +230,10 @@
       "name": "Xavier Broussard",
       "preferredName": "Xavier",
       "pronunciation": "broo-SARD",
-      "seat": {"row": 3, "column": 5},
+      "seat": {"row": 1, "column": 5},
       "notes": [
-        {"when": {"weeksAgo": 8, "weekday": 3, "time": "09:45"}, "tag": "Lab skills", "text": "Forgot goggles at the start, then reminded everyone else about safety.", "source": "capture"},
-        {"when": {"weeksAgo": 1, "weekday": 2, "time": "09:47"}, "tag": "Participation", "text": "Asked to explain the ladder lane, and got it right.", "source": "capture"}
+        {"when": {"weeksAgo": 8, "weekday": 3, "time": "09:43"}, "tag": "Lab skills", "text": "Forgot goggles at the start, then reminded everyone else about safety.", "source": "seat"},
+        {"when": {"weeksAgo": 1, "weekday": 4, "time": "09:43"}, "tag": "Participation", "text": "Asked to explain the evidence lane, and got it right.", "source": "capture"}
       ],
       "contacts": [],
       "samples": []
@@ -243,10 +243,10 @@
       "name": "Mei Lin Zhao",
       "preferredName": "Mei Lin",
       "pronunciation": "may lin JOW",
-      "seat": {"row": 1, "column": 2},
+      "seat": {"row": 2, "column": 0},
       "notes": [
-        {"when": {"weeksAgo": 4, "weekday": 5, "time": "09:35"}, "tag": "Participation", "text": "Kept asking \"how do we know?\" in the sugar talk.", "source": "page"},
-        {"when": {"weeksAgo": 1, "weekday": 4, "time": "09:37"}, "tag": "Praise", "text": "Designed a fair test for which soap works best. Going to try it with the class.", "source": "seat"}
+        {"when": {"weeksAgo": 4, "weekday": 5, "time": "09:15"}, "tag": "Participation", "text": "Kept asking \"how do we know?\" in the sugar talk.", "source": "seat"},
+        {"when": {"weeksAgo": 1, "weekday": 4, "time": "09:05"}, "tag": "Praise", "text": "Designed a fair test for which soap works best. Going to try it with the class.", "source": "capture"}
       ],
       "contacts": [],
       "samples": [
@@ -259,9 +259,9 @@
       "key": "tobias-kerr",
       "name": "Tobias Kerr",
       "preferredName": "Tobias",
-      "seat": {"row": 4, "column": 1},
+      "seat": {"row": 0, "column": 1},
       "notes": [
-        {"when": {"weeksAgo": 2, "weekday": 1, "time": "09:41"}, "tag": "Participation", "text": "First time volunteering at the board.", "source": "capture"}
+        {"when": {"weeksAgo": 2, "weekday": 1, "time": "09:25"}, "tag": "Participation", "text": "First time volunteering at the board.", "source": "capture"}
       ],
       "contacts": [],
       "samples": []
@@ -270,10 +270,10 @@
       "key": "eleanor-voss",
       "name": "Eleanor Voss",
       "preferredName": "Ellie",
-      "seat": {"row": 0, "column": 1},
+      "seat": {"row": 3, "column": 5},
       "notes": [
-        {"when": {"weeksAgo": 7, "weekday": 4, "time": "09:20"}, "tag": "Participation", "text": "Explained why we boil the water for the leaf lab.", "source": "capture"},
-        {"when": {"weeksAgo": 2, "weekday": 2, "time": "09:49"}, "tag": "Lab skills", "text": "Got a clean white layer of DNA and lifted it out in one piece.", "source": "capture"}
+        {"when": {"weeksAgo": 7, "weekday": 4, "time": "09:44"}, "tag": "Participation", "text": "Explained why one beaker gets no baking soda.", "source": "capture"},
+        {"when": {"weeksAgo": 2, "weekday": 2, "time": "09:32"}, "tag": "Lab skills", "text": "Got a clean white layer of DNA and lifted it out in one piece.", "source": "capture"}
       ],
       "contacts": [],
       "samples": []
@@ -282,10 +282,10 @@
       "key": "darius-whitmore",
       "name": "Darius Whitmore",
       "preferredName": "Darius",
-      "seat": {"row": 3, "column": 0},
+      "seat": {"row": 0, "column": 4},
       "notes": [
-        {"when": {"weeksAgo": 9, "weekday": 2, "time": "09:40"}, "tag": "Participation", "text": "Made the connection between fever and enzyme shape.", "source": "capture"},
-        {"when": {"weeksAgo": 1, "weekday": 3, "time": "09:11"}, "tag": "Lab skills", "text": "Read the pipette at eye level every time.", "source": "capture"}
+        {"when": {"weeksAgo": 9, "weekday": 2, "time": "09:48"}, "tag": "Participation", "text": "Made the connection between fever and enzyme shape.", "source": "page"},
+        {"when": {"weeksAgo": 1, "weekday": 2, "time": "09:34"}, "tag": "Lab skills", "text": "Patient with the pipette. No bubbles by the third try.", "source": "capture"}
       ],
       "contacts": [],
       "samples": []
@@ -294,7 +294,7 @@
       "key": "annika-solberg",
       "name": "Annika Solberg",
       "preferredName": "Annika",
-      "seat": {"row": 0, "column": 4},
+      "seat": {"row": 4, "column": 4},
       "notes": [],
       "contacts": [],
       "samples": []
@@ -304,10 +304,10 @@
       "name": "Joaquín Herrera",
       "preferredName": "Joaquín",
       "pronunciation": "wah-KEEN",
-      "seat": {"row": 2, "column": 1},
+      "seat": {"row": 3, "column": 0},
       "notes": [
-        {"when": {"weeksAgo": 5, "weekday": 3, "time": "09:30"}, "tag": "Concern", "text": "Left the sugar amounts off his data page. Fixed it before the bell.", "source": "capture"},
-        {"when": {"weeksAgo": 1, "weekday": 1, "time": "09:36"}, "tag": "Participation", "text": "Talked his group through the band distances.", "source": "capture"}
+        {"when": {"weeksAgo": 5, "weekday": 3, "time": "09:30"}, "tag": "Concern", "text": "Left the sugar amounts off his data page. Fixed it before the bell.", "source": "seat"},
+        {"when": {"weeksAgo": 1, "weekday": 4, "time": "09:24"}, "tag": "Participation", "text": "Talked his group through the band distances.", "source": "seat"}
       ],
       "contacts": [],
       "samples": []
@@ -316,10 +316,10 @@
       "key": "penelope-ashworth",
       "name": "Penelope Ashworth",
       "preferredName": "Penny",
-      "seat": {"row": 1, "column": 1},
+      "seat": {"row": 1, "column": 3},
       "notes": [
-        {"when": {"weeksAgo": 12, "weekday": 2, "time": "09:32"}, "tag": "Lab skills", "text": "Used the fine focus well and sketched what she saw.", "source": "seat"},
-        {"when": {"weeksAgo": 5, "weekday": 5, "time": "09:26"}, "tag": "Participation", "text": "Offered to share her notes with a student who was away.", "source": "capture"}
+        {"when": {"weeksAgo": 12, "weekday": 2, "time": "09:48"}, "tag": "Lab skills", "text": "Used the fine focus well and sketched what she saw.", "source": "page"},
+        {"when": {"weeksAgo": 5, "weekday": 5, "time": "09:23"}, "tag": "Participation", "text": "Offered to share her notes with a student who was away.", "source": "capture"}
       ],
       "contacts": [],
       "samples": []
@@ -328,10 +328,10 @@
       "key": "malik-underhill",
       "name": "Malik Underhill",
       "preferredName": "Malik",
-      "seat": {"row": 3, "column": 2},
+      "seat": {"row": 1, "column": 2},
       "notes": [
-        {"when": {"weeksAgo": 4, "weekday": 5, "time": "09:24"}, "tag": "Concern", "text": "Turned in the respiration answer late and without evidence.", "source": "seat"},
-        {"when": {"weeksAgo": 2, "weekday": 4, "time": "09:11"}, "tag": "Praise", "text": "Two good answers in a row today. He looked pleased, and he should be.", "source": "capture"}
+        {"when": {"weeksAgo": 4, "weekday": 5, "time": "09:32"}, "tag": "Concern", "text": "Turned in the respiration answer late and without evidence.", "source": "capture"},
+        {"when": {"weeksAgo": 2, "weekday": 4, "time": "09:30"}, "tag": "Praise", "text": "Two good answers in a row today. He looked pleased, and he should be.", "source": "seat"}
       ],
       "contacts": [],
       "samples": []
@@ -340,9 +340,9 @@
       "key": "rosa-villanueva",
       "name": "Rosa Villanueva",
       "preferredName": "Rosa",
-      "seat": {"row": 2, "column": 3},
+      "seat": {"row": 2, "column": 2},
       "notes": [
-        {"when": {"weeksAgo": 1, "weekday": 5, "time": "09:21"}, "tag": "Lab skills", "text": "Kept the bench dry around the power supply. Safety first.", "source": "capture"}
+        {"when": {"weeksAgo": 1, "weekday": 3, "time": "09:47"}, "tag": "Lab skills", "text": "Kept the bench dry around the power supply. Thinks about safety.", "source": "seat"}
       ],
       "contacts": [],
       "samples": []
@@ -351,9 +351,9 @@
       "key": "colin-everhart",
       "name": "Colin Everhart",
       "preferredName": "Colin",
-      "seat": {"row": 2, "column": 5},
+      "seat": {"row": 3, "column": 1},
       "notes": [
-        {"when": {"weeksAgo": 2, "weekday": 3, "time": "09:21"}, "tag": "Participation", "text": "Good question about why we add salt.", "source": "capture"}
+        {"when": {"weeksAgo": 2, "weekday": 3, "time": "09:36"}, "tag": "Participation", "text": "good question - why do we add salt", "source": "capture"}
       ],
       "contacts": [],
       "samples": []
@@ -367,34 +367,34 @@
       "when": {"weeksAgo": 12, "weekday": 1},
       "state": "final",
       "entries": [
-        {"student": "samantha-greer", "status": "scored", "late": false, "points": [4, 4, 3, 3, 4], "comments": []},
-        {"student": "sam-whitaker", "status": "scored", "late": false, "points": [2, 2, 2, 1, 2], "comments": [{"criterion": "Clarity", "kind": "next-step", "topic": "Science vocabulary"}]},
-        {"student": "samir-nasser", "status": "scored", "late": false, "points": [4, 4, 4, 3, 3], "comments": [{"criterion": "Explains how it works", "kind": "praise", "topic": "Model"}]},
-        {"student": "daniel-nguyen", "status": "scored", "late": false, "points": [3, 2, 2, 3, 2], "comments": [{"criterion": "Clarity", "kind": "next-step", "topic": "Science vocabulary"}]},
-        {"student": "abigail-thornbury", "status": "scored", "late": false, "points": [4, 4, 4, 3, 4], "comments": [{"criterion": "Explains how it works", "kind": "praise", "topic": "Model"}, {"criterion": "Clarity", "kind": "praise", "topic": "Science vocabulary"}]},
-        {"student": "logan-pierce", "status": "scored", "late": false, "points": [2, 4, 3, 2, 2], "comments": [{"criterion": "Clarity", "kind": "next-step", "topic": "Science vocabulary"}]},
-        {"student": "tristan-vale", "status": "scored", "late": false, "points": [3, 3, 2, 2, 3], "comments": []},
-        {"student": "imani-caldwell", "status": "scored", "late": false, "points": [3, 3, 3, 3, 4], "comments": [{"criterion": "Clarity", "kind": "praise", "topic": "Science vocabulary"}]},
-        {"student": "oscar-lindgren", "status": "scored", "late": false, "points": [3, 3, 3, 3, 3], "comments": [{"criterion": "Explains how it works", "kind": null, "topic": null, "text": "The parts are right, Oscar. Show me two of them working together."}]},
-        {"student": "fatima-siddiqui", "status": "scored", "late": false, "points": [3, 3, 4, 3, 4], "comments": []},
-        {"student": "gavin-holloway", "status": "scored", "late": false, "points": [1, 2, 1, 2, 2], "comments": []},
-        {"student": "juliet-marchetti", "status": "scored", "late": false, "points": [2, 3, 2, 2, 3], "comments": [{"criterion": "Clarity", "kind": "next-step", "topic": "Science vocabulary"}]},
-        {"student": "kenji-morrow", "status": "scored", "late": false, "points": [4, 4, 2, 3, 3], "comments": []},
-        {"student": "brianna-stokes", "status": "scored", "late": false, "points": [3, 3, 3, 3, 3], "comments": []},
-        {"student": "nathan-ostrowski", "status": "scored", "late": false, "points": [3, 2, 3, 3, 3], "comments": []},
-        {"student": "camila-restrepo-vega", "status": "scored", "late": false, "points": [4, 4, 4, 2, 3], "comments": []},
-        {"student": "harper-nash", "status": "scored", "late": false, "points": [3, 4, 3, 3, 4], "comments": []},
-        {"student": "xavier-broussard", "status": "scored", "late": false, "points": [3, 2, 2, 2, 3], "comments": []},
-        {"student": "mei-lin-zhao", "status": "scored", "late": false, "points": [4, 4, 4, 4, 4], "comments": []},
-        {"student": "tobias-kerr", "status": "scored", "late": false, "points": [3, 3, 3, 3, 3], "comments": []},
-        {"student": "eleanor-voss", "status": "scored", "late": false, "points": [3, 4, 3, 3, 3], "comments": []},
-        {"student": "darius-whitmore", "status": "scored", "late": false, "points": [3, 3, 3, 2, 4], "comments": []},
-        {"student": "annika-solberg", "status": "scored", "late": false, "points": [3, 3, 4, 3, 4], "comments": []},
-        {"student": "joaquin-herrera", "status": "scored", "late": false, "points": [2, 2, 2, 2, 4], "comments": [{"criterion": "Clarity", "kind": "praise", "topic": "Science vocabulary"}]},
-        {"student": "penelope-ashworth", "status": "scored", "late": false, "points": [3, 3, 4, 3, 4], "comments": []},
+        {"student": "samantha-greer", "status": "scored", "late": false, "points": [3, 3, 3, 3, 3], "comments": []},
+        {"student": "sam-whitaker", "status": "scored", "late": false, "points": [1, 2, 2, 1, 2], "comments": []},
+        {"student": "samir-nasser", "status": "scored", "late": false, "points": [4, 4, 4, 4, 4], "comments": []},
+        {"student": "daniel-nguyen", "status": "scored", "late": false, "points": [2, 3, 2, 2, 2], "comments": [{"criterion": "Clarity", "kind": "next-step", "topic": "Science vocabulary"}]},
+        {"student": "abigail-thornbury", "status": "scored", "late": false, "points": [4, 3, 3, 2, 3], "comments": []},
+        {"student": "logan-pierce", "status": "scored", "late": false, "points": [2, 2, 3, 2, 2], "comments": []},
+        {"student": "tristan-vale", "status": "scored", "late": false, "points": [3, 2, 3, 2, 2], "comments": [{"criterion": "Clarity", "kind": "next-step", "topic": "Science vocabulary"}]},
+        {"student": "imani-caldwell", "status": "scored", "late": false, "points": [4, 4, 3, 4, 3], "comments": []},
+        {"student": "oscar-lindgren", "status": "scored", "late": false, "points": [2, 2, 3, 2, 3], "comments": [{"criterion": "Explains how it works", "kind": null, "topic": null, "text": "The parts are right, Oscar. Show me two of them working together."}]},
+        {"student": "fatima-siddiqui", "status": "scored", "late": false, "points": [4, 3, 3, 3, 3], "comments": []},
+        {"student": "gavin-holloway", "status": "scored", "late": false, "points": [2, 2, 2, 2, 2], "comments": []},
+        {"student": "juliet-marchetti", "status": "scored", "late": false, "points": [3, 3, 3, 2, 3], "comments": [{"criterion": "Clarity", "kind": "next-step", "topic": "Science vocabulary"}]},
+        {"student": "kenji-morrow", "status": "scored", "late": false, "points": [2, 3, 3, 2, 4], "comments": []},
+        {"student": "brianna-stokes", "status": "scored", "late": false, "points": [4, 4, 4, 3, 4], "comments": [{"criterion": "Clarity", "kind": "praise", "topic": "Science vocabulary"}]},
+        {"student": "nathan-ostrowski", "status": "scored", "late": false, "points": [4, 3, 3, 2, 3], "comments": []},
+        {"student": "camila-restrepo-vega", "status": "scored", "late": false, "points": [4, 3, 4, 3, 4], "comments": [{"criterion": "Explains how it works", "kind": "praise", "topic": "Model"}, {"criterion": "Clarity", "kind": "praise", "topic": "Science vocabulary"}]},
+        {"student": "harper-nash", "status": "scored", "late": false, "points": [2, 3, 3, 2, 3], "comments": []},
+        {"student": "xavier-broussard", "status": "scored", "late": false, "points": [3, 3, 2, 2, 3], "comments": []},
+        {"student": "mei-lin-zhao", "status": "scored", "late": false, "points": [3, 4, 3, 3, 4], "comments": []},
+        {"student": "tobias-kerr", "status": "scored", "late": false, "points": [2, 2, 2, 2, 2], "comments": [{"criterion": "Clarity", "kind": "next-step", "topic": "Science vocabulary"}]},
+        {"student": "eleanor-voss", "status": "scored", "late": false, "points": [4, 3, 3, 3, 3], "comments": []},
+        {"student": "darius-whitmore", "status": "scored", "late": false, "points": [4, 3, 3, 3, 3], "comments": []},
+        {"student": "annika-solberg", "status": "scored", "late": false, "points": [3, 3, 3, 4, 3], "comments": []},
+        {"student": "joaquin-herrera", "status": "scored", "late": false, "points": [2, 3, 2, 2, 3], "comments": []},
+        {"student": "penelope-ashworth", "status": "scored", "late": false, "points": [3, 3, 4, 4, 4], "comments": [{"criterion": "Clarity", "kind": "praise", "topic": "Science vocabulary"}]},
         {"student": "malik-underhill", "status": "missing", "late": false, "points": [], "comments": []},
-        {"student": "rosa-villanueva", "status": "scored", "late": false, "points": [4, 4, 3, 3, 4], "comments": []},
-        {"student": "colin-everhart", "status": "scored", "late": false, "points": [2, 2, 3, 2, 2], "comments": [{"criterion": "Clarity", "kind": "next-step", "topic": "Science vocabulary"}]}
+        {"student": "rosa-villanueva", "status": "scored", "late": false, "points": [4, 4, 3, 2, 3], "comments": []},
+        {"student": "colin-everhart", "status": "scored", "late": false, "points": [2, 2, 2, 2, 3], "comments": []}
       ]
     },
     {
@@ -404,33 +404,33 @@
       "when": {"weeksAgo": 9, "weekday": 1},
       "state": "final",
       "entries": [
-        {"student": "samantha-greer", "status": "scored", "late": false, "points": [4, 3, 2], "comments": [{"criterion": "Reasoning", "kind": "misconception", "topic": "Direction of osmosis"}]},
-        {"student": "sam-whitaker", "status": "scored", "late": false, "points": [2, 3, 1], "comments": [{"criterion": "Claim", "kind": "next-step", "topic": "Answering the question"}, {"criterion": "Reasoning", "kind": "misconception", "topic": "Direction of osmosis"}]},
-        {"student": "samir-nasser", "status": "scored", "late": false, "points": [4, 3, 3], "comments": [{"criterion": "Reasoning", "kind": "misconception", "topic": "Direction of osmosis"}]},
-        {"student": "daniel-nguyen", "status": "scored", "late": false, "points": [3, 4, 3], "comments": [{"criterion": "Reasoning", "kind": "misconception", "topic": "Direction of osmosis", "text": "Daniel, follow the water, not the salt. Which side has more dissolved in it?"}, {"criterion": null, "kind": "praise", "topic": "Improvement"}]},
-        {"student": "abigail-thornbury", "status": "scored", "late": false, "points": [4, 3, 4], "comments": [{"criterion": "Reasoning", "kind": "praise", "topic": "Reasoning"}]},
-        {"student": "logan-pierce", "status": "scored", "late": true, "points": [3, 3, 2], "comments": [{"criterion": "Evidence", "kind": "next-step", "topic": "Evidence"}, {"criterion": "Reasoning", "kind": "misconception", "topic": "Direction of osmosis"}]},
-        {"student": "tristan-vale", "status": "scored", "late": false, "points": [3, 3, 2], "comments": [{"criterion": "Reasoning", "kind": "misconception", "topic": "Diffusion at equilibrium"}]},
-        {"student": "imani-caldwell", "status": "scored", "late": false, "points": [3, 3, 3], "comments": []},
-        {"student": "oscar-lindgren", "status": "scored", "late": false, "points": [3, 2, 2], "comments": [{"criterion": "Evidence", "kind": "next-step", "topic": "Evidence"}, {"criterion": "Reasoning", "kind": "misconception", "topic": "Direction of osmosis"}]},
-        {"student": "fatima-siddiqui", "status": "scored", "late": false, "points": [4, 4, 4], "comments": [{"criterion": null, "kind": "praise", "topic": "Improvement"}]},
-        {"student": "gavin-holloway", "status": "scored", "late": false, "points": [2, 3, 2], "comments": [{"criterion": "Claim", "kind": "next-step", "topic": "Answering the question"}, {"criterion": "Reasoning", "kind": "misconception", "topic": "Direction of osmosis"}]},
-        {"student": "juliet-marchetti", "status": "scored", "late": false, "points": [4, 3, 3], "comments": [{"criterion": "Reasoning", "kind": "next-step", "topic": "Science vocabulary"}, {"criterion": null, "kind": "praise", "topic": "Improvement"}]},
-        {"student": "kenji-morrow", "status": "scored", "late": false, "points": [4, 4, 2], "comments": [{"criterion": "Reasoning", "kind": "misconception", "topic": "Diffusion at equilibrium"}]},
-        {"student": "brianna-stokes", "status": "scored", "late": false, "points": [2, 2, 2], "comments": [{"criterion": "Claim", "kind": "next-step", "topic": "Answering the question"}, {"criterion": "Evidence", "kind": "next-step", "topic": "Evidence"}]},
-        {"student": "nathan-ostrowski", "status": "scored", "late": false, "points": [3, 2, 3], "comments": [{"criterion": "Evidence", "kind": "next-step", "topic": "Evidence"}, {"criterion": "Reasoning", "kind": "misconception", "topic": "Direction of osmosis"}]},
-        {"student": "camila-restrepo-vega", "status": "scored", "late": false, "points": [4, 4, 3], "comments": [{"criterion": "Reasoning", "kind": "next-step", "topic": "Reasoning"}]},
-        {"student": "harper-nash", "status": "scored", "late": false, "points": [3, 3, 2], "comments": [{"criterion": "Reasoning", "kind": "misconception", "topic": "Direction of osmosis"}]},
-        {"student": "xavier-broussard", "status": "scored", "late": false, "points": [4, 3, 3], "comments": [{"criterion": "Reasoning", "kind": "misconception", "topic": "Direction of osmosis"}, {"criterion": null, "kind": "praise", "topic": "Improvement"}]},
-        {"student": "mei-lin-zhao", "status": "scored", "late": false, "points": [4, 4, 4], "comments": []},
+        {"student": "samantha-greer", "status": "scored", "late": false, "points": [4, 4, 4], "comments": [{"criterion": null, "kind": "praise", "topic": "Improvement"}]},
+        {"student": "sam-whitaker", "status": "scored", "late": false, "points": [2, 3, 2], "comments": [{"criterion": "Claim", "kind": "next-step", "topic": "Answering the question"}, {"criterion": "Reasoning", "kind": "misconception", "topic": "Direction of osmosis"}]},
+        {"student": "samir-nasser", "status": "scored", "late": false, "points": [4, 3, 3], "comments": [{"criterion": "Evidence", "kind": "next-step", "topic": "Evidence"}]},
+        {"student": "daniel-nguyen", "status": "scored", "late": false, "points": [4, 3, 3], "comments": [{"criterion": "Reasoning", "kind": "misconception", "topic": "Direction of osmosis", "text": "Daniel, follow the water, not the salt. Which side has more dissolved in it?"}, {"criterion": null, "kind": "praise", "topic": "Improvement"}]},
+        {"student": "abigail-thornbury", "status": "scored", "late": false, "points": [4, 3, 3], "comments": []},
+        {"student": "logan-pierce", "status": "scored", "late": true, "points": [1, 1, 2], "comments": [{"criterion": "Claim", "kind": "next-step", "topic": "Answering the question"}, {"criterion": "Evidence", "kind": "next-step", "topic": "Evidence"}, {"criterion": "Reasoning", "kind": "next-step", "topic": "Reasoning"}]},
+        {"student": "tristan-vale", "status": "scored", "late": false, "points": [3, 2, 2], "comments": [{"criterion": "Evidence", "kind": "next-step", "topic": "Evidence"}, {"criterion": "Reasoning", "kind": "misconception", "topic": "Direction of osmosis"}]},
+        {"student": "imani-caldwell", "status": "scored", "late": false, "points": [4, 3, 3], "comments": [{"criterion": "Evidence", "kind": "next-step", "topic": "Evidence"}]},
+        {"student": "oscar-lindgren", "status": "scored", "late": false, "points": [3, 3, 3], "comments": [{"criterion": null, "kind": "praise", "topic": "Improvement"}]},
+        {"student": "fatima-siddiqui", "status": "scored", "late": false, "points": [4, 4, 3], "comments": [{"criterion": "Reasoning", "kind": "misconception", "topic": "Direction of osmosis"}]},
+        {"student": "gavin-holloway", "status": "scored", "late": false, "points": [2, 2, 2], "comments": [{"criterion": "Evidence", "kind": "next-step", "topic": "Evidence"}, {"criterion": "Reasoning", "kind": "misconception", "topic": "Energy for transport"}]},
+        {"student": "juliet-marchetti", "status": "scored", "late": false, "points": [3, 4, 3], "comments": [{"criterion": "Evidence", "kind": "praise", "topic": "Evidence"}, {"criterion": "Reasoning", "kind": "misconception", "topic": "Energy for transport"}]},
+        {"student": "kenji-morrow", "status": "scored", "late": false, "points": [3, 2, 3], "comments": [{"criterion": "Evidence", "kind": "next-step", "topic": "Evidence"}]},
+        {"student": "brianna-stokes", "status": "scored", "late": false, "points": [3, 3, 3], "comments": [{"criterion": "Evidence", "kind": "next-step", "topic": "Evidence"}]},
+        {"student": "nathan-ostrowski", "status": "scored", "late": false, "points": [4, 3, 3], "comments": [{"criterion": "Reasoning", "kind": "misconception", "topic": "Energy for transport"}]},
+        {"student": "camila-restrepo-vega", "status": "scored", "late": false, "points": [3, 4, 3], "comments": [{"criterion": "Evidence", "kind": "praise", "topic": "Evidence"}, {"criterion": "Reasoning", "kind": "next-step", "topic": "Reasoning"}]},
+        {"student": "harper-nash", "status": "scored", "late": false, "points": [3, 3, 3], "comments": []},
+        {"student": "xavier-broussard", "status": "scored", "late": false, "points": [3, 2, 2], "comments": [{"criterion": "Reasoning", "kind": "misconception", "topic": "Diffusion at equilibrium"}]},
+        {"student": "mei-lin-zhao", "status": "scored", "late": false, "points": [3, 4, 4], "comments": []},
         {"student": "tobias-kerr", "status": "excused", "late": false, "points": [], "comments": []},
-        {"student": "eleanor-voss", "status": "scored", "late": false, "points": [4, 4, 4], "comments": [{"criterion": "Evidence", "kind": "praise", "topic": "Evidence"}, {"criterion": "Reasoning", "kind": "praise", "topic": "Reasoning"}, {"criterion": null, "kind": "praise", "topic": "Improvement"}]},
-        {"student": "darius-whitmore", "status": "scored", "late": false, "points": [3, 3, 2], "comments": [{"criterion": "Evidence", "kind": "next-step", "topic": "Evidence"}, {"criterion": "Reasoning", "kind": "misconception", "topic": "Energy for transport"}]},
-        {"student": "annika-solberg", "status": "scored", "late": false, "points": [3, 4, 3], "comments": [{"criterion": "Evidence", "kind": "praise", "topic": "Evidence"}, {"criterion": "Reasoning", "kind": "next-step", "topic": "Reasoning"}]},
-        {"student": "joaquin-herrera", "status": "scored", "late": false, "points": [4, 3, 2], "comments": [{"criterion": "Reasoning", "kind": "misconception", "topic": "Direction of osmosis"}, {"criterion": null, "kind": "praise", "topic": "Improvement"}]},
-        {"student": "penelope-ashworth", "status": "scored", "late": false, "points": [4, 3, 4], "comments": []},
-        {"student": "malik-underhill", "status": "scored", "late": false, "points": [3, 3, 2], "comments": [{"criterion": "Evidence", "kind": "next-step", "topic": "Evidence"}]},
-        {"student": "rosa-villanueva", "status": "scored", "late": false, "points": [4, 4, 2], "comments": [{"criterion": "Reasoning", "kind": "misconception", "topic": "Direction of osmosis"}]},
+        {"student": "eleanor-voss", "status": "scored", "late": false, "points": [3, 3, 2], "comments": []},
+        {"student": "darius-whitmore", "status": "scored", "late": false, "points": [4, 3, 3], "comments": [{"criterion": "Evidence", "kind": "next-step", "topic": "Evidence"}]},
+        {"student": "annika-solberg", "status": "scored", "late": false, "points": [3, 3, 3], "comments": [{"criterion": "Reasoning", "kind": "misconception", "topic": "Direction of osmosis"}, {"criterion": "Reasoning", "kind": "next-step", "topic": "Reasoning"}]},
+        {"student": "joaquin-herrera", "status": "scored", "late": false, "points": [3, 3, 2], "comments": [{"criterion": "Reasoning", "kind": "misconception", "topic": "Direction of osmosis"}]},
+        {"student": "penelope-ashworth", "status": "scored", "late": false, "points": [4, 3, 3], "comments": []},
+        {"student": "malik-underhill", "status": "scored", "late": false, "points": [3, 2, 1], "comments": [{"criterion": "Evidence", "kind": "next-step", "topic": "Evidence"}, {"criterion": "Reasoning", "kind": "misconception", "topic": "Direction of osmosis"}]},
+        {"student": "rosa-villanueva", "status": "scored", "late": false, "points": [3, 4, 3], "comments": []},
         {"student": "colin-everhart", "status": "scored", "late": false, "points": [3, 3, 3], "comments": [{"criterion": "Reasoning", "kind": "misconception", "topic": "Direction of osmosis"}, {"criterion": null, "kind": "praise", "topic": "Improvement"}]}
       ]
     },
@@ -441,34 +441,34 @@
       "when": {"weeksAgo": 7, "weekday": 1},
       "state": "final",
       "entries": [
-        {"student": "samantha-greer", "status": "scored", "late": false, "points": [4, 3, 3, 3, 4, 3], "comments": []},
-        {"student": "sam-whitaker", "status": "scored", "late": false, "points": [3, 3, 3, 2, 2, 3], "comments": [{"criterion": "Analysis and conclusion", "kind": "next-step", "topic": "Conclusion"}, {"criterion": "Sources of error and next steps", "kind": "next-step", "topic": "Error analysis"}]},
-        {"student": "samir-nasser", "status": "scored", "late": false, "points": [4, 4, 4, 3, 3, 4], "comments": [{"criterion": "Question and hypothesis", "kind": "praise", "topic": "Hypothesis"}, {"criterion": "Procedure and variables", "kind": "praise", "topic": "Lab skills"}, {"criterion": "Data", "kind": "praise", "topic": "Graph"}, {"criterion": "Analysis and conclusion", "kind": "next-step", "topic": "Evidence"}, {"criterion": "Writing and presentation", "kind": "praise", "topic": "Science vocabulary"}]},
-        {"student": "daniel-nguyen", "status": "scored", "late": false, "points": [4, 3, 3, 2, 3, 4], "comments": [{"criterion": "Analysis and conclusion", "kind": "misconception", "topic": "Enzymes are not alive"}, {"criterion": "Analysis and conclusion", "kind": "next-step", "topic": "Reasoning"}]},
-        {"student": "abigail-thornbury", "status": "scored", "late": false, "points": [3, 3, 3, 3, 4, 4], "comments": [{"criterion": "Data", "kind": "next-step", "topic": "Units", "text": "Abby, the heights are all here. Put \"cm\" in the column heading and every number is covered."}, {"criterion": "Analysis and conclusion", "kind": "misconception", "topic": "Cold and enzymes"}, {"criterion": "Sources of error and next steps", "kind": "praise", "topic": "Error analysis"}]},
+        {"student": "samantha-greer", "status": "scored", "late": false, "points": [4, 4, 3, 3, 3, 4], "comments": [{"criterion": "Question and hypothesis", "kind": "praise", "topic": "Hypothesis"}]},
+        {"student": "sam-whitaker", "status": "scored", "late": false, "points": [3, 2, 2, 2, 2, 3], "comments": [{"criterion": "Data", "kind": "next-step", "topic": "Units"}, {"criterion": "Analysis and conclusion", "kind": "next-step", "topic": "Conclusion"}, {"criterion": "Sources of error and next steps", "kind": "next-step", "topic": "Error analysis"}]},
+        {"student": "samir-nasser", "status": "scored", "late": false, "points": [4, 3, 4, 3, 3, 4], "comments": [{"criterion": "Analysis and conclusion", "kind": "next-step", "topic": "Evidence"}, {"criterion": "Writing and presentation", "kind": "praise", "topic": "Science vocabulary"}]},
+        {"student": "daniel-nguyen", "status": "scored", "late": false, "points": [3, 3, 3, 3, 2, 3], "comments": [{"criterion": "Analysis and conclusion", "kind": "next-step", "topic": "Reasoning"}, {"criterion": "Sources of error and next steps", "kind": "next-step", "topic": "Error analysis"}]},
+        {"student": "abigail-thornbury", "status": "scored", "late": false, "points": [4, 4, 3, 3, 3, 3], "comments": [{"criterion": "Data", "kind": "next-step", "topic": "Units", "text": "Abby, the readings are all here. Put \"mL\" in the column heading and every number is covered."}]},
         {"student": "logan-pierce", "status": "missing", "late": false, "points": [], "comments": []},
-        {"student": "tristan-vale", "status": "scored", "late": false, "points": [3, 3, 2, 2, 2, 3], "comments": [{"criterion": "Analysis and conclusion", "kind": "misconception", "topic": "Enzymes are not alive"}, {"criterion": "Sources of error and next steps", "kind": "next-step", "topic": "Error analysis"}]},
-        {"student": "imani-caldwell", "status": "scored", "late": false, "points": [4, 4, 3, 3, 4, 4], "comments": [{"criterion": "Data", "kind": "next-step", "topic": "Graph"}, {"criterion": "Analysis and conclusion", "kind": "misconception", "topic": "Enzymes are not alive"}]},
-        {"student": "oscar-lindgren", "status": "scored", "late": false, "points": [2, 3, 3, 3, 2, 3], "comments": [{"criterion": "Procedure and variables", "kind": "next-step", "topic": "Variables"}, {"criterion": "Sources of error and next steps", "kind": "next-step", "topic": "Error analysis"}]},
-        {"student": "fatima-siddiqui", "status": "scored", "late": false, "points": [3, 4, 4, 4, 3, 3], "comments": [{"criterion": "Question and hypothesis", "kind": "next-step", "topic": "Hypothesis"}, {"criterion": "Data", "kind": "praise", "topic": "Graph"}]},
-        {"student": "gavin-holloway", "status": "scored", "late": false, "points": [2, 2, 2, 2, 2, 2], "comments": [{"criterion": "Question and hypothesis", "kind": "next-step", "topic": "Hypothesis"}, {"criterion": "Procedure and variables", "kind": "next-step", "topic": "Procedure"}, {"criterion": "Analysis and conclusion", "kind": "misconception", "topic": "Enzymes are not alive"}, {"criterion": "Sources of error and next steps", "kind": "next-step", "topic": "Error analysis"}, {"criterion": "Writing and presentation", "kind": "next-step", "topic": "Science vocabulary"}]},
-        {"student": "juliet-marchetti", "status": "scored", "late": false, "points": [3, 2, 3, 3, 3, 3], "comments": []},
-        {"student": "kenji-morrow", "status": "scored", "late": false, "points": [3, 3, 3, 2, 4, 4], "comments": [{"criterion": "Analysis and conclusion", "kind": "misconception", "topic": "Enzymes are not alive"}]},
-        {"student": "brianna-stokes", "status": "scored", "late": false, "points": [3, 4, 3, 3, 2, 3], "comments": [{"criterion": "Analysis and conclusion", "kind": "misconception", "topic": "Enzymes are not alive"}, {"criterion": "Analysis and conclusion", "kind": "next-step", "topic": "Evidence"}, {"criterion": "Sources of error and next steps", "kind": "next-step", "topic": "Error analysis"}, {"criterion": null, "kind": "praise", "topic": "Improvement"}]},
-        {"student": "nathan-ostrowski", "status": "scored", "late": false, "points": [3, 3, 4, 3, 3, 4], "comments": [{"criterion": null, "kind": "praise", "topic": "Improvement"}]},
-        {"student": "camila-restrepo-vega", "status": "scored", "late": false, "points": [4, 3, 3, 3, 3, 4], "comments": [{"criterion": "Analysis and conclusion", "kind": "next-step", "topic": "Reasoning"}]},
-        {"student": "harper-nash", "status": "scored", "late": false, "points": [4, 3, 3, 3, 3, 3], "comments": [{"criterion": "Data", "kind": "next-step", "topic": "Units"}]},
-        {"student": "xavier-broussard", "status": "scored", "late": false, "points": [3, 3, 3, 2, 2, 3], "comments": [{"criterion": "Question and hypothesis", "kind": "next-step", "topic": "Hypothesis"}, {"criterion": "Analysis and conclusion", "kind": "misconception", "topic": "Enzymes used up"}, {"criterion": "Sources of error and next steps", "kind": "next-step", "topic": "Error analysis"}]},
-        {"student": "mei-lin-zhao", "status": "scored", "late": false, "points": [3, 3, 4, 4, 3, 3], "comments": [{"criterion": null, "kind": null, "topic": null, "text": "Mei Lin, three trials and an average. This is how scientists do it."}, {"criterion": "Procedure and variables", "kind": "next-step", "topic": "Variables"}, {"criterion": "Data", "kind": "praise", "topic": "Data table"}]},
-        {"student": "tobias-kerr", "status": "scored", "late": false, "points": [2, 2, 3, 2, 3, 3], "comments": [{"criterion": "Procedure and variables", "kind": "next-step", "topic": "Control"}, {"criterion": "Analysis and conclusion", "kind": "next-step", "topic": "Conclusion"}]},
-        {"student": "eleanor-voss", "status": "scored", "late": false, "points": [4, 3, 3, 4, 3, 4], "comments": [{"criterion": "Question and hypothesis", "kind": "praise", "topic": "Hypothesis"}, {"criterion": "Analysis and conclusion", "kind": "praise", "topic": "Evidence"}]},
-        {"student": "darius-whitmore", "status": "scored", "late": false, "points": [3, 3, 3, 3, 2, 4], "comments": [{"criterion": "Analysis and conclusion", "kind": "next-step", "topic": "Evidence"}, {"criterion": "Sources of error and next steps", "kind": "next-step", "topic": "Error analysis"}]},
-        {"student": "annika-solberg", "status": "scored", "late": false, "points": [4, 3, 3, 2, 3, 3], "comments": [{"criterion": "Analysis and conclusion", "kind": "next-step", "topic": "Reasoning"}]},
-        {"student": "joaquin-herrera", "status": "scored", "late": false, "points": [4, 3, 3, 3, 3, 3], "comments": [{"criterion": "Data", "kind": "next-step", "topic": "Units"}]},
-        {"student": "penelope-ashworth", "status": "scored", "late": false, "points": [3, 4, 4, 3, 3, 3], "comments": [{"criterion": "Procedure and variables", "kind": "praise", "topic": "Lab skills"}, {"criterion": "Data", "kind": "praise", "topic": "Graph"}, {"criterion": "Sources of error and next steps", "kind": "next-step", "topic": "Error analysis"}]},
-        {"student": "malik-underhill", "status": "scored", "late": false, "points": [2, 3, 2, 2, 3, 3], "comments": [{"criterion": "Data", "kind": "next-step", "topic": "Graph"}, {"criterion": "Analysis and conclusion", "kind": "misconception", "topic": "Enzymes are not alive"}, {"criterion": "Analysis and conclusion", "kind": "next-step", "topic": "Evidence"}]},
-        {"student": "rosa-villanueva", "status": "scored", "late": false, "points": [3, 3, 3, 3, 2, 4], "comments": [{"criterion": "Question and hypothesis", "kind": "next-step", "topic": "Hypothesis"}, {"criterion": "Analysis and conclusion", "kind": "misconception", "topic": "Cold and enzymes"}, {"criterion": "Sources of error and next steps", "kind": "next-step", "topic": "Error analysis"}]},
-        {"student": "colin-everhart", "status": "scored", "late": false, "points": [3, 3, 3, 3, 2, 3], "comments": [{"criterion": "Procedure and variables", "kind": "next-step", "topic": "Procedure"}, {"criterion": "Sources of error and next steps", "kind": "next-step", "topic": "Error analysis"}]}
+        {"student": "tristan-vale", "status": "scored", "late": false, "points": [2, 3, 3, 2, 2, 3], "comments": [{"criterion": "Question and hypothesis", "kind": "next-step", "topic": "Hypothesis"}, {"criterion": "Analysis and conclusion", "kind": "misconception", "topic": "Enzymes are not alive"}, {"criterion": "Sources of error and next steps", "kind": "next-step", "topic": "Error analysis"}]},
+        {"student": "imani-caldwell", "status": "scored", "late": false, "points": [4, 4, 4, 3, 4, 4], "comments": [{"criterion": "Question and hypothesis", "kind": "praise", "topic": "Hypothesis"}, {"criterion": "Analysis and conclusion", "kind": "misconception", "topic": "Enzymes are not alive"}, {"criterion": "Analysis and conclusion", "kind": "next-step", "topic": "Evidence"}, {"criterion": "Sources of error and next steps", "kind": "praise", "topic": "Error analysis"}]},
+        {"student": "oscar-lindgren", "status": "scored", "late": false, "points": [3, 3, 3, 2, 3, 3], "comments": [{"criterion": "Procedure and variables", "kind": "next-step", "topic": "Variables"}]},
+        {"student": "fatima-siddiqui", "status": "scored", "late": false, "points": [3, 3, 4, 3, 3, 3], "comments": [{"criterion": "Question and hypothesis", "kind": "next-step", "topic": "Hypothesis"}, {"criterion": "Analysis and conclusion", "kind": "misconception", "topic": "Enzymes are not alive"}]},
+        {"student": "gavin-holloway", "status": "scored", "late": false, "points": [2, 2, 2, 2, 2, 3], "comments": [{"criterion": "Question and hypothesis", "kind": "next-step", "topic": "Hypothesis"}, {"criterion": "Procedure and variables", "kind": "next-step", "topic": "Procedure"}, {"criterion": "Data", "kind": "next-step", "topic": "Units"}, {"criterion": "Analysis and conclusion", "kind": "misconception", "topic": "Cold and enzymes"}]},
+        {"student": "juliet-marchetti", "status": "scored", "late": false, "points": [4, 3, 4, 3, 2, 3], "comments": [{"criterion": "Question and hypothesis", "kind": "praise", "topic": "Hypothesis"}, {"criterion": "Sources of error and next steps", "kind": "next-step", "topic": "Error analysis"}, {"criterion": "Writing and presentation", "kind": "next-step", "topic": "Science vocabulary"}]},
+        {"student": "kenji-morrow", "status": "scored", "late": false, "points": [4, 3, 2, 2, 2, 3], "comments": [{"criterion": "Data", "kind": "next-step", "topic": "Graph"}, {"criterion": "Analysis and conclusion", "kind": "misconception", "topic": "Enzymes are not alive"}, {"criterion": "Sources of error and next steps", "kind": "next-step", "topic": "Error analysis"}]},
+        {"student": "brianna-stokes", "status": "scored", "late": false, "points": [3, 3, 3, 3, 3, 3], "comments": [{"criterion": "Analysis and conclusion", "kind": "next-step", "topic": "Evidence"}]},
+        {"student": "nathan-ostrowski", "status": "scored", "late": false, "points": [4, 4, 4, 3, 3, 4], "comments": [{"criterion": "Question and hypothesis", "kind": "praise", "topic": "Hypothesis"}, {"criterion": "Sources of error and next steps", "kind": "next-step", "topic": "Error analysis"}]},
+        {"student": "camila-restrepo-vega", "status": "scored", "late": false, "points": [2, 3, 4, 3, 3, 4], "comments": [{"criterion": "Question and hypothesis", "kind": "next-step", "topic": "Hypothesis"}, {"criterion": "Data", "kind": "praise", "topic": "Data table"}, {"criterion": "Analysis and conclusion", "kind": "misconception", "topic": "Cold and enzymes"}, {"criterion": "Analysis and conclusion", "kind": "next-step", "topic": "Reasoning"}, {"criterion": "Writing and presentation", "kind": "praise", "topic": "Science vocabulary"}]},
+        {"student": "harper-nash", "status": "scored", "late": false, "points": [4, 3, 3, 3, 3, 3], "comments": [{"criterion": "Question and hypothesis", "kind": "praise", "topic": "Hypothesis"}]},
+        {"student": "xavier-broussard", "status": "scored", "late": false, "points": [3, 3, 3, 3, 2, 3], "comments": [{"criterion": "Question and hypothesis", "kind": "next-step", "topic": "Hypothesis"}, {"criterion": "Sources of error and next steps", "kind": "next-step", "topic": "Error analysis"}]},
+        {"student": "mei-lin-zhao", "status": "scored", "late": false, "points": [4, 4, 4, 4, 3, 4], "comments": [{"criterion": null, "kind": null, "topic": null, "text": "Mei Lin, three trials and an average. This is how scientists do it."}, {"criterion": "Question and hypothesis", "kind": "praise", "topic": "Hypothesis"}]},
+        {"student": "tobias-kerr", "status": "scored", "late": false, "points": [3, 2, 2, 2, 1, 3], "comments": [{"criterion": "Procedure and variables", "kind": "next-step", "topic": "Procedure"}, {"criterion": "Data", "kind": "next-step", "topic": "Units"}, {"criterion": "Analysis and conclusion", "kind": "next-step", "topic": "Conclusion"}, {"criterion": "Sources of error and next steps", "kind": "next-step", "topic": "Error analysis"}]},
+        {"student": "eleanor-voss", "status": "scored", "late": false, "points": [4, 3, 3, 3, 3, 4], "comments": [{"criterion": "Question and hypothesis", "kind": "praise", "topic": "Hypothesis"}, {"criterion": "Data", "kind": "next-step", "topic": "Graph"}, {"criterion": "Analysis and conclusion", "kind": "misconception", "topic": "Enzymes are not alive"}, {"criterion": null, "kind": "praise", "topic": "Improvement"}]},
+        {"student": "darius-whitmore", "status": "scored", "late": false, "points": [3, 3, 3, 3, 3, 3], "comments": [{"criterion": "Analysis and conclusion", "kind": "misconception", "topic": "Enzymes are not alive"}, {"criterion": "Analysis and conclusion", "kind": "next-step", "topic": "Evidence"}]},
+        {"student": "annika-solberg", "status": "scored", "late": false, "points": [2, 3, 3, 3, 2, 4], "comments": [{"criterion": "Sources of error and next steps", "kind": "next-step", "topic": "Error analysis"}]},
+        {"student": "joaquin-herrera", "status": "scored", "late": false, "points": [3, 4, 3, 2, 3, 3], "comments": [{"criterion": "Data", "kind": "next-step", "topic": "Units"}, {"criterion": "Analysis and conclusion", "kind": "next-step", "topic": "Conclusion"}]},
+        {"student": "penelope-ashworth", "status": "scored", "late": false, "points": [4, 4, 4, 4, 3, 4], "comments": [{"criterion": "Sources of error and next steps", "kind": "next-step", "topic": "Error analysis"}]},
+        {"student": "malik-underhill", "status": "scored", "late": false, "points": [2, 1, 3, 2, 1, 2], "comments": [{"criterion": "Question and hypothesis", "kind": "next-step", "topic": "Hypothesis"}, {"criterion": "Analysis and conclusion", "kind": "next-step", "topic": "Evidence"}, {"criterion": "Writing and presentation", "kind": "next-step", "topic": "Science vocabulary"}]},
+        {"student": "rosa-villanueva", "status": "scored", "late": false, "points": [3, 4, 4, 3, 3, 2], "comments": [{"criterion": "Question and hypothesis", "kind": "next-step", "topic": "Hypothesis"}]},
+        {"student": "colin-everhart", "status": "scored", "late": false, "points": [3, 3, 2, 3, 2, 3], "comments": [{"criterion": "Data", "kind": "next-step", "topic": "Graph"}, {"criterion": "Sources of error and next steps", "kind": "next-step", "topic": "Error analysis"}]}
       ]
     },
     {
@@ -478,34 +478,34 @@
       "when": {"weeksAgo": 6, "weekday": 5},
       "state": "final",
       "entries": [
-        {"student": "samantha-greer", "status": "scored", "late": false, "points": [4, 4, 3, 4, 4, 4], "comments": [{"criterion": "Data", "kind": "next-step", "topic": "Graph"}]},
-        {"student": "sam-whitaker", "status": "scored", "late": true, "points": [3, 3, 3, 2, 3, 2], "comments": [{"criterion": "Analysis and conclusion", "kind": "misconception", "topic": "Where oxygen comes from"}, {"criterion": "Analysis and conclusion", "kind": "next-step", "topic": "Conclusion"}, {"criterion": "Writing and presentation", "kind": "next-step", "topic": "Science vocabulary"}]},
-        {"student": "samir-nasser", "status": "scored", "late": false, "points": [4, 3, 3, 3, 4, 3], "comments": [{"criterion": "Analysis and conclusion", "kind": "next-step", "topic": "Evidence"}, {"criterion": "Sources of error and next steps", "kind": "praise", "topic": "Error analysis"}]},
-        {"student": "daniel-nguyen", "status": "scored", "late": false, "points": [3, 4, 3, 3, 3, 4], "comments": [{"criterion": "Analysis and conclusion", "kind": "next-step", "topic": "Reasoning"}]},
-        {"student": "abigail-thornbury", "status": "scored", "late": false, "points": [3, 3, 3, 4, 3, 4], "comments": [{"criterion": "Data", "kind": "next-step", "topic": "Units"}, {"criterion": "Writing and presentation", "kind": "praise", "topic": "Science vocabulary"}]},
-        {"student": "logan-pierce", "status": "scored", "late": false, "points": [2, 2, 3, 2, 2, 3], "comments": [{"criterion": "Question and hypothesis", "kind": "next-step", "topic": "Hypothesis"}, {"criterion": "Procedure and variables", "kind": "next-step", "topic": "Control"}, {"criterion": "Analysis and conclusion", "kind": "misconception", "topic": "Where plant mass comes from"}, {"criterion": "Analysis and conclusion", "kind": "next-step", "topic": "Evidence"}, {"criterion": "Sources of error and next steps", "kind": "next-step", "topic": "Error analysis"}]},
-        {"student": "tristan-vale", "status": "scored", "late": false, "points": [3, 3, 2, 2, 2, 3], "comments": [{"criterion": "Data", "kind": "next-step", "topic": "Units"}, {"criterion": "Analysis and conclusion", "kind": "misconception", "topic": "Where plant mass comes from"}, {"criterion": "Sources of error and next steps", "kind": "next-step", "topic": "Error analysis"}]},
-        {"student": "imani-caldwell", "status": "scored", "late": false, "points": [4, 4, 3, 4, 4, 4], "comments": [{"criterion": "Procedure and variables", "kind": "praise", "topic": "Lab skills"}, {"criterion": "Data", "kind": "next-step", "topic": "Graph"}]},
-        {"student": "oscar-lindgren", "status": "scored", "late": false, "points": [3, 3, 4, 3, 4, 3], "comments": [{"criterion": "Procedure and variables", "kind": "next-step", "topic": "Variables"}, {"criterion": "Analysis and conclusion", "kind": "misconception", "topic": "Where plant mass comes from"}, {"criterion": null, "kind": "praise", "topic": "Improvement"}]},
-        {"student": "fatima-siddiqui", "status": "scored", "late": false, "points": [3, 4, 4, 3, 2, 3], "comments": []},
-        {"student": "gavin-holloway", "status": "scored", "late": false, "points": [3, 3, 3, 2, 2, 2], "comments": [{"criterion": "Procedure and variables", "kind": "next-step", "topic": "Procedure"}, {"criterion": "Analysis and conclusion", "kind": "misconception", "topic": "Where oxygen comes from"}, {"criterion": "Writing and presentation", "kind": "next-step", "topic": "Science vocabulary"}]},
-        {"student": "juliet-marchetti", "status": "scored", "late": false, "points": [4, 3, 4, 4, 3, 3], "comments": [{"criterion": "Question and hypothesis", "kind": "praise", "topic": "Hypothesis"}, {"criterion": "Writing and presentation", "kind": "next-step", "topic": "Science vocabulary"}, {"criterion": null, "kind": "praise", "topic": "Improvement"}]},
-        {"student": "kenji-morrow", "status": "scored", "late": false, "points": [3, 3, 3, 3, 3, 3], "comments": [{"criterion": "Data", "kind": "next-step", "topic": "Graph"}, {"criterion": "Analysis and conclusion", "kind": "misconception", "topic": "Where oxygen comes from"}]},
-        {"student": "brianna-stokes", "status": "scored", "late": false, "points": [3, 2, 3, 2, 3, 3], "comments": [{"criterion": "Procedure and variables", "kind": "next-step", "topic": "Control"}, {"criterion": "Analysis and conclusion", "kind": "misconception", "topic": "Where plant mass comes from"}, {"criterion": "Analysis and conclusion", "kind": "next-step", "topic": "Evidence"}]},
-        {"student": "nathan-ostrowski", "status": "scored", "late": false, "points": [3, 3, 4, 2, 3, 3], "comments": [{"criterion": "Sources of error and next steps", "kind": "next-step", "topic": "Error analysis", "text": "Nate, \"we messed up the timing\" is honest. Now say by how much, and what that did to your count."}, {"criterion": "Analysis and conclusion", "kind": "next-step", "topic": "Evidence"}]},
-        {"student": "camila-restrepo-vega", "status": "scored", "late": false, "points": [4, 4, 4, 3, 2, 4], "comments": [{"criterion": "Question and hypothesis", "kind": "praise", "topic": "Hypothesis"}, {"criterion": "Analysis and conclusion", "kind": "misconception", "topic": "Where plant mass comes from"}, {"criterion": "Analysis and conclusion", "kind": "next-step", "topic": "Reasoning"}, {"criterion": "Sources of error and next steps", "kind": "next-step", "topic": "Error analysis"}]},
-        {"student": "harper-nash", "status": "scored", "late": false, "points": [3, 3, 3, 2, 3, 3], "comments": [{"criterion": "Data", "kind": "next-step", "topic": "Units"}, {"criterion": "Analysis and conclusion", "kind": "misconception", "topic": "Where plant mass comes from"}]},
-        {"student": "xavier-broussard", "status": "scored", "late": false, "points": [3, 2, 3, 2, 2, 2], "comments": [{"criterion": "Question and hypothesis", "kind": "next-step", "topic": "Hypothesis"}, {"criterion": "Procedure and variables", "kind": "next-step", "topic": "Procedure"}, {"criterion": "Analysis and conclusion", "kind": "misconception", "topic": "Where plant mass comes from"}, {"criterion": "Sources of error and next steps", "kind": "next-step", "topic": "Error analysis"}]},
-        {"student": "mei-lin-zhao", "status": "scored", "late": false, "points": [3, 3, 4, 4, 3, 3], "comments": [{"criterion": "Procedure and variables", "kind": "next-step", "topic": "Variables"}, {"criterion": "Data", "kind": "praise", "topic": "Graph"}, {"criterion": "Analysis and conclusion", "kind": "praise", "topic": "Reasoning"}]},
-        {"student": "tobias-kerr", "status": "scored", "late": false, "points": [2, 3, 2, 3, 3, 3], "comments": [{"criterion": "Data", "kind": "next-step", "topic": "Units"}, {"criterion": "Analysis and conclusion", "kind": "misconception", "topic": "Where plant mass comes from"}, {"criterion": "Analysis and conclusion", "kind": "next-step", "topic": "Conclusion"}]},
-        {"student": "eleanor-voss", "status": "scored", "late": false, "points": [3, 4, 3, 2, 3, 3], "comments": [{"criterion": "Data", "kind": "next-step", "topic": "Graph"}]},
-        {"student": "darius-whitmore", "status": "scored", "late": false, "points": [2, 3, 2, 3, 3, 3], "comments": [{"criterion": "Data", "kind": "next-step", "topic": "Units"}, {"criterion": "Analysis and conclusion", "kind": "next-step", "topic": "Evidence"}]},
-        {"student": "annika-solberg", "status": "scored", "late": false, "points": [3, 3, 3, 3, 2, 3], "comments": [{"criterion": "Analysis and conclusion", "kind": "misconception", "topic": "Where plant mass comes from"}, {"criterion": "Analysis and conclusion", "kind": "next-step", "topic": "Reasoning"}]},
-        {"student": "joaquin-herrera", "status": "scored", "late": false, "points": [3, 3, 3, 3, 3, 3], "comments": [{"criterion": "Data", "kind": "next-step", "topic": "Units"}]},
-        {"student": "penelope-ashworth", "status": "scored", "late": false, "points": [4, 4, 4, 4, 3, 4], "comments": [{"criterion": "Analysis and conclusion", "kind": "praise", "topic": "Reasoning"}]},
-        {"student": "malik-underhill", "status": "scored", "late": false, "points": [2, 2, 4, 2, 2, 2], "comments": [{"criterion": "Analysis and conclusion", "kind": "misconception", "topic": "Where oxygen comes from"}, {"criterion": "Analysis and conclusion", "kind": "next-step", "topic": "Evidence"}, {"criterion": "Sources of error and next steps", "kind": "next-step", "topic": "Error analysis"}, {"criterion": "Writing and presentation", "kind": "next-step", "topic": "Science vocabulary"}]},
-        {"student": "rosa-villanueva", "status": "scored", "late": false, "points": [3, 3, 4, 4, 3, 3], "comments": [{"criterion": "Question and hypothesis", "kind": "next-step", "topic": "Hypothesis"}]},
-        {"student": "colin-everhart", "status": "scored", "late": false, "points": [3, 3, 3, 3, 2, 3], "comments": [{"criterion": "Procedure and variables", "kind": "next-step", "topic": "Procedure"}, {"criterion": "Analysis and conclusion", "kind": "misconception", "topic": "Where plant mass comes from"}, {"criterion": "Sources of error and next steps", "kind": "next-step", "topic": "Error analysis"}]}
+        {"student": "samantha-greer", "status": "scored", "late": false, "points": [4, 3, 3, 3, 4, 3], "comments": [{"criterion": "Analysis and conclusion", "kind": "misconception", "topic": "Where plant mass comes from"}]},
+        {"student": "sam-whitaker", "status": "scored", "late": true, "points": [3, 3, 3, 3, 2, 2], "comments": [{"criterion": "Analysis and conclusion", "kind": "next-step", "topic": "Conclusion"}, {"criterion": "Sources of error and next steps", "kind": "next-step", "topic": "Error analysis"}, {"criterion": "Writing and presentation", "kind": "next-step", "topic": "Science vocabulary"}]},
+        {"student": "samir-nasser", "status": "scored", "late": false, "points": [4, 4, 4, 3, 4, 4], "comments": [{"criterion": "Procedure and variables", "kind": "praise", "topic": "Lab skills"}, {"criterion": "Data", "kind": "praise", "topic": "Data table"}, {"criterion": "Analysis and conclusion", "kind": "misconception", "topic": "Where plant mass comes from"}, {"criterion": "Analysis and conclusion", "kind": "next-step", "topic": "Evidence"}]},
+        {"student": "daniel-nguyen", "status": "scored", "late": false, "points": [4, 3, 3, 3, 2, 3], "comments": [{"criterion": "Analysis and conclusion", "kind": "next-step", "topic": "Reasoning"}]},
+        {"student": "abigail-thornbury", "status": "scored", "late": false, "points": [4, 4, 3, 4, 3, 4], "comments": [{"criterion": "Question and hypothesis", "kind": "praise", "topic": "Hypothesis"}, {"criterion": "Data", "kind": "next-step", "topic": "Units"}, {"criterion": "Analysis and conclusion", "kind": "praise", "topic": "Reasoning"}]},
+        {"student": "logan-pierce", "status": "scored", "late": false, "points": [2, 3, 3, 2, 2, 3], "comments": [{"criterion": "Analysis and conclusion", "kind": "misconception", "topic": "Where plant mass comes from"}, {"criterion": "Analysis and conclusion", "kind": "next-step", "topic": "Evidence"}]},
+        {"student": "tristan-vale", "status": "scored", "late": false, "points": [3, 2, 3, 2, 2, 3], "comments": [{"criterion": "Procedure and variables", "kind": "next-step", "topic": "Procedure"}, {"criterion": "Analysis and conclusion", "kind": "misconception", "topic": "Where oxygen comes from"}, {"criterion": "Sources of error and next steps", "kind": "next-step", "topic": "Error analysis"}]},
+        {"student": "imani-caldwell", "status": "scored", "late": false, "points": [4, 4, 4, 3, 4, 4], "comments": [{"criterion": "Question and hypothesis", "kind": "praise", "topic": "Hypothesis"}, {"criterion": "Data", "kind": "praise", "topic": "Data table"}, {"criterion": "Analysis and conclusion", "kind": "misconception", "topic": "Where plant mass comes from"}, {"criterion": "Analysis and conclusion", "kind": "next-step", "topic": "Evidence"}, {"criterion": "Writing and presentation", "kind": "praise", "topic": "Science vocabulary"}]},
+        {"student": "oscar-lindgren", "status": "scored", "late": false, "points": [4, 3, 2, 2, 2, 3], "comments": [{"criterion": "Procedure and variables", "kind": "next-step", "topic": "Variables"}, {"criterion": "Data", "kind": "next-step", "topic": "Units"}, {"criterion": "Analysis and conclusion", "kind": "next-step", "topic": "Reasoning"}, {"criterion": "Sources of error and next steps", "kind": "next-step", "topic": "Error analysis"}]},
+        {"student": "fatima-siddiqui", "status": "scored", "late": false, "points": [3, 3, 4, 4, 3, 4], "comments": [{"criterion": "Question and hypothesis", "kind": "next-step", "topic": "Hypothesis"}, {"criterion": "Analysis and conclusion", "kind": "praise", "topic": "Reasoning"}]},
+        {"student": "gavin-holloway", "status": "scored", "late": false, "points": [2, 3, 3, 2, 2, 2], "comments": [{"criterion": "Question and hypothesis", "kind": "next-step", "topic": "Hypothesis"}, {"criterion": "Procedure and variables", "kind": "next-step", "topic": "Procedure"}, {"criterion": "Analysis and conclusion", "kind": "misconception", "topic": "Where oxygen comes from"}, {"criterion": "Sources of error and next steps", "kind": "next-step", "topic": "Error analysis"}, {"criterion": "Writing and presentation", "kind": "next-step", "topic": "Science vocabulary"}]},
+        {"student": "juliet-marchetti", "status": "scored", "late": false, "points": [3, 3, 3, 3, 3, 3], "comments": [{"criterion": "Analysis and conclusion", "kind": "misconception", "topic": "Where plant mass comes from"}, {"criterion": "Writing and presentation", "kind": "next-step", "topic": "Science vocabulary"}]},
+        {"student": "kenji-morrow", "status": "scored", "late": false, "points": [3, 3, 3, 3, 3, 3], "comments": []},
+        {"student": "brianna-stokes", "status": "scored", "late": false, "points": [3, 3, 3, 2, 3, 3], "comments": [{"criterion": "Analysis and conclusion", "kind": "misconception", "topic": "Where plant mass comes from"}, {"criterion": "Analysis and conclusion", "kind": "next-step", "topic": "Evidence"}]},
+        {"student": "nathan-ostrowski", "status": "scored", "late": false, "points": [4, 4, 4, 4, 3, 4], "comments": [{"criterion": "Sources of error and next steps", "kind": "next-step", "topic": "Error analysis", "text": "Nate, \"we messed up the timing\" is honest. Now say by how much, and what that did to your count."}, {"criterion": "Data", "kind": "praise", "topic": "Graph"}, {"criterion": "Analysis and conclusion", "kind": "praise", "topic": "Reasoning"}]},
+        {"student": "camila-restrepo-vega", "status": "scored", "late": false, "points": [4, 4, 4, 3, 3, 4], "comments": [{"criterion": "Question and hypothesis", "kind": "praise", "topic": "Hypothesis"}, {"criterion": "Procedure and variables", "kind": "praise", "topic": "Lab skills"}, {"criterion": "Analysis and conclusion", "kind": "misconception", "topic": "Where oxygen comes from"}, {"criterion": "Analysis and conclusion", "kind": "next-step", "topic": "Reasoning"}]},
+        {"student": "harper-nash", "status": "scored", "late": false, "points": [2, 3, 3, 3, 2, 3], "comments": [{"criterion": "Sources of error and next steps", "kind": "next-step", "topic": "Error analysis"}]},
+        {"student": "xavier-broussard", "status": "scored", "late": false, "points": [3, 3, 3, 3, 2, 2], "comments": [{"criterion": "Question and hypothesis", "kind": "next-step", "topic": "Hypothesis"}, {"criterion": "Analysis and conclusion", "kind": "misconception", "topic": "Where plant mass comes from"}, {"criterion": "Sources of error and next steps", "kind": "next-step", "topic": "Error analysis"}, {"criterion": "Writing and presentation", "kind": "next-step", "topic": "Science vocabulary"}]},
+        {"student": "mei-lin-zhao", "status": "scored", "late": false, "points": [4, 3, 4, 4, 4, 4], "comments": [{"criterion": "Procedure and variables", "kind": "next-step", "topic": "Variables"}, {"criterion": "Data", "kind": "praise", "topic": "Graph"}]},
+        {"student": "tobias-kerr", "status": "scored", "late": false, "points": [2, 2, 3, 1, 3, 2], "comments": [{"criterion": "Question and hypothesis", "kind": "next-step", "topic": "Hypothesis"}, {"criterion": "Analysis and conclusion", "kind": "misconception", "topic": "Where plant mass comes from"}, {"criterion": "Analysis and conclusion", "kind": "next-step", "topic": "Conclusion"}, {"criterion": "Writing and presentation", "kind": "next-step", "topic": "Science vocabulary"}]},
+        {"student": "eleanor-voss", "status": "scored", "late": false, "points": [4, 3, 3, 4, 4, 4], "comments": [{"criterion": "Question and hypothesis", "kind": "praise", "topic": "Hypothesis"}, {"criterion": "Data", "kind": "next-step", "topic": "Graph"}, {"criterion": "Writing and presentation", "kind": "praise", "topic": "Science vocabulary"}]},
+        {"student": "darius-whitmore", "status": "scored", "late": false, "points": [3, 3, 3, 3, 3, 4], "comments": [{"criterion": "Analysis and conclusion", "kind": "misconception", "topic": "Where oxygen comes from"}]},
+        {"student": "annika-solberg", "status": "scored", "late": false, "points": [2, 3, 3, 3, 3, 3], "comments": [{"criterion": "Question and hypothesis", "kind": "next-step", "topic": "Hypothesis"}, {"criterion": "Analysis and conclusion", "kind": "misconception", "topic": "Where plant mass comes from"}, {"criterion": "Analysis and conclusion", "kind": "next-step", "topic": "Reasoning"}]},
+        {"student": "joaquin-herrera", "status": "scored", "late": false, "points": [3, 3, 3, 3, 2, 3], "comments": [{"criterion": "Data", "kind": "next-step", "topic": "Units"}]},
+        {"student": "penelope-ashworth", "status": "scored", "late": false, "points": [3, 3, 4, 3, 3, 4], "comments": [{"criterion": "Data", "kind": "praise", "topic": "Data table"}, {"criterion": "Sources of error and next steps", "kind": "next-step", "topic": "Error analysis"}]},
+        {"student": "malik-underhill", "status": "scored", "late": false, "points": [3, 2, 3, 2, 1, 2], "comments": [{"criterion": "Analysis and conclusion", "kind": "next-step", "topic": "Evidence"}, {"criterion": "Writing and presentation", "kind": "next-step", "topic": "Science vocabulary"}]},
+        {"student": "rosa-villanueva", "status": "scored", "late": false, "points": [3, 3, 3, 2, 2, 4], "comments": [{"criterion": "Question and hypothesis", "kind": "next-step", "topic": "Hypothesis"}, {"criterion": "Analysis and conclusion", "kind": "misconception", "topic": "Where plant mass comes from"}, {"criterion": "Sources of error and next steps", "kind": "next-step", "topic": "Error analysis"}]},
+        {"student": "colin-everhart", "status": "scored", "late": false, "points": [2, 3, 3, 2, 3, 3], "comments": [{"criterion": "Procedure and variables", "kind": "next-step", "topic": "Procedure"}, {"criterion": "Analysis and conclusion", "kind": "misconception", "topic": "Where oxygen comes from"}]}
       ]
     },
     {
@@ -515,34 +515,34 @@
       "when": {"weeksAgo": 4, "weekday": 3},
       "state": "final",
       "entries": [
-        {"student": "samantha-greer", "status": "scored", "late": false, "points": [3, 3, 3], "comments": []},
-        {"student": "sam-whitaker", "status": "scored", "late": false, "points": [3, 2, 2], "comments": [{"criterion": "Claim", "kind": "next-step", "topic": "Conclusion", "text": "Sam, your last sentence is the real answer to the question. Move it to the top."}, {"criterion": "Reasoning", "kind": "misconception", "topic": "Plants also respire"}]},
-        {"student": "samir-nasser", "status": "scored", "late": false, "points": [4, 3, 4], "comments": [{"criterion": "Evidence", "kind": "next-step", "topic": "Evidence"}, {"criterion": "Reasoning", "kind": "praise", "topic": "Reasoning"}]},
-        {"student": "daniel-nguyen", "status": "scored", "late": false, "points": [4, 3, 2], "comments": [{"criterion": "Reasoning", "kind": "misconception", "topic": "Plants also respire"}, {"criterion": "Reasoning", "kind": "next-step", "topic": "Reasoning"}]},
-        {"student": "abigail-thornbury", "status": "scored", "late": false, "points": [3, 4, 3], "comments": []},
-        {"student": "logan-pierce", "status": "scored", "late": false, "points": [3, 2, 2], "comments": [{"criterion": "Evidence", "kind": "next-step", "topic": "Evidence"}, {"criterion": "Reasoning", "kind": "misconception", "topic": "Plants also respire"}]},
-        {"student": "tristan-vale", "status": "scored", "late": false, "points": [3, 3, 3], "comments": [{"criterion": null, "kind": "praise", "topic": "Improvement"}]},
-        {"student": "imani-caldwell", "status": "scored", "late": false, "points": [4, 4, 4], "comments": [{"criterion": "Reasoning", "kind": "praise", "topic": "Reasoning"}]},
-        {"student": "oscar-lindgren", "status": "scored", "late": false, "points": [3, 3, 3], "comments": []},
-        {"student": "fatima-siddiqui", "status": "scored", "late": false, "points": [4, 4, 4], "comments": [{"criterion": null, "kind": "praise", "topic": "Improvement"}]},
-        {"student": "gavin-holloway", "status": "scored", "late": false, "points": [2, 2, 1], "comments": []},
-        {"student": "juliet-marchetti", "status": "scored", "late": false, "points": [4, 3, 2], "comments": [{"criterion": "Reasoning", "kind": "misconception", "topic": "Plants also respire"}, {"criterion": "Reasoning", "kind": "next-step", "topic": "Science vocabulary"}]},
-        {"student": "kenji-morrow", "status": "scored", "late": false, "points": [3, 3, 3], "comments": []},
-        {"student": "brianna-stokes", "status": "scored", "late": false, "points": [2, 3, 3], "comments": [{"criterion": "Claim", "kind": "next-step", "topic": "Answering the question"}, {"criterion": "Evidence", "kind": "next-step", "topic": "Evidence"}, {"criterion": "Reasoning", "kind": "misconception", "topic": "Plants also respire"}]},
-        {"student": "nathan-ostrowski", "status": "scored", "late": false, "points": [4, 3, 4], "comments": [{"criterion": null, "kind": "praise", "topic": "Improvement"}]},
-        {"student": "camila-restrepo-vega", "status": "scored", "late": false, "points": [4, 3, 3], "comments": [{"criterion": "Reasoning", "kind": "misconception", "topic": "Plants also respire"}, {"criterion": "Reasoning", "kind": "next-step", "topic": "Reasoning"}]},
-        {"student": "harper-nash", "status": "scored", "late": false, "points": [3, 4, 4], "comments": [{"criterion": null, "kind": "praise", "topic": "Improvement"}]},
-        {"student": "xavier-broussard", "status": "scored", "late": false, "points": [4, 3, 3], "comments": [{"criterion": "Reasoning", "kind": "misconception", "topic": "Plants also respire"}, {"criterion": null, "kind": "praise", "topic": "Improvement"}]},
-        {"student": "mei-lin-zhao", "status": "scored", "late": false, "points": [4, 4, 3], "comments": [{"criterion": "Reasoning", "kind": "misconception", "topic": "Respiration and breathing"}]},
-        {"student": "tobias-kerr", "status": "scored", "late": false, "points": [3, 3, 2], "comments": [{"criterion": "Reasoning", "kind": "misconception", "topic": "Plants also respire"}]},
-        {"student": "eleanor-voss", "status": "scored", "late": false, "points": [4, 3, 3], "comments": []},
-        {"student": "darius-whitmore", "status": "scored", "late": false, "points": [2, 3, 2], "comments": [{"criterion": "Claim", "kind": "next-step", "topic": "Answering the question"}, {"criterion": "Evidence", "kind": "next-step", "topic": "Evidence"}, {"criterion": "Reasoning", "kind": "misconception", "topic": "Making energy"}]},
-        {"student": "annika-solberg", "status": "scored", "late": false, "points": [3, 3, 3], "comments": [{"criterion": "Reasoning", "kind": "misconception", "topic": "Respiration and breathing"}, {"criterion": "Reasoning", "kind": "next-step", "topic": "Reasoning"}]},
-        {"student": "joaquin-herrera", "status": "scored", "late": false, "points": [3, 4, 3], "comments": [{"criterion": "Reasoning", "kind": "misconception", "topic": "Plants also respire"}]},
-        {"student": "penelope-ashworth", "status": "scored", "late": false, "points": [4, 3, 4], "comments": []},
-        {"student": "malik-underhill", "status": "scored", "late": true, "points": [3, 3, 2], "comments": [{"criterion": "Evidence", "kind": "next-step", "topic": "Evidence"}, {"criterion": "Reasoning", "kind": "misconception", "topic": "Making energy"}]},
-        {"student": "rosa-villanueva", "status": "scored", "late": false, "points": [3, 3, 3], "comments": [{"criterion": "Reasoning", "kind": "misconception", "topic": "Plants also respire"}]},
-        {"student": "colin-everhart", "status": "scored", "late": false, "points": [3, 3, 2], "comments": [{"criterion": "Reasoning", "kind": "misconception", "topic": "Plants also respire"}]}
+        {"student": "samantha-greer", "status": "scored", "late": false, "points": [3, 3, 3], "comments": [{"criterion": "Reasoning", "kind": "misconception", "topic": "Making energy"}]},
+        {"student": "sam-whitaker", "status": "scored", "late": false, "points": [3, 3, 3], "comments": [{"criterion": "Claim", "kind": "next-step", "topic": "Conclusion", "text": "Sam, your last sentence is the real answer to the question. Move it to the top."}]},
+        {"student": "samir-nasser", "status": "scored", "late": false, "points": [3, 3, 3], "comments": [{"criterion": "Evidence", "kind": "next-step", "topic": "Evidence"}, {"criterion": "Reasoning", "kind": "misconception", "topic": "Respiration and breathing"}]},
+        {"student": "daniel-nguyen", "status": "scored", "late": false, "points": [4, 4, 3], "comments": [{"criterion": "Reasoning", "kind": "next-step", "topic": "Reasoning"}, {"criterion": null, "kind": "praise", "topic": "Improvement"}]},
+        {"student": "abigail-thornbury", "status": "scored", "late": false, "points": [4, 4, 4], "comments": []},
+        {"student": "logan-pierce", "status": "scored", "late": false, "points": [2, 2, 2], "comments": [{"criterion": "Claim", "kind": "next-step", "topic": "Answering the question"}, {"criterion": "Evidence", "kind": "next-step", "topic": "Evidence"}, {"criterion": "Reasoning", "kind": "misconception", "topic": "Making energy"}]},
+        {"student": "tristan-vale", "status": "scored", "late": false, "points": [2, 2, 2], "comments": [{"criterion": "Reasoning", "kind": "next-step", "topic": "Reasoning"}]},
+        {"student": "imani-caldwell", "status": "scored", "late": false, "points": [4, 3, 4], "comments": [{"criterion": "Evidence", "kind": "next-step", "topic": "Evidence"}]},
+        {"student": "oscar-lindgren", "status": "scored", "late": false, "points": [3, 3, 2], "comments": [{"criterion": "Reasoning", "kind": "misconception", "topic": "Respiration and breathing"}]},
+        {"student": "fatima-siddiqui", "status": "scored", "late": false, "points": [4, 3, 3], "comments": []},
+        {"student": "gavin-holloway", "status": "scored", "late": false, "points": [2, 3, 3], "comments": []},
+        {"student": "juliet-marchetti", "status": "scored", "late": false, "points": [4, 3, 2], "comments": [{"criterion": "Reasoning", "kind": "next-step", "topic": "Science vocabulary"}]},
+        {"student": "kenji-morrow", "status": "scored", "late": false, "points": [4, 3, 3], "comments": [{"criterion": "Reasoning", "kind": "misconception", "topic": "Plants also respire"}]},
+        {"student": "brianna-stokes", "status": "scored", "late": false, "points": [3, 2, 2], "comments": [{"criterion": "Evidence", "kind": "next-step", "topic": "Evidence"}]},
+        {"student": "nathan-ostrowski", "status": "scored", "late": false, "points": [4, 4, 4], "comments": [{"criterion": "Reasoning", "kind": "praise", "topic": "Reasoning"}]},
+        {"student": "camila-restrepo-vega", "status": "scored", "late": false, "points": [3, 4, 2], "comments": [{"criterion": "Reasoning", "kind": "misconception", "topic": "Plants also respire"}, {"criterion": "Reasoning", "kind": "next-step", "topic": "Reasoning"}]},
+        {"student": "harper-nash", "status": "scored", "late": false, "points": [4, 3, 3], "comments": [{"criterion": null, "kind": "praise", "topic": "Improvement"}]},
+        {"student": "xavier-broussard", "status": "scored", "late": false, "points": [3, 3, 3], "comments": []},
+        {"student": "mei-lin-zhao", "status": "scored", "late": false, "points": [4, 4, 3], "comments": []},
+        {"student": "tobias-kerr", "status": "scored", "late": false, "points": [3, 3, 3], "comments": [{"criterion": "Reasoning", "kind": "misconception", "topic": "Making energy"}, {"criterion": null, "kind": "praise", "topic": "Improvement"}]},
+        {"student": "eleanor-voss", "status": "scored", "late": false, "points": [4, 4, 3], "comments": [{"criterion": "Evidence", "kind": "praise", "topic": "Evidence"}]},
+        {"student": "darius-whitmore", "status": "scored", "late": false, "points": [3, 3, 3], "comments": []},
+        {"student": "annika-solberg", "status": "scored", "late": false, "points": [3, 3, 3], "comments": []},
+        {"student": "joaquin-herrera", "status": "scored", "late": false, "points": [3, 3, 2], "comments": [{"criterion": "Reasoning", "kind": "next-step", "topic": "Science vocabulary"}]},
+        {"student": "penelope-ashworth", "status": "scored", "late": false, "points": [4, 4, 3], "comments": [{"criterion": "Reasoning", "kind": "misconception", "topic": "Plants also respire"}]},
+        {"student": "malik-underhill", "status": "scored", "late": true, "points": [3, 1, 2], "comments": [{"criterion": "Evidence", "kind": "next-step", "topic": "Evidence"}, {"criterion": "Reasoning", "kind": "misconception", "topic": "Plants also respire"}]},
+        {"student": "rosa-villanueva", "status": "scored", "late": false, "points": [4, 3, 3], "comments": [{"criterion": null, "kind": "praise", "topic": "Improvement"}]},
+        {"student": "colin-everhart", "status": "scored", "late": false, "points": [3, 3, 2], "comments": [{"criterion": "Reasoning", "kind": "next-step", "topic": "Reasoning"}]}
       ]
     },
     {
@@ -552,34 +552,34 @@
       "when": {"weeksAgo": 2, "weekday": 3},
       "state": "final",
       "entries": [
-        {"student": "samantha-greer", "status": "scored", "late": false, "points": [4, 4, 3, 4, 4], "comments": [{"criterion": null, "kind": "praise", "topic": "Improvement"}]},
-        {"student": "sam-whitaker", "status": "scored", "late": false, "points": [2, 3, 2, 3, 3], "comments": [{"criterion": "Science content", "kind": "misconception", "topic": "Same DNA in every cell"}, {"criterion": "Making sense of it", "kind": "next-step", "topic": "Reasoning"}]},
-        {"student": "samir-nasser", "status": "scored", "late": false, "points": [4, 4, 4, 4, 4], "comments": [{"criterion": "Making sense of it", "kind": "praise", "topic": "Reasoning"}]},
-        {"student": "daniel-nguyen", "status": "scored", "late": false, "points": [4, 4, 3, 3, 4], "comments": [{"criterion": "Making sense of it", "kind": "next-step", "topic": "Reasoning"}, {"criterion": null, "kind": "praise", "topic": "Improvement"}]},
-        {"student": "abigail-thornbury", "status": "scored", "late": false, "points": [3, 3, 3, 4, 3], "comments": [{"criterion": "Science content", "kind": "misconception", "topic": "Genes, DNA and chromosomes"}]},
+        {"student": "samantha-greer", "status": "scored", "late": false, "points": [3, 3, 4, 3, 4], "comments": [{"criterion": "Making sense of it", "kind": "praise", "topic": "Reasoning"}]},
+        {"student": "sam-whitaker", "status": "scored", "late": false, "points": [3, 2, 2, 3, 3], "comments": [{"criterion": "Science content", "kind": "misconception", "topic": "Genes, DNA and chromosomes"}, {"criterion": "Making sense of it", "kind": "next-step", "topic": "Reasoning"}]},
+        {"student": "samir-nasser", "status": "scored", "late": false, "points": [4, 4, 3, 4, 3], "comments": [{"criterion": null, "kind": "praise", "topic": "Improvement"}]},
+        {"student": "daniel-nguyen", "status": "scored", "late": false, "points": [4, 3, 3, 3, 3], "comments": [{"criterion": "Making sense of it", "kind": "next-step", "topic": "Reasoning"}]},
+        {"student": "abigail-thornbury", "status": "scored", "late": false, "points": [3, 4, 4, 3, 3], "comments": []},
         {"student": "logan-pierce", "status": "missing", "late": false, "points": [], "comments": []},
-        {"student": "tristan-vale", "status": "scored", "late": false, "points": [3, 3, 3, 2, 2], "comments": [{"criterion": "Science content", "kind": "misconception", "topic": "Genes, DNA and chromosomes"}, {"criterion": "Presentation", "kind": "next-step", "topic": "Science vocabulary"}]},
-        {"student": "imani-caldwell", "status": "scored", "late": false, "points": [3, 3, 4, 4, 4], "comments": [{"criterion": "Science content", "kind": null, "topic": null, "text": "Imani, you found a part of this that we had not covered in class, and you got it right."}, {"criterion": "Presentation", "kind": "praise", "topic": "Science vocabulary"}]},
-        {"student": "oscar-lindgren", "status": "scored", "late": false, "points": [3, 3, 2, 3, 2], "comments": [{"criterion": "Science content", "kind": "misconception", "topic": "Genes, DNA and chromosomes"}]},
-        {"student": "fatima-siddiqui", "status": "scored", "late": false, "points": [4, 4, 3, 4, 2], "comments": []},
-        {"student": "gavin-holloway", "status": "scored", "late": true, "points": [4, 3, 3, 4, 3], "comments": [{"criterion": "Process", "kind": null, "topic": null, "text": "Gavin, the last version is so much better than the first. Start a week earlier and you get a third one."}, {"criterion": null, "kind": "praise", "topic": "Improvement"}]},
-        {"student": "juliet-marchetti", "status": "scored", "late": false, "points": [3, 3, 3, 3, 3], "comments": [{"criterion": "Science content", "kind": "misconception", "topic": "Genes, DNA and chromosomes"}, {"criterion": "Presentation", "kind": "next-step", "topic": "Science vocabulary"}]},
-        {"student": "kenji-morrow", "status": "scored", "late": false, "points": [3, 2, 3, 4, 4], "comments": [{"criterion": "Use of sources", "kind": "next-step", "topic": "Own words"}]},
-        {"student": "brianna-stokes", "status": "scored", "late": false, "points": [3, 2, 3, 2, 3], "comments": [{"criterion": "Presentation", "kind": "next-step", "topic": "Science vocabulary"}]},
-        {"student": "nathan-ostrowski", "status": "scored", "late": false, "points": [4, 4, 4, 4, 4], "comments": []},
-        {"student": "camila-restrepo-vega", "status": "scored", "late": false, "points": [4, 3, 3, 3, 4], "comments": [{"criterion": "Making sense of it", "kind": "next-step", "topic": "Reasoning"}]},
-        {"student": "harper-nash", "status": "scored", "late": false, "points": [3, 3, 3, 4, 3], "comments": [{"criterion": "Science content", "kind": "misconception", "topic": "Genes, DNA and chromosomes"}, {"criterion": "Presentation", "kind": "praise", "topic": "Science vocabulary"}]},
-        {"student": "xavier-broussard", "status": "scored", "late": false, "points": [3, 3, 4, 3, 4], "comments": []},
-        {"student": "mei-lin-zhao", "status": "scored", "late": false, "points": [4, 4, 3, 4, 4], "comments": [{"criterion": "Presentation", "kind": "praise", "topic": "Science vocabulary"}]},
-        {"student": "tobias-kerr", "status": "scored", "late": false, "points": [3, 3, 2, 3, 3], "comments": [{"criterion": "Science content", "kind": "misconception", "topic": "Same DNA in every cell"}, {"criterion": "Making sense of it", "kind": "next-step", "topic": "Reasoning"}]},
-        {"student": "eleanor-voss", "status": "scored", "late": false, "points": [4, 3, 4, 4, 4], "comments": [{"criterion": "Presentation", "kind": "praise", "topic": "Science vocabulary"}]},
-        {"student": "darius-whitmore", "status": "scored", "late": false, "points": [3, 2, 3, 4, 3], "comments": [{"criterion": "Science content", "kind": "misconception", "topic": "Genes, DNA and chromosomes"}, {"criterion": "Use of sources", "kind": "next-step", "topic": "Own words"}, {"criterion": null, "kind": "praise", "topic": "Improvement"}]},
+        {"student": "tristan-vale", "status": "scored", "late": false, "points": [3, 2, 2, 2, 3], "comments": []},
+        {"student": "imani-caldwell", "status": "scored", "late": false, "points": [4, 4, 4, 4, 4], "comments": [{"criterion": "Science content", "kind": null, "topic": null, "text": "Imani, you found a part of this that we had not covered in class, and you got it right."}]},
+        {"student": "oscar-lindgren", "status": "scored", "late": false, "points": [3, 3, 3, 3, 3], "comments": []},
+        {"student": "fatima-siddiqui", "status": "scored", "late": false, "points": [4, 4, 3, 4, 4], "comments": []},
+        {"student": "gavin-holloway", "status": "scored", "late": true, "points": [3, 3, 3, 3, 3], "comments": [{"criterion": "Process", "kind": null, "topic": null, "text": "Gavin, the last version is so much better than the first. Start a week earlier and you get a third one."}]},
+        {"student": "juliet-marchetti", "status": "scored", "late": false, "points": [4, 3, 3, 3, 3], "comments": [{"criterion": "Presentation", "kind": "next-step", "topic": "Science vocabulary"}]},
+        {"student": "kenji-morrow", "status": "scored", "late": false, "points": [4, 3, 3, 3, 3], "comments": []},
+        {"student": "brianna-stokes", "status": "scored", "late": false, "points": [2, 2, 2, 3, 3], "comments": [{"criterion": "Use of sources", "kind": "next-step", "topic": "Own words"}]},
+        {"student": "nathan-ostrowski", "status": "scored", "late": false, "points": [4, 4, 4, 4, 3], "comments": []},
+        {"student": "camila-restrepo-vega", "status": "scored", "late": false, "points": [4, 3, 3, 4, 3], "comments": [{"criterion": "Making sense of it", "kind": "next-step", "topic": "Reasoning"}]},
+        {"student": "harper-nash", "status": "scored", "late": false, "points": [3, 3, 4, 4, 3], "comments": [{"criterion": "Presentation", "kind": "praise", "topic": "Science vocabulary"}]},
+        {"student": "xavier-broussard", "status": "scored", "late": false, "points": [3, 3, 3, 3, 4], "comments": [{"criterion": "Science content", "kind": "misconception", "topic": "Same DNA in every cell"}]},
+        {"student": "mei-lin-zhao", "status": "scored", "late": false, "points": [3, 3, 4, 4, 4], "comments": []},
+        {"student": "tobias-kerr", "status": "scored", "late": false, "points": [2, 2, 2, 2, 2], "comments": [{"criterion": "Science content", "kind": "misconception", "topic": "Same DNA in every cell"}, {"criterion": "Use of sources", "kind": "next-step", "topic": "Own words"}, {"criterion": "Making sense of it", "kind": "next-step", "topic": "Reasoning"}, {"criterion": "Presentation", "kind": "next-step", "topic": "Science vocabulary"}]},
+        {"student": "eleanor-voss", "status": "scored", "late": false, "points": [3, 4, 4, 3, 4], "comments": [{"criterion": "Science content", "kind": "misconception", "topic": "Genes, DNA and chromosomes"}]},
+        {"student": "darius-whitmore", "status": "scored", "late": false, "points": [3, 3, 2, 2, 2], "comments": []},
         {"student": "annika-solberg", "status": "scored", "late": false, "points": [3, 3, 3, 3, 4], "comments": [{"criterion": "Making sense of it", "kind": "next-step", "topic": "Reasoning"}]},
-        {"student": "joaquin-herrera", "status": "scored", "late": false, "points": [4, 3, 4, 4, 3], "comments": []},
-        {"student": "penelope-ashworth", "status": "scored", "late": false, "points": [4, 4, 3, 4, 4], "comments": []},
-        {"student": "malik-underhill", "status": "scored", "late": false, "points": [4, 3, 3, 3, 2], "comments": [{"criterion": null, "kind": null, "topic": null, "text": "Malik, this is your best work so far. The part about your own question is the strongest."}]},
-        {"student": "rosa-villanueva", "status": "scored", "late": false, "points": [4, 2, 3, 4, 4], "comments": []},
-        {"student": "colin-everhart", "status": "scored", "late": false, "points": [3, 2, 2, 3, 4], "comments": []}
+        {"student": "joaquin-herrera", "status": "scored", "late": false, "points": [4, 4, 3, 4, 3], "comments": [{"criterion": null, "kind": "praise", "topic": "Improvement"}]},
+        {"student": "penelope-ashworth", "status": "scored", "late": false, "points": [3, 3, 3, 4, 3], "comments": []},
+        {"student": "malik-underhill", "status": "scored", "late": false, "points": [3, 3, 4, 3, 3], "comments": [{"criterion": null, "kind": null, "topic": null, "text": "Malik, this is your best work so far. The part about your own question is the strongest."}, {"criterion": "Making sense of it", "kind": "praise", "topic": "Reasoning"}]},
+        {"student": "rosa-villanueva", "status": "scored", "late": false, "points": [3, 3, 3, 3, 3], "comments": []},
+        {"student": "colin-everhart", "status": "scored", "late": false, "points": [3, 2, 3, 3, 3], "comments": [{"criterion": "Use of sources", "kind": "next-step", "topic": "Own words"}]}
       ]
     },
     {
@@ -589,17 +589,17 @@
       "when": {"weeksAgo": 1, "weekday": 3},
       "state": "draft",
       "entries": [
-        {"student": "samantha-greer", "status": "scored", "late": false, "points": [3, 3, 3], "comments": [{"criterion": "Reasoning", "kind": "misconception", "topic": "Same DNA in every cell"}]},
-        {"student": "sam-whitaker", "status": "scored", "late": false, "points": [3, 2, 2], "comments": [{"criterion": "Evidence", "kind": "next-step", "topic": "Evidence"}, {"criterion": "Reasoning", "kind": "misconception", "topic": "Genes, DNA and chromosomes"}]},
-        {"student": "samir-nasser", "status": "scored", "late": false, "points": [3, 3, 3], "comments": [{"criterion": "Evidence", "kind": "next-step", "topic": "Evidence"}, {"criterion": "Reasoning", "kind": "misconception", "topic": "Genes, DNA and chromosomes"}]},
-        {"student": "daniel-nguyen", "status": "scored", "late": false, "points": [4, 4, 3], "comments": [{"criterion": "Evidence", "kind": "praise", "topic": "Evidence"}, {"criterion": "Reasoning", "kind": "next-step", "topic": "Reasoning"}]},
-        {"student": "abigail-thornbury", "status": "scored", "late": false, "points": [4, 4, 3], "comments": [{"criterion": "Evidence", "kind": "praise", "topic": "Evidence"}, {"criterion": "Reasoning", "kind": "misconception", "topic": "Genes, DNA and chromosomes"}]},
-        {"student": "logan-pierce", "status": "scored", "late": false, "points": [2, 2, 1], "comments": [{"criterion": "Claim", "kind": "next-step", "topic": "Answering the question"}, {"criterion": "Evidence", "kind": "next-step", "topic": "Evidence"}]},
-        {"student": "tristan-vale", "status": "scored", "late": false, "points": [4, 3, 3], "comments": [{"criterion": "Reasoning", "kind": "misconception", "topic": "Genes, DNA and chromosomes"}]},
-        {"student": "imani-caldwell", "status": "scored", "late": false, "points": [4, 4, 4], "comments": []},
-        {"student": "oscar-lindgren", "status": "scored", "late": false, "points": [3, 3, 2], "comments": []},
+        {"student": "samantha-greer", "status": "scored", "late": false, "points": [3, 4, 3], "comments": []},
+        {"student": "sam-whitaker", "status": "scored", "late": false, "points": [3, 2, 2], "comments": [{"criterion": "Reasoning", "kind": "misconception", "topic": "Genes, DNA and chromosomes"}]},
+        {"student": "samir-nasser", "status": "scored", "late": false, "points": [3, 3, 3], "comments": [{"criterion": "Evidence", "kind": "next-step", "topic": "Evidence"}, {"criterion": "Reasoning", "kind": "misconception", "topic": "Same DNA in every cell"}]},
+        {"student": "daniel-nguyen", "status": "scored", "late": false, "points": [4, 4, 3], "comments": [{"criterion": "Reasoning", "kind": "next-step", "topic": "Reasoning"}]},
+        {"student": "abigail-thornbury", "status": "scored", "late": false, "points": [3, 2, 3], "comments": []},
+        {"student": "logan-pierce", "status": "scored", "late": false, "points": [2, 3, 2], "comments": [{"criterion": "Claim", "kind": "next-step", "topic": "Answering the question"}, {"criterion": "Evidence", "kind": "next-step", "topic": "Evidence"}, {"criterion": "Reasoning", "kind": "next-step", "topic": "Science vocabulary"}]},
+        {"student": "tristan-vale", "status": "scored", "late": false, "points": [2, 3, 3], "comments": [{"criterion": "Claim", "kind": "next-step", "topic": "Answering the question"}]},
+        {"student": "imani-caldwell", "status": "scored", "late": false, "points": [4, 3, 4], "comments": [{"criterion": "Evidence", "kind": "next-step", "topic": "Evidence"}]},
+        {"student": "oscar-lindgren", "status": "scored", "late": false, "points": [3, 3, 2], "comments": [{"criterion": "Reasoning", "kind": "misconception", "topic": "Genes, DNA and chromosomes"}]},
         {"student": "fatima-siddiqui", "status": "scored", "late": false, "points": [4, 4, 3], "comments": [{"criterion": "Reasoning", "kind": "misconception", "topic": "Genes, DNA and chromosomes"}]},
-        {"student": "gavin-holloway", "status": "scored", "late": false, "points": [2, 2, 3], "comments": [{"criterion": "Claim", "kind": "next-step", "topic": "Answering the question"}, {"criterion": "Evidence", "kind": "next-step", "topic": "Evidence"}, {"criterion": "Reasoning", "kind": "misconception", "topic": "Same DNA in every cell"}]},
+        {"student": "gavin-holloway", "status": "scored", "late": false, "points": [3, 3, 3], "comments": [{"criterion": "Reasoning", "kind": "misconception", "topic": "Same DNA in every cell"}]},
         {"student": "juliet-marchetti", "status": "not-scored", "late": false, "points": [], "comments": []},
         {"student": "kenji-morrow", "status": "not-scored", "late": false, "points": [], "comments": []},
         {"student": "brianna-stokes", "status": "not-scored", "late": false, "points": [], "comments": []},

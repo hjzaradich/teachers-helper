@@ -13,12 +13,12 @@ Days are counted back from the week the classes are loaded in, so they never loo
 | First names that are also ordinary words | Mark, Hope, Faith (Period 3), Art, Will (Period 5) |
 | Names that are hard to type or match | Mei Lin Zhao, Joaquín Herrera (Period 2), Ben O'Rourke (Period 3), Theo van der Meer (Period 5), Mary Beth Sumner (Period 6) |
 | A preferred name that is not in the name | Alexandra Petrova, called Sasha (Period 5) |
-| Nobody has noted them lately | Three to eight students in every class. Vivian Cho (Period 1), Annika Solberg (Period 2), Silas Hartwell (Period 3), Violet Ashby (Period 5) and Genevieve Lacroix (Period 6) have no note at all |
+| Nobody has noted them lately | Three or four students in every class. Vivian Cho (Period 1), Annika Solberg (Period 2), Silas Hartwell (Period 3), Violet Ashby (Period 5) and Genevieve Lacroix (Period 6) have no note at all |
 | Searching notes | "safety" with the tag Lab skills |
-| Missing work | Hudson Crane (Period 3) is missing four assignments. Logan Pierce (Period 2) and Finn Gallagher (Period 6) are missing two |
-| Almost no scores yet | Dmitri Sokolov (Period 6) has one score and five excused assignments |
+| Missing work | Hudson Crane (Period 3) is missing four assignments. Logan Pierce (Period 2), Keegan Doyle (Period 5) and Finn Gallagher (Period 6) are missing two |
+| Almost no scores yet | Dmitri Sokolov (Period 6) has one final score and five excused assignments |
 | A full conference sheet | Priya Raman (Period 1), Mei Lin Zhao (Period 2), Elena Marchetti (Period 5), Anaya Kulkarni (Period 6). Each has more than two work samples to choose from |
-| A goal that comes up again and again | Jordan Kaplan (Period 3), graphs. Pablo Quintero (Period 6), units |
+| A goal that comes up again and again | Marcus Oyelaran (Period 1) and Odessa Flint (Period 6), science vocabulary. Chloe Whitfield (Period 1), reasoning |
 | What came up | The enzyme and leaf disk lab reports, which every class has done. The most common wrong idea is not the same in every class |
 | Seating | Filled in for four classes. Period 6 has none, to try making one |
 
@@ -34,7 +34,8 @@ Days are counted back from the week the classes are loaded in, so they never loo
 
 ## Choices made
 
-- Notes hold nothing about health, accommodations, discipline or family circumstances, not even made up. A test looks for the words.
+- Notes hold nothing about health, accommodations, discipline or family circumstances, not even made up. A test looks for the plainest words, so a new note still needs reading.
 - Notes, family contacts and the comments with their own wording were written by hand. Points, and the choice of unchanged comments from the bank, came from a one-time script that gave each student a usual level, a direction and one habit to work on. The JSON files are now the source, so change them directly.
+- Notes and pictures follow the starter labs: what students do on each day of the gel lab, and foam read at the mL mark.
 - Six drawings serve as work samples, and several students share each one.
 - `sortName` is given only where the last word of a name is not the whole surname.

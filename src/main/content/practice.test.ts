@@ -98,6 +98,36 @@ describe('the practice classes', () => {
     }
   });
 
+  it('do not show a good graph, table or diagram beside advice to fix it', () => {
+    for (const c of practiceClasses) {
+      for (const s of c.students) {
+        for (const sample of s.samples) {
+          const entry = entriesOf(c, s.key).find((e) => e.assignment.key === sample.assignment)?.entry;
+          const topics = entry?.comments.filter((u) => u.kind !== 'praise').map((u) => u.topic) ?? [];
+          const clash = /graph|table/.test(sample.file) ? ['Graph', 'Units'] : ['Direction of osmosis'];
+          expect(topics.filter((t) => t && clash.includes(t)), `${s.key}: ${sample.file}`).toEqual([]);
+        }
+      }
+    }
+  });
+
+  it('call a family about missing work only after it was due', () => {
+    const today = '2027-01-08';
+    for (const c of practiceClasses) {
+      for (const s of c.students) {
+        for (const contact of s.contacts.filter((x) => x.topic.includes('issing'))) {
+          const wanted = { One: 1, Two: 2, Three: 3, Four: 4 }[contact.topic.split(' ')[0]!] ?? 1;
+          const due = entriesOf(c, s.key).filter(
+            (e) =>
+              (e.entry.status === 'missing' || (wanted === 1 && e.entry.late)) &&
+              practiceTime(e.assignment.when, today).at < practiceTime(contact.when, today).at,
+          );
+          expect(due.length, `${s.key}: ${contact.topic}`).toBeGreaterThanOrEqual(wanted);
+        }
+      }
+    }
+  });
+
   it('agree about an assignment that several of them were given', () => {
     const all = practiceClasses.flatMap((c) => c.assignments);
     const shared = all.filter((a) => all.some((b) => b !== a && b.key === a.key));
@@ -132,7 +162,7 @@ describe('the practice classes', () => {
 
   it('hold nothing the app promises not to store', () => {
     const words =
-      /\b(diagnos\w*|medica\w*|ill|sick|asthma\w*|allerg\w*|anxi\w*|depress\w*|adhd|autis\w*|dyslexi\w*|disab\w*|iep|504|accommodat\w*|therap\w*|counsel\w*|suspend\w*|suspension|detention|expel\w*|divorce\w*|custody|nurse|hospital|pregnan\w*|religio\w*|immigra\w*)\b/i;
+      /\b(diagnos\w*|medica\w*|ill|sick|asthma\w*|allerg\w*|anxi\w*|depress\w*|adhd|autis\w*|dyslexi\w*|disab\w*|iep|504|accommodat\w*|therap\w*|counsel\w*|suspend\w*|suspension|detention|expel\w*|divorce\w*|custody|nurse|hospital|pregnan\w*|religio\w*|immigra\w*|punish\w*|referr\w*|misbehav\w*|principal|bull(y|ied)\w*|mother|father|mom|dad|parents?|brother|sister|siblings?)\b/i;
     const texts = students.flatMap((s) => [
       ...s.notes.map((n) => n.text),
       ...s.contacts.flatMap((x) => [x.topic, x.outcome]),
