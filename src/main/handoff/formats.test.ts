@@ -27,7 +27,7 @@ test('two jobs in a request cannot share an id', () => {
   expect(requestSchema.safeParse({ ...trialRequest, jobs: [job, job] }).success).toBe(false);
 });
 
-test.each(['../x.pdf', '/etc/passwd', 'files/../../x', 'files\\x', 'x.pdf', 'files/..'])(
+test.each(['../x.pdf', '/etc/passwd', 'files/../../x', 'files\\x', 'x.pdf', 'files/..', 'files/a\nb'])(
   'an attachment outside the batch folder’s files is refused: %j',
   (path) => {
     const jobs = [{ ...trialRequest.jobs[0], attachments: [path] }];

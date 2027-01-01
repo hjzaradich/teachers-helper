@@ -15,6 +15,7 @@ import sys
 
 MAX_BYTES = 2_000_000  # The same limit as RESULT_MAX_BYTES in the app.
 MAX_SHOWN = 50
+ID = re.compile(r"[a-z0-9][a-z0-9-]{0,63}")  # Ids become file names.
 
 # What JavaScript's trim() removes. The app trims every text before it counts it.
 SPACES = "\t\n\v\f\r \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff"
@@ -103,7 +104,6 @@ LIMITS = {
     # rule: (the values it is about, whether a value passes, what to say)
     "minLength": (TYPES["string"], lambda v, n: length(v) >= n, "must not be blank or shorter than {n} characters"),
     "maxLength": (TYPES["string"], lambda v, n: length(v) <= n, "is too long: the most is {n} characters"),
-    "pattern": (TYPES["string"], lambda v, n: re.search(n, v) is not None, "does not match the pattern {n}"),
     "minItems": (TYPES["array"], lambda v, n: len(v) >= n, "needs at least {n} in the list"),
     "maxItems": (TYPES["array"], lambda v, n: len(v) <= n, "has too many in the list: the most is {n}"),
     "uniqueItems": (
@@ -249,6 +249,9 @@ def check_request(request):
         raise CannotCheck("the first file is not a Teacher's Helper request")
     if not same(request.get("version"), 1):
         raise CannotCheck("the request comes from a newer version of the app than this skill")
+    for name in [request["batchId"], *(job["id"] for job in request["jobs"])]:
+        if not ID.fullmatch(name):
+            raise CannotCheck(f"the id {show(name)} in the request is not one the app makes")
     for job in request["jobs"]:
         check_schema(job["outputSchema"])
         for rule in job["outputRules"]:

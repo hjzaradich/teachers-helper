@@ -130,6 +130,10 @@ test('a rule the checker does not know stops it, instead of passing', () => {
   expect(check(good(), requestFor({}, [{ kind: 'sorted', path: '' }])).code).toBe(2);
 });
 
+test('a batch id that could lead to another folder stops it', () => {
+  expect(check(sampleResult('../../x', jobId), { ...trialRequest, batchId: '../../x' }).code).toBe(2);
+});
+
 test('a request from a newer app stops it', () => {
   const { code, out } = check(good(), { ...trialRequest, version: 2 });
   expect(code).toBe(2);

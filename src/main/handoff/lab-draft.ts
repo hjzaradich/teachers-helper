@@ -24,7 +24,7 @@ What the input means
 - unit and idea: what the lab is about. Keep to the idea. Use the unit's name for \`topic\` unless a more exact topic fits.
 - classMinutes and periods: the lab, with set-up and clean-up, has to fit this many class periods of this many minutes. Use \`periods\` for both \`min\` and \`max\` in the output unless a shorter version really works.
 - groupsPerSection and studentsPerGroup: for planning only. Do not multiply amounts by the number of groups.
-- equipment: what the teacher has. Use only these things, plus ordinary classroom and grocery-store items. An empty list means they did not say, so choose common school equipment. If the lab needs something that is not listed, name it in your note.
+- equipment: what the teacher has. Use only these things, plus ordinary classroom and grocery-store items. An empty list means they did not say, so choose common school equipment. If the lab needs something that is not listed, name it in your note. Protective gear is the exception: always put the goggles, gloves and aprons the lab needs in \`equipment\`, even if they are not on the list.
 - budgetPerGroup: the most one group should use up, in US dollars. null means they did not say.
 - notes: anything else they want.
 
@@ -42,12 +42,19 @@ How to fill in the output
 - \`analysisQuestions\` go from reading the data to explaining it with biology. Give a model answer to each. Include one on sources of error.
 - \`teacherNotes\`: the biology in brief, what results to expect, timing within the period, what commonly goes wrong, and disposal. Separate paragraphs with a blank line.
 - \`hazards\`: every real hazard in the materials, equipment and steps, including heat, glass, sharps, slips, allergies and waste, not only the obvious one. \`precaution\` is printed for students, so write it to them as something to do. Cover what students might try at the two open levels too. Never say that a hazard is covered when you are not sure. Put the doubt in your note.
-- \`prepSteps\`: what the teacher does beforehand, in order, including buying supplies, a trial run and mixing solutions. \`daysBefore\` counts calendar days before the lab, and 0 is the day itself. Say in the text if something does not keep.
+- \`prepSteps\`: what the teacher does beforehand, in order, including buying supplies, a trial run and mixing solutions. \`daysBefore\` counts calendar days before the lab, and 0 is the day itself. Say in the text if something does not keep. The app does not scale this text, so each mixing step says how much it makes and how many groups that serves.
 - \`costPerGroup\`: your estimate of what one group uses up, or null if you cannot tell.
-- Nothing eaten or drunk in the lab. No human blood or other body fluids, and no growing of unknown microbes. If the idea depends on one of these, write the nearest safe lab and say so in your note.
+- Keep to what is safe for a school:
+  - Nothing is eaten or drunk in the lab.
+  - No human blood or other body fluids. Grow only known harmless microbes from a school supplier, and say how to dispose of them.
+  - Use the weakest solution that works, such as 3% hydrogen peroxide. Students never handle concentrated acids, bases or peroxide.
+  - Nothing that makes gas is ever closed or sealed.
+  - No open flame near alcohol or anything else that burns easily. No mercury thermometers.
+  - Students handle water no hotter than 50 °C. Only the teacher handles anything hotter.
+- If the idea depends on something this rules out, write the nearest safe lab and say so in your note.
 - Do not say that the lab has been tested, verified or approved.
 
-In the note, tell the teacher in a sentence or two what you assumed, what they need that was not on their list, and what to look at first when they review it.`;
+In the note, tell the teacher in a short paragraph what you assumed, what they need that was not on their list, and what to look at first when they review it.`;
 
 const OUTPUT_RULES: OutputRule[] = [
   { kind: 'at-most', path: 'periods', low: 'min', high: 'max' },

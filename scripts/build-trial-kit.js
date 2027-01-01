@@ -1,3 +1,4 @@
+/* global __dirname, console */
 // Builds dist/Teachers-Helper-Claude-trial.zip: the skill, one sample request and the teacher's steps.
 // Needs the `zip` command and Playwright's Chromium, so run it in a cloud session.
 const { execFileSync } = require('node:child_process');
