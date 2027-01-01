@@ -1,7 +1,7 @@
 // The list of drafts and the page of one. The test plays Claude, and answers through the folder or by hand.
 import { mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import type { ElectronApplication, Page } from '@playwright/test';
+import type { ElectronApplication, Locator, Page } from '@playwright/test';
 import type { LabContent } from '../src/shared/content-formats';
 import type { Draft, DraftInfo } from '../src/shared/contract/handoff';
 import { sampleLab, sampleResult } from '../src/main/handoff/fixtures';
@@ -90,6 +90,23 @@ const pickFile = (app: ElectronApplication, file: string | null) =>
   app.evaluate(({ dialog }, chosen) => {
     dialog.showOpenDialog = (async () => ({ canceled: chosen === null, filePaths: chosen === null ? [] : [chosen] })) as any;
   }, file);
+
+/** A click in the middle of this, as the second one of a double-click if `count` is 2. */
+async function press(page: Page, button: Locator, count: 1 | 2 = 1): Promise<void> {
+  const { x, y, width, height } = (await button.boundingBox())!;
+  await page.mouse.move(x + width / 2, y + height / 2);
+  await page.mouse.down({ clickCount: count });
+  await page.mouse.up({ clickCount: count });
+}
+
+/** Two clicks on one spot, as far apart as those of a hand. */
+async function doubleClick(page: Page, button: Locator): Promise<void> {
+  await press(page, button);
+  await page.waitForTimeout(150);
+  await page.mouse.down({ clickCount: 2 });
+  await page.mouse.up({ clickCount: 2 });
+  await page.waitForTimeout(300); // for what it must not do
+}
 
 async function drop(page: Page, on: string, ...files: { name: string; text: string }[]): Promise<void> {
   const dataTransfer = await page.evaluateHandle((all) => {
@@ -373,6 +390,83 @@ test('a discarded draft is brought back, from its page or from the list', async 
   await expect(section(page, 'Waiting for you').getByRole('link', { name: 'Foam and fever' })).toBeVisible();
   await expect(older).toHaveCount(0);
   await expect(title(page)).toBeFocused();
+});
+
+test('a double-click decides once', async ({ launchApp, documentsDir }) => {
+  const ctx = await launchApp(); await completeFirstRun(ctx, PASSCODE);
+  const { page } = ctx;
+  const { id } = await openDraft(page, documentsDir);
+  const state = async () => (await stored(page, id)).state;
+  await doubleClick(page, page.getByRole('button', { name: 'Discard' }));
+  expect(await state()).toBe('discarded');
+  await doubleClick(page, page.getByRole('button', { name: 'Bring it back' }));
+  expect(await state()).toBe('waiting');
+  expect(await invoke<unknown[]>(page, 'labs:list')).not.toContainEqual(expect.objectContaining({ title: 'Foam and fever' }));
+  await doubleClick(page, page.getByRole('button', { name: 'Add to the lab kit' }));
+  expect(await state()).toBe('approved');
+});
+
+test('the second click of a double-click does nothing to the row that moved up', async ({ launchApp, documentsDir }) => {
+  const ctx = await launchApp(); await completeFirstRun(ctx, PASSCODE);
+  const { page } = ctx;
+  const failing = await send(page, documentsDir, 'Too hard', 'Too dear');
+  await invoke(page, 'handoff:importText', {
+    text: JSON.stringify({ ...labAnswer(failing), jobs: failing.jobs.map((id) => ({ id, status: 'failed', reason: 'No.' })) }),
+  });
+  const two = await send(page, documentsDir, 'One', 'Two');
+  await invoke(page, 'handoff:importText', { text: JSON.stringify(labAnswer(two)) });
+  for (const { id } of await drafts(page)) await invoke(page, 'drafts:discard', { id });
+  await goTo(page, 'Claude drafts');
+  await page.getByRole('button', { name: 'Approved and discarded' }).click();
+  for (const name of ['Ask again', 'Bring back']) {
+    const buttons = page.getByRole('button', { name, exact: true });
+    await expect(buttons).toHaveCount(2);
+    await press(page, buttons.first());
+    await expect(buttons).toHaveCount(1);
+    await press(page, buttons, 2);
+    await page.waitForTimeout(300);
+    await expect(buttons).toHaveCount(1);
+    await press(page, buttons);
+    await expect(buttons).toHaveCount(0);
+  }
+});
+
+test('an answer that comes while she is asked whether to stop waiting puts the focus on the title', async ({ launchApp, documentsDir }) => {
+  const ctx = await launchApp(); await completeFirstRun(ctx, PASSCODE);
+  const { app, page } = ctx;
+  await setNow(app, new Date(Date.now() - 45 * 60_000).toISOString());
+  const sent = await send(page, documentsDir, 'Foam');
+  await setNow(app, null);
+  await goTo(page, 'Claude drafts');
+  await page.getByRole('button', { name: 'Stop waiting' }).click();
+  await expect(page.getByRole('button', { name: 'Keep waiting' })).toBeFocused();
+  await invoke(page, 'handoff:importText', { text: JSON.stringify(labAnswer(sent)) });
+  await expect(section(page, 'Waiting for you')).toBeVisible();
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
+  await expect(title(page)).toBeFocused();
+});
+
+test('a unit that could not be saved is told of also after she has left the page', async ({ launchApp, documentsDir }) => {
+  const ctx = await launchApp(); await completeFirstRun(ctx, PASSCODE);
+  const { app, page } = ctx;
+  await goTo(page, 'Teaching');
+  for (const [field, name] of [['New course', 'Biology'], ['New unit in Biology', 'Enzymes']]) {
+    await page.getByLabel(field!).fill(name!);
+    await page.getByLabel(field!).press('Enter');
+  }
+  await expect(page.getByRole('link', { name: 'Enzymes', exact: true })).toBeVisible();
+  await openDraft(page, documentsDir);
+  await app.evaluate(({ ipcMain }) => {
+    ipcMain.removeHandler('drafts:setUnit');
+    ipcMain.handle('drafts:setUnit', async () => {
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      return { ok: false, message: 'The disk is full.' };
+    });
+  });
+  await page.getByLabel('Unit', { exact: true }).selectOption('Biology: Enzymes');
+  await goTo(page, 'Today');
+  await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible();
+  await expect(page.getByText('The unit you chose last was not saved. The disk is full.')).toBeVisible();
 });
 
 test('the clock goes on while the list is open', async ({ launchApp, documentsDir }) => {

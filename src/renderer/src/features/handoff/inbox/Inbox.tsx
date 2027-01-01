@@ -6,7 +6,7 @@ import { useQuery } from '../../../hooks/useQuery';
 import { Outbox } from '../ask/Outbox';
 import { BringIn } from './BringIn';
 import './inbox.css';
-import { DraftRow, FailedRow, SentRow } from './Rows';
+import { DraftRow, FailedRow, SentRow, type RowProps } from './Rows';
 import { useNow } from './useNow';
 
 /** 'handoff' is announced when what is wrong in the folder changes. */
@@ -18,13 +18,15 @@ export function Inbox() {
   const now = useNow();
   const [done, setDone] = useState('');
   const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => heading.current?.focus(), []);
+  const focusTitle = () => heading.current?.focus();
+  useEffect(focusTitle, []);
 
   /** The row goes or moves, and focus would go with it. */
   const tell = (text: string) => {
     setDone(text);
-    heading.current?.focus();
+    focusTitle();
   };
+  const row = { onDone: tell, onFocusLost: focusTitle };
   const { outbox = [], sent = [], failed = [], folderOk = true, problem = null } = handoff.data ?? {};
   const waiting = drafts.data?.filter(({ state }) => state === 'waiting') ?? [];
   const decided = drafts.data?.filter(({ state }) => state !== 'waiting') ?? [];
@@ -56,25 +58,25 @@ export function Inbox() {
       {sent.length > 0 && (
         <List title="Waiting for Claude">
           {sent.flatMap(({ id, sentAt, partlyAnswered, jobs }) =>
-            jobs.map((job) => <SentRow key={`${id} ${job.id}`} {...{ job, sentAt, partlyAnswered, now }} onDone={tell} />),
+            jobs.map((job) => <SentRow key={`${id} ${job.id}`} {...{ job, sentAt, partlyAnswered, now }} {...row} />),
           )}
         </List>
       )}
       {failed.length > 0 && (
         <List title="Claude could not do these">
           {failed.map((job) => (
-            <FailedRow key={job.id} job={job} onDone={tell} />
+            <FailedRow key={job.id} job={job} {...row} />
           ))}
         </List>
       )}
       {waiting.length > 0 && (
         <List title="Waiting for you">
           {waiting.map((draft) => (
-            <DraftRow key={draft.id} draft={draft} now={now} onDone={tell} />
+            <DraftRow key={draft.id} draft={draft} now={now} {...row} />
           ))}
         </List>
       )}
-      {decided.length > 0 && <Decided drafts={decided} now={now} onDone={tell} />}
+      {decided.length > 0 && <Decided drafts={decided} now={now} {...row} />}
     </main>
   );
 }
@@ -89,7 +91,7 @@ function List({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function Decided({ drafts, now, onDone }: { drafts: DraftInfo[]; now: number; onDone(text: string): void }) {
+function Decided({ drafts, now, ...row }: RowProps & { drafts: DraftInfo[]; now: number }) {
   const [open, setOpen] = useState(false);
   return (
     <section className="panel" aria-label="Approved and discarded">
@@ -101,7 +103,7 @@ function Decided({ drafts, now, onDone }: { drafts: DraftInfo[]; now: number; on
       {open && (
         <ul className="handoff-rows">
           {drafts.map((draft) => (
-            <DraftRow key={draft.id} draft={draft} now={now} onDone={onDone} />
+            <DraftRow key={draft.id} draft={draft} now={now} {...row} />
           ))}
         </ul>
       )}

@@ -2,12 +2,14 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
 import type { Draft } from '../../../../../shared/contract/handoff';
 import { invoke, messageOf } from '../../../api';
+import { showBanner } from '../../../components/Banners';
 import { ErrorText } from '../../../components/ErrorText';
 import { focusHeading } from '../../../focus-heading';
 import { useAction } from '../../../hooks/useAction';
 import { useQuery } from '../../../hooks/useQuery';
 import { DraftViews } from '../DraftViews';
 import './inbox.css';
+import { oneClick } from './one-click';
 import { SaveBeforeLeaving } from './SaveBeforeLeaving';
 import { titleIn } from './title';
 import { UnitMenu } from './UnitMenu';
@@ -106,17 +108,17 @@ function DraftView({ draft }: { draft: Draft }) {
         <SaveBeforeLeaving saver={saver} onStay={focusTitle} />
         {waiting && (
           <div className="actions">
-            <button type="button" onClick={() => void decide('drafts:discard')}>
+            <button type="button" onClick={oneClick(() => decide('drafts:discard'))}>
               Discard
             </button>
-            <button type="button" className="primary" onClick={approve}>
+            <button type="button" className="primary" onClick={oneClick(approve)}>
               {approveLabel}
             </button>
           </div>
         )}
         {state === 'discarded' && (
           <div className="actions">
-            <button type="button" onClick={() => void bringBack()}>
+            <button type="button" onClick={oneClick(bringBack)}>
               Bring it back
             </button>
           </div>
@@ -133,6 +135,11 @@ function useUnitOf({ id, unitId }: Draft) {
   const [error, setError] = useState<string | null>(null);
   const newest = useRef<Promise<unknown>>(Promise.resolve());
   if (chosen?.unitId === unitId) setChosen(null);
+  const gone = useRef(false);
+  useEffect(() => {
+    gone.current = false;
+    return () => void (gone.current = true);
+  }, []);
 
   const choose = (next: string | null) => {
     setChosen({ unitId: next });
@@ -141,6 +148,8 @@ function useUnitOf({ id, unitId }: Draft) {
     newest.current = saving;
     saving.catch((thrown: unknown) => {
       if (newest.current !== saving) return;
+      // No menu is left to say it, so the top of the screen does.
+      if (gone.current) return showBanner('autosave', `The unit you chose last was not saved. ${messageOf(thrown)}`);
       newest.current = Promise.resolve(); // the menu shows what is stored again
       setChosen(null);
       setError(messageOf(thrown));
