@@ -329,7 +329,7 @@ it.each([
   ['text that runs backwards', 'lab\u202efdp\u200b.pptx', 'labfdp.pptx'],
   ['a hidden sign in the ending', 'lab.pp\u200dtx', 'lab.pptx'],
   ['an emoji made of several', 'DNA 👩🏽\u200d🔬\u200d.pptx', 'DNA 👩🏽\u200d🔬.pptx'],
-  ['an emoji that is cut', `a${'👩\u200d🔬'.repeat(40)}.pptx`, `a${'👩\u200d🔬'.repeat(21)}👩.pptx`],
+  ['an emoji that is cut', `a${'👩\u200d🔬'.repeat(40)}.pptx`, `a${'👩\u200d🔬'.repeat(21)}.pptx`],
   ['a long title', `${'é'.repeat(300)}.pptx`, `${'é'.repeat(80)}.pptx`],
 ])('makes the name of a new file safe: %s', async (_, wanted, name) => {
   expect(await addBytes(unitDir, wanted, bytes('x'))).toBe(join(unitDir, name));
