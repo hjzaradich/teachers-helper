@@ -15,6 +15,8 @@ import { invoke } from '../../api';
 import { ErrorText } from '../../components/ErrorText';
 import { useAction } from '../../hooks/useAction';
 import { useQuery } from '../../hooks/useQuery';
+import { MaterialNote, Part, Table } from './parts';
+import { PlannedRuns } from './PlanRun';
 import { Question } from './Question';
 import { SavedCheck } from './SavedCheck';
 import { useUnits } from './useUnits';
@@ -80,6 +82,7 @@ function LabView({ lab }: { lab: Lab }) {
         <Fact name="Students per group">{content.studentsPerGroup}</Fact>
         <Fact name="Cost per group">{costText(content.costPerGroup)}</Fact>
       </dl>
+      <PlannedRuns lab={lab} />
       <Content content={content} />
     </>
   );
@@ -183,8 +186,7 @@ function Content({ content }: { content: LabContent }) {
                 {amountText(item)} {PER_TEXT[item.per]}
               </td>
               <td>
-                {item.sds && <strong>Read its Safety Data Sheet. </strong>}
-                {item.note}
+                <MaterialNote {...item} />
               </td>
             </tr>
           ))}
@@ -270,33 +272,5 @@ function Content({ content }: { content: LabContent }) {
         <p className="lab-written">{content.teacherNotes}</p>
       </Part>
     </>
-  );
-}
-
-function Part({ title, empty, children }: { title: string; empty?: boolean; children: ReactNode }) {
-  const id = useId();
-  return (
-    <section className="panel" aria-labelledby={id}>
-      <h2 id={id}>{title}</h2>
-      {empty ? <p className="help">Nothing here yet.</p> : children}
-    </section>
-  );
-}
-
-function Table({ caption, columns, children }: { caption?: string; columns: string[]; children: ReactNode }) {
-  return (
-    <table className="lab-table">
-      {caption && <caption>{caption}</caption>}
-      <thead>
-        <tr>
-          {columns.map((column, i) => (
-            <th key={i} scope="col">
-              {column}
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>{children}</tbody>
-    </table>
   );
 }

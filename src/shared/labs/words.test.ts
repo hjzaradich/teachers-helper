@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { amountText, costText, daysBeforeText, labLabels, periodsText } from './words';
+import { amountText, costText, daysBeforeText, labLabels, longDate, periodsText } from './words';
 
 it('writes amounts the way they are read', () => {
   const text = (amount: number, unit: Parameters<typeof amountText>[0]['unit']) => amountText({ amount, unit });
@@ -19,6 +19,11 @@ it('writes class periods, costs and lead times', () => {
   expect(costText(4)).toBe('$4.00');
   expect(costText(null)).toBe('not known');
   expect([0, 1, 7].map(daysBeforeText)).toEqual(['On the day', '1 day before', '7 days before']);
+});
+
+it('writes a day out, with the year only if it is another one', () => {
+  expect(longDate('2027-01-14', '2027-12-31')).toBe('Thursday, January 14');
+  expect(longDate('2028-01-14', '2027-12-31')).toBe('Friday, January 14, 2028');
 });
 
 it('gives every lab a label of its own, also with equal titles', () => {

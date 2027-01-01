@@ -3,12 +3,12 @@ import type { Problem } from '../../../../shared/labs/draft';
 import { ErrorText } from '../../components/ErrorText';
 import { Field } from '../../components/Field';
 
-/** The field that kept the lab from being saved, if there is one. */
+/** The field that kept the lab, or a planned run of it, from being saved, if there is one. */
 export const ProblemContext = createContext<Problem | null>(null);
 
 interface FieldProps {
   label: string;
-  /** Where its value is in the lab, as in "materials.0.amount". */
+  /** Where its value is in what is saved, as in "materials.0.amount". */
   path: string;
   value: string;
   onChange(value: string): void;
@@ -41,6 +41,18 @@ export function TextField({ label, path, number, ...input }: TextFieldProps) {
         errorId={errorId}
         data-path={path}
       />
+      <ErrorText text={error} id={errorId} />
+    </div>
+  );
+}
+
+/** A day, as YYYY-MM-DD, or empty while it is not a whole date. */
+export function DateField({ label, path, ...input }: FieldProps & { min: string }) {
+  const { errorId, error } = useProblem(path, label);
+  return (
+    <div className="lab-date">
+      {/* Without an end, a year could be typed with six digits. */}
+      <Field {...input} type="date" max="9999-12-31" label={label} errorId={errorId} autoFocus data-path={path} />
       <ErrorText text={error} id={errorId} />
     </div>
   );

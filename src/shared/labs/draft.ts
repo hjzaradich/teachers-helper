@@ -50,7 +50,7 @@ export function toNumber(text: string): number {
   return PLAIN_NUMBER.test(typed) ? Number(typed.replaceAll(',', '')) : NaN;
 }
 
-/** The first field that keeps a lab from being saved. */
+/** The first field that keeps what she typed from being saved. */
 export interface Problem {
   /** Where the field is, as in "materials.0.amount". */
   path: string;
@@ -59,11 +59,13 @@ export interface Problem {
 }
 
 export function problemIn(lab: LabContent): Problem | null {
-  const issue = labRecordSchema.safeParse(lab).error?.issues[0];
-  if (!issue) return null;
-  const path = issue.path.join('.');
-  if (path === 'periods') return { path: 'periods.min', text: 'cannot be more than the most' };
-  return { path, text: whatIsWrong(issue) };
+  const problem = firstProblem(labRecordSchema, lab);
+  return problem?.path === 'periods' ? { path: 'periods.min', text: 'cannot be more than the most' } : problem;
+}
+
+export function firstProblem(schema: z.ZodType, value: unknown): Problem | null {
+  const issue = schema.safeParse(value).error?.issues[0];
+  return issue ? { path: issue.path.join('.'), text: whatIsWrong(issue) } : null;
 }
 
 function whatIsWrong(issue: z.core.$ZodIssue): string {

@@ -23,8 +23,12 @@ const PLURALS: Partial<Record<Material['unit'], string>> = { drop: 'drops', cup:
 /** "30 mL", or "5" for whole things. */
 export function amountText({ amount, unit }: Pick<Material, 'amount' | 'unit'>): string {
   if (unit === 'each') return String(amount);
-  return `${amount} ${amount > 1 ? (PLURALS[unit] ?? unit) : unit}`;
+  return `${amount} ${unitText(amount, unit)}`;
 }
+
+/** The unit as it follows an amount: "1 drop", "2 drops". */
+export const unitText = (amount: number, unit: Material['unit']): string =>
+  amount > 1 ? (PLURALS[unit] ?? unit) : unit;
 
 export function periodsText({ min, max }: LabContent['periods']): string {
   const count = min === max ? String(min) : `${min} to ${max}`;
@@ -36,6 +40,21 @@ export const costText = (cost: number | null): string => (cost === null ? 'not k
 export function daysBeforeText(days: number): string {
   if (days === 0) return 'On the day';
   return days === 1 ? '1 day before' : `${days} days before`;
+}
+
+/** The steps that become tasks when a run is planned. One that is still empty does not. */
+export const writtenPrepSteps = ({ prepSteps }: LabContent): LabContent['prepSteps'] =>
+  prepSteps.filter(({ text }) => text.trim() !== '');
+
+/** "Thursday, January 14", with the year if it is not the year of `today`. */
+export function longDate(date: string, today: string): string {
+  return new Date(`${date}T00:00:00Z`).toLocaleDateString('en-US', {
+    weekday: 'long',
+    month: 'long',
+    day: 'numeric',
+    year: date.slice(0, 4) === today.slice(0, 4) ? undefined : 'numeric',
+    timeZone: 'UTC', // the date has no time, so no time zone may move it
+  });
 }
 
 /** What the search box calls each lab, by id. Equal titles get a number, because equal labels count as one there. */

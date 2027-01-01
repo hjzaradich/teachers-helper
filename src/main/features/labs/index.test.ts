@@ -8,6 +8,7 @@ import { starterLabs } from '../../content';
 import { generateRecoveryCode } from '../../crypto/recovery-code';
 import { configureIpc } from '../../ipc/register';
 import { resolvePaths } from '../../paths';
+import { listTasks } from '../../repos/tasks';
 import { Vault } from '../../vault/vault';
 import type { FeatureContext } from '../context';
 import { registerLabs } from '.';
@@ -21,7 +22,10 @@ vi.mock('electron', () => ({
   ipcMain: { handle: (channel: string, listener: Listener) => listeners.set(channel, listener) },
 }));
 
-const CHANNELS = ['labs:list', 'labs:get', 'labs:save', 'labs:delete', 'labs:setVerified', 'labs:equipment', 'labs:setOwned'];
+const CHANNELS = [
+  'labs:list', 'labs:get', 'labs:save', 'labs:delete', 'labs:setVerified', 'labs:equipment', 'labs:setOwned',
+  'labs:planRun', 'labs:moveRun', 'labs:deleteRun',
+];
 
 let root: string;
 let vault: Vault;
@@ -101,6 +105,28 @@ it('remembers what equipment she has, and says that it changed', async () => {
   expect(await ask('labs:setOwned', { name: ' Tray ', owned: true })).toMatchObject({ ok: true });
   expect(await ask('labs:equipment')).toEqual({ ok: true, value: [{ name: 'Tray', owned: true }] });
   expect(changed).toEqual([['owned_equipment']]);
+});
+
+it('plans, moves and deletes a run, and says that runs and tasks changed', async () => {
+  const content = { ...blankLab('My lab'), prepSteps: [{ text: 'Mix', daysBefore: 7 }] };
+  const { id: labId } = ((await ask('labs:save', { id: null, content, unitId: null })) as { value: { id: string } }).value;
+  const plan = (change: object = {}) =>
+    ask('labs:planRun', { labId, date: '2027-01-14', sections: 5, groupsPerSection: 8, sparePercent: 10, ...change });
+  const tasks = () => vault.read(listTasks).map(({ dueDate }) => dueDate);
+  changed = [];
+
+  for (const wrong of [{ sections: 21 }, { groupsPerSection: 31 }, { sparePercent: 101 }, { date: '2027-01-07' }, { extra: 1 }]) {
+    expect(await plan(wrong), JSON.stringify(wrong)).toMatchObject({ ok: false });
+  }
+  expect(changed).toEqual([]);
+
+  const { id: runId } = ((await plan()) as { value: { id: string } }).value;
+  expect(tasks()).toEqual(['2027-01-08']);
+  expect(await ask('labs:moveRun', { runId, date: '2027-01-21' })).toMatchObject({ ok: true });
+  expect(tasks()).toEqual(['2027-01-14']);
+  expect(await ask('labs:deleteRun', { runId })).toMatchObject({ ok: true });
+  expect(tasks()).toEqual([]);
+  expect(changed).toEqual([['lab_run', 'task'], ['lab_run', 'task'], ['lab_run', 'task']]);
 });
 
 it('answers nothing while locked', async () => {
