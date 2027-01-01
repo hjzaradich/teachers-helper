@@ -210,6 +210,27 @@ export class Vault extends EventEmitter<VaultEvents> {
     await this.session?.persistence.flush();
   }
 
+  /**
+   * Saves everything and repairs both files, so that they can be copied. 'behind' means that the files
+   * are good but lack the latest changes. While locked there is nothing to save or compare with.
+   */
+  async saveForCopy(): Promise<'saved' | 'behind' | 'unusable'> {
+    // Not queued while locked: the backup before an upgrade runs in the middle of an unlock.
+    if (!this.session) return 'saved';
+    return this.inTurn(async () => {
+      if (!this.session) return 'saved';
+      const { key, keyFile, persistence } = this.session;
+      try {
+        await this.repairFiles(this.session);
+        await persistence.flush();
+        return 'saved';
+      } catch (error) {
+        console.error('The data could not be saved before a backup', error);
+        return this.keyFileIsSaved(keyFile) && (await this.dataFileOpensWith(key)) ? 'behind' : 'unusable';
+      }
+    });
+  }
+
   recoverOptions(): Promise<SnapshotInfo[]> {
     return this.snapshots.list();
   }
@@ -279,11 +300,9 @@ export class Vault extends EventEmitter<VaultEvents> {
 
   private async lockNow(): Promise<void> {
     if (!this.session) return;
-    const { key, keyFile, db, persistence } = this.session;
+    const { key, db, persistence } = this.session;
     // Dropping the session drops the last good copy of both files, so make sure they can be opened again.
-    await mkdir(this.paths.userData, { recursive: true });
-    if (!this.keyFileIsSaved(keyFile)) await this.writeKeyFile(keyFile);
-    if (!(await this.dataFileOpensWith(key))) persistence.markDirty(() => db.export());
+    await this.repairFiles(this.session);
     // A change can arrive during a flush. Nothing may be awaited between the last check and the drop.
     do await persistence.flush({ snapshot: true });
     while (persistence.pending);
@@ -291,6 +310,13 @@ export class Vault extends EventEmitter<VaultEvents> {
     key.fill(0);
     db.close();
     this.announce(() => this.emit('state', 'locked'));
+  }
+
+  /** Puts back a file that was damaged or deleted since it was saved. The data file follows at the next flush. */
+  private async repairFiles({ key, keyFile, db, persistence }: Session): Promise<void> {
+    await mkdir(this.paths.userData, { recursive: true });
+    if (!this.keyFileIsSaved(keyFile)) await this.writeKeyFile(keyFile);
+    if (!(await this.dataFileOpensWith(key))) persistence.markDirty(() => db.export());
   }
 
   private keyFileIsSaved(keyFile: KeyFile): boolean {

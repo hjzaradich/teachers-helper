@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { IpcInvoke } from '../../../shared/ipc-contract';
 import type { UnlockResult } from '../../../shared/types';
 import { PlainError } from '../../plain-error';
 import { folderSchema, type SettingsStore } from '../../settings';
@@ -15,11 +16,32 @@ interface BackupHandlersOptions {
   backUpNow(): Promise<BackupResult>;
   /** False if something could not be saved: the vault then stays unlocked. */
   lock(): Promise<boolean>;
+  isQuitting(): boolean;
+  /** Keeps a quit waiting until the work has ended. */
+  holdQuit<T>(work: Promise<T>): Promise<T>;
 }
+
+type RestoreRequest = IpcInvoke['backup:restore'][0];
 
 const dir = folderSchema.optional();
 
-export function registerBackupHandlers({ vault, backups, settings, backUpNow, lock }: BackupHandlersOptions): void {
+export function registerBackupHandlers(options: BackupHandlersOptions): void {
+  const { vault, backups, settings, backUpNow, lock, isQuitting, holdQuit } = options;
+
+  const replaceData = async (req: RestoreRequest, secretKind: 'passcode' | 'recovery-code'): Promise<UnlockResult> => {
+    const firstRun = vault.state() === 'none';
+    if (!(await lock())) {
+      throw new PlainError('Nothing was restored, because your latest changes could not be saved first.');
+    }
+    await vault.whileLocked(() => backups.restore(req.id, req.dir));
+    if (firstRun) await makeFolders(settings.get());
+    if (isQuitting()) return { ok: true }; // and stay locked
+    if (secretKind === 'passcode') return vault.unlock(req.passcode);
+    // A recovery code only opens the vault together with a new passcode, which the unlock screen asks for.
+    broadcast('vault:state', { state: vault.state() });
+    return { ok: true };
+  };
+
   handle('backup:list', z.strictObject({ dir }), (req) => backups.list(req.dir));
   handle(
     'backup:runNow',
@@ -47,17 +69,8 @@ export function registerBackupHandlers({ vault, backups, settings, backUpNow, lo
         throw new PlainError('That backup could not be read. Nothing was changed.');
       });
       if (!check.ok) return check;
-
-      const firstRun = vault.state() === 'none';
-      if (!(await lock())) {
-        throw new PlainError('Nothing was restored, because your latest changes could not be saved first.');
-      }
-      await vault.whileLocked(() => backups.restore(req.id, req.dir));
-      if (firstRun) await makeFolders(settings.get());
-      if (check.value === 'passcode') return vault.unlock(req.passcode);
-      // A recovery code only opens the vault together with a new passcode, which the unlock screen asks for.
-      broadcast('vault:state', { state: vault.state() });
-      return { ok: true };
+      if (isQuitting()) throw new PlainError("Nothing was restored, because Teacher's Helper is closing.");
+      return holdQuit(replaceData(req, check.value));
     },
   );
 }

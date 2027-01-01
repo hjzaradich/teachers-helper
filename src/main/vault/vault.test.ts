@@ -470,6 +470,25 @@ describe('Vault and a backup', () => {
     expect(existsSync(temp)).toBe(true); expect(titles(v)).toEqual(['kept', 'unsaved']);
   });
 
+  it.each<['vaultFile' | 'keysFile', string]>([
+    ['vaultFile', 'garbage'], ['vaultFile', 'THV1' + 'x'.repeat(500)], ['keysFile', '{'],
+  ])('repairs a damaged %s before it is copied, with the latest changes', async (file, damage) => {
+    addTask(v, 'latest'); writeFileSync(paths[file], damage);
+    expect(await v.saveForCopy()).toBe('saved'); copyFiles();
+    expect(await v.opensWith(files(), 'correct horse')).toEqual({ ok: true, value: 'passcode' });
+    await v.lock(); expect(await v.saveForCopy()).toBe('saved');
+    for (const f of ['vaultFile', 'keysFile'] as const) writeFileSync(paths[f], readFileSync(files()[f]));
+    await v.unlock('correct horse'); expect(titles(v)).toEqual(['kept', 'latest']);
+  });
+
+  it('says whether the files can be copied when saving fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    addTask(v, 'unsaved'); mkdirSync(paths.vaultFile + '.tmp');
+    expect(await v.saveForCopy()).toBe('behind');
+    writeFileSync(paths.vaultFile, 'garbage'); expect(await v.saveForCopy()).toBe('unusable');
+    rmdirSync(paths.vaultFile + '.tmp'); expect(await v.saveForCopy()).toBe('saved');
+  });
+
   it('tells a damaged or incomplete one, and one from a newer version', async () => {
     for (const file of ['vaultFile', 'keysFile'] as const) {
       writeFileSync(files()[file], 'garbage'); expect(await v.opensWith(files(), 'correct horse')).toEqual(CORRUPT);

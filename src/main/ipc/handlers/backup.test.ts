@@ -24,6 +24,8 @@ let root: string;
 let paths: Paths;
 let vault: Vault;
 let backups: Backups;
+let quitting: boolean;
+let held: Promise<unknown>[];
 
 const ask = (channel: string, payload?: unknown) =>
   listeners.get(channel)!({ senderFrame: { url: 'app://bundle/index.html' } }, payload);
@@ -35,6 +37,8 @@ const asides = () => readdirSync(paths.userData).filter((name) => name.startsWit
 
 /** Starts with one backup that holds "backed up", and "since then" added after it. */
 beforeEach(async () => {
+  quitting = false;
+  held = [];
   root = mkdtempSync(join(tmpdir(), 'th-restore-'));
   paths = resolvePaths(join(root, 'user'), join(root, 'documents'));
   vault = new Vault(paths, { kdf: { name: 'scrypt', N: 1024, r: 8, p: 1 } });
@@ -58,6 +62,11 @@ beforeEach(async () => {
     settings,
     backUpNow: () => backups.run('manual'),
     lock: () => vault.lock().then(() => true, () => false),
+    isQuitting: () => quitting,
+    holdQuit: (work) => {
+      held.push(work);
+      return work;
+    },
   });
   await vault.create('correct horse', code);
   addTask('backed up');
@@ -115,6 +124,45 @@ it('does not start if the latest changes cannot be saved first', async () => {
   expect(await restore('correct horse')).toMatchObject({ ok: false, message: expect.stringContaining('Nothing was restored') });
   expect(titles()).toEqual(['backed up', 'since then']); expect(asides()).toEqual([]);
   rmdirSync(inTheWay);
+});
+
+it('a file that cannot be put in place leaves the current passcode and data working', async () => {
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  await vault.changePasscode('correct horse', 'newer passcode');
+  await vault.flush();
+  // Only the restore may fail, and not the save before it.
+  const replace = backups.restore.bind(backups);
+  vi.spyOn(backups, 'restore').mockImplementation(async (...args) => {
+    mkdirSync(`${paths.vaultFile}.tmp`);
+    return replace(...args).finally(() => rmdirSync(`${paths.vaultFile}.tmp`));
+  });
+  expect(await restore('correct horse')).toMatchObject({ ok: false, message: expect.stringContaining('your data is as it was') });
+  expect(log).toHaveBeenCalled(); expect(vault.state()).toBe('locked');
+  expect(await vault.unlock('newer passcode')).toEqual({ ok: true }); expect(titles()).toEqual(['backed up', 'since then']);
+});
+
+it('a quit during the secret check refuses the restore, and one during the restore waits for it', async () => {
+  const check = vault.opensWith.bind(vault);
+  vi.spyOn(vault, 'opensWith').mockImplementationOnce(async (...args) => {
+    const result = await check(...args);
+    quitting = true;
+    return result;
+  });
+  expect(await restore('correct horse')).toMatchObject({ ok: false, message: expect.stringContaining('is closing') });
+  expect(held).toEqual([]); expect(asides()).toEqual([]); expect(vault.state()).toBe('unlocked');
+
+  quitting = false;
+  const replace = backups.restore.bind(backups);
+  vi.spyOn(backups, 'restore').mockImplementation((...args) => {
+    quitting = true;
+    return replace(...args);
+  });
+  const answer = restore('correct horse');
+  await vi.waitFor(() => expect(held).toHaveLength(1));
+  await held[0];
+  expect(await answer).toEqual({ ok: true, value: { ok: true } });
+  expect(vault.state()).toBe('locked'); // so the quit has nothing more to save
+  await vault.unlock('correct horse'); expect(titles()).toEqual(['backed up']);
 });
 
 it('the last backup is known after a restart', async () => {

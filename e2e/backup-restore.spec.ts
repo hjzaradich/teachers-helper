@@ -154,6 +154,51 @@ test('a damaged file: an older backup asks for its own passcode, and no copies a
   await expect(page.getByRole('checkbox', { name: 'Order yeast' })).toBeVisible();
 });
 
+test('files damaged on disk while the app is open are repaired before they are backed up', async ({ launchApp, userDataDir, documentsDir }) => {
+  const ctx = await launchApp(); await completeFirstRun(ctx, 'correct horse');
+  const { page } = ctx;
+  await addTask(page, 'Order yeast');
+  await expect.poll(() => backupsIn(backupFolder(documentsDir))).toHaveLength(1);
+  for (const [i, file] of ['vault.thdb', 'vault.keys.json'].entries()) {
+    await page.waitForTimeout(400); // past the save, which would repair the file by itself
+    writeFileSync(`${userDataDir}/${file}`, 'THV1' + 'x'.repeat(500));
+    await page.getByRole('link', { name: 'Settings' }).click();
+    await page.getByRole('button', { name: 'Back up now' }).click();
+    await expect(restoreButtons(page)).toHaveCount(i + 2);
+    await restoreButtons(page).first().click();
+    await giveSecret(page, 'correct horse');
+    await expect(page.getByRole('checkbox', { name: 'Order yeast' })).toBeVisible();
+  }
+});
+
+test('a restore stuck behind a hung backup does not keep the app from quitting', async ({ launchApp, relaunch, documentsDir }) => {
+  test.skip(process.platform === 'win32', 'needs a named pipe');
+  const ctx = await launchApp(); await completeFirstRun(ctx, 'correct horse');
+  const { app, page } = ctx;
+  const dir = backupFolder(documentsDir);
+  await expect.poll(() => backupsIn(dir)).toHaveLength(1);
+  await addTask(page, 'Order yeast');
+  const [id] = backupsIn(dir);
+  const elsewhere = `${documentsDir}/Elsewhere`;
+  mkdirSync(elsewhere); renameSync(`${dir}/${id}`, `${elsewhere}/${id}`);
+  mkdirSync(`${dir}/stuck`); execFileSync('mkfifo', [`${dir}/stuck/manifest.json`]);
+  await app.evaluate(() => { (globalThis as any).__thTest.backupLimitMs = 1000; });
+  await page.evaluate(([from, name]) => {
+    const { th } = window as any;
+    void th.invoke('backup:runNow').catch(() => {});
+    setTimeout(() => void th.invoke('backup:restore', { id: name, dir: from, passcode: 'correct horse' }).catch(() => {}), 300);
+  }, [elsewhere, id]);
+  await expect(page.getByRole('heading', { name: "Teacher's Helper is locked" })).toBeVisible(); // the restore has its turn
+  const started = Date.now();
+  const exited = new Promise((done) => app.process().once('exit', done));
+  await app.evaluate(({ app }) => void setTimeout(() => app.quit()));
+  await exited;
+  expect(Date.now() - started).toBeLessThan(8000); // the restore itself would wait for 15 seconds
+  rmSync(`${dir}/stuck`, { recursive: true });
+  const again = await relaunch(); await unlock(again.page, 'correct horse');
+  await expect(again.page.getByRole('checkbox', { name: 'Order yeast' })).toBeVisible();
+});
+
 const UPGRADE = { env: { TH_TEST_EXTRA_MIGRATION: '1' } };
 
 test('an upgrade backs up the data as it was first', async ({ launchApp, relaunch, userDataDir, documentsDir }) => {

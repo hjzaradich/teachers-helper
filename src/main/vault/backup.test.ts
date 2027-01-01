@@ -1,5 +1,5 @@
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { open } from 'node:fs/promises';
+import { open, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -7,10 +7,10 @@ import { resolvePaths, type Paths } from '../paths';
 import { PlainError } from '../plain-error';
 import { Backups } from './backup';
 
-// Real files throughout; a test can make `open` fail.
+// Real files throughout; a test can make `open` or `rm` fail.
 vi.mock('node:fs/promises', async (original) => {
   const actual = await original<typeof import('node:fs/promises')>();
-  return { ...actual, open: vi.fn(actual.open) };
+  return { ...actual, open: vi.fn(actual.open), rm: vi.fn(actual.rm) };
 });
 
 let now: Date;
@@ -38,6 +38,11 @@ const seed = (name: string, createdAt: Date, manifest?: string) => {
 };
 const seedBackups = (_dir: string, noons: string[]) =>
   noons.forEach((day) => seed(`TH-backup-${day}T120000`, new Date(`${day}T12:00:00`)));
+// Whole enough for what can be checked without the passcode.
+const vaultText = (text: string) => `THV1${'-'.repeat(28)}${text}`;
+const keysText = (salt: string) =>
+  JSON.stringify({ version: 1, kdf: { name: 'scrypt', N: 1024, r: 8, p: 1 }, passcode: { salt, wrapped: '' }, recovery: { salt, wrapped: '' } });
+const [VAULT_1, VAULT_2, KEYS_1, KEYS_2] = [vaultText('1'), vaultText('2'), keysText('1'), keysText('2')];
 const quietly = () => vi.spyOn(console, 'error').mockImplementation(() => {});
 
 beforeEach(() => {
@@ -46,8 +51,8 @@ beforeEach(() => {
   backupDir = join(tmp, 'Backups');
   getDir = () => backupDir;
   mkdirSync(paths.attachmentsDir, { recursive: true });
-  writeFileSync(paths.vaultFile, 'vault');
-  writeFileSync(paths.keysFile, 'keys');
+  writeFileSync(paths.vaultFile, VAULT_1);
+  writeFileSync(paths.keysFile, KEYS_1);
   writeFileSync(join(paths.attachmentsDir, 'a1'), 'attachment');
   clock.set(new Date(2027, 0, 4, 15, 30, 0));
   backups = new Backups({ paths, getBackupDir: () => getDir(), clock, appVersion: '0.1.0' });
@@ -105,7 +110,7 @@ describe('a backup run', () => {
       id: 'TH-backup-2027-01-04T153000',
       createdAt: now.toISOString(),
       appVersion: '0.1.0',
-      bytes: 'vaultkeysattachment'.length,
+      bytes: `${VAULT_1}${KEYS_1}attachment`.length,
     };
     expect(await backups.run('manual')).toEqual({ ok: true, info });
     expect(await backups.list()).toEqual([info]);
@@ -116,7 +121,7 @@ describe('a backup run', () => {
     rmSync(paths.keysFile);
     expect(await backups.run('manual')).toEqual({ ok: false, error: 'There is no data file to back up yet.' });
     expect(backups.status()).toEqual({ lastOkAt: info.createdAt, lastError: 'There is no data file to back up yet.' });
-    writeFileSync(paths.keysFile, 'keys');
+    writeFileSync(paths.keysFile, KEYS_1);
     await backups.run('manual'); expect(backups.status().lastError).toBeNull();
   });
 
@@ -161,6 +166,30 @@ describe('a backup run', () => {
   });
 });
 
+describe('a backup of damaged files', () => {
+  it.each([
+    ['a vault file that is garbage', () => writeFileSync(paths.vaultFile, 'garbage '.repeat(50))],
+    ['a vault file cut short', () => writeFileSync(paths.vaultFile, 'THV1')],
+    ['a keys file that is garbage', () => writeFileSync(paths.keysFile, '{')],
+  ])('is refused for %s', async (_name, damage) => {
+    quietly(); damage();
+    expect(await backups.run('quit')).toEqual({ ok: false, error: expect.stringContaining('your data file is damaged') });
+    expect(existsSync(backupDir)).toBe(false);
+  });
+
+  it('is refused if the vault could not save first, or if a copy differs from what was read', async () => {
+    quietly();
+    expect(await backups.run('manual', 'The reason.')).toEqual({ ok: false, error: 'The reason.' });
+    const actual = await vi.importActual<typeof import('node:fs/promises')>('node:fs/promises');
+    vi.mocked(open).mockImplementationOnce(async (...args) => {
+      const file = await actual.open(...args);
+      file.writeFile = async () => void (await file.write('something else'));
+      return file;
+    });
+    expect((await backups.run('manual')).ok).toBe(false); expect(await backups.list()).toEqual([]);
+  });
+});
+
 describe('the list of backups', () => {
   it('has the newest first by the time in the manifest, and only folders with a valid one', async () => {
     seed('TH-backup-2027-01-03T120000', new Date(2027, 0, 1)); // the name does not decide
@@ -191,6 +220,21 @@ describe('pruning', () => {
     expect(readdirSync(backupDir)).toEqual(['TH-backup-2027-01-03T170000', 'TH-backup-2027-01-04T090000', 'TH-backup-2027-01-04T110000']);
   });
 
+  it('goes on past a folder that cannot be deleted, and deletes each manifest first', async () => {
+    const log = quietly();
+    for (const hour of [8, 9, 10, 11]) seed(`TH-backup-2027-01-03T${two(hour)}0000`, new Date(2027, 0, 3, hour));
+    const stuck = join(backupDir, 'TH-backup-2027-01-03T100000');
+    const actual = await vi.importActual<typeof import('node:fs/promises')>('node:fs/promises');
+    vi.mocked(rm).mockImplementation(async (path, options) => {
+      if (path === stuck) throw new Error('busy');
+      return actual.rm(path, options);
+    });
+    await backups.prune();
+    vi.mocked(rm).mockImplementation(actual.rm);
+    expect(readdirSync(backupDir)).toEqual(['TH-backup-2027-01-03T100000', 'TH-backup-2027-01-03T110000']);
+    expect(readdirSync(stuck)).toEqual([]); expect(log).toHaveBeenCalledTimes(1);
+  });
+
   it('never touches what it did not make', async () => {
     const old = new Date(2020, 0, 1, 9);
     seed('TH-backup-2020-01-01T100000', new Date(2020, 0, 1, 10));
@@ -213,17 +257,17 @@ describe('a restore', () => {
         .map((entry) => [join(entry.parentPath, entry.name).slice(dir.length + 1), readFileSync(join(entry.parentPath, entry.name), 'utf8')]),
     );
   const changeEverything = () => {
-    writeFileSync(paths.vaultFile, 'vault 2'); writeFileSync(paths.keysFile, 'keys 2');
+    writeFileSync(paths.vaultFile, VAULT_2); writeFileSync(paths.keysFile, KEYS_2);
     writeFileSync(join(paths.attachmentsDir, 'a1'), 'attachment 2'); writeFileSync(join(paths.attachmentsDir, 'a2'), 'new');
   };
-  const AFTER = { 'vault.thdb': 'vault 2', 'vault.keys.json': 'keys 2', 'attachments/a1': 'attachment 2', 'attachments/a2': 'new' };
+  const AFTER = { 'vault.thdb': VAULT_2, 'vault.keys.json': KEYS_2, 'attachments/a1': 'attachment 2', 'attachments/a2': 'new' };
 
   it('puts every file back, and keeps all that was there', async () => {
     await backups.run('manual'); changeEverything();
     const [{ id }] = await backups.list();
     const first = await backups.restore(id);
     expect(contents(first.movedAsideTo)).toEqual(AFTER);
-    expect([paths.vaultFile, paths.keysFile, join(paths.attachmentsDir, 'a1')].map((f) => readFileSync(f, 'utf8'))).toEqual(['vault', 'keys', 'attachment']);
+    expect([paths.vaultFile, paths.keysFile, join(paths.attachmentsDir, 'a1')].map((f) => readFileSync(f, 'utf8'))).toEqual([VAULT_1, KEYS_1, 'attachment']);
     const second = await backups.restore(id); // in the same second
     expect(second.movedAsideTo).not.toBe(first.movedAsideTo); expect(contents(first.movedAsideTo)).toEqual(AFTER);
   });
@@ -231,7 +275,7 @@ describe('a restore', () => {
   it('works when there is no data yet', async () => {
     await backups.run('manual'); rmSync(paths.userData, { recursive: true });
     const { movedAsideTo } = await backups.restore((await backups.list())[0].id);
-    expect(contents(movedAsideTo)).toEqual({}); expect(readFileSync(paths.vaultFile, 'utf8')).toBe('vault');
+    expect(contents(movedAsideTo)).toEqual({}); expect(readFileSync(paths.vaultFile, 'utf8')).toBe(VAULT_1);
   });
 
   it('accepts only what the list shows', async () => {
@@ -261,7 +305,27 @@ describe('a restore', () => {
     const error = await backups.restore((await backups.list())[0].id).then(() => null, (e: Error) => e);
     const [aside] = readdirSync(paths.userData).filter((name) => name.startsWith('pre-restore-'));
     expect(error).toBeInstanceOf(PlainError); expect(error!.message).toContain(join(paths.userData, aside));
-    expect(contents(join(paths.userData, aside))).toEqual(AFTER); expect(readFileSync(paths.vaultFile, 'utf8')).toBe('vault 2');
+    expect(error!.message).toContain('your data is as it was');
+    expect(contents(join(paths.userData, aside))).toEqual(AFTER); expect(contents(paths.userData)).toMatchObject(AFTER);
+  });
+
+  it('takes away again what was not there before, if the vault file cannot be put in place', async () => {
+    quietly();
+    await backups.run('manual'); rmSync(paths.userData, { recursive: true }); mkdirSync(`${paths.vaultFile}.tmp`, { recursive: true });
+    await expect(backups.restore((await backups.list())[0].id)).rejects.toThrow(PlainError);
+    expect(contents(paths.userData)).toEqual({});
+  });
+
+  it('gives up on a backup run that hangs, and then does not start later', async () => {
+    await backups.run('manual'); changeEverything();
+    const [{ id }] = await backups.list();
+    const limited = new Backups({ paths, getBackupDir: () => backupDir, clock, appVersion: '0.1.0', limitMs: 50 });
+    let release = () => {};
+    vi.spyOn(limited, 'prune').mockReturnValue(new Promise((done) => (release = done)));
+    const run = limited.run('manual');
+    await expect(limited.restore(id)).rejects.toThrow('The backup folder does not answer.');
+    release(); await run; await limited.settled();
+    expect(contents(paths.userData)).toEqual(AFTER);
   });
 
   it('does not run in the middle of a backup', async () => {

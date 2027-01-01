@@ -1,5 +1,6 @@
 import { app, Menu, powerMonitor, session, type BrowserWindow } from 'electron';
 import path from 'node:path';
+import { atMost } from './at-most';
 import { registerBackupHandlers } from './ipc/handlers/backup';
 import { registerSettingsHandlers } from './ipc/handlers/settings';
 import { registerTaskHandlers } from './ipc/handlers/tasks';
@@ -11,17 +12,15 @@ import { AutoLock } from './security/auto-lock';
 import { installNetworkBlock, restrictChromiumNetworking } from './security/network-block';
 import { SettingsStore } from './settings';
 import { idleSecondsOverride, testHooks, testMigrations } from './test-hooks';
-import { Backups, type BackupReason, type BackupResult } from './vault/backup';
+import { BACKUP_LIMIT_MS, Backups, type BackupReason, type BackupResult } from './vault/backup';
 import { Vault } from './vault/vault';
 import { buildAppMenu } from './windows/app-menu';
 import { bringForward, createMainWindow, hideWindow } from './windows/main-window';
 import { createTray } from './windows/tray';
 
 const NOT_SAVED = "Your latest changes are not saved yet. Teacher's Helper will keep trying.";
+const CANNOT_SAVE = 'There was no backup, because your data could not be saved on this computer first.';
 const NO_BACKUP = 'The backup did not work. Check the backup folder in Settings.';
-
-// The longest that a backup folder which does not answer can hold up a quit or an upgrade.
-const BACKUP_LIMIT_MS = 15_000;
 
 // A quit that takes longer than this goes on with the window hidden.
 const HIDE_AFTER_MS = 500;
@@ -87,7 +86,7 @@ function start() {
     // A snapshot is taken as well, so a backup that fails or hangs does not stop the upgrade.
     beforeMigrate: async () => void (await atMost(BACKUP_LIMIT_MS, backUp('pre-migration'))),
   });
-  const { backUp, finishBackups } = keepBackups(vault, backups);
+  const { backUp, finishBackups, holdQuit } = keepBackups(vault, backups);
 
   const open = () => {
     // Locked for a quit: the window still shows what was open, and is about to go.
@@ -110,9 +109,11 @@ function start() {
     settings,
     backUpNow: () => backUp('manual'),
     lock: () => lockVault(vault),
+    isQuitting: () => quitting,
+    holdQuit,
   });
   tellWindows(vault);
-  lockBeforeQuitting(vault, open, finishBackups);
+  lockBeforeQuitting(vault, backups, open, finishBackups);
   void ready.then(() => {
     lockWhenAway(vault, settings);
     Menu.setApplicationMenu(Menu.buildFromTemplate(buildAppMenu({ lock, quit })));
@@ -162,17 +163,16 @@ const tellBackupFailed = () => broadcast('backup:error', { message: NO_BACKUP })
 function keepBackups(vault: Vault, backups: Backups) {
   let changedSinceBackup = false;
   let daily: Promise<void> = Promise.resolve();
+  let held: Promise<unknown> = Promise.resolve();
 
   const backUp = async (reason: BackupReason): Promise<BackupResult> => {
     const hadChanges = changedSinceBackup;
     // Before the copy starts, so that a change made during it counts for the next one.
     changedSinceBackup = false;
-    const saved = await vault.flush().then(
-      () => true,
-      () => false, // reported already, and what was saved before is still worth copying
-    );
-    const result = await backups.run(reason);
-    if (!saved || (hadChanges && !result.ok)) changedSinceBackup = true;
+    // What was saved earlier is still worth copying, unless it is damaged.
+    const files = await vault.saveForCopy();
+    const result = await backups.run(reason, files === 'unusable' ? CANNOT_SAVE : undefined);
+    if (files !== 'saved' || (hadChanges && !result.ok)) changedSinceBackup = true;
     broadcast('backup:changed', null);
     if (!result.ok) tellBackupFailed();
     return result;
@@ -190,22 +190,16 @@ function keepBackups(vault: Vault, backups: Backups) {
 
   /** For a quit, after the lock: ends what is running, then backs up what has changed. */
   const finishBackups = async () => {
+    await held;
     await daily;
     if (changedSinceBackup) await backUp('quit');
     await backups.settled();
   };
-  return { backUp, finishBackups };
-}
-
-/** False if the work has not ended in time. It then goes on by itself. */
-async function atMost(ms: number, work: Promise<unknown>): Promise<boolean> {
-  let timer: NodeJS.Timeout | undefined;
-  const tooLong = new Promise<boolean>((resolve) => (timer = setTimeout(() => resolve(false), ms)));
-  try {
-    return await Promise.race([work.then(() => true), tooLong]);
-  } finally {
-    clearTimeout(timer);
-  }
+  const holdQuit = <T>(work: Promise<T>): Promise<T> => {
+    held = Promise.allSettled([held, work]);
+    return work;
+  };
+  return { backUp, finishBackups, holdQuit };
 }
 
 /** Every lock goes through here. False if something could not be saved: the vault then stays unlocked. */
@@ -244,23 +238,29 @@ function lockWhenAway(vault: Vault, settings: SettingsStore) {
 }
 
 // Holds every quit back until the data is saved, locked and backed up, then quits for real.
-function lockBeforeQuitting(vault: Vault, open: () => void, finishBackups: () => Promise<void>) {
+function lockBeforeQuitting(vault: Vault, backups: Backups, open: () => void, finishBackups: () => Promise<void>) {
   const lockAndBackUp = async () => {
-    if (!(await lockVault(vault))) {
+    const limit = testHooks?.backupLimitMs ?? BACKUP_LIMIT_MS;
+    const deadline = Date.now() + limit;
+    const locking = lockVault(vault);
+    // A lock can wait behind a restore that hangs. The vault is locked then, so there is nothing to save.
+    const answered = await atMost(limit, locking);
+    if ((answered || vault.state() === 'unlocked') && !(await locking)) {
       quitting = false;
       open();
       return;
     }
     // The page still shows what was open before the lock, so it may not stay long.
     const hide = setTimeout(() => mainWindow && hideWindow(mainWindow), HIDE_AFTER_MS);
-    const limit = testHooks?.backupLimitMs ?? BACKUP_LIMIT_MS;
-    const finished = await atMost(limit, finishBackups()).catch((error) => {
+    const finished = await atMost(Math.max(0, deadline - Date.now()), finishBackups()).catch((error) => {
       console.error('The last backup failed', error);
       return true;
     });
     clearTimeout(hide);
     if (!finished) {
       console.error('The backup folder does not answer. Quitting without the last backup.');
+      // Files that are being put in place are never left half done. That needs no backup folder.
+      await backups.replaced();
       // A file operation that hangs would also keep the process from ending by itself.
       app.once('quit', () => process.kill(process.pid, 'SIGKILL'));
     }

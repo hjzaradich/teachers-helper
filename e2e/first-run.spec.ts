@@ -71,8 +71,10 @@ test('a wrong recovery code and a damaged data file are each explained', async (
   await page.getByLabel('Passcode').fill('correct horse');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('alert')).toHaveText('Your data file is damaged. Choose a copy to restore.');
+  await expect(passcode).toHaveCount(0);
   await page.getByRole('link', { name: 'Go back' }).click();
-  await expect(passcode).not.toHaveAttribute('aria-invalid', 'true');
+  await expect(passcode).toBeFocused();
+  await expect(passcode).toHaveValue('');
 });
 
 // Ends on the folders step, using only the keyboard.
