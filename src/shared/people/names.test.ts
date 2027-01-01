@@ -28,6 +28,11 @@ describe('readPastedNames', () => {
     ['"Kim, Jordan"\n“Ana Ruiz”\n\'Li Wei\'\n‘Sam Lee’', ['Jordan Kim', 'Ana Ruiz', 'Li Wei', 'Sam Lee']],
     ['7\t"Jordan Kim"', ['Jordan Kim']],
     ['Jordan “JJ” Kim', ['Jordan “JJ” Kim']],
+    ['Student Name, Grade\nLee, Sam\nCher, 9\nKim, 10th', ['Sam Lee', 'Cher', 'Kim']],
+    ['Name, Team\nJordan Kim, Red, A\nAna Ruiz, Blue', ['Jordan Kim', 'Ana Ruiz']],
+    ['Name, Grade\nde la Cruz, Maria, 9\nLee Jr., Sam\nSam Ott, Jr., 9', ['Maria de la Cruz', 'Sam Lee Jr.', 'Sam Ott Jr.']],
+    ['ID, Name, Grade\n7, Lee, Sam\n8, "Cher", Senior', ['Sam Lee', 'Cher']],
+    ['Name\nGarcia Lopez, Ana', ['Ana Garcia Lopez']],
   ])('also reads %j', (text, names) => expect(readPastedNames(text).names.map((n) => n.name)).toEqual(names));
 
   it('keeps the last name she gave for sorting', () => {
