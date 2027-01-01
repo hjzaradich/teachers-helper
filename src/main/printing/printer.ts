@@ -1,5 +1,6 @@
 import { BrowserWindow, dialog, type SaveDialogOptions, type WebContents, type WebContentsPrintOptions } from 'electron';
 import { access } from 'node:fs/promises';
+import { atMost } from '../at-most';
 import { PlainError } from '../plain-error';
 import { addPrintPage } from '../security/app-protocol';
 import { installNavigationGuard } from '../security/navigation-guard';
@@ -21,6 +22,10 @@ interface PrinterOptions {
   holdQuit<T>(work: Promise<T>): Promise<T>;
 }
 
+// A quit waits for a PDF that is being saved, and then still has to make its backup. Both share
+// BACKUP_LIMIT_MS, so this has to stay well under it.
+const PDF_LIMIT_MS = 10_000;
+
 // File systems allow 255 bytes. This leaves room for " (2)".
 const MAX_NAME_BYTES = 240;
 
@@ -32,7 +37,7 @@ export class Printer {
   constructor(private readonly options: PrinterOptions) {}
 
   async pdf(doc: PrintDoc): Promise<Buffer> {
-    return inHiddenWindow(doc, (page) => page.printToPDF({ preferCSSPageSize: true }));
+    return inHiddenWindow(doc, (page) => page.printToPDF({ preferCSSPageSize: true }), PDF_LIMIT_MS);
   }
 
   /** `savedAs` is null if it was printed, or if she closed the window without saving. */
@@ -94,7 +99,12 @@ export async function askToPrint(page: WebContents, options: WebContentsPrintOpt
 }
 
 // Nothing waits for this window: a lock goes on without it, and a quit closes it.
-async function inHiddenWindow<T>(doc: PrintDoc, use: (page: WebContents) => Promise<T>): Promise<T> {
+// Without a limit it may take as long as it likes: the print window stays open until she answers it.
+async function inHiddenWindow<T>(
+  doc: PrintDoc,
+  use: (page: WebContents) => Promise<T>,
+  limitMs?: number,
+): Promise<T> {
   const served = addPrintPage(
     html`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${doc.title}</title>${styles(doc.landscape ?? false)}</head><body>${breakLongRuns(doc.body)}</body></html>`
       .text,
@@ -105,8 +115,9 @@ async function inHiddenWindow<T>(doc: PrintDoc, use: (page: WebContents) => Prom
   });
   try {
     installNavigationGuard(win, () => {});
-    await win.loadURL(served.url);
-    return await use(win.webContents);
+    const work = win.loadURL(served.url).then(() => use(win.webContents));
+    if (limitMs !== undefined && !(await atMost(limitMs, work))) throw new Error('It took too long');
+    return await work;
   } catch (error) {
     // The title stays out of the log.
     console.error('Printing failed', error);
