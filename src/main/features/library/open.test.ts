@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { PlainError } from '../../plain-error';
+import { isAlias } from './alias';
 import { isExecutable, materialPath, mayOpen } from './open';
 
 const platform = vi.hoisted(() => ({ isMac: true }));
@@ -72,7 +73,8 @@ it('opens documents, and no programs, scripts or links', () => {
   const programs =
     'app command sh zsh terminal workflow scpt pkg dmg jar js py exe bat cmd ps1 msi vbs ' +
     'tool action applescript osascript mpkg mjs cjs pl rb php scr com hta lnk reg msc jse vbe wsf wsh ' +
-    'inetloc fileloc desktop appimage webloc url bash csh ksh fish';
+    'inetloc fileloc desktop appimage webloc url bash csh ksh fish ' +
+    'pyw pyc tcsh jnlp mobileconfig ftploc afploc scptd';
   for (const extension of programs.split(' ')) {
     expect(mayOpen(`/Library/notes.pdf.${extension}`), extension).toBe(false);
     expect(mayOpen(`/Library/X.${extension.toUpperCase()}`), extension).toBe(false);
@@ -85,6 +87,15 @@ it('opens a file marked as a program only if its name says that it is a document
   expect(mayOpen('/Library/run.thing', true)).toBe(false);
   // Everything copied from a USB stick can be marked like this.
   for (const name of ['notes.PDF', 'lab.docx', 'photo.jpg', 'data.csv']) expect(mayOpen(name, true), name).toBe(true);
+});
+
+it('knows a Finder alias by how it starts', async () => {
+  put('notes.pdf');
+  put('Deck.key/Index.zip');
+  writeFileSync(join(unitDir, 'alias.pdf'), 'book\0\0\0\0mark\0\0\0\0and where it leads');
+  expect(await isAlias(join(unitDir, 'alias.pdf'))).toBe(true);
+  expect(await isAlias(join(unitDir, 'notes.pdf'))).toBe(false);
+  expect(await isAlias(join(unitDir, 'Deck.key'))).toBe(false);
 });
 
 it('looks for that mark on a Mac only, and not on folders', async () => {

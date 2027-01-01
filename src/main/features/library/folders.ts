@@ -6,8 +6,15 @@ const MAX_CHARACTERS = 80;
 // A disk allows 255 bytes, and one emoji takes four or more.
 const MAX_BYTES = 240;
 
-// A Mac shows these folders as one document.
-const PACKAGE = /\.(key|pages|numbers|rtfd|app)$/i;
+// A Mac shows these folders as one document, or as one program. The first line is what she is likely to have.
+const PACKAGE = new RegExp(
+  `\\.(${[
+    'key|pages|numbers|key-tef|pages-tef|numbers-tef|rtfd|app|band|imovielibrary|photoslibrary|theater',
+    'graffle|oo3|ooutline|logicx|fcpbundle|playground|playgroundbook|sparsebundle',
+    'workflow|action|scptd|pkg|mpkg|prefpane|saver|wdgt',
+  ].join('|')})$`,
+  'i',
+);
 
 export const isPackage = (name: string): boolean => PACKAGE.test(name);
 

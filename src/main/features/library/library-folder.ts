@@ -113,10 +113,10 @@ export class LibraryFolder {
     this.rescanSoon();
   }
 
-  /** Waits for work on the disk, but not forever. Throws a PlainError if the disk does not answer. */
-  async answer<T>(work: Promise<T>): Promise<T> {
+  /** Waits for work on the disk, but not forever. Throws a PlainError, with `tooLong`, if the disk does not answer. */
+  async answer<T>(work: Promise<T>, tooLong = NO_ANSWER): Promise<T> {
     if (!(await atMost(this.answerMs, this.track(work)))) {
-      throw new PlainError(NO_ANSWER);
+      throw new PlainError(tooLong);
     }
     return work;
   }

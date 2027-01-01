@@ -20,7 +20,7 @@ const { listeners, appEvents, shown, opened, previewed, quits, system } = vi.hoi
   opened: [] as string[],
   previewed: [] as string[],
   quits: [] as string[],
-  system: { isMac: true, openError: '', copying: null as (() => Promise<void>) | null },
+  system: { isMac: true, openError: '', copying: null as (() => Promise<void>) | null, reading: null as ((path: string) => unknown) | null },
 }));
 
 vi.mock('../../platform', () => ({
@@ -35,7 +35,11 @@ vi.mock('node:fs/promises', async (original) => {
     await system.copying?.();
     return real.copyFile(...args);
   };
-  return { ...real, copyFile };
+  const open: typeof real.open = async (...args) => {
+    await system.reading?.(String(args[0]));
+    return real.open(...args);
+  };
+  return { ...real, copyFile, open };
 });
 
 vi.mock('electron', () => ({
@@ -69,7 +73,7 @@ const put = (path: string) => {
 beforeEach(async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
   for (const calls of [shown, opened, previewed, quits]) calls.length = 0;
-  Object.assign(system, { isMac: true, openError: '', copying: null });
+  Object.assign(system, { isMac: true, openError: '', copying: null, reading: null });
   root = realpathSync(mkdtempSync(join(tmpdir(), 'th-library-handlers-')));
   dir = join(root, 'Library');
   mkdirSync(dir);
@@ -281,6 +285,26 @@ it('lets a second copy wait, and writes nothing to the vault after a lock', asyn
   await vi.waitFor(async () => expect(await namesNow()).toHaveLength(3));
 });
 
+it('looks again where the unit is when its turn comes', async () => {
+  const { unitId, unitDir, source } = await withFile();
+  let go = () => {};
+  const held = new Promise<void>((resolve) => (go = resolve));
+  let begun = false;
+  system.copying = () => {
+    begun = true;
+    return held;
+  };
+  void ask('library:addFiles', { unitId, paths: [source('a.pdf')] });
+  const second = ask('library:addFiles', { unitId, paths: [source('b.pdf')] });
+  await vi.waitFor(() => expect(begun).toBe(true));
+  await new Promise((resolve) => setTimeout(resolve, 50)); // the second one has been let in
+  renameSync(unitDir, join(root, 'away'));
+  symlinkSync(join(root, 'away'), unitDir);
+  go();
+  expect(await second).toMatchObject({ ok: false, message: /outside your library/ });
+  expect(readdirSync(join(root, 'away'))).not.toContain('b.pdf');
+});
+
 it('takes half a copy away before a quit', async () => {
   const { unitId, unitDir, source } = await withFile();
   let begun = false;
@@ -349,6 +373,27 @@ it('shows a program in Finder, and says why', async () => {
   system.isMac = false;
   expect(await ask('library:preview', { materialId })).toEqual(refusal);
   expect([opened, previewed]).toEqual([[], [path]]);
+});
+
+it('shows an alias in Finder, and says so plainly if a file goes at the last moment', async () => {
+  const { materialId, unitDir } = await withFile();
+  const path = join(unitDir, 'notes.pdf');
+  writeFileSync(path, 'book\0\0\0\0mark\0\0\0\0and where it leads');
+  expect(await ask('library:open', { materialId })).toMatchObject({ ok: false, message: /alias/ });
+  expect([opened, shown]).toEqual([[], [path]]);
+
+  system.reading = (opening) => opening === path && rmSync(path);
+  expect(await ask('library:open', { materialId })).toMatchObject({ ok: false, message: /This file cannot be found/ });
+  expect(opened).toEqual([]);
+  expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain('notes');
+});
+
+it('says that a file has not been downloaded yet', async () => {
+  const { materialId } = await withFile();
+  // Only this one: the data file is read and written meanwhile.
+  system.reading = (path) => path.endsWith('notes.pdf') && new Promise(() => {});
+  expect(await ask('library:open', { materialId })).toMatchObject({ ok: false, message: /downloaded/ });
+  expect(opened).toEqual([]);
 });
 
 it('answers nothing while locked, and takes no field it does not know', async () => {

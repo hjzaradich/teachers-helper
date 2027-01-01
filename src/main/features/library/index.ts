@@ -15,13 +15,16 @@ import { LibraryFolder } from './library-folder';
 import {
   courseFolder, deleteUnit, listCourses, materialPlace, saveCourse, saveUnit, setKind, unitPlace, type UnitPlace,
 } from './library';
-import { insideLibrary, isExecutable, materialPath, mayOpen } from './open';
+import { insideLibrary, materialPath, whyNotOpen } from './open';
 
 const NO_LIBRARY =
   'Your library folder cannot be opened. If it is on a drive, plug the drive in. If you moved the folder, choose it again in Settings.';
 
-const IS_A_PROGRAM =
-  'This kind of file can start a program, so it is not opened from here. It is shown in Finder instead.';
+const NOT_OPENED = {
+  program: 'This kind of file can start a program, so it is not opened from here. It is shown in Finder instead.',
+  alias: 'This is an alias, which leads to something else, so it is not opened from here. It is shown in Finder instead.',
+};
+const NOT_HERE_YET = 'This file cannot be read yet. It may still have to be downloaded, such as from iCloud. Try again in a while.';
 
 // How long a quit waits while a half-made copy is taken away.
 const CLEAN_UP_MS = 2000;
@@ -91,9 +94,10 @@ export function registerLibrary({ vault, settings, onDay, mainWindow }: FeatureC
   };
 
   const open = async (path: string) => {
-    if (!mayOpen(path, await folder.answer(isExecutable(path)))) {
+    const reason = await folder.answer(inLibrary(libraryDir(), () => whyNotOpen(path)), NOT_HERE_YET);
+    if (reason) {
       show(path);
-      throw new PlainError(IS_A_PROGRAM);
+      throw new PlainError(NOT_OPENED[reason]);
     }
     if (testHooks) return void testHooks.openedPaths.push(path);
     // What it says can name the path, and is not written for her.
@@ -186,12 +190,15 @@ export function registerLibrary({ vault, settings, onDay, mainWindow }: FeatureC
       const place = vault.read((db) => unitPlace(db, unitId));
       if (!place) throw new PlainError('That unit is no longer there, so nothing was added.');
       const dir = libraryDir();
-      const unitDir = await folder.answer(inLibrary(dir, () => insideLibrary(dir, [place.courseFolder, place.unitFolder])));
-      if (unitDir === null) {
+      const findFolder = async () => {
+        const found = await folder.answer(inLibrary(dir, () => insideLibrary(dir, [place.courseFolder, place.unitFolder])));
+        if (found !== null) return found;
         folder.rescanSoon();
         throw new PlainError('The folder for this unit cannot be found, so nothing was added. Put it back in Finder first.');
-      }
-      const result = await inTurn(() => addFiles(unitDir, paths, quitting.signal));
+      };
+      await findFolder(); // says at once if nothing can be added
+      // Once more in its turn: it can have waited for minutes.
+      const result = await inTurn(async () => addFiles(await findFolder(), paths, quitting.signal));
       if (!quitting.signal.aborted) folder.edited();
       return result;
     },

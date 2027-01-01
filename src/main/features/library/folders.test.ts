@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { PlainError } from '../../plain-error';
-import { findOnDisk, folderName, makeFolder } from './folders';
+import { findOnDisk, folderName, isPackage, makeFolder } from './folders';
 
 let dir: string;
 beforeEach(() => void (dir = mkdtempSync(join(tmpdir(), 'th-folders-'))));
@@ -32,6 +32,13 @@ it.each(['', '   ', '...', '/:*', '\u0007'])('refuses %j', (name) => expect(() =
 it('refuses a name that a Mac would show as a document', () => {
   expect(() => folderName('Cells.key')).toThrow(PlainError);
   expect(() => folderName('Cells.PAGES')).toThrow(PlainError);
+});
+
+it('knows the folders that a Mac shows as one thing', () => {
+  for (const name of ['Deck.key', 'Song.BAND', 'Map.graffle', 'Deck.key-tef', 'Cells.playground', 'Rename.workflow']) {
+    expect(isPackage(name), name).toBe(true);
+  }
+  for (const name of ['Biology', 'Unit 2.1', 'key', 'monkey', 'Deck.keys', 'Deck.key (2)']) expect(isPackage(name), name).toBe(false);
 });
 
 it('finds a folder however its accents and capitals are stored, the exact one first', async () => {

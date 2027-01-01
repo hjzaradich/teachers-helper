@@ -2,8 +2,11 @@ import { realpath, stat } from 'node:fs/promises';
 import { extname, isAbsolute, relative, sep } from 'node:path';
 import { PlainError } from '../../plain-error';
 import { isMac } from '../../platform';
+import { isAlias } from './alias';
 import { findOnDisk } from './folders';
 import type { MaterialPlace } from './library';
+
+const GONE = 'This file cannot be found. It may have been moved, renamed or deleted in Finder.';
 
 /**
  * The real path of what is at `names` in the library folder, one folder in the next, or null if it is not
@@ -36,8 +39,18 @@ export async function materialPath(libraryDir: string, m: MaterialPlace): Promis
     if (saysGone(error)) return null;
     throw error;
   });
-  if (path === null) throw new PlainError('This file cannot be found. It may have been moved, renamed or deleted in Finder.');
+  if (path === null) throw new PlainError(GONE);
   return path;
+}
+
+/** Why a file is shown in Finder rather than opened, or null if it may be opened. Throws a PlainError if it is gone. */
+export async function whyNotOpen(path: string): Promise<'program' | 'alias' | null> {
+  try {
+    if (!mayOpen(path, await isExecutable(path))) return 'program';
+    return (await isAlias(path)) ? 'alias' : null;
+  } catch (error) {
+    throw saysGone(error) ? new PlainError(GONE) : error;
+  }
 }
 
 const saysGone = (error: unknown): boolean =>
@@ -48,9 +61,9 @@ const extensions = (list: string) => new Set(list.trim().split(/\s+/).map((name)
 // The last line is links. A link file can hold any address, also that of a program on the disk, and the
 // system follows it without asking. So web links are shown in Finder too, where she can open them herself.
 const PROGRAMS = extensions(`
-  app command tool sh bash zsh csh ksh fish terminal workflow action scpt applescript osascript pkg mpkg dmg
-  jar js mjs cjs jse py pl rb php exe com scr bat cmd ps1 msi msc vbs vbe wsf wsh hta reg desktop appimage
-  webloc url inetloc fileloc lnk
+  app command tool sh bash zsh csh tcsh ksh fish terminal workflow action scpt scptd applescript osascript pkg mpkg dmg
+  prefpane saver wdgt mobileconfig jar jnlp js mjs cjs jse py pyw pyc pl rb php exe com scr bat cmd ps1 msi msc vbs vbe wsf wsh hta reg desktop appimage
+  webloc url inetloc fileloc ftploc afploc lnk
 `);
 
 // On a USB stick every file can be marked as a program, so the mark says nothing about these.

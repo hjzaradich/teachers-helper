@@ -23,7 +23,9 @@ vi.mock('node:fs/promises', async (original) => {
   return {
     ...real,
     copyFile: wrap('copyFile', real.copyFile),
+    cp: wrap('cp', real.cp),
     link: wrap('link', real.link),
+    mkdir: wrap('mkdir', real.mkdir),
     readdir: wrap('readdir', real.readdir),
     rename: wrap('rename', real.rename),
   };
@@ -98,6 +100,18 @@ it('makes room for the number in a name that is as long as a disk allows', async
   expect(read(unitDir, added)).toBe('new');
 });
 
+it('gives a number to a long name in which a dot is no start of an extension', async () => {
+  for (const name of [`1. ${'x'.repeat(252)}`, `1.${'x'.repeat(253)}`, 'Unit 1. Cells and how they live']) {
+    write(unitDir, name, 'old');
+    write(src, name, 'new');
+    expect(await addFiles(unitDir, [join(src, name)])).toEqual({ added: 1, refused: [] });
+    const [added] = inUnit().filter((n) => n.endsWith(' (2)'));
+    expect(read(unitDir, added)).toBe('new');
+    expect(read(unitDir, name)).toBe('old');
+    rmSync(join(unitDir, added));
+  }
+});
+
 it('copies a folder with what is in it, without links and hidden files', async () => {
   write(src, 'Week 2.1/notes.pdf', 'notes');
   write(src, 'Week 2.1/old/quiz.docx', 'quiz');
@@ -136,6 +150,45 @@ it('names a part of a folder that could not be copied, and keeps the rest', asyn
     refused: ['Week 2 › old › b.pdf', 'Week 2 › shut'],
   });
   expect(readdirSync(join(unitDir, 'Week 2'), { recursive: true }).sort()).toEqual(['a.pdf', 'old', join('old', 'c.pdf')]);
+});
+
+it('leaves no half of a document in a folder that it adds', async () => {
+  write(src, 'Week 2/Deck.key/Index.zip');
+  write(src, 'Week 2/clip.mov');
+  write(src, 'Week 2/notes.pdf');
+  instead.set('cp', (_from, to) => {
+    write(to, 'Index.zip', 'half');
+    failWith('EIO')();
+  });
+  instead.set('copyFile', (from, to) => {
+    if (!from.endsWith('clip.mov')) return;
+    writeFileSync(to, 'half');
+    failWith('EIO')();
+  });
+  const { added, refused } = await addFiles(unitDir, [join(src, 'Week 2')]);
+  expect([added, refused.sort()]).toEqual([1, ['Week 2 › Deck.key', 'Week 2 › clip.mov']]);
+  expect(readdirSync(join(unitDir, 'Week 2'))).toEqual(['notes.pdf']);
+});
+
+it('keeps the first of two that the disk takes for one name', async () => {
+  write(src, 'Week 2/Deck.key/Index.zip');
+  write(src, 'Week 2/notes.pdf');
+  // As if it had been copied under another spelling just before.
+  instead.set('mkdir', (to) => void (to.endsWith('Deck.key') && write(to, 'first')));
+  instead.set('copyFile', (_from, to) => void (to.endsWith('notes.pdf') && writeFileSync(to, 'first')));
+  const { added, refused } = await addFiles(unitDir, [join(src, 'Week 2')]);
+  expect([added, refused.sort()]).toEqual([1, ['Week 2 › Deck.key', 'Week 2 › notes.pdf']]);
+  expect(readdirSync(join(unitDir, 'Week 2', 'Deck.key'))).toEqual(['first']);
+  expect(read(unitDir, 'Week 2/notes.pdf')).toBe('first');
+});
+
+it('takes a Finder alias for the link that it is', async () => {
+  const alias = 'book\0\0\0\0mark\0\0\0\0and where it leads';
+  write(src, 'notes.pdf', alias);
+  write(src, 'Week 2/lab.docx', alias);
+  write(src, 'Week 2/bookmark.txt', 'bookmark');
+  expect(await addFiles(unitDir, [join(src, 'notes.pdf'), join(src, 'Week 2')])).toEqual({ added: 1, refused: ['notes.pdf'] });
+  expect(readdirSync(join(unitDir, 'Week 2'))).toEqual(['bookmark.txt']);
 });
 
 it('refuses a link or a hidden file by name, and a folder that holds the unit', async () => {
@@ -186,14 +239,16 @@ it.each([
 
 it('replaces no folder or file that appears where a folder is to go', async () => {
   write(src, 'Week 2/a.pdf', 'new');
-  instead.set('rename', (_from, to) => {
-    if (to.endsWith('Week 2')) write(unitDir, 'Week 2/mine.pdf', 'theirs');
+  instead.set('mkdir', (to) => {
+    if (to.endsWith('Week 2')) mkdirSync(to); // an empty one
     if (to.endsWith('(2)')) write(unitDir, 'Week 2 (2)', 'theirs');
   });
+  instead.set('rename', (_from, to) => void (to.endsWith('(3)') && write(to, 'mine.pdf', 'theirs')));
   expect(await addFiles(unitDir, [join(src, 'Week 2')])).toEqual({ added: 1, refused: [] });
-  expect(readdirSync(join(unitDir, 'Week 2'))).toEqual(['mine.pdf']);
+  expect(readdirSync(join(unitDir, 'Week 2'))).toEqual([]);
   expect(read(unitDir, 'Week 2 (2)')).toBe('theirs');
-  expect(read(unitDir, 'Week 2 (3)/a.pdf')).toBe('new');
+  expect(readdirSync(join(unitDir, 'Week 2 (3)'))).toEqual(['mine.pdf']);
+  expect(readdirSync(join(unitDir, 'Week 2 (4)'))).toEqual(['a.pdf']);
 });
 
 it('leaves nothing behind after a failure, and no empty file under the real name', async () => {

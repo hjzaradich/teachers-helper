@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { constants } from 'node:fs';
-import { copyFile, cp, link, lstat, mkdir, open, readdir, realpath, rename, rm, stat, utimes } from 'node:fs/promises';
+import { copyFile, cp, link, lstat, mkdir, open, readdir, realpath, rename, rm, rmdir, stat, utimes } from 'node:fs/promises';
 import { basename, dirname, extname, join } from 'node:path';
+import { isAlias } from './alias';
 import { isPackage, sameOnDisk, shownName } from './folders';
 import { isHidden } from './scan';
 
@@ -9,6 +10,9 @@ import { isHidden } from './scan';
 const COPY = constants.COPYFILE_EXCL | constants.COPYFILE_FICLONE;
 
 const MAX_NAME_BYTES = 255;
+
+// In "1. Cells and membranes", what follows the dot is no extension.
+const MAX_EXTENSION = 20;
 
 // Each failure means that something else has just taken the name.
 const MAX_TRIES = 100;
@@ -48,6 +52,7 @@ async function addOne(unitDir: string, source: string, signal?: AbortSignal): Pr
   const entry = await lstat(source);
   // She chose this one herself, so it is not left out without a word.
   if (isHidden(name) || !(entry.isFile() || entry.isDirectory())) throw new Error('Not a file or folder to add');
+  if (entry.isFile() && (await isAlias(source))) throw new Error('Only leads to a file');
   const unit = await foldersUpFrom(unitDir);
   const from = await foldersUpFrom(source);
   if (unit.includes(from[0])) throw new Error('The unit is inside this folder');
@@ -78,14 +83,26 @@ async function foldersUpFrom(path: string): Promise<string[]> {
 /** Returns the names of what could not be copied inside a folder, each with its own folder in front. */
 async function copy(from: string, to: string, isFolder: boolean, signal?: AbortSignal): Promise<string[]> {
   if (!isFolder) {
-    await copyFile(from, to, COPY);
-    const { atime, mtime } = await stat(from);
-    await utimes(to, atime, mtime).catch(logFailure); // nice to have
+    try {
+      await copyFile(from, to, COPY);
+      const { atime, mtime } = await stat(from);
+      await utimes(to, atime, mtime).catch(logFailure); // nice to have
+    } catch (error) {
+      // If the name was taken, what is there is another file.
+      if (codeOf(error) !== 'EEXIST') await takeAway(to);
+      throw error;
+    }
     return [];
   }
   if (isPackage(from)) {
     // One document: all of it or nothing.
-    await cp(from, to, { recursive: true, verbatimSymlinks: true, preserveTimestamps: true, mode: constants.COPYFILE_FICLONE });
+    await mkdir(to); // fails if the name is taken. `cp` would mix the two.
+    try {
+      await cp(from, to, { recursive: true, verbatimSymlinks: true, preserveTimestamps: true, mode: constants.COPYFILE_FICLONE });
+    } catch (error) {
+      await takeAway(to);
+      throw error;
+    }
     return [];
   }
   const entries = await readdir(from, { withFileTypes: true });
@@ -96,13 +113,27 @@ async function copy(from: string, to: string, isFolder: boolean, signal?: AbortS
     signal?.throwIfAborted();
     try {
       if (!entry.isFile() && !entry.isDirectory()) throw new Error('Not a file or folder to add');
+      if (entry.isFile() && (await isAlias(join(from, entry.name)))) continue;
       left.push(...(await copy(join(from, entry.name), join(to, entry.name), entry.isDirectory(), signal)));
     } catch (error) {
+      if (error instanceof HalfLeftError) throw error;
       logFailure(error);
       left.push(shownName(entry.name));
     }
   }
   return left.map((part) => `${shownName(basename(from))} › ${part}`);
+}
+
+/** Half a copy is under its real name and cannot be removed, so the folder around it may not be added either. */
+class HalfLeftError extends Error {}
+
+async function takeAway(half: string): Promise<void> {
+  try {
+    await rm(half, { recursive: true, force: true, maxRetries: 3 });
+  } catch (error) {
+    logFailure(error);
+    throw new HalfLeftError();
+  }
 }
 
 /** Ends with an error once `signal` says so, even if the disk is still busy. */
@@ -133,11 +164,11 @@ async function putInPlace(hidden: string, dir: string, name: string, isFolder: b
 /** "notes (2).pdf". A very long name is cut so that the number fits. */
 function numbered(name: string, number: number, isFolder: boolean): string {
   if (number === 1) return name;
-  // In the name of a folder, what follows a dot is no extension.
-  const extension = isFolder && !isPackage(name) ? '' : extname(name);
+  const afterDot = isFolder && !isPackage(name) ? '' : extname(name);
+  const extension = afterDot.length > MAX_EXTENSION || /\s/.test(afterDot) ? '' : afterDot;
   const end = ` (${number})${extension}`;
   const start = [...name.slice(0, name.length - extension.length)];
-  while (Buffer.byteLength(start.join('') + end) > MAX_NAME_BYTES) start.pop();
+  while (start.length > 0 && Buffer.byteLength(start.join('') + end) > MAX_NAME_BYTES) start.pop();
   return start.join('') + end;
 }
 
@@ -171,14 +202,27 @@ async function placeFile(hidden: string, target: string): Promise<boolean> {
   }
 }
 
-/** Renaming a folder fails if there is a file or a folder with something in it. Only an empty folder is replaced. */
+/** Making an empty folder fails if the name is taken. The rename then replaces that one, as long as it is empty. */
 async function placeFolder(hidden: string, target: string): Promise<boolean> {
+  try {
+    await mkdir(target);
+  } catch (error) {
+    if (codeOf(error) === 'EEXIST') return false;
+    throw error;
+  }
   try {
     await rename(hidden, target);
     return true;
-  } catch (error) {
-    if (await lstat(target).then(() => true, () => false)) return false;
-    throw error;
+  } catch {
+    // Something was put in it at once, or this disk replaces no folder at all. Only an empty one can be removed.
+    try {
+      await rmdir(target);
+    } catch (error) {
+      if (['ENOTEMPTY', 'EEXIST'].includes(codeOf(error) ?? '')) return false;
+      throw error;
+    }
+    await rename(hidden, target);
+    return true;
   }
 }
 
