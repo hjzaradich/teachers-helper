@@ -1,0 +1,102 @@
+{
+  "format": "teachers-helper/result",
+  "version": 1,
+  "batchId": "sample-question-set",
+  "jobs": [
+    {
+      "id": "questions-1",
+      "status": "done",
+      "note": "I assumed a grade 9 or 10 class that knows genes are passed from parents to offspring and has heard of mutation, but is new to natural selection. Look first at the hook about the farmer's spray and at check-in 4 (the moths), because both bring out the idea that living things change because they need to. Check-in 8 is the hardest and may suit the end of the unit.",
+      "output": {
+        "title": "Questions on natural selection",
+        "hooks": [
+          {
+            "question": "A farmer sprays a field and almost every pest insect dies. She uses the same spray each year, and ten years later it hardly works. The spray has not changed. So what has?",
+            "howToUse": "Read it aloud twice. Students think alone for 1 minute and write one idea, then compare with a partner for 1 minute. Take four or five ideas on the board without saying which are right. Finish by asking: \"Almost every insect died the first year. What might be different about the ones that did not?\"",
+            "listenFor": "Likely ideas: \"The insects got used to it\" or \"They built up immunity\" (the common wrong idea: that each insect changed during its life), \"The weak ones died and the tough ones were left\", and \"New insects moved in.\"\nHow the biology answers it: a few insects already had an inherited difference that let them survive the spray. They had most of the offspring, which inherited it. Year after year the resistant kind became a larger share. The population changed; no single insect did.\nLeave open: where the difference came from in the first place (mutation, not the spray). Come back to the board list late in the lesson and ask which ideas still hold."
+          },
+          {
+            "question": "A peacock drags around a train of feathers longer than its body. It is heavy and easy for a tiger to spot. Why haven't peacocks with such long trains died out?",
+            "howToUse": "Ask for a quick sketch or description of a peacock so everybody has the same picture. In pairs, students list for 1 minute what could be bad about the train, then for 1 minute what could be good about it. Write both lists side by side on the board. Ask: \"What would the good side have to do to outweigh the bad side?\"",
+            "listenFor": "Likely ideas: \"It scares predators away\", \"It attracts females\", and \"Only the fittest survive, so the train must make them stronger\" (the common wrong idea: that selection is only about strength or staying alive).\nHow the biology answers it: what counts is how many offspring an animal leaves. The main explanation is that females more often choose males with showy trains, so those males can leave more offspring even if the train makes life riskier.\nLeave open: the words \"fitness\" and \"sexual selection\", and why the trains do not get longer forever. Use the two lists later to show that one trait can have both a cost and a benefit."
+          },
+          {
+            "question": "Broccoli, cabbage and kale were all bred from the same kind of wild plant. How could farmers who had never heard of genes turn one plant into vegetables that look so different?",
+            "howToUse": "Write the three names on the board and ask what part of each plant people eat: flower buds, a ball of leaves, loose leaves. Students then think alone for 1 minute and work in pairs for 2 minutes on this: \"You have a field of the wild plant and many years. What do you do each year?\" Hear two or three plans.",
+            "listenFor": "Likely ideas: \"They mixed it with other plants\", \"They gave it different soil or water, and it changed\" (the common wrong idea: that changes caused by growing conditions are passed on), and \"They kept seeds from the ones they liked.\"\nHow the biology answers it: the wild plants were not all alike, and some of the differences were inherited. Farmers saved seed from the plants they liked best, for example the ones with the biggest leaves, and did so over many generations. Farmers who favored different parts ended up with different vegetables.\nLeave open: \"What could do the choosing in nature, where there is no farmer?\" That question leads straight into natural selection, which has no goal and nobody choosing."
+          }
+        ],
+        "checkIns": [
+          {
+            "question": "The rabbits in a field differ from each other in many ways. Which of these differences could natural selection act on so that the population changes over many generations?",
+            "choices": [
+              "Some rabbits are heavier because they live near a vegetable garden",
+              "Some rabbits have thicker fur because of genes from their parents",
+              "Some rabbits have torn ears because they fought with other rabbits",
+              "Some rabbits have stronger legs because they often run from dogs"
+            ],
+            "answer": "Some rabbits have thicker fur because of genes from their parents",
+            "explanation": "Natural selection changes a population only when the difference can be inherited. Fur thickness here comes from genes, so offspring can get it.\nThe garden answer shows the idea that any useful difference counts, even one that comes from food. The torn ear answer shows the idea that any visible difference counts. The leg answer shows the idea that what an animal gains by use is passed on.\nAsk next: \"If a rabbit with strong legs from running has young, what will their legs be like at birth, and why?\""
+          },
+          {
+            "question": "Two plants of the same species grow in the same field. Plant A lives 6 years and leaves 4 offspring that grow up and reproduce. Plant B lives 2 years and leaves 15 offspring that grow up and reproduce. (The numbers are made up.) Which plant has the higher fitness in this field? Explain how you know.",
+            "choices": [],
+            "answer": "Plant B. In biology, fitness means how successful a living thing is at leaving offspring that survive and reproduce in its environment. Plant B left 15 and Plant A left only 4. Living longer does not give Plant A higher fitness, because it did not lead to more offspring.",
+            "explanation": "Fitness is measured by offspring, not by length of life, size or strength. Survival matters because it gives a chance to reproduce.\nA student who picks Plant A probably thinks \"survival of the fittest\" means living longest. A student who says you cannot tell without knowing which plant is bigger or stronger is using the everyday meaning of \"fit\".\nAsk next: \"A third plant lives 20 years and never makes a seed. What is its fitness?\""
+          },
+          {
+            "question": "A dish holds a million bacteria. Ten of them already have a mutation that makes them resistant to an antibiotic, although none has ever met it. The antibiotic is added and most of the bacteria die. Days later the dish is full again, and nearly all the bacteria are resistant. (The numbers are made up.) What best explains this?",
+            "choices": [
+              "The antibiotic made the bacteria mutate in just the way they needed to survive",
+              "The bacteria slowly got used to the antibiotic and passed this on to offspring",
+              "The biggest and strongest bacteria survived, because the strongest always do",
+              "The resistant bacteria survived and multiplied, and offspring inherited this"
+            ],
+            "answer": "The resistant bacteria survived and multiplied, and offspring inherited this",
+            "explanation": "The resistant bacteria were there before the antibiotic. It did not create them; it killed the others, so the survivors' offspring filled the dish.\nThe first choice shows the idea that mutations appear because they are needed. The second shows the idea that each individual adapts and passes that on. The third shows the idea that fittest means strongest; here what matters is resistance, not size.\nAsk next: \"What would have happened if none of the million had been resistant at the start?\""
+          },
+          {
+            "question": "A student writes: \"The tree trunks in the forest became darker. The moths needed to hide from birds, so they turned dark to match.\" Find what is wrong with this explanation and write a better one.",
+            "choices": [],
+            "answer": "The student writes as if moths can change color because they need to. Moths do not change their inherited color to fit the trees. A better explanation: some moths in the population were already darker than others, and color was inherited. On dark trunks birds found the light moths more easily, so more dark moths survived and reproduced. Their offspring were dark too, so over many generations dark moths became more common.",
+            "explanation": "A strong answer has four parts: variation that was already there, inheritance, a difference in survival and reproduction, and change in the population over generations.\nA student who only adds \"over a long time\" may still think that single moths change slowly. A student who writes \"the moths adapted\" may be using the word to hide the same idea.\nAsk next: \"Follow one light moth from the day it becomes an adult until it dies. Does its color change? Then what does change?\""
+          },
+          {
+            "question": "A group of 100 mice spreads into an area of dark rock. 80 have light fur and 20 have dark fur. Fur color is inherited, and hawks there hunt mice by sight. Nothing else differs between the two kinds. (The numbers are made up.) What do you predict after many generations on the dark rock?",
+            "choices": [
+              "Dark mice are more common, because they left more offspring than light mice",
+              "All the mice are dark, because each light mouse slowly changed to match rock",
+              "Light mice are still more common, because more of them were there at the start",
+              "The mix is still the same, because hawks catch mice by luck and not by color"
+            ],
+            "answer": "Dark mice are more common, because they left more offspring than light mice",
+            "explanation": "On dark rock the hawks see light mice more easily. More dark mice live long enough to have young, so the share of dark mice grows.\nThe second choice shows the idea that individuals change to fit their surroundings. The third shows the idea that the most common type stays most common, whatever the environment. The fourth shows the idea that survival is only chance; luck plays a part for any one mouse, but over many mice and generations color makes a difference.\nAsk next: \"What would you predict if the mice later spread onto pale sand?\""
+          },
+          {
+            "question": "A farmer plants a whole field with pieces cut from one potato plant, so all the plants are genetically identical. A new disease arrives that kills this kind of potato. Explain why natural selection cannot make this field of potatoes resistant to the disease as it spreads. What would have to be different about the plants?",
+            "choices": [],
+            "answer": "Natural selection needs inherited differences between individuals. These plants all have the same genes, so none has an inherited advantage against the disease and there is nothing to select. The field would need genetic variation that includes some plants with inherited resistance. Those plants could survive and reproduce, and the resistant kind would become more common over generations.",
+            "explanation": "The idea tested is that selection acts on variation that is already there. It does not make the variation that is needed.\nA student who says \"they did not have enough time to adapt\" may think that each plant would become resistant if it had longer. A student who says \"the disease was too strong\" is leaving out that other potatoes might have resisted it.\nIf someone brings up new mutations, that is a good point: they can add variation, but they are random and do not appear because the plants need them.\nAsk next: \"Why might a farmer still choose to plant identical potatoes?\""
+          },
+          {
+            "question": "Beak size is inherited in a population of finches. In a dry year, when most seeds are large and hard, 60 of 100 large-beaked birds and 20 of 100 small-beaked birds survive. In a wet year, when most seeds are small and soft, 40 of 100 large-beaked birds and 70 of 100 small-beaked birds survive. (The numbers are made up.) Which conclusion fits these data best?",
+            "choices": [
+              "Large beaks are the better kind, so in time all of the finches will have them",
+              "Each finch grows a larger beak in dry years and a smaller one in wet years",
+              "Which beak size helps a finch more to survive depends on the year's conditions",
+              "Beak size makes no difference, since birds of both kinds died in both years"
+            ],
+            "answer": "Which beak size helps a finch more to survive depends on the year's conditions",
+            "explanation": "Large beaks did better in the dry year (60 against 20) and small beaks did better in the wet year (70 against 40). A trait is helpful or harmful only in a particular environment.\nThe first choice shows the idea that evolution moves toward one best form. The second shows the idea that individuals change their bodies to fit conditions. The fourth shows the idea that an advantage must be all or nothing, when it only has to change the chances.\nAsk next: \"What would you expect to happen to the beaks in this population if ten dry years came in a row?\""
+          },
+          {
+            "question": "Lizards on an island had an average leg length of 40 mm. Ten generations after a new predator arrived, the average is 46 mm. (The numbers are made up.) A scientist says: \"This shows that natural selection made the legs longer.\" What two things should she find out before she can be confident of this? Say why each one matters.",
+            "choices": [],
+            "answer": "First, she should find out whether differences in leg length are inherited. If the legs are longer only because the lizards now eat better, for example, the population has not evolved longer legs. Second, she should find out whether lizards with longer legs really survived and reproduced more than lizards with shorter legs after the predator came. If they did not, the change may have another cause, such as chance or long-legged lizards arriving from somewhere else.",
+            "explanation": "A change in an average is not enough to show natural selection. It also takes inheritance and a link between the trait and the number of offspring.\nA student who says \"nothing, the legs got longer\" thinks that any change over time is natural selection. A student who asks only for more lizards or better measuring has a fair point about the data, but that would only confirm the change, not explain it.\nAccept other good checks that do the same job, such as raising young from long-legged and short-legged parents in the same conditions.\nAsk next: \"What result would make you think the scientist is wrong?\""
+          }
+        ]
+      }
+    }
+  ]
+}

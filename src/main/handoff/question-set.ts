@@ -35,8 +35,8 @@ Check-ins
 - Order them from the basics to the harder ones. Mix open questions and questions with choices, about half and half unless the notes say otherwise.
 - \`choices\`: an empty list for an open question. Otherwise 3 or 4 choices with exactly one right. Each wrong choice is something a student with a particular wrong idea would pick, and all are about the same length and style. Leave out letters such as A and B, because the app adds them. No "all of the above" or "none of the above". Vary which place the right one is in.
 - \`answer\`: for a question with choices, the right choice copied word for word. For an open question, a full answer in words a good student would use.
-- \`explanation\`: why the answer is right and, for the likely wrong answers, which wrong idea each one shows and one thing the teacher can ask next.
-- A question stands on its own. If it needs a picture or a graph, describe the situation in words or give the numbers in the question. Say so when numbers are made up.
+- \`explanation\`: why the answer is right and, for the likely wrong answers, which wrong idea each one shows and one thing the teacher can ask next. Name a choice by what it says, not by its place in the list.
+- A question stands on its own. If it needs a picture or a graph, describe the situation in words or give the numbers in the question, and say there if they are made up.
 
 For both
 - Be exact in the biology. Where a simple version for school differs from the full one, use the school version and do not write anything that has to be unlearned later.
