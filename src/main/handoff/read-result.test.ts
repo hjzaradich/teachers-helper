@@ -79,6 +79,59 @@ describe('the answers', () => {
   });
 });
 
+describe('a faulty entry', () => {
+  const lab = done(labJob, sampleLab());
+  const rubric = { id: rubricJob.id };
+  const faulty: [string, object][] = [
+    ['a note of 2001 characters', { ...rubric, status: 'done', note: 'x'.repeat(2001), output: {} }],
+    ['a done entry with no note', { ...rubric, status: 'done', output: {} }],
+    ['a done entry with an extra key', { ...rubric, status: 'done', note: '', output: {}, extra: 1 }],
+    ['a failed entry with an empty reason', { ...rubric, status: 'failed', reason: '' }],
+    ['a status the app does not know', { ...rubric, status: 'partial', note: '', output: {} }],
+    ['a done entry with no output', { ...rubric, status: 'done', note: '' }],
+  ];
+  const kept = {
+    ok: true,
+    answers: [
+      { jobId: labJob.id, state: 'done' },
+      { jobId: rubricJob.id, state: 'unusable' },
+    ],
+    unanswered: [],
+  };
+
+  it.each(faulty)('spoils only itself: %s', (_name, entry) => {
+    expect(readResult(withJobs(lab, entry), jobs)).toMatchObject(kept);
+  });
+
+  it('spoils only itself: a number too large to hold in an output', () => {
+    const text = JSON.stringify({ ...good, jobs: [lab, done(rubricJob, { points: 0 })] }).replace('"points":0', '"points":1e999');
+    expect(readResult(bytes(text), jobs)).toMatchObject(kept);
+  });
+
+  it.each([
+    ['no id', { status: 'failed', reason: 'No.' }],
+    ['an id that is not text', { id: 7, status: 'failed', reason: 'No.' }],
+    ['not an object', null],
+  ])('with %s is left out, so its job is unanswered', (_name, entry) => {
+    expect(readResult(withJobs(lab, entry), jobs)).toMatchObject({
+      answers: [{ jobId: labJob.id, state: 'done' }],
+      unanswered: [rubricJob.id],
+    });
+  });
+
+  it('still counts when one job is answered twice', () => {
+    expect(readResult(withJobs(lab, { id: labJob.id, status: 'partial' }), jobs)).toEqual({ ok: false, why: 'not-a-result' });
+  });
+
+  it.each([
+    ['an unknown key beside jobs', { ...good, extra: 1 }],
+    ['no entries', { ...good, jobs: [] }],
+    ['51 entries', { ...good, jobs: Array.from({ length: 51 }, (_, i) => ({ id: `j${i}` })) }],
+  ])('does not excuse %s', (_name, result) => {
+    expect(readResult(bytes(result), jobs)).toEqual({ ok: false, why: 'not-a-result' });
+  });
+});
+
 describe('a file that cannot be used', () => {
   it.each([
     ['', 'not-json'],
@@ -143,18 +196,25 @@ describe('a hostile file', () => {
   it('does not throw for deep nesting anywhere else, or a huge list', () => {
     for (const text of [
       deep('[', ']'),
-      `{"format":"teachers-helper/result","version":1,"batchId":"b","jobs":${deep('[', ']')}}`,
       `{"format":"teachers-helper/result","version":1,"batchId":"b","jobs":[${'{},'.repeat(300_000)}{}]}`,
     ]) {
       expect(readResult(bytes(text), jobs)).toEqual({ ok: false, why: 'not-a-result' });
     }
   });
 
+  it('leaves out a deeply nested entry, which has no id', () => {
+    const text = `{"format":"teachers-helper/result","version":1,"batchId":"b","jobs":${deep('[', ']')}}`;
+    expect(readResult(bytes(text), jobs)).toMatchObject({ answers: [], unanswered: [labJob.id, rubricJob.id] });
+  });
+
   it('cannot put a __proto__ key in the envelope', () => {
     const text = JSON.stringify(good).replace('{', '{"__proto__":{"x":1},');
     expect(readResult(bytes(text), jobs)).toEqual({ ok: false, why: 'not-a-result' });
+  });
+
+  it('spoils only its own answer with a __proto__ key in an entry', () => {
     const inJob = JSON.stringify(good).replace('"jobs":[{', '"jobs":[{"__proto__":{"x":1},');
-    expect(readResult(bytes(inJob), jobs)).toEqual({ ok: false, why: 'not-a-result' });
+    expect(readResult(bytes(inJob), jobs)).toMatchObject({ answers: [{ jobId: labJob.id, state: 'unusable' }] });
   });
 
   it('cannot put a __proto__ key in a draft', () => {
@@ -179,6 +239,14 @@ describe('what she pasted from a chat', () => {
     ['a block with no language, and Windows line ends', 'Here:\r\n```\r\n' + json.replaceAll('\n', '\r\n') + '\r\n```'],
     ['an indented block of four backticks', '  ````json\n' + json + '\n  ````'],
   ])('reads %s', (_name, text) => expect(read(text)).toMatchObject({ ok: true }));
+
+  it('is too big when very long, whatever is in it', () => {
+    const block = '```json\n' + json + '\n```';
+    for (const text of [block + '\n'.repeat(RESULT_MAX_BYTES), 'é'.repeat(RESULT_MAX_BYTES * 2)]) {
+      expect(pastedResult(text).byteLength).toBeLessThanOrEqual(3 * (RESULT_MAX_BYTES + 1));
+      expect(read(text)).toEqual({ ok: false, why: 'too-big' });
+    }
+  });
 
   it('keeps backticks inside a bare result', () => {
     const text = JSON.stringify({ ...good, jobs: [{ ...good.jobs[0], note: 'Use ```code``` marks.' }] });

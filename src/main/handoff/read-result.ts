@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { RESULT_MAX_BYTES, resultSchema, type HandoffJob } from './formats';
 import { JOB_TYPES, type JobTypeName } from './job-types';
 
@@ -15,6 +16,23 @@ export type Answer =
 export type ReadResult =
   | { ok: true; batchId: string; answers: Answer[]; unanswered: string[] }
   | { ok: false; why: 'too-big' | 'not-json' | 'not-a-result' | 'newer' | 'unknown-batch' };
+
+/** The result around its entries. Each entry is checked on its own, so that a faulty one spoils only itself. */
+const envelopeSchema = resultSchema.extend({ jobs: z.array(z.unknown()).min(1).max(50) });
+
+/** One entry of a result: its job's id, and what it says, or null if it does not fit. */
+type Entry = { id: string; given: z.infer<typeof resultSchema.shape.jobs.element> | null };
+
+/** An entry with no id to go by is left out. */
+function entry(raw: unknown): Entry[] {
+  if (typeof raw !== 'object' || raw === null || !('id' in raw) || typeof raw.id !== 'string') return [];
+  try {
+    return [{ id: raw.id, given: resultSchema.shape.jobs.element.safeParse(raw).data ?? null }];
+  } catch {
+    // A list long enough can overflow inside the check itself.
+    return [{ id: raw.id, given: null }];
+  }
+}
 
 /** Far deeper than any draft. The schema follows an output all the way down, and runs out of stack on a deep one. */
 const MAX_DEPTH = 32;
@@ -51,17 +69,17 @@ function envelope(bytes: Uint8Array) {
   if (typeof raw !== 'object' || raw === null || !('format' in raw)) return 'not-a-result';
   if (raw.format !== 'teachers-helper/result') return 'not-a-result';
   if ('version' in raw && typeof raw.version === 'number' && raw.version > 1) return 'newer';
-  try {
-    dropDeepOutputs(raw as Record<string, unknown>);
-    const parsed = resultSchema.safeParse(raw);
-    return parsed.success ? parsed.data : 'not-a-result';
-  } catch {
-    // A list long enough can overflow inside the check itself.
-    return 'not-a-result';
-  }
+  dropDeepOutputs(raw as Record<string, unknown>);
+  const parsed = envelopeSchema.safeParse(raw);
+  if (!parsed.success) return 'not-a-result';
+  const entries = parsed.data.jobs.flatMap(entry);
+  // Two answers for one job: nothing says which is meant, even when one of them is faulty.
+  if (new Set(entries.map((one) => one.id)).size !== entries.length) return 'not-a-result';
+  return { batchId: parsed.data.batchId, entries };
 }
 
-function answer(job: HandoffJob, given: Extract<ReturnType<typeof envelope>, object>['jobs'][number]): Answer {
+function answer(job: HandoffJob, { given }: Entry): Answer {
+  if (!given) return { jobId: job.id, state: 'unusable' };
   if (given.status === 'failed') return { jobId: job.id, state: 'failed', reason: given.reason };
   // `hasOwn`, so that a type such as `constructor` does not find something every object has.
   if (!Object.hasOwn(JOB_TYPES, job.type)) return { jobId: job.id, state: 'unusable' };
@@ -73,23 +91,28 @@ function answer(job: HandoffJob, given: Extract<ReturnType<typeof envelope>, obj
   }
 }
 
-/** `jobsOf` gives the jobs of a batch this app sent, as the app kept them, or null. */
+/**
+ * `jobsOf` gives the jobs of a batch this app sent, as the app kept them, or null. Its errors are the
+ * caller's own, and pass through.
+ */
 export function readResult(bytes: Uint8Array, jobsOf: (batchId: string) => HandoffJob[] | null): ReadResult {
   const result = envelope(bytes);
   if (typeof result === 'string') return { ok: false, why: result };
   const jobs = jobsOf(result.batchId);
   if (!jobs) return { ok: false, why: 'unknown-batch' };
-  const answers = result.jobs.flatMap((given) => {
+  const answers = result.entries.flatMap((given) => {
     const job = jobs.find((one) => one.id === given.id);
     return job ? [answer(job, given)] : [];
   });
-  const unanswered = jobs.filter((job) => !result.jobs.some((given) => given.id === job.id)).map((job) => job.id);
+  const unanswered = jobs.filter((job) => !result.entries.some((given) => given.id === job.id)).map((job) => job.id);
   return { ok: true, batchId: result.batchId, answers, unanswered };
 }
 
 /** What she pasted from a chat: the text, or what is inside its one code block. */
 export function pastedResult(text: string): Uint8Array {
-  return new TextEncoder().encode(codeBlock(text) ?? text);
+  // Every character takes a byte or more, so this much is already too big, and is not worth splitting.
+  const long = text.length > RESULT_MAX_BYTES;
+  return new TextEncoder().encode(long ? text.slice(0, RESULT_MAX_BYTES + 1) : (codeBlock(text) ?? text));
 }
 
 /**
