@@ -37,3 +37,12 @@ Spec: docs/superpowers/specs/2027-01-01-teachers-helper-design.md (read). Branch
 
 ## Tasks
 
+- Task B1: review of 5a58bba..e569242 found two Important: percent by volume has no acid order (R3 covers only dilutions), and two decimals make very small amounts badly wrong.
+- R11 Ruling: an amount that two decimals would put more than 5% off is refused as too small to measure, in place of R2's zero. In the one-group column only that amount is refused, not the recipe for all — costs a number if wrong.
+- Task B1: minor (into the same round): `0x10` is read as 16.
+- Task B1: minor (deferred): percent by weight has no upper limit; a tiny stock strength prints as `1e-7`; volumes of water and stock do not add up exactly for strong alcohol (the plan's wording).
+- Task B2: review of e569242..bd71aac found three Important, all in what counts as the same course or unit: empty folders taken over by unrelated ones; a partly unreadable folder breaks a rename for good; shifted or swapped names (Unit 3 to Unit 4, 4 to 5) leave labs on the wrong unit (plan-mandated).
+- R12 Ruling: a folder is recognised by its files, not by its name alone. A unit or course follows the one folder that holds more than half of its files (path and size), if that is unambiguous both ways, also when another folder now has its old name. This goes past the plan's "holds the same files", because nothing is rescanned while the app is locked, so renumbered units and a rename plus an edit are ordinary — costs a wrong guess only when two folders share most files and one of them vanished.
+- R13 Ruling: empty folders are followed only when renamed while the app was watching the same library folder — no files means no evidence — costs the links of an empty unit renamed while the app was closed.
+- R14 Ruling: a partly unreadable new folder is not added while a vanished unit or course could still be it.
+- Task B2: the minors go into the same round, except swapped file names inside one unit (kind stays with the name; deferred).
