@@ -1,12 +1,15 @@
 import { createDecipheriv, randomBytes } from 'node:crypto';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, expect, it } from 'vitest';
+import { addDays, localDate } from '../../../shared/dates';
 import { MIN_PASSCODE_LENGTH } from '../../../shared/passcode';
 import type { Settings } from '../../../shared/types';
 import { encryptBytes } from '../../crypto/envelope';
+import type { Paths } from '../../paths';
 import { SettingsStore } from '../../settings';
+import { Backups } from '../../vault/backup';
 import { dataSummary } from './data-summary';
 
 const doc = dataSummary({ version: '9.8.7', date: '2027-03-05' });
@@ -21,19 +24,31 @@ it('names the build it describes', () => {
 });
 
 it.each([
-  'AES-256-GCM',
+  'AES-256-GCM, a widely used encryption standard',
   'no network connections',
   'no student records',
-  'no account, no telemetry and no update check',
+  'no account, no usage tracking (telemetry) and no update check',
   'Application Support',
+  "the teacher's own Mac",
+  'there is no server',
+  'encrypted recovery copies beside it',
+  'so that the app can search inside them',
   'recovery code',
   'no one can recover the data',
-  'open in her browser',
-  'The index of their text',
+  'opens in her browser',
+  'the index of their text',
   'A small settings file',
-  'An export',
-  'The Claude hand-off is not in this version',
-  'no student information',
+  'An export she makes herself',
+  'Claude is an online AI service from the company Anthropic',
+  'This version sends it nothing and has no way to',
+  'which the teacher hands to Claude herself',
+  'what she types or pastes about a lesson',
+  'topic, class length, groups, equipment and budget',
+  'teaching materials and topic labels',
+  'will not put student records in them',
+  'This page will be updated',
+  'Notification Center may keep showing it after the app locks',
+  'stays in older backups and recovery copies until those are gone',
   'source code is public',
 ])('says "%s"', (phrase) => expect(text).toContain(phrase));
 
@@ -46,6 +61,27 @@ it('gives the idle times the app allows', () => {
   const shortest = settings.update({ autoLockMinutes: 0 }).autoLockMinutes;
   const longest = settings.update({ autoLockMinutes: 10_000 }).autoLockMinutes;
   expect(text).toContain(`${shortest} to ${longest} minutes`);
+});
+
+// The two numbers are private to backup.ts, so they are found by letting it thin out years of backups.
+it('says how long backups are kept', async () => {
+  const dir = join(folder, 'backups');
+  const now = new Date(2029, 5, 20, 12);
+  // One a day, ending yesterday, since all of today's are kept.
+  for (let ago = 1; ago <= 800; ago++) {
+    const at = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ago, 12);
+    const backup = join(dir, `TH-backup-${localDate(at)}T120000`);
+    mkdirSync(backup, { recursive: true });
+    writeFileSync(join(backup, 'manifest.json'), JSON.stringify({ createdAt: at.toISOString(), appVersion: '1', bytes: 0 }));
+  }
+  const backups = new Backups({ paths: {} as Paths, getBackupDir: () => dir, clock: { now: () => now }, appVersion: '1' });
+  await backups.prune();
+  const kept = (await backups.list()).map(({ createdAt }) => localDate(new Date(createdAt)));
+  const months = new Set(kept.map((day) => day.slice(0, 7))).size;
+  // The days with no gap between them, counting back from the newest.
+  const days = kept.findIndex((day, i) => day !== addDays(kept[0]!, -i));
+  expect(text).toContain(`from each of the ${days} most recent days that have one`);
+  expect(text).toContain(`from each of the ${months} most recent months`);
 });
 
 // The name in the text is checked by opening what the app writes with that method, and nothing else of it.
