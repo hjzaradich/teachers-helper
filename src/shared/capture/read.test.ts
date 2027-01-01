@@ -49,7 +49,7 @@ describe('readCapture', () => {
   });
 
   it('takes part of a last name only when the first words fit more than one', () => {
-    expect(read('ana r praise')).toMatchObject({ who: one('Ana Ruiz'), tag: null, text: 'R praise' });
+    expect(read('ana ru praise')).toMatchObject({ who: one('Ana Ruiz'), tag: null, text: 'Ru praise' });
     const one_jordan = [s('Jordan Adams'), s('Ana Ruiz')];
     expect(read('jordan a bit late', one_jordan)).toMatchObject({ who: one('Jordan Adams'), text: 'A bit late' });
   });
@@ -178,6 +178,27 @@ describe('readCapture', () => {
       who: one('Jorden Smith'),
       text: 'So happy',
     });
+  });
+
+  it('takes a fitting initial as part of the only name', () => {
+    for (const line of ['Jordan K. praise good', 'jordan k praise good', 'Jordan K., praise good']) {
+      expect(read(line, jordans('Kim')), line).toMatchObject({ who: one('Jordan Kim'), tag: { name: 'Praise' }, text: 'Good' });
+    }
+    expect(read('Jordan I. praise', jordans('Ito'))).toMatchObject({ who: one('Jordan Ito'), tag: { name: 'Praise' }, text: '' });
+    expect(read('jordan i think so', jordans('Ito'))).toMatchObject({ who: one('Jordan Ito'), text: 'I think so' });
+    expect(read('ana lucia r. praise', [s('Ana Lucía Ruiz')])).toMatchObject({ tag: { name: 'Praise' }, text: '' });
+  });
+
+  it('leaves a wrong initial out of the text after a near miss', () => {
+    for (const line of ['Jorden S. praise good', 'jorden s praise good', 'Jorden A. praise good']) {
+      expect(options(line, jordans('Kim')), line).toEqual(['Jordan Kim']);
+      expect(read(line, jordans('Kim')), line).toMatchObject({ tag: { name: 'Praise' }, text: 'Good' });
+    }
+    expect(options('jorden s praise', jordans('Kim', 'Kaur'))).toEqual(['Jordan Kaur', 'Jordan Kim']);
+    expect(read('jorden s praise', jordans('Kim', 'Kaur'))).toMatchObject({ tag: { name: 'Praise' }, text: '' });
+    for (const [line, text] of [['jorden a bit late', 'A bit late'], ['jorden i think', 'I think'], ['jorden 5 late', '5 late']] as const) {
+      expect(read(line, jordans('Kim')), line).toMatchObject({ who: { kind: 'choose' }, text });
+    }
   });
 
   it('finds a first name of two words written as one', () => {

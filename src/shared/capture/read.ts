@@ -181,6 +181,11 @@ function narrowByLast(words: Word[], students: CaptureStudent[], reserved: Set<s
   return { students, length: 1 };
 }
 
+/** A single letter, with or without its dot, that can stand for a last name. */
+function isInitial(word: Word | undefined, reserved: Set<string>): boolean {
+  return word !== undefined && /^\p{L}\.*$/u.test(word.raw) && !bareWord(word) && !reserved.has(word.key);
+}
+
 function byName(students: CaptureStudent[]): CaptureStudent[] {
   return [...students].sort((a, b) => a.name.localeCompare(b.name));
 }
@@ -217,10 +222,10 @@ function matchStudents(words: Word[], students: CaptureStudent[]) {
 }
 
 /**
- * One student fits the first name, but the next word points elsewhere: an initial that is not theirs, or the
- * last name of someone whose first name is as near. Gives everyone it could then be.
+ * One student fits the first name, and the next word may say more. Their own initial is part of the name.
+ * Another initial, or the last name of someone whose first name is as near, gives everyone it could be.
  */
-function contradiction(
+function afterFirstName(
   words: Word[],
   length: number,
   found: ReturnType<typeof matchStudents>[number],
@@ -235,7 +240,7 @@ function contradiction(
   });
   if (!word || !givenOnly || reserved.has(word.key) || bareWord(word)) return null;
 
-  const initial = /^\p{L}\.*$/u.test(word.raw);
+  const initial = isInitial(word, reserved);
   const lasts = (forms: { units: Unit[]; lastAt: number }[]) =>
     forms.filter((form) => form.lastAt > 0).map((form) => form.units.slice(form.lastAt));
   const fits = (forms: { units: Unit[]; lastAt: number }[]) =>
@@ -254,7 +259,10 @@ function contradiction(
     return whole > 0 || fits(forms);
   });
 
-  if (!others.length && !(initial && !fits(found.forms))) return null;
+  if (!others.length) {
+    if (!initial) return null;
+    if (fits(found.forms)) return { students: [found.student], length: length + 1, sure: true };
+  }
   return { students: [found.student, ...byName(others)], length: length + taken, sure: false };
 }
 
@@ -265,8 +273,8 @@ function findStudents(words: Word[], students: CaptureStudent[], reserved: Set<s
   if (length) {
     let found = matched.filter((entry) => entry.length === length);
     if (found.length === 1) {
-      const other = contradiction(words, length, found[0]!, students, reserved);
-      if (other) return other;
+      const further = afterFirstName(words, length, found[0]!, students, reserved);
+      if (further) return further;
     }
     // Part of a last name, "k" or "ki", only helps to choose between several. A tag is never one.
     if (found.length > 1) {
@@ -291,7 +299,9 @@ function findStudents(words: Word[], students: CaptureStudent[], reserved: Set<s
   if (first.length < 4) return { students: [], length: 0, sure: false };
   const near = students.filter((student) => nearFirst(student, first));
   const narrowed = narrowByLast(words, near, reserved);
-  return { students: byName(narrowed.students), length: narrowed.length, sure: false };
+  // An initial that is nobody's is still part of the name she meant, not of the note.
+  const stray = near.length > 0 && narrowed.length === 1 && isInitial(words[1], reserved);
+  return { students: byName(narrowed.students), length: stray ? 2 : narrowed.length, sure: false };
 }
 
 /** A whole tag name, or else its first word, if that fits one tag only. */
