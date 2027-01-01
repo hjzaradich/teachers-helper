@@ -32,7 +32,7 @@ What the input means
 - topic and unit: what the lesson is about. unit may be empty.
 - classMinutes and days: the lesson runs over this many class days of this many minutes each.
 - materials: titles and text of things the teacher already has for this unit. complete is false when the text is only the beginning. The list may be empty.
-- misconceptions: names of wrong ideas that came up before. The list may be empty.
+- misconceptions: the teacher's short labels for things students got wrong before. A label names a topic, or states the right idea, so work out which wrong idea lies behind it. The list may be empty.
 - notes: anything else they want.
 
 The shape of the lesson
@@ -48,7 +48,7 @@ How to fill in the output
 - \`teacherDoes\` and \`studentsDo\`: specific enough to teach from. Write the key question, the example or the explanation itself and not only that there is one. Say how students work: alone, in pairs, in groups or as a class.
 - \`uses\`: what the segment needs. When you use one of the teacher's materials, write its title exactly as it is in the input. Also list ordinary things such as mini whiteboards. Never list a handout, video or website that is neither in the input nor made from what you wrote here.
 - \`checkIns\`: questions that show what students think while there is still time to react. At least two each day. \`answer\` gives a full answer in student words and, for a question that people often get wrong, what the usual wrong answer means.
-- \`misconception\`: if a question brings out one of the wrong ideas in the input, write that name exactly as it is in the input. Otherwise leave it as "". Every name in the input gets at least one question, and the lesson has students meet evidence against the wrong idea, not only hear that it is wrong. If a name is unclear or does not belong to this topic, leave it out and say so in your note.
+- \`misconception\`: if a question brings out the wrong idea behind one of the labels in the input, write that label exactly as it is there. Otherwise leave it as "". Every label gets at least one question, and the lesson has students meet evidence against the wrong idea, not only hear that it is wrong. If a label is unclear or does not belong to this topic, leave it out and say so in your note.
 - Use the teacher's materials where they fit, and do not contradict them in wording or level. If one of them has a mistake in the biology, do not repeat it, and tell the teacher in your note.
 - Write plain text. No Markdown, HTML or LaTeX, because the app shows it as it is. Write units and symbols as characters: °C, CO₂, →.
 
@@ -94,7 +94,7 @@ export function lookAtOutline(outline: LessonOutline, input: LessonOutlineInput)
   const checkIns = outline.days.flatMap((day) => day.segments).flatMap((segment) => segment.checkIns);
   const brought = new Set(checkIns.map((checkIn) => checkIn.misconception));
   for (const name of input.misconceptions) {
-    if (!brought.has(name)) found.push(`No question brings out “${name}”.`);
+    if (!brought.has(name)) found.push(`No check-in question is about “${name}”.`);
   }
   return found;
 }
