@@ -7,9 +7,8 @@ import { useFileRow } from './useFileRow';
 
 /** One file, with its kind. `helpId` names the text about its keys. */
 export function FileRow({ material, helpId }: { material: Material; helpId: string }) {
-  const { id, name, path } = material;
+  const { id, name, folders } = material;
   const { error, run, row } = useFileRow(id, helpId);
-  const inFolder = path.slice(0, path.lastIndexOf('/') + 1);
 
   const reveal = () => void run(() => invoke('library:reveal', { materialId: id }));
 
@@ -18,7 +17,7 @@ export function FileRow({ material, helpId }: { material: Material; helpId: stri
       <div className="row">
         <span className="file">
           {name}
-          {inFolder && <span className="quiet"> in {inFolder.slice(0, -1).replaceAll('/', ' › ')}</span>}
+          {folders.length > 0 && <span className="quiet"> in {folders.join(' › ')}</span>}
         </span>
         <KindMenu material={material} />
         <button type="button" aria-label={`Show in Finder: ${name}`} onClick={reveal}>

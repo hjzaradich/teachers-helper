@@ -4,6 +4,8 @@ import path from 'node:path';
 import type { ElectronApplication, Page } from '@playwright/test';
 import { completeFirstRun, expect, goTo, test } from './fixtures';
 
+const DONT_ALLOW =
+  "If your Mac asked about your Documents folder and you chose Don't Allow, turn it on in System Settings, Privacy & Security, Files and Folders, then quit and reopen the app.";
 const samples = path.resolve(__dirname, '../src/main/features/library/samples');
 const field = (page: Page) => page.getByRole('searchbox', { name: 'Search inside files' });
 const found = (page: Page) => page.getByRole('list', { name: 'Files found' }).getByRole('listitem');
@@ -65,7 +67,9 @@ test('finds a phrase inside a file, opens it, and follows what changes on the di
 
   // Without typing again.
   await field(page).fill('salt water');
-  await expect(page.getByText('No files found.')).toBeVisible();
+  await expect(page.getByRole('main').getByRole('status')).toHaveText(
+    'No files found. Only PDF, newer Word and PowerPoint (.docx, .pptx), text and web page files are searched inside. Scans, older files and files with a password are found by name.',
+  );
   await copyFile(path.join(samples, 'table.docx'), notes);
   await expect(found(page).locator('mark')).toHaveText('Salt water');
 
@@ -148,10 +152,17 @@ test('says how many files are still being read, and asks again by itself until t
   const set = (left: number) => app.evaluate((_, n) => void ((globalThis as any).left = n), left);
   const asked = () => app.evaluate(() => (globalThis as any).asked as string[]);
 
-  await field(page).pressSequentially('osmosis', { delay: 20 });
+  // All keys at once, so that a slow computer cannot make a pause between them.
+  await field(page).evaluate((input: HTMLInputElement) => {
+    const { set } = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!;
+    for (const text of ['o', 'osm', 'osmosis']) {
+      set!.call(input, text);
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  });
   await expect(page.getByText('Still reading 12 files. More may turn up.')).toBeVisible();
   await expect(page.getByText('No files found')).toBeVisible();
-  expect(await asked()).toEqual(['osmosis']); // once she stopped typing
+  expect([...new Set(await asked())]).toEqual(['osmosis']); // once she stopped typing
   await set(1);
   await expect(page.getByText('Still reading 1 file. More may turn up.')).toBeVisible();
   await set(0);
@@ -188,11 +199,13 @@ test('finds what was read earlier after a restart without the library', async ({
   };
   await rm(path.dirname(course), { recursive: true });
   const page = await again();
-  await expect(page.getByRole('heading', { name: 'Your library folder cannot be found' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Your library folder cannot be opened' })).toBeVisible();
+  await expect(page.getByText(DONT_ALLOW)).toBeVisible();
   await field(page).fill('catalase');
   await expect(found(page).locator('mark')).toHaveText('catalase');
   await found(page).press('Enter');
   await expect(page.getByRole('alert')).toContainText('Your library folder cannot be opened.');
+  await expect(page.getByRole('alert')).toContainText(DONT_ALLOW);
 });
 
 test('keeps what was found while the contents cannot be searched, and the focus when a file goes', async ({ launchApp, documentsDir }) => {
@@ -257,7 +270,11 @@ test('says why files are not found by what is in them, and asks again after a fa
   await answerWith(app, { looking: true });
   await field(page).fill('three');
   await expect(status).toHaveText('Your library is still being looked through. More may turn up.');
+  // A look at a disk that hangs never ends. Its end is announced, so there is no need to ask.
   await answerWith(app, { names: ['a'], stillReading: 2 });
+  await page.waitForTimeout(2500);
+  await expect(found(page)).toHaveCount(0);
+  await changeLibrary(app);
   await expect(found(page)).toHaveCount(1);
 
   // A refresh that fails leaves the list, and is tried again.
@@ -290,4 +307,30 @@ test('keeps the text while she looks at a unit, until a lock', async ({ launchAp
   await page.getByRole('button', { name: 'Unlock' }).click();
   await goTo(page, 'Teaching');
   await expect(field(page)).toHaveValue('');
+});
+
+test('tries a search that fails three more times, and again when the library changes', async ({ launchApp, documentsDir }) => {
+  test.setTimeout(60_000);
+  const ctx = await launchApp(); await completeFirstRun(ctx, 'correct horse'); const { page, app } = ctx;
+  await fill(documentsDir, { 'Enzymes/a.txt': 'x' });
+  await goTo(page, 'Teaching');
+  await expect(field(page)).toBeVisible();
+  await app.evaluate(({ ipcMain }) => {
+    (globalThis as any).tries = 0;
+    ipcMain.removeHandler('library:search');
+    ipcMain.handle('library:search', () => {
+      (globalThis as any).tries++;
+      return { ok: false, message: 'It did not work.' };
+    });
+  });
+  const tries = () => app.evaluate(() => (globalThis as any).tries as number);
+  await field(page).fill('osmosis');
+  await expect.poll(tries, { timeout: 15_000 }).toBe(4);
+  await page.waitForTimeout(2500);
+  expect(await tries()).toBe(4);
+  await changeLibrary(app);
+  await expect.poll(tries).toBe(5);
+  await expect.poll(tries).toBe(6);
+  await answerWith(app, { names: ['a'] });
+  await expect(found(page)).toHaveCount(1);
 });

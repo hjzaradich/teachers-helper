@@ -24,7 +24,14 @@ export function Palette() {
         label: 'Search inside files',
         run: () => void navigate('/teaching/units', { state: SEARCH_FILES }),
       };
-      return [searchFiles, ...units];
+      // The search box takes equal labels for one. Two units that are gone can have the same.
+      const times = new Map<string, number>();
+      const numbered = units.map((command) => {
+        const time = (times.get(command.label) ?? 0) + 1;
+        times.set(command.label, time);
+        return time === 1 ? command : { ...command, label: `${command.label} (${time})` };
+      });
+      return [searchFiles, ...numbered];
     }, [courses, navigate]),
   );
   return null;

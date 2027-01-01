@@ -11,9 +11,13 @@ interface Adding {
   refused: string[];
   /** Sentences about what went wrong. */
   problems: string[];
+  /** When the last of it ended. */
+  endedAt: number;
 }
 
-const NOTHING: Adding = { underWay: 0, added: null, refused: [], problems: [] };
+const NOTHING: Adding = { underWay: 0, added: null, refused: [], problems: [], endedAt: 0 };
+/** What ended less than this long ago she has hardly seen. */
+const SEEN_MS = 500;
 const NOT_ON_DISK =
   'Something you dropped is not a file yet, such as a picture from a web page. Save it on your computer first, then add it.';
 
@@ -37,7 +41,9 @@ function listen(listener: () => void): () => void {
 export function useAdding(unitId: string): Adding {
   useEffect(
     () => () => {
-      if (stateOf(unitId).underWay === 0) byUnit.delete(unitId);
+      const { underWay, endedAt } = stateOf(unitId);
+      // Otherwise it would be lost if it ends just as she goes from the list to the page of the unit.
+      if (underWay === 0 && Date.now() - endedAt >= SEEN_MS) byUnit.delete(unitId);
     },
     [unitId],
   );
@@ -52,7 +58,7 @@ export async function addToUnit(unitId: string, files: File[]): Promise<void> {
   if (paths.length === 0 || paths.length < found.length) {
     change(unitId, ({ problems }) => ({ problems: [...problems.filter((text) => text !== NOT_ON_DISK), NOT_ON_DISK] }));
   }
-  if (paths.length === 0) return;
+  if (paths.length === 0) return change(unitId, () => ({ endedAt: Date.now() }));
   change(unitId, ({ underWay }) => ({ underWay: underWay + paths.length }));
   try {
     const result = await invoke('library:addFiles', { unitId, paths });
@@ -63,7 +69,7 @@ export async function addToUnit(unitId: string, files: File[]): Promise<void> {
   } catch (thrown) {
     change(unitId, ({ problems }) => ({ problems: [...problems, messageOf(thrown)] }));
   } finally {
-    change(unitId, ({ underWay }) => ({ underWay: underWay - paths.length }));
+    change(unitId, ({ underWay }) => ({ underWay: underWay - paths.length, endedAt: Date.now() }));
   }
 }
 

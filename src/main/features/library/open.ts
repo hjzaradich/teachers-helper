@@ -71,7 +71,7 @@ const extensions = (list: string) => new Set(list.trim().split(/\s+/).map((name)
 const PROGRAMS = extensions(`
   app command tool sh bash zsh csh tcsh ksh fish terminal workflow action scpt scptd applescript osascript pkg mpkg dmg
   prefpane saver wdgt mobileconfig jar jnlp js mjs cjs jse py pyw pyc pl rb php exe com scr bat cmd ps1 msi msc vbs vbe wsf wsh hta reg desktop appimage
-  webloc url inetloc fileloc ftploc afploc lnk
+  webloc url inetloc fileloc ftploc afploc vncloc lnk
 `);
 
 // On a USB stick every file can be marked as a program, so the mark says nothing about these.

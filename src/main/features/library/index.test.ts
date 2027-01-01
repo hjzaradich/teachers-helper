@@ -104,7 +104,7 @@ beforeEach(async () => {
     settings: { get: () => ({ libraryDir: dir }) },
     onDay: (fn: typeof onDay) => (onDay = fn),
     mainWindow: () => ({ previewFile: (path: string) => previewed.push(path) }),
-  } as unknown as FeatureContext);
+  } as unknown as FeatureContext, { settleMs: 60_000 }); // nothing here may pass because of the watch
 });
 afterEach(async () => {
   appEvents.get('will-quit')!();
@@ -219,6 +219,22 @@ it('shows the folder of a unit, spelled as the disk has it', async () => {
   expect(await ask('library:reveal', { unitId })).toMatchObject({ ok: false, message: /cannot be found/ });
 });
 
+it('shows the library folder', async () => {
+  expect(await ask('library:reveal', { library: true })).toMatchObject({ ok: true });
+  expect(shown).toEqual([dir]);
+  rmSync(dir, { recursive: true });
+  expect(await ask('library:reveal', { library: true })).toMatchObject({ ok: false, message: /cannot be opened.*Files and Folders/ });
+});
+
+it('names the folders a file is in as Finder does', async () => {
+  put('Biology/Enzymes/Week 1:2/old/a.pdf');
+  put('Biology/Enzymes/b.pdf');
+  expect((await get()).courses[0].units[0].materials).toMatchObject([
+    { path: 'b.pdf', folders: [] },
+    { path: 'Week 1:2/old/a.pdf', folders: ['Week 1/2', 'old'] },
+  ]);
+});
+
 it('looks again at a new day, when a window gets focus, and after another folder is chosen', async () => {
   await get();
   put('Biology/Enzymes/notes.pdf');
@@ -255,7 +271,7 @@ it('adds files, and lists them without waiting for the watch', async () => {
     ok: true,
     value: { added: 1, refused: ['gone.pdf'] },
   });
-  await vi.waitFor(async () => expect(await namesNow()).toEqual(['notes.pdf', 'Quiz.pdf']), { timeout: 400 });
+  await vi.waitFor(async () => expect(await namesNow()).toEqual(['notes.pdf', 'Quiz.pdf']), { timeout: 5000 });
 });
 
 it('adds nothing to a unit that is gone or missing, or while the library is', async () => {
@@ -430,7 +446,9 @@ it('looks into one file at a time, so that files that do not come leave room to 
 
 it('answers nothing while locked, and takes no field it does not know', async () => {
   expect(await ask('library:addCourse', { name: 'Art', folder: '../Art' })).toMatchObject({ ok: false });
-  expect(await ask('library:reveal', { unitId: 'x', path: '/etc' })).toMatchObject({ ok: false });
+  for (const payload of [{ unitId: 'x', path: '/etc' }, { library: false }, { library: true, unitId: 'x' }]) {
+    expect(await ask('library:reveal', payload)).toMatchObject({ ok: false });
+  }
   await vault.lock();
   onDay('2027-01-04');
   for (const channel of ['get', 'rescan', 'addCourse', 'addUnit', 'forgetUnit', 'reveal', 'addFiles', 'setKind', 'open', 'preview', 'search']) {

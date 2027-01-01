@@ -17,15 +17,17 @@ export interface UnitPlace {
 /** What she reads for a file, from its path inside the unit. */
 const fileName = (path: string): string => shownName(path.slice(path.lastIndexOf('/') + 1));
 
+/** What she reads for each folder in that path. */
+const folderNames = (path: string): string[] => path.split('/').slice(0, -1).map(shownName);
+
 /** Courses and units in the order they were added, files by name. */
 export function listCourses(db: Db): LibraryView['courses'] {
   const files = new Map<string, Material[]>();
   for (const { unit_id, modified_ms, ...row } of db.all<
-    Omit<Material, 'name' | 'modifiedMs'> & { unit_id: string; modified_ms: number }
+    Omit<Material, 'name' | 'folders' | 'modifiedMs'> & { unit_id: string; modified_ms: number }
   >('SELECT id, unit_id, path, kind, bytes, modified_ms FROM material')) {
-    const name = fileName(row.path);
     if (!files.has(unit_id)) files.set(unit_id, []);
-    files.get(unit_id)!.push({ ...row, name, modifiedMs: modified_ms });
+    files.get(unit_id)!.push({ ...row, name: fileName(row.path), folders: folderNames(row.path), modifiedMs: modified_ms });
   }
   const units = db
     .all<{ id: string; course_id: string; name: string; missing: number }>(

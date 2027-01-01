@@ -22,7 +22,8 @@ import { insideLibrary, materialPath, whyNotOpen } from './open';
 import type { Found } from './scan';
 
 const NO_LIBRARY =
-  'Your library folder cannot be opened. If it is on a drive, plug the drive in. If you moved the folder, choose it again in Settings.';
+  'Your library folder cannot be opened. If it is on a drive, plug the drive in. If you moved the folder, choose it again in Settings. ' +
+  "If your Mac asked about your Documents folder and you chose Don't Allow, turn it on in System Settings, Privacy & Security, Files and Folders, then quit and reopen the app.";
 
 const NOT_OPENED = {
   program: 'This kind of file can start a program, so it is not opened from here. It is shown in Finder instead.',
@@ -38,8 +39,11 @@ const MOST_HITS = 50;
 
 const unlocked = { requiresUnlocked: true };
 
-/** Called once, at start-up. */
-export function registerLibrary({ vault, settings, paths, onDay, mainWindow }: FeatureContext): void {
+/** Called once, at start-up. `settleMs` is for the tests. */
+export function registerLibrary(
+  { vault, settings, paths, onDay, mainWindow }: FeatureContext,
+  { settleMs }: { settleMs?: number } = {},
+): void {
   const libraryDir = () => settings.get().libraryDir;
   // Not a table: whether the folder is there, how many files are in no unit, and that files are being read.
   const tell = () => broadcast('data:changed', { tables: ['library'] });
@@ -55,7 +59,7 @@ export function registerLibrary({ vault, settings, paths, onDay, mainWindow }: F
     // A search on the screen can have new results although the list is the same.
     if (!reading && index.remaining() > 0) tell();
   };
-  const folder = new LibraryFolder({ vault, dir: libraryDir, tell, synced: updateIndex });
+  const folder = new LibraryFolder({ vault, dir: libraryDir, tell, synced: updateIndex, settleMs });
 
   onDay(() => folder.rescanSoon());
   app.on('browser-window-focus', () => folder.rescanSoon());
@@ -256,8 +260,12 @@ export function registerLibrary({ vault, settings, paths, onDay, mainWindow }: F
 
   handle(
     'library:reveal',
-    z.union([oneFile, z.strictObject({ unitId: z.string() })]),
+    z.union([oneFile, z.strictObject({ unitId: z.string() }), z.strictObject({ library: z.literal(true) })]),
     async (req) => {
+      if ('library' in req) {
+        const dir = libraryDir();
+        return show(await folder.answer(inLibrary(dir, async () => dir)));
+      }
       if ('materialId' in req) return show(await findMaterial(req.materialId));
       const place = vault.read((db) => unitPlace(db, req.unitId));
       const path = place && (await folder.answer(findUnit(libraryDir(), place)));

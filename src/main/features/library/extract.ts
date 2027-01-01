@@ -11,7 +11,10 @@ const MAX_UNPACKED = 100 * 1024 * 1024;
 const READERS: Record<string, (path: string) => Promise<string>> = {
   '.pdf': readPdf,
   '.docx': readWord,
+  '.docm': readWord,
   '.pptx': readPowerPoint,
+  '.pptm': readPowerPoint,
+  '.ppsx': readPowerPoint,
   '.txt': readPlainText,
   '.md': readPlainText,
   '.csv': readPlainText,

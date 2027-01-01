@@ -92,7 +92,7 @@ function countText({ hits: { length: count }, more, incomplete, looking, stillRe
   if (readerDown) return 'No files found by name.';
   if (incomplete) return 'No files found by name yet.';
   if (stillReading > 0) return 'No files found yet.';
-  return 'No files found. Only PDF, Word, PowerPoint, text and web page files are searched inside. Others are found by name.';
+  return 'No files found. Only PDF, newer Word and PowerPoint (.docx, .pptx), text and web page files are searched inside. Scans, older files and files with a password are found by name.';
 }
 
 /** Why files can be missing from the list. */

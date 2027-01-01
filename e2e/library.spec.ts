@@ -29,6 +29,12 @@ test('a course and a unit become folders, and a file put in one shows by itself'
   await expect(heading(page, 'Units')).toBeVisible();
   await expect(page.getByText('This folder is for teaching materials, not student work.')).toBeVisible();
   await expect(heading(page, 'Start with a course')).toBeVisible();
+  await expect(
+    page.getByText('Each folder in your library is a course, and each folder inside a course is a unit.'),
+  ).toBeVisible();
+  const reveals = () => app.evaluate(() => (globalThis as any).__thTest.revealCalls);
+  await page.getByRole('button', { name: 'Show library in Finder' }).click();
+  await expect.poll(reveals).toEqual([libraryIn(documentsDir)]);
 
   await addCourse(page, 'Biology');
   // On to the next step, without a click.
@@ -52,7 +58,7 @@ test('a course and a unit become folders, and a file put in one shows by itself'
   await expect(files.getByRole('listitem')).toHaveText([/^Enzyme Lab\.docx/]);
 
   await page.getByRole('button', { name: 'Show in Finder', exact: true }).click();
-  await expect.poll(() => app.evaluate(() => (globalThis as any).__thTest.revealCalls)).toEqual([unitDir]);
+  await expect.poll(reveals).toEqual([libraryIn(documentsDir), unitDir]);
 
   await page.getByRole('link', { name: 'Units', exact: true }).click();
   await expect(page.getByRole('listitem').filter({ hasText: 'Unit 3: Enzymes' })).toContainText('1 file');
@@ -60,6 +66,10 @@ test('a course and a unit become folders, and a file put in one shows by itself'
   await expect(
     page.getByText('1 file is not in a unit folder yet. Move it into one in Finder to see it here.'),
   ).toBeVisible();
+
+  await expect(page.getByText('It lies directly in your library folder, or in the folder of a course.')).toBeVisible();
+  await page.getByRole('button', { name: 'Show library in Finder' }).click();
+  await expect.poll(async () => (await reveals()).length).toBe(3);
 
   // And from the search box.
   await page.getByRole('button', { name: /^Search/ }).click();
@@ -112,7 +122,7 @@ test('says so when the library folder is gone, keeps everything, and finds it ag
   const library = libraryIn(documentsDir);
   await rename(library, `${library} away`);
   await focusWindow(app);
-  await expect(heading(page, 'Your library folder cannot be found')).toBeVisible();
+  await expect(heading(page, 'Your library folder cannot be opened')).toBeVisible();
   await expect(unitLink(page, 'Enzymes')).toBeVisible();
   await expect(page.getByText('Its folder cannot be found')).toHaveCount(0);
   await expect(page.getByLabel('New course')).toHaveCount(0);
@@ -125,7 +135,7 @@ test('says so when the library folder is gone, keeps everything, and finds it ag
   await goTo(page, 'Teaching');
   await rename(`${library} away`, library);
   await page.getByRole('button', { name: 'Try again' }).click();
-  await expect(heading(page, 'Your library folder cannot be found')).toHaveCount(0);
+  await expect(heading(page, 'Your library folder cannot be opened')).toHaveCount(0);
   await expect(page.getByLabel('New course')).toBeVisible();
 });
 
@@ -135,4 +145,27 @@ test('a page of a unit that is not there says so', async ({ launchApp }) => {
   await expect(page.getByText('This unit is no longer in your library.')).toBeVisible();
   await page.getByRole('link', { name: 'All units' }).click();
   await expect(heading(page, 'Units')).toBeVisible();
+});
+
+test('two missing units with one name can both be opened from the search box', async ({ launchApp }) => {
+  const ctx = await launchApp(); await completeFirstRun(ctx, 'correct horse'); const { page, app } = ctx;
+  await goTo(page, 'Teaching');
+  await addCourse(page, 'Biology');
+  await app.evaluate(({ ipcMain, BrowserWindow }) => {
+    const unit = (id: string) => ({ id, courseId: 'c', name: 'Cells', missing: true, materials: [] });
+    const courses = [{ id: 'c', name: 'Biology', units: [unit('1'), unit('2')] }];
+    ipcMain.removeHandler('library:get');
+    ipcMain.handle('library:get', () => ({ ok: true, value: { available: true, looseFiles: 0, courses } }));
+    BrowserWindow.getAllWindows()[0].webContents.send('data:changed', { tables: ['unit'] });
+  });
+  await expect(page.getByRole('link', { name: 'Cells' })).toHaveCount(2);
+  await page.getByRole('button', { name: /^Search/ }).click();
+  await page.getByPlaceholder('Go to a screen or run a command').fill('cells');
+  const cells = page.getByRole('option').filter({ hasText: 'Unit: Cells' });
+  await expect(cells).toHaveText([
+    'Unit: Cells (Biology), folder missing',
+    'Unit: Cells (Biology), folder missing (2)',
+  ]);
+  await cells.nth(1).click();
+  await expect.poll(() => page.url()).toContain('/teaching/units/2');
 });

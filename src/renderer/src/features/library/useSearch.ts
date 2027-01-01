@@ -9,6 +9,8 @@ export type Found = SearchAnswer & { query: string };
 const WAIT_MS = 150;
 /** As long as more may turn up. */
 const AGAIN_MS = 2000;
+/** After this many failures in a row it waits until she types or the library changes. */
+const MOST_FAILURES = 4;
 
 // For as long as the vault is open, so that the text is still there after a look at a unit.
 let lastText = '';
@@ -47,6 +49,7 @@ export function useSearch(text: string): { found: Found | null; error: string | 
     let stopped = false;
     let newest = 0;
     let expectsMore = true;
+    let failures = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
 
     const ask = async () => {
@@ -58,12 +61,15 @@ export function useSearch(text: string): { found: Found | null; error: string | 
         if (!isNews()) return;
         setFound((before) => (before?.query === query ? update(before, answer) : { ...answer, query }));
         setError(null);
-        expectsMore = answer.incomplete || answer.looking || answer.stillReading > 0;
+        failures = 0;
+        // Not for `looking`: the end of that is announced, and with a disk that hangs there is none.
+        expectsMore = answer.incomplete || answer.stillReading > 0;
       } catch (thrown) {
         if (!isNews()) return;
         // What was found for another text would pass for an answer to this one.
         setFound((before) => (before?.query === query ? before : null));
         setError(messageOf(thrown));
+        if (++failures >= MOST_FAILURES) return;
       }
       // Something that changed meanwhile has it ask sooner.
       if (expectsMore && timer === undefined) askIn(AGAIN_MS);
@@ -75,7 +81,10 @@ export function useSearch(text: string): { found: Found | null; error: string | 
 
     askIn(wait);
     const stopListening = on('data:changed', ({ tables }) => {
-      if (tables.some((table) => LIBRARY_CHANGES.includes(table))) askIn(WAIT_MS);
+      if (tables.some((table) => LIBRARY_CHANGES.includes(table))) {
+        failures = 0;
+        askIn(WAIT_MS);
+      }
     });
     return () => {
       stopped = true;

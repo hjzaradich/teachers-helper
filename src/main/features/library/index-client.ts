@@ -43,7 +43,7 @@ const MAX_ENDS = 3;
 const MINUTE = 60_000;
 
 /** Raise this when more or other text is read from files, so that all are read again. */
-const FORMAT = 1;
+const FORMAT = 2;
 
 /** `new`: what was kept earlier has not been looked at. `gaveUp`: reading it ended the process, or took too long. */
 type State = 'new' | 'unread' | 'done' | 'unreachable' | 'gaveUp';

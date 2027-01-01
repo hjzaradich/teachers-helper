@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -21,6 +22,10 @@ async function make(name: string, content: string | Uint8Array): Promise<string>
 it('reads each type', async () => {
   for (const f of ['a.pdf', 'a.docx', 'a.pptx', 'a.txt', 'a.html']) expect(plain((await extractText(sample(f)))!), f).toContain('osmosis moves water across a membrane');
   expect(await extractText(sample('a.png'))).toBeNull();
+  // With macros, and a show that starts by itself: the same inside.
+  for (const [f, name] of [['a.docx', 'macros.docm'], ['a.pptx', 'macros.pptm'], ['a.pptx', 'Show.PPSX']]) {
+    expect(await extractText(await make(name, readFileSync(sample(f)))), name).toBe(await extractText(sample(f)));
+  }
 });
 
 it('keeps words in different paragraphs, cells and slides apart, and drops markup', async () => {

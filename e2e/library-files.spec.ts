@@ -2,7 +2,7 @@ import { realpathSync } from 'node:fs';
 import { chmod, mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import type { ElectronApplication, Page } from '@playwright/test';
+import type { ElectronApplication, Locator, Page } from '@playwright/test';
 import { completeFirstRun, expect, goTo, test as base } from './fixtures';
 
 // A folder outside the library, with files to add.
@@ -178,4 +178,45 @@ test('says that it is adding, also after she has been on another page', async ({
   await app.evaluate(() => (globalThis as any).finishAdding());
   await expect(status(page)).toHaveText('1 item added.');
   await expect(page.getByRole('alert')).toHaveText('These could not be added: b.pdf');
+});
+
+test('takes what is dropped on a unit in the list, and says where to drop what is not', async ({ launchApp, documentsDir, desktop }) => {
+  const ctx = await launchApp();
+  const unitDir = await openUnit(ctx, documentsDir);
+  const { page } = ctx;
+  const course = path.dirname(unitDir);
+  await mkdir(path.join(course, 'Cells'));
+  const [notes, hidden] = await put(desktop, ['notes.pdf', '.hidden']);
+  await page.getByRole('link', { name: 'All units' }).click();
+  const row = (name: string) => page.getByRole('listitem').filter({ has: page.getByRole('link', { name, exact: true }) });
+  const dropOn = async (on: Locator, paths: string[], drop = true) => {
+    const box = (await on.boundingBox())!;
+    await drag(page, paths, { x: box.x + 5, y: box.y + box.height / 2, drop });
+  };
+  await expect(row('Cells')).toBeVisible();
+
+  await dropOn(row('Cells'), [notes], false);
+  await expect(row('Cells')).toContainText('Drop to add');
+  await expect(row('Enzymes')).not.toContainText('Drop to add');
+  await dropOn(row('Cells'), [notes, hidden]);
+  await expect(row('Cells')).toContainText('1 item added.');
+  await expect(row('Cells').getByRole('alert')).toHaveText('These could not be added: .hidden');
+  await expect(row('Cells')).toContainText('1 file');
+  await expect(row('Cells')).not.toContainText('Drop to add');
+  expect(await readdir(path.join(course, 'Cells'))).toEqual(['notes.pdf']);
+  expect(await readdir(unitDir)).toEqual([]);
+
+  const beside = page.getByText('Drop the files on a unit.');
+  await dropOn(page.getByRole('heading', { name: 'Another course' }), [notes]);
+  await expect(beside).toBeVisible();
+  await dropOn(row('Enzymes'), [notes]);
+  await expect(row('Enzymes')).toContainText('1 item added.');
+  await expect(beside).toHaveCount(0);
+
+  await rename(unitDir, path.join(desktop, 'away'));
+  await expect(row('Enzymes')).toContainText('Its folder cannot be found.');
+  await dropOn(row('Enzymes'), [notes], false);
+  await expect(row('Enzymes')).not.toContainText('Drop to add');
+  await dropOn(row('Enzymes'), [notes]);
+  await expect(row('Enzymes').getByRole('alert')).toContainText('nothing was added');
 });

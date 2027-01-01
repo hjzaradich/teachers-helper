@@ -6,8 +6,10 @@ export type MaterialKind = 'slides' | 'handout' | 'lab' | 'quiz' | 'reading' | '
 export interface Material {
   id: string;
   name: string;
-  /** Inside the unit's folder, with '/'. */
+  /** Inside the unit's folder, with '/'. As on the disk, so not to be shown. */
   path: string;
+  /** The names of the folders it is in, inside the unit's folder, as Finder shows them. */
+  folders: string[];
   kind: MaterialKind;
   bytes: number;
   modifiedMs: number;
@@ -76,8 +78,8 @@ export interface LibraryInvoke {
   'library:setKind': [{ materialId: string; kind: MaterialKind }, void];
   'library:open': [{ materialId: string }, void];
   'library:preview': [{ materialId: string }, void];
-  /** Shows a file or a unit's folder in Finder. */
-  'library:reveal': [{ materialId: string } | { unitId: string }, void];
+  /** Shows a file, a unit's folder or the library folder in Finder. */
+  'library:reveal': [{ materialId: string } | { unitId: string } | { library: true }, void];
   'library:search': [{ text: string }, SearchAnswer];
 }
 

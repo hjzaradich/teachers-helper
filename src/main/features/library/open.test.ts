@@ -85,7 +85,7 @@ it('opens documents, and no programs, scripts or links', () => {
     'app command sh zsh terminal workflow scpt pkg dmg jar js py exe bat cmd ps1 msi vbs ' +
     'tool action applescript osascript mpkg mjs cjs pl rb php scr com hta lnk reg msc jse vbe wsf wsh ' +
     'inetloc fileloc desktop appimage webloc url bash csh ksh fish ' +
-    'pyw pyc tcsh jnlp mobileconfig ftploc afploc scptd';
+    'pyw pyc tcsh jnlp mobileconfig ftploc afploc vncloc scptd';
   for (const extension of programs.split(' ')) {
     expect(mayOpen(`/Library/notes.pdf.${extension}`), extension).toBe(false);
     expect(mayOpen(`/Library/X.${extension.toUpperCase()}`), extension).toBe(false);

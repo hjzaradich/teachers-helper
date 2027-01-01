@@ -4,7 +4,8 @@ import type { Unit } from '../../../../shared/contract/library';
 import { invoke } from '../../api';
 import { ErrorText } from '../../components/ErrorText';
 import { useAction } from '../../hooks/useAction';
-import { addToUnit, problemText, statusText, useAdding } from './adding';
+import { addToUnit } from './adding';
+import { AddingText } from './AddingText';
 import { FileRow } from './FileRow';
 import { ForgetUnit } from './ForgetUnit';
 import { NoLibrary } from './NoLibrary';
@@ -37,10 +38,9 @@ function OneUnit({ courseName, unit, available }: { courseName: string; unit: Un
   const { error, run } = useAction();
   const navigate = useNavigate();
   const helpId = useId();
-  const adding = useAdding(unit.id);
   const hasFolder = available && !unit.missing;
   // Without a folder too: the answer then says why nothing was added.
-  const isOver = useFileDrop((files) => void addToUnit(unit.id, files));
+  const isOver = useFileDrop((files) => void addToUnit(unit.id, files)) !== null;
 
   return (
     <>
@@ -57,10 +57,7 @@ function OneUnit({ courseName, unit, available }: { courseName: string; unit: Un
       </div>
       <p className="quiet">{courseName}</p>
       <ErrorText text={error} />
-      <div className="adding">
-        <p role="status">{statusText(adding)}</p>
-        <ErrorText text={problemText(adding)} />
-      </div>
+      <AddingText unitId={unit.id} />
       {!available && <NoLibrary />}
       {available && unit.missing && <ForgetUnit unit={unit} onForgotten={() => void navigate(ALL_UNITS)} />}
       {hasFolder && (
