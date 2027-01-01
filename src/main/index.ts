@@ -143,11 +143,14 @@ function lockWhenAway(vault: Vault, settings: SettingsStore) {
     getMinutes: () => settings.get().autoLockMinutes,
     isUnlocked: () => vault.state() === 'unlocked',
     // Not the `lock` that brings the window forward on a failure: that would show data while she is away.
-    // A failure leaves the vault unlocked, so the next poll past the idle limit tries again.
+    // A failure leaves the vault unlocked, so a later poll tries again.
     lock: () => void lockVault(vault),
     pollMs: testHooks ? 500 : undefined,
   });
   // The system does not wait for the save before sleeping. The save is atomic, so that is safe.
+  vault.on('state', (state) => {
+    if (state === 'locked') autoLock.onLocked();
+  });
   powerMonitor.on('suspend', () => autoLock.onSystemEvent('suspend'));
   powerMonitor.on('lock-screen', () => autoLock.onSystemEvent('lock-screen'));
   autoLock.start();

@@ -11,12 +11,14 @@ interface AutoLockOptions {
 /** Locks when the computer has sat idle for the set time, goes to sleep or has its screen locked. */
 export class AutoLock {
   private timer: NodeJS.Timeout | undefined;
+  /** True from a sleep or screen lock while unlocked until the vault really locks. */
+  private owed = false;
 
   constructor(private readonly opts: AutoLockOptions) {}
 
   start(): void {
     this.stop();
-    this.timer = setInterval(() => this.checkIdle(), this.opts.pollMs ?? POLL_MS);
+    this.timer = setInterval(() => this.poll(), this.opts.pollMs ?? POLL_MS);
     this.timer.unref();
   }
 
@@ -28,11 +30,17 @@ export class AutoLock {
   // Both events mean the same here. Not only while unlocked: this also has to catch an unlock under way.
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   onSystemEvent(_event: 'suspend' | 'lock-screen'): void {
+    if (this.opts.isUnlocked()) this.owed = true;
     this.opts.lock();
   }
 
-  private checkIdle(): void {
+  /** To be told of every lock, however it came about, so that none is owed after it. */
+  onLocked(): void {
+    this.owed = false;
+  }
+
+  private poll(): void {
     const { getIdleSeconds, getMinutes, isUnlocked, lock } = this.opts;
-    if (isUnlocked() && getIdleSeconds() >= getMinutes() * 60) lock();
+    if (isUnlocked() && (this.owed || getIdleSeconds() >= getMinutes() * 60)) lock();
   }
 }

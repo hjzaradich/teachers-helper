@@ -45,6 +45,24 @@ describe('AutoLock', () => {
     unlocked = false; auto.onSystemEvent('suspend'); expect(lock).toHaveBeenCalledTimes(1);
   });
 
+  // The lock stands in for one that fails: the vault stays unlocked and never reports locked.
+  it('tries a failed sleep or screen lock again at the next poll, however short the idle time', () => {
+    auto.onSystemEvent('suspend');
+    idle = 0; vi.advanceTimersByTime(10_000); expect(lock).toHaveBeenCalledTimes(2);
+    vi.advanceTimersByTime(10_000); expect(lock).toHaveBeenCalledTimes(3);
+  });
+
+  it('does not lock again after the lock happened and the vault was unlocked anew', () => {
+    auto.onSystemEvent('lock-screen');
+    auto.onLocked();
+    idle = 0; vi.advanceTimersByTime(60_000); expect(lock).toHaveBeenCalledTimes(1);
+  });
+
+  it('owes no lock for an event that arrives while locked', () => {
+    unlocked = false; auto.onSystemEvent('suspend');
+    unlocked = true; vi.advanceTimersByTime(60_000); expect(lock).toHaveBeenCalledTimes(1);
+  });
+
   it('stops polling when stopped', () => {
     auto.stop(); idle = 5000; vi.advanceTimersByTime(60_000); expect(lock).not.toHaveBeenCalled();
   });
