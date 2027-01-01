@@ -1,0 +1,301 @@
+{
+  "key": "natural-selection",
+  "lab": {
+    "title": "Battle of the beaks",
+    "topic": "Natural selection",
+    "drivingQuestion": "Which beak wins when the food changes?",
+    "summary": "Students use different tools as beaks to collect seeds over several generations. The food supply changes partway through, and the class graphs which beaks survive.",
+    "periods": {
+      "min": 1,
+      "max": 1
+    },
+    "studentsPerGroup": 4,
+    "costPerGroup": 0.5,
+    "equipment": [
+      {
+        "name": "Safety glasses",
+        "perGroup": 4,
+        "note": "One for each student. Chemical splash goggles also work."
+      },
+      {
+        "name": "Tweezers, blunt plastic",
+        "perGroup": 4,
+        "note": "Blunt tips only."
+      },
+      {
+        "name": "Clothespin",
+        "perGroup": 4,
+        "note": ""
+      },
+      {
+        "name": "Plastic spoon",
+        "perGroup": 4,
+        "note": ""
+      },
+      {
+        "name": "Binder clip, large",
+        "perGroup": 4,
+        "note": ""
+      },
+      {
+        "name": "Tray",
+        "perGroup": 1,
+        "note": "With a rim, to keep the seeds off the floor."
+      },
+      {
+        "name": "Timer",
+        "perGroup": 1,
+        "note": ""
+      }
+    ],
+    "materials": [
+      {
+        "name": "Dried large lima beans",
+        "amount": 60,
+        "unit": "each",
+        "per": "group",
+        "sds": false,
+        "note": "About 90 g. Grocery store only. Can be used again for every class."
+      },
+      {
+        "name": "Unpopped popcorn kernels",
+        "amount": 200,
+        "unit": "each",
+        "per": "group",
+        "sds": false,
+        "note": "About 35 g. Grocery store only. Can be used again for every class."
+      },
+      {
+        "name": "Small paper or plastic cup",
+        "amount": 4,
+        "unit": "each",
+        "per": "group",
+        "sds": false,
+        "note": "One for each bird, as its stomach."
+      }
+    ],
+    "procedures": {
+      "full": {
+        "intro": "You are a bird. Your beak is a tool, and you were born with it: you cannot swap it because you want to. Each round is one generation. Birds that collect the most food survive and have young with the same kind of beak. Birds that collect the least die. After three generations a drought hits and the food changes. Predict which beak will be most common at the end, and say why.",
+        "steps": [
+          "Put on safety glasses. Clear the floor around your table.",
+          "Each person takes a cup and a different beak: tweezers, clothespin, spoon or binder clip. Record your starting population: one bird of each kind.",
+          "Spread 60 lima beans and 20 popcorn kernels on the tray. This is the food before the drought.",
+          "Learn the rules. Use your beak with one hand only. Pick up one seed at a time and drop it in your cup. Keep the cup on the table and do not scoop seeds into it. You may not block or grab another bird, or take food from its beak.",
+          "When the timer starts, feed for 20 seconds. Stop when time is called. A seed still in your beak does not count.",
+          "Count your food: a lima bean is worth 3 points and a popcorn kernel 1 point. Record the points for each beak.",
+          "The bird with the fewest points dies. The bird with the most points has one young. The student whose bird died plays the young bird, and takes the same kind of beak as its parent. Settle a tie by tossing a coin.",
+          "Record how many of each beak your group has now. Put all the seeds back on the tray.",
+          "Play generations 2 and 3 in the same way.",
+          "The drought comes. Take away all the lima beans and put all 200 popcorn kernels on the tray.",
+          "Play generations 4, 5 and 6 in the same way, with popcorn only.",
+          "Add your numbers for every generation to the class table, and copy down the class totals.",
+          "Pick up every seed from the floor and the table. Return the seeds and beaks, and wash your hands."
+        ]
+      },
+      "questionOnly": {
+        "intro": "Birds with different beaks are better at eating different foods. In this model, tools stand for beaks (tweezers, clothespins, spoons and binder clips), and seeds stand for food (large lima beans and popcorn kernels).\n\nPlan a simulation that answers this question: what happens to the mix of beaks in a population when the food supply changes?\n\nYour plan needs rules for feeding, a rule for which birds die, a rule for which birds have young and what beak the young get, a change in the food partway through, at least five generations, and a data table. Keep seeds on the tray, and wear safety glasses. Your teacher must approve the plan before you start.",
+        "steps": []
+      },
+      "studentDesigned": {
+        "intro": "Tools can stand for beaks and seeds can stand for food, so you can watch a population change over several generations in one lesson. Choose your own question about natural selection, and design the whole investigation. You might look at how fast the food changes, what happens when a new beak appears by chance, how color helps prey hide, or what happens when two populations are cut off from each other.\n\nLimits for every plan: no sharp or pointed tools, no nuts, seeds and beans from a grocery store only, seeds kept on trays, safety glasses on. Your teacher must approve your question, your procedure and your safety plan before you start.",
+        "steps": []
+      }
+    },
+    "dataTables": [
+      {
+        "title": "Points in each generation",
+        "columns": [
+          "Generation",
+          "Food",
+          "Bird 1: beak and points",
+          "Bird 2: beak and points",
+          "Bird 3: beak and points",
+          "Bird 4: beak and points"
+        ],
+        "rows": [
+          [
+            "1",
+            "Lima beans and popcorn",
+            "",
+            "",
+            "",
+            ""
+          ],
+          [
+            "2",
+            "Lima beans and popcorn",
+            "",
+            "",
+            "",
+            ""
+          ],
+          [
+            "3",
+            "Lima beans and popcorn",
+            "",
+            "",
+            "",
+            ""
+          ],
+          [
+            "4",
+            "Popcorn only",
+            "",
+            "",
+            "",
+            ""
+          ],
+          [
+            "5",
+            "Popcorn only",
+            "",
+            "",
+            "",
+            ""
+          ],
+          [
+            "6",
+            "Popcorn only",
+            "",
+            "",
+            "",
+            ""
+          ]
+        ]
+      },
+      {
+        "title": "Number of birds with each beak (write your group / whole class)",
+        "columns": [
+          "After generation",
+          "Tweezers",
+          "Clothespin",
+          "Spoon",
+          "Binder clip"
+        ],
+        "rows": [
+          [
+            "Start",
+            "",
+            "",
+            "",
+            ""
+          ],
+          [
+            "1",
+            "",
+            "",
+            "",
+            ""
+          ],
+          [
+            "2",
+            "",
+            "",
+            "",
+            ""
+          ],
+          [
+            "3",
+            "",
+            "",
+            "",
+            ""
+          ],
+          [
+            "4 (drought)",
+            "",
+            "",
+            "",
+            ""
+          ],
+          [
+            "5",
+            "",
+            "",
+            "",
+            ""
+          ],
+          [
+            "6",
+            "",
+            "",
+            "",
+            ""
+          ]
+        ]
+      }
+    ],
+    "analysisQuestions": [
+      {
+        "question": "Graph the class totals: generations across the bottom, number of birds up the side, and one line for each beak. Mark where the drought began.",
+        "answer": "Four lines with a key and a mark between generations 3 and 4. The lines at each point should add up to the number of birds in the class."
+      },
+      {
+        "question": "Which beak did best before the drought, and which after? Use numbers from the class table.",
+        "answer": "Answers depend on the class. Look for a claim backed by numbers, and a reason that links the shape of the tool to the size of the seed."
+      },
+      {
+        "question": "Did any single bird change its beak? What changed, then?",
+        "answer": "No. Each bird kept the beak it was born with. What changed was how common each beak was in the population."
+      },
+      {
+        "question": "Natural selection needs variation, inheritance, and differences in survival and reproduction. Where was each one in this model?",
+        "answer": "Variation: four kinds of beak. Inheritance: the young got the same beak as their parent. Survival and reproduction: the bird with the least food died, and the one with the most had young."
+      },
+      {
+        "question": "Could a beak have disappeared from the population completely? What would that mean if the food changed again?",
+        "answer": "Yes. Once it is gone it cannot come back by selection alone, even if it would now be useful. A population with little variation has less chance of coping with change."
+      },
+      {
+        "question": "Did luck play a part in your group? How do you know, and why look at the whole class?",
+        "answer": "Small groups often differ from one another because of chance, such as ties, seeds that roll, or a skilled player. Chance changes matter most in small populations, which is called genetic drift. Class totals show the pattern more clearly."
+      },
+      {
+        "question": "Name one way in which this model is unlike real birds.",
+        "answer": "Examples: real beaks vary slightly and do not come in four kinds, young come from two parents, a generation takes a year or more, populations grow and shrink, birds meet other dangers."
+      }
+    ],
+    "teacherNotes": "Setting up\n- Put beaks in one box for the class. Each group starts with one of each. They need more of the winning kinds as the generations go by, so four of each for every group is the most they could need.\n- Count the seeds once into bags: 60 lima beans with 20 popcorn kernels, and 180 popcorn kernels. Then they are ready for every class.\n- Call the time for the whole class at once. It keeps the generations together and calms things down.\n\nSeeds\n- Use food from a grocery store. Seeds sold for planting may be coated with pesticide or fungicide.\n- Do not use red kidney beans, which make people sick if eaten raw. Raw lima beans can be harmful too, so nobody eats any of the seeds.\n- Do not use peanuts, tree nuts, sesame or sunflower seeds. Check for corn or bean allergies in the private way your school uses, and swap if you need to. Buttons or beads of two sizes work too.\n\nTrial run\n- Play three generations yourself before and after the drought. If one beak wins everything in the first round, change the seconds or the points.\n\nWhat to expect\n- Results really do vary, and no beak is sure to win. Tools with fine tips often do better with popcorn. Groups will disagree, which is the best way into talking about chance.\n\nIf numbers do not divide by four\n- A group of three leaves out one beak, and a fifth student keeps time and score. Work out class percentages instead of totals.\n\nCommon wrong ideas to listen for\n- \"The birds changed their beaks because they needed to.\"\n- \"Survival of the fittest means the strongest.\"\n- \"Evolution is trying to make a perfect beak.\"\n- \"One bird evolved.\"\n\nClean-up\n- Seeds on a hard floor are like marbles. Leave three minutes to pick them up. Keep seeds dry between classes.",
+    "hazards": [
+      {
+        "hazard": "Seeds on the floor roll underfoot and make people slip.",
+        "precaution": "Keep seeds on the tray, and pick up any that fall at once."
+      },
+      {
+        "hazard": "Seeds can flick up from a tool, and clips can pinch.",
+        "precaution": "Wear safety glasses. Do not flick or throw seeds, or clip tools on to people."
+      },
+      {
+        "hazard": "Raw beans can make you sick, and small seeds can be a choking hazard.",
+        "precaution": "Do not put any seeds in your mouth."
+      },
+      {
+        "hazard": "Some people are allergic to beans or corn.",
+        "precaution": "If you have a food allergy, tell the teacher privately before the lab. Wash your hands when you finish."
+      },
+      {
+        "hazard": "The game can turn into pushing and grabbing.",
+        "precaution": "Stay in your place, use one hand, and never touch another person or their beak."
+      }
+    ],
+    "prepSteps": [
+      {
+        "text": "Ask about food allergies in the private way your school uses. Collect the beak tools and check that none has a sharp point.",
+        "daysBefore": 7
+      },
+      {
+        "text": "Do a trial run of a few generations and settle the feeding time.",
+        "daysBefore": 3
+      },
+      {
+        "text": "Count the seeds into bags for each group, and draw the class table on the board or a shared sheet.",
+        "daysBefore": 1
+      },
+      {
+        "text": "Set out trays, cups, one of each beak and safety glasses for each group. Have a broom ready.",
+        "daysBefore": 0
+      }
+    ]
+  }
+}

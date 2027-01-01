@@ -38,6 +38,11 @@
         "note": ""
       },
       {
+        "name": "Plastic tube with cap, 15 mL, marked in mL",
+        "perGroup": 1,
+        "note": "For ice-cold alcohol. The marks let students pour 5 mL."
+      },
+      {
         "name": "Funnel",
         "perGroup": 1,
         "note": "Small. A filter held over the cup also works."
@@ -156,7 +161,7 @@
           "Collect a capped tube of ice-cold alcohol from your teacher. Tilt the test tube and slowly pour 5 mL of alcohol down its side, so that it floats on top as a clear layer. Do not shake or stir.",
           "Put the tube in the rack and leave it still for 3 to 5 minutes. Watch the line where the two layers meet. Write down and draw what you see.",
           "Dip the coffee stirrer in to where the layers meet and turn it slowly in one direction. Lift it out and look at what sticks to it.",
-          "Pour everything from the test tube into the waste container your teacher has labeled for alcohol. Put the bag, filter, stirrer and gloves in the trash.",
+          "Pour everything from the test tube into the waste container your teacher has labeled for alcohol. Cap your tube of unused alcohol and give it back to your teacher. Never pour alcohol down the sink. Put the bag, filter, stirrer and gloves in the trash.",
           "Rinse the glassware, wipe the bench, and wash your hands with soap."
         ]
       },
@@ -231,11 +236,11 @@
         "answer": "Examples: medical tests, identifying people or remains, finding out how species are related, checking food, making medicines."
       }
     ],
-    "teacherNotes": "Extraction liquid\n- For 500 mL, which is enough for about 33 groups: 460 mL of water, 40 mL of dish soap and 25 g of table salt. Stir slowly so that it does not foam. Each group uses 15 mL.\n- It can be made the day before. Keep it covered and labeled.\n\nAlcohol: the main safety point in this lab\n- Isopropyl alcohol and ethanol catch fire easily, and 91% isopropyl alcohol gives off vapor that can light at room temperature. No flames, hot plates or other sources of sparks anywhere in the room, and keep the air moving.\n- Do not chill it in an ordinary refrigerator or freezer. Their switches and motors can spark and light the vapor. Measure 10 mL into each capped tube and stand the tubes upright in a bucket of ice for at least 30 minutes.\n- Keep the main bottle closed and in the flammables cabinet, not out in the room. Hand out the small tubes only when groups reach that step.\n\nAllergies\n- Some people react to strawberry on their skin. Ask in the private way your school uses. Kiwi and banana are common swaps, but people with a latex allergy can react to both, so check first. Thawed frozen peas are another choice.\n\nTips\n- Frozen strawberries must be fully thawed. They are often easier to crush.\n- The most common failure is mixing the layers. Show how to pour down the side of a tilted tube.\n- If no DNA shows after 5 minutes, check that the alcohol is at least 91% and really cold, and that the strawberry was fully crushed.\n- If you have no test tubes, use narrow clear plastic tubes, not wide cups, which need far more alcohol.\n- Students will ask to take it home. The clump is wet with alcohol, so the answer is no.\n\nCommon wrong ideas to listen for\n- \"I can see the double helix.\"\n- \"Only animals have DNA\" or \"the food we eat has no DNA in it.\"\n- \"This is pure DNA.\"\n\nDisposal\n- Collect everything that holds alcohol in one labeled, closed container kept away from heat, and dispose of it by your school's rules for flammable waste. Do not pour it down the sink unless your school's rules allow it. The rest goes in the trash.",
+    "teacherNotes": "Extraction liquid\n- For 500 mL, which is enough for about 33 groups: 460 mL of water, 40 mL of dish soap and 25 g of table salt. Stir slowly so that it does not foam. Each group uses 15 mL.\n- It can be made the day before. Keep it covered and labeled.\n\nAlcohol: the main safety point in this lab\n- Isopropyl alcohol and ethanol catch fire easily, and 91% isopropyl alcohol gives off vapor that can light at room temperature. No flames, hot plates or other sources of sparks anywhere in the room, and keep the air moving.\n- Do not chill it in an ordinary refrigerator or freezer. Their switches and motors can spark and light the vapor. Measure 10 mL into each capped tube and stand the tubes upright in a bucket of ice for at least 30 minutes.\n- Keep the main bottle closed and in the flammables cabinet, not out in the room. Hand out the small tubes only when groups reach that step, and collect them, capped, when they finish. Each group has about 5 mL left over.\n\nAllergies\n- Some people react to strawberry on their skin. Ask in the private way your school uses. Kiwi and banana are common swaps, but people with a latex allergy can react to both, so check first. Thawed frozen peas are another choice.\n\nTrial run\n- Use the same soap, alcohol and fruit as the class will. Check that a clear clump shows within 5 minutes, that the filter drains in about 5 minutes, and that the whole lab fits your period.\n\nTips\n- Frozen strawberries must be fully thawed. They are often easier to crush.\n- The most common failure is mixing the layers. Show how to pour down the side of a tilted tube.\n- If no DNA shows after 5 minutes, check that the alcohol is at least 91% and really cold, and that the strawberry was fully crushed.\n- If you have no test tubes, use narrow clear plastic tubes, not wide cups, which need far more alcohol.\n- Students will ask to take it home. The clump is wet with alcohol, so the answer is no.\n\nCommon wrong ideas to listen for\n- \"I can see the double helix.\"\n- \"Only animals have DNA\" or \"the food we eat has no DNA in it.\"\n- \"This is pure DNA.\"\n\nDisposal\n- Collect everything that holds alcohol in one labeled, closed container kept away from heat, and dispose of it by your school's rules for flammable waste. Do not pour it down the sink. The rest goes in the trash.",
     "hazards": [
       {
         "hazard": "The alcohol catches fire easily, and so does its vapor.",
-        "precaution": "No flames, hot plates or sparks in the room. Keep the tube capped until you need it, and use only the amount given."
+        "precaution": "No flames, hot plates or sparks in the room. Keep the tube capped until you need it, and use only the amount given. All alcohol, used or not, goes in the labeled waste container or back to the teacher."
       },
       {
         "hazard": "Alcohol stings and can seriously irritate eyes. Breathing a lot of its vapor can make you dizzy.",

@@ -15,8 +15,18 @@ const labs = labFiles.map((file) => starterLabSchema.parse(read(`labs/${file}`))
 const unique = (values: string[]) => expect(new Set(values).size).toBe(values.length);
 
 describe('starter labs', () => {
-  it('has the labs that ship first', () => {
-    expect(labs.map((lab) => lab.key)).toEqual(expect.arrayContaining(['cell-transport', 'enzymes', 'dna-extraction']));
+  it('has all nine', () => {
+    expect(labs.map((lab) => lab.key).sort()).toEqual([
+      'campus-ecology',
+      'cell-transport',
+      'cellular-respiration',
+      'dna-extraction',
+      'enzymes',
+      'gel-electrophoresis',
+      'heart-rate-recovery',
+      'natural-selection',
+      'photosynthesis',
+    ]);
   });
 
   it.each(labs.map((lab, i) => ({ key: lab.key, file: labFiles[i], lab: lab.lab })))(
@@ -60,5 +70,35 @@ describe('other starter content', () => {
     const step = z.strictObject({ key: z.string(), title: z.string().min(1), detail: z.string().min(1) });
     const steps = z.array(step).parse(read('safety-check.json'));
     expect(steps.map((s) => s.key)).toEqual(['sds', 'risks', 'actions', 'trial-run']);
+  });
+
+  // Milestone 2 builds the real schemas for these two. Until then this is their shape.
+  it('has valid rubric templates', () => {
+    const level = z.strictObject({ points: z.int().min(0), description: z.string().min(1) });
+    const criterion = z.strictObject({
+      name: z.string().min(1),
+      weight: z.number().positive(),
+      levels: z.array(level).min(2),
+    });
+    const rubric = z.strictObject({ key: z.string(), title: z.string(), criteria: z.array(criterion).min(1) });
+    const rubrics = z.array(rubric).parse(read('rubrics.json'));
+    expect(rubrics.map((r) => r.key)).toEqual(['lab-report', 'claim-evidence-reasoning', 'model', 'project']);
+    for (const { levels } of rubrics.flatMap((r) => r.criteria)) {
+      expect(levels.map((l) => l.points)).toEqual([4, 3, 2, 1]);
+    }
+  });
+
+  it('has a valid comment bank', () => {
+    const entry = z.strictObject({
+      kind: z.enum(['praise', 'next-step', 'misconception']),
+      topic: z.string().min(1),
+      // {name} is replaced by the student's preferred name.
+      text: z.string().includes('{name}'),
+      unit: z.string().min(1).optional(),
+    });
+    const entries = z.array(entry).parse(read('comments.json'));
+    unique(entries.map((e) => e.text));
+    // Topic labels are counted in "What came up", so each misconception needs its own.
+    unique(entries.filter((e) => e.kind === 'misconception').map((e) => e.topic));
   });
 });

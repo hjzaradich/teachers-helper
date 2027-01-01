@@ -82,6 +82,22 @@
         "note": ""
       },
       {
+        "name": "Clear plastic cup, 16 oz, for the spare eggs",
+        "amount": 3,
+        "unit": "each",
+        "per": "section",
+        "sds": false,
+        "note": ""
+      },
+      {
+        "name": "Plastic wrap or loose lid, for the spare eggs",
+        "amount": 3,
+        "unit": "each",
+        "per": "section",
+        "sds": false,
+        "note": ""
+      },
+      {
         "name": "Light corn syrup",
         "amount": 250,
         "unit": "mL",
@@ -115,11 +131,11 @@
       },
       {
         "name": "Disposable nitrile gloves, pair",
-        "amount": 8,
+        "amount": 12,
         "unit": "each",
         "per": "group",
         "sds": false,
-        "note": "For handling shell-free eggs on two days. Not latex."
+        "note": "One pair for each student on each of three days. Not latex."
       },
       {
         "name": "Paper towels",
@@ -135,7 +151,7 @@
         "unit": "each",
         "per": "run",
         "sds": true,
-        "note": "One bottle. Use it the way its label says, including how long it must stay wet."
+        "note": "One bottle. Not bleach or a bleach-based product, because bleach and vinegar make a poisonous gas. Use it the way its label says, including how long it must stay wet."
       },
       {
         "name": "Trash bag",
@@ -154,16 +170,16 @@
           "Check each egg for cracks and swap any that is cracked. Lower one egg into each cup with the spoon.",
           "Pour 250 mL of vinegar into each cup, so the egg is covered. Write down what you see on the shell.",
           "Rest plastic wrap loosely on top. Do not seal it, because the reaction makes carbon dioxide gas. Put the cups on the tray in the lab refrigerator for about 48 hours.",
-          "Clean your bench with disinfectant, throw away your gloves, and wash your hands with soap.",
+          "Wipe up any vinegar with wet paper towels first. Then clean your bench with disinfectant, throw away your gloves, and wash your hands with soap.",
           "Day 2. Put on goggles, an apron and fresh gloves. Pour the vinegar slowly into the sink while holding the egg back with the spoon.",
           "Rinse each egg gently under cool water and rub off any shell that is left. Handle it over the tray, close to the surface.",
           "Pat each egg dry with a paper towel. Weigh it on the covered balance and record its starting mass to 0.1 g.",
-          "Label two fresh cups Water and Corn syrup. Put Egg 1 in Water and Egg 2 in Corn syrup. Pour 250 mL of distilled water over Egg 1 and 250 mL of corn syrup over Egg 2.",
-          "Cover loosely and put both cups back in the lab refrigerator for about 24 hours. Clean up as you did on Day 1.",
+          "Label two fresh cups Water and Corn syrup. Put Egg 1 in Water and Egg 2 in Corn syrup. Pour 250 mL of distilled water over Egg 1 and 250 mL of corn syrup over Egg 2. The egg may float in the syrup. Spoon syrup over the top of it.",
+          "Cover loosely and put both cups back in the lab refrigerator for about 24 hours. Rinse the sink well, then clean the sink and bench as you did on Day 1.",
           "Day 3. Put on goggles, an apron and fresh gloves. Lift each egg out with the spoon and rinse it gently. Pat it dry and record its final mass.",
           "Describe how each egg looks and feels.",
           "Work out the change in mass and the percent change for each egg. Percent change = (final mass − starting mass) ÷ starting mass × 100.",
-          "Put the eggs, gloves and paper towels in the trash bag your teacher gives you. Disinfect the bench, tray, spoon and balance, and wash your hands with soap."
+          "Put the eggs, gloves and paper towels in the trash bag your teacher gives you. Disinfect the sink, bench, tray, spoon and balance, and wash your hands with soap."
         ]
       },
       "questionOnly": {
@@ -256,7 +272,7 @@
         "answer": "Good: it has a membrane that lets water through and holds larger particles back. Not good: the membranes around an egg are not a living cell membrane, there are no protein channels choosing what passes, and the egg is enormous, so changes take hours."
       }
     ],
-    "teacherNotes": "Schedule\n- The three class periods are spread over four days. For example: Day 1 on Monday, Day 2 on Wednesday (about 48 hours later), Day 3 on Thursday (about 24 hours later). Avoid leaving eggs over a weekend.\n- On Day 1 there is time to teach osmosis while the shells start to bubble.\n- Short on time: start the eggs yourself two days ahead and begin at Day 2.\n\nEggs and food safety\n- Treat every egg as if it carries Salmonella. Keep eggs at 40 °F (4 °C) or below, in the carton until class and in the lab refrigerator between lessons. Do not leave them out for more than about 2 hours in total on any day. Vinegar does not make them safe.\n- Never use a refrigerator that holds food. Never let the eggs, syrup or cups go back to a kitchen.\n- Before the lab, ask families about egg allergies in the private way your school uses. A student with an egg allergy can keep records or work from class data, away from raw egg.\n- Broken egg: gloves on, wipe up with paper towels, disinfect, and put everything in the trash bag.\n\nTips\n- 250 mL of 5% vinegar holds more than enough acid for one shell. If shell remains after 48 hours, rub gently under water, or replace the vinegar and wait another day.\n- Cold slows osmosis a little. 24 hours in the refrigerator still gives a clear result. Check this in your trial run.\n- Corn syrup is thick. Warm the closed bottle in lukewarm water to make it pour.\n- Rinse syrup off quickly before the final weighing. Left-over syrup adds mass and hides the result.\n\nWhat to expect\n- In one published set of sample data, the egg in water went from 75.5 g to 110.0 g, about 46% more. The egg in corn syrup went from 83.5 g to 66.5 g, about 20% less. Your numbers will differ.\n\nCommon wrong ideas to listen for\n- \"The syrup went into the egg.\" The mass went down, so water came out.\n- \"Water moves to where there is more water.\" It moves toward more dissolved material.\n- \"Osmosis stops when nothing moves.\" Water keeps crossing both ways, and only the overall movement stops.\n\nDisposal\n- Eggs, gloves and towels go in a tied bag in the trash the same day. Vinegar, water and syrup go down the sink with plenty of warm water. Check your school's rules.",
+    "teacherNotes": "Schedule\n- The three class periods are spread over four days. For example: Day 1 on Monday, Day 2 on Wednesday (about 48 hours later), Day 3 on Thursday (about 24 hours later). Avoid leaving eggs over a weekend.\n- On Day 1 there is time to teach osmosis while the shells start to bubble.\n- Short on time: start the eggs yourself two days ahead and begin at Day 2.\n\nEggs and food safety\n- Treat every egg as if it carries Salmonella. Keep eggs at 40 °F (4 °C) or below, in the carton until class and in the lab refrigerator between lessons. Do not leave them out for more than about 2 hours in total on any day. Vinegar does not make them safe.\n- Never use a refrigerator that holds food. Never let the eggs, syrup or cups go back to a kitchen.\n- Before the lab, ask families about egg allergies in the private way your school uses. A student with an egg allergy can keep records or work from class data, away from raw egg.\n- Broken egg: gloves on, wipe up with paper towels, disinfect, and put everything in the trash bag.\n\nTips\n- 250 mL of 5% vinegar holds more than enough acid for one shell. If shell remains after 48 hours, rub gently under water, or replace the vinegar and wait another day.\n- Cold slows osmosis a little. 24 hours in the refrigerator still gives a clear result. Check this in your trial run.\n- Corn syrup is denser than an egg, so the egg will probably float. Have someone spoon syrup over it, and turn it gently if you can.\n- Corn syrup is thick. Warm the closed bottle in lukewarm water to make it pour.\n- Rinse syrup off quickly before the final weighing. Left-over syrup adds mass and hides the result.\n\nWhat to expect\n- In one published set of sample data, the egg in water went from 75.5 g to 110.0 g, about 46% more. The egg in corn syrup went from 83.5 g to 66.5 g, about 20% less. That lesson used a 24-hour vinegar soak and does not mention a refrigerator, so your numbers will differ.\n\nTrial run\n- Carry two eggs through all three days. Check that the shells are gone after 48 hours, that 24 hours in the cold gives a clear change in mass, and that your cups are deep enough.\n\nCommon wrong ideas to listen for\n- \"The syrup went into the egg.\" The mass went down, so water came out.\n- \"Water moves to where there is more water.\" It moves toward more dissolved material.\n- \"Osmosis stops when nothing moves.\" Water keeps crossing both ways, and only the overall movement stops.\n\nDisposal\n- Eggs, gloves and towels go in a tied bag in the trash the same day. Vinegar, water and syrup go down the sink with plenty of warm water. Check your school's rules.",
     "hazards": [
       {
         "hazard": "Raw eggs can carry Salmonella bacteria, which cause food poisoning.",
