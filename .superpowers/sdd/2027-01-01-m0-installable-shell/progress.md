@@ -89,3 +89,7 @@ Briefs, reports and review packages sit beside this file and are not versioned.
 - Task 5: complete (commits 92d41f8..6a96ba2, review clean)
 - Task 5: minor (deferred): `transaction` does not reject an async function; `all` and `get` ignore statements after the first.
 - Task 5: check at Task 9: the packaged app loads sql.js.
+- Task 6: complete (commits 2ffae53..0642a68, review clean)
+- Task 6: Ruling: a change after a failed save retries on a 0 ms timer, not inside the call — the database cannot be exported in the middle of a transaction — costs nothing if wrong.
+- Task 6: minor (carried to Task 7): call `onSaved` without awaiting it, so it can never stall the save queue; clear temporary files a crash left in `snapshots/`.
+- Task 6: minor (deferred): a drive that refuses to fsync a folder would make every save look failed. The data file lives on the Mac's own disk; backups must not use `writeFileAtomic` on the backup folder without thinking of this.
