@@ -21,6 +21,8 @@ export interface IpcInvoke {
   'settings:update': [Partial<Settings>, Settings];
   'dialog:pickFolder': [{ title: string; defaultPath?: string }, string | null];
   'print:window': [void, void];
+  /** Only checks. Unlike vault:unlock it can never open the vault. */
+  'export:checkPasscode': [{ passcode: string }, { ok: boolean }];
   /** Writes everything, unencrypted, into a new folder in `targetDir`. */
   'export:all': [
     { passcode: string; targetDir: string },
@@ -63,6 +65,7 @@ export const INVOKE_CHANNELS: Record<keyof IpcInvoke, true> = {
   'settings:update': true,
   'dialog:pickFolder': true,
   'print:window': true,
+  'export:checkPasscode': true,
   'export:all': true,
   'export:reveal': true,
   'tasks:list': true,

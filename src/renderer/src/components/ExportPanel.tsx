@@ -15,24 +15,36 @@ export function ExportPanel() {
   const [passcode, setPasscode] = useState('');
   const [exportedTo, setExportedTo] = useState<string | null>(null);
   const { error, run } = useAction();
+  const [exporting, setExporting] = useState(false);
   const { panel, field } = useShownOnRequest();
+  const onPage = useOnPage();
   const headingId = useId();
   const errorId = useId();
 
   const exportEverything = (event: FormEvent) => {
     event.preventDefault();
     void run(async () => {
-      setExportedTo(null);
-      // Checked before the folder dialog, so that she is not asked for a folder and then turned away.
-      // On an unlocked vault this only checks. The export checks again.
-      if (!(await invoke('vault:unlock', { passcode })).ok) return WRONG_PASSCODE;
-      const targetDir = await invoke('dialog:pickFolder', { title: 'Export everything' });
-      if (targetDir === null) return;
-      const result = await invoke('export:all', { passcode, targetDir });
-      if (!result.ok) return result.reason === 'wrong-passcode' ? WRONG_PASSCODE : WRITE_FAILED;
-      setPasscode('');
-      setExportedTo(result.path);
+      setExporting(true);
+      try {
+        return await chooseFolderAndExport();
+      } finally {
+        setExporting(false);
+      }
     });
+  };
+
+  const chooseFolderAndExport = async () => {
+    setExportedTo(null);
+    // Checked before the folder dialog, so that she is not asked for a folder and then turned away.
+    // The export checks again.
+    if (!(await invoke('export:checkPasscode', { passcode })).ok) return WRONG_PASSCODE;
+    const targetDir = await invoke('dialog:pickFolder', { title: 'Export everything' });
+    // A lock takes the panel off the page. What was asked before it is dropped.
+    if (targetDir === null || !onPage.current) return;
+    const result = await invoke('export:all', { passcode, targetDir });
+    if (!result.ok) return result.reason === 'wrong-passcode' ? WRONG_PASSCODE : WRITE_FAILED;
+    setPasscode('');
+    setExportedTo(result.path);
   };
 
   return (
@@ -49,7 +61,9 @@ export function ExportPanel() {
           errorId={error === WRONG_PASSCODE ? errorId : undefined}
         />
         <ErrorText text={error} id={errorId} />
-        <button className="primary">Choose folder and export</button>
+        <button className="primary" disabled={exporting}>
+          Choose folder and export
+        </button>
       </form>
       {exportedTo && (
         <div className="exported">
@@ -63,6 +77,18 @@ export function ExportPanel() {
       )}
     </section>
   );
+}
+
+/** False once the component has been taken off the page. */
+function useOnPage() {
+  const onPage = useRef(true);
+  useEffect(() => {
+    onPage.current = true;
+    return () => {
+      onPage.current = false;
+    };
+  }, []);
+  return onPage;
 }
 
 /** Brings the panel into view, with its field focused, when the search box asks for it. */

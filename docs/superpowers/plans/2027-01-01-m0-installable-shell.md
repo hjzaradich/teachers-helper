@@ -1285,7 +1285,8 @@ git add -A && git commit -m "Backups, restore, and recovery from a damaged file"
 ```ts
 function toCsv(columns: string[], rows: SqlValue[][]): string;     // RFC 4180, CRLF line ends, null as empty
 function exportAll(db: Db, targetDir: string, now: Date, appVersion: string): Promise<{ path: string; fileCount: number }>;
-// contract additions, both requiresUnlocked
+// contract additions, all requiresUnlocked
+'export:checkPasscode': [{ passcode: string }, { ok: boolean }];   // Vault.verifyPasscode; asked before the folder dialog
 'export:all': [{ passcode: string; targetDir: string }, { ok: true; path: string; fileCount: number } | { ok: false; reason: 'wrong-passcode' | 'write-failed' }];
 'export:reveal': [void, void];       // shows the most recent export folder in Finder; takes no path from the window
 ```

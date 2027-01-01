@@ -104,7 +104,7 @@ function start() {
   registerVaultHandlers(vault, lock);
   registerSettingsHandlers(settings);
   registerTaskHandlers(vault);
-  registerExportHandlers(vault);
+  registerExportHandlers(vault, holdQuit);
   registerBackupHandlers({
     vault,
     backups,
