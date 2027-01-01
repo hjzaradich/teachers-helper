@@ -1,0 +1,8 @@
+# Scratch space for subagent-driven runs (briefs, reports, review packages).
+# Each plan's ledger and its marker are the exception: they are versioned,
+# so a new session can resume where the last one stopped.
+*
+!.gitignore
+!*/
+!*/progress.md
+!*/plan-path
