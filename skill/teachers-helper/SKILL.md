@@ -16,7 +16,7 @@ Claude hand-off/
   results/result-<batchId>.json           what you write
 ```
 
-A batch is waiting if `results/` has no `result-<batchId>.json` for it. Leave the other batches alone. If the teacher asks for one to be done again, replace that one result file and no other.
+A batch is waiting if `results/` has no `result-<batchId>.json` for it. Leave the other batches alone. If the teacher asks for one to be done again, replace that one result file and no other. If only one job in it should change, keep the rest of the file as it is.
 
 The `batchId` is the same as the name of its folder and holds only small letters, digits and hyphens. If it is anything else, do not do that batch, and tell the teacher.
 
