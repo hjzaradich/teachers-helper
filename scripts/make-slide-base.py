@@ -9,6 +9,7 @@ from pathlib import Path
 
 from lxml import etree
 from pptx import Presentation
+from pptx.enum.shapes import PP_PLACEHOLDER
 from pptx.util import Pt
 
 OUT = Path(__file__).parent.parent / 'src/main/handoff/slides/base.ts'
@@ -47,6 +48,9 @@ etree.SubElement(level, title_style.tag.replace('lstStyle', 'defRPr')).set('sz',
 
 # The notes of a first slide bring the notes master with them. The slide itself goes again.
 deck.slides.add_slide(deck.slide_layouts[0]).notes_slide
+# The picture of the slide on the notes page is 4:3 as well.
+picture = next(s for s in deck.notes_master.placeholders if s.placeholder_format.type == PP_PLACEHOLDER.SLIDE_IMAGE)
+picture.height = round(picture.width * 9 / 16)
 slide_id = deck.slides._sldIdLst[0]
 deck.part.drop_rel(slide_id.rId)
 deck.slides._sldIdLst.remove(slide_id)

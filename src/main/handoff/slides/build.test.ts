@@ -124,7 +124,7 @@ it('leaves the sizes of a short slide to the design', () => {
 it('makes the text smaller as there is more of it, down to 18 points', () => {
   const size = (bullets: string[]) => sizes(slideOf({ bullets }));
   expect(size(Array(5).fill(fill(100)))).toEqual([24]);
-  expect(size(Array(5).fill(fill(160)))).toEqual([20]);
+  expect(size(Array(5).fill(fill(140)))).toEqual([20]);
   expect(size(Array(6).fill(fill(200)))).toEqual([18]);
   expect(Math.min(...sizes(slideOf({ title: fill(120) })))).toBeGreaterThanOrEqual(24);
 });
@@ -145,6 +145,33 @@ it('keeps bullets and the largest table it was asked for apart and on the slide'
   const [bullets, grid] = [box(xml, 'a:xfrm'), box(xml, 'p:xfrm')];
   expect(grid.top).toBeGreaterThanOrEqual(bullets.bottom);
   expect(grid.bottom).toBeLessThan(6858000);
+});
+
+it('never makes bullets smaller than the text of the table', () => {
+  for (const cell of ['', 'more', 'homozygous dominant', 'heterozygous chromosome combination']) {
+    for (let rows = 1; rows <= 7; rows += 1) {
+      for (const length of [20, 60, 80, 90, 100, 110, 130, 200]) {
+        const xml = slideOf({ bullets: Array(3).fill(fill(length)), tables: [table(rows, cell)] });
+        const [bullets, grid] = xml.split('<p:graphicFrame>').map(sizes);
+        expect(bullets[0] ?? 28).toBeGreaterThanOrEqual(grid[0]);
+      }
+    }
+  }
+});
+
+it('leaves room for cells of long terms', () => {
+  const xml = slideOf({ tables: [table(1, 'homozygous dominant')] });
+  // Two lines of 20 points: in bold, or with a few more wide letters, the two words do not fit on one.
+  expect(Number([...xml.matchAll(/<a:tr h="(\d+)"/g)][1][1])).toBeGreaterThan(50 * 12700);
+  const three = 'heterozygous chromosome combination';
+  const full = slideOf({ bullets: [fill(100), fill(100)], tables: [table(5, three)] });
+  expect(box(full, 'p:xfrm').bottom).toBeLessThan(6858000 - 12 * 12700);
+});
+
+it('has a picture of the slide on the notes page in the shape of the slide', () => {
+  const master = open(deckOf({}))('ppt/notesMasters/notesMaster1.xml');
+  const [, width, height] = /type="sldImg".*?<a:ext cx="(\d+)" cy="(\d+)"/s.exec(master)!;
+  expect(Number(width) / Number(height)).toBeCloseTo(16 / 9);
 });
 
 it('never puts a table where she would not see that there is one', () => {

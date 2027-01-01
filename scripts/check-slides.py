@@ -41,6 +41,7 @@ def full():
         slide(title, [bullet] * 2, table),
         slide(title, [], table),
         slide(title, [bullet] * 2, dict(table, rows=table['rows'][:5])),
+        slide(title, [bullet] * 2, dict(table, rows=[['heterozygous chromosome combination'] * 5] * 5)),
         slide(title, [bullet] * 2, kind='title'),
         slide(title, [bullet] * 5, kind='title'),
     ])

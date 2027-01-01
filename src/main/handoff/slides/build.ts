@@ -51,27 +51,41 @@ function paragraph(text: string, size?: number): string {
   return `<a:p>${runs.join(`<a:br><a:rPr ${look}/></a:br>`) || `<a:endParaRPr ${look}/>`}</a:p>`;
 }
 
-// The width of an average letter of the design's font against the size of the text, rounded up. In a few words
-// there are fewer letters to make an average of.
-const LETTER = 0.46;
-const LETTER_IN_CELL = 0.5;
+/** How wide the characters from space to ~ are in Calibri, the font of the design, in hundredths of the size. */
+const WIDTHS = [
+  23, 33, 40, 50, 51, 71, 68, 22, 30, 30, 50, 50, 25, 31, 25, 39, 51, 51, 51, 51, 51, 51, 51, 51, 51, 51, 27, 27,
+  50, 50, 50, 46, 89, 58, 54, 53, 62, 49, 46, 63, 62, 25, 32, 52, 42, 85, 65, 66, 52, 67, 54, 46, 49, 64, 57, 89,
+  52, 49, 47, 31, 39, 31, 50, 50, 29, 48, 53, 42, 53, 50, 31, 47, 53, 23, 24, 45, 23, 80, 53, 53, 53, 53, 35, 39,
+  33, 53, 45, 71, 43, 45, 40, 31, 46, 31, 50,
+];
+/** For any other character: as wide as a wide letter. */
+const OTHER_WIDTH = 65;
+/** Bold text is a little wider, and programs do not all measure alike. */
+const SPARE = 1.05;
 
-/** About how many lines the text takes. */
-function countLines(text: string, size: number, width: number, letter = LETTER): number {
-  const perLine = Math.floor(width / (size * letter));
+function textWidth(text: string, size: number): number {
+  let hundredths = 0;
+  for (const character of text) hundredths += WIDTHS[character.codePointAt(0)! - 32] ?? OTHER_WIDTH;
+  return (hundredths / 100) * size * SPARE;
+}
+
+/** How many lines the text takes. An estimate, because she may have another font. */
+function countLines(text: string, size: number, width: number): number {
+  const space = textWidth(' ', size);
   let lines = 0;
   for (const line of splitLines(text)) {
     lines += 1;
     let used = 0;
     for (const word of line.split(' ')) {
-      if (used > 0 && used + word.length > perLine) {
+      const needed = textWidth(word, size);
+      if (used > 0 && used + needed > width) {
         lines += 1;
         used = 0;
       }
-      used += word.length;
+      used += needed;
       // A word longer than a line is broken.
-      for (; used > perLine; used -= perLine) lines += 1;
-      used += 1;
+      for (; used > width; used -= width) lines += 1;
+      used += space;
     }
   }
   return lines;
@@ -92,7 +106,7 @@ function bulletsHeight(bullets: string[], size: number, width: number): number {
 function rowHeights(table: Table, size: number): number[] {
   const width = WIDTH / table.columns.length - EDGE.x;
   return [table.columns, ...table.rows].map(
-    (row) => textHeight(Math.max(...row.map((cell) => countLines(cell, size, width, LETTER_IN_CELL))), size) + EDGE.y,
+    (row) => textHeight(Math.max(...row.map((cell) => countLines(cell, size, width))), size) + EDGE.y,
   );
 }
 
@@ -169,7 +183,10 @@ function slideContent(slide: Slide): { layout: number; shapes: string } {
     const room = SLIDE_HEIGHT - top - GAP;
     const above = (size: number) => (bullets.length > 0 ? bulletsHeight(bullets, size, WIDTH) + GAP : 0);
     const tableSizes = table.rows.length > MANY_ROWS ? TABLE_SIZES.slice(1) : TABLE_SIZES;
-    const choices = tableSizes.flatMap((cells) => BULLET_SIZES.map((text) => ({ cells, text })));
+    const choices = tableSizes.flatMap((cells) =>
+      // Bullets smaller than the table under them would look like a mistake.
+      BULLET_SIZES.filter((text) => text >= cells).map((text) => ({ cells, text })),
+    );
     const size = firstThatFits(choices, ({ cells, text }) => above(text) + sum(rowHeights(table, cells)) <= room);
     if (bullets.length > 0) {
       addBullets('idx="1"', size.text, place('a:xfrm', top, bulletsHeight(bullets, size.text, WIDTH)));
