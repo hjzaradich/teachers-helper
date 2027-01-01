@@ -19,12 +19,12 @@ import {
 } from '../../../../shared/labs/words';
 import { invoke } from '../../api';
 import { ErrorText } from '../../components/ErrorText';
+import { Question } from '../../components/Question';
 import { useAction } from '../../hooks/useAction';
 import { useQuery } from '../../hooks/useQuery';
 import { BeforeYouPrint } from './BeforeYouPrint';
 import { MaterialNote, Part, Table } from './parts';
 import { PlannedRuns } from './PlanRun';
-import { Question } from './Question';
 import { useUnits } from './useUnits';
 
 /** What the editor hands over when it has saved. */

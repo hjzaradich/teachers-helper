@@ -18,11 +18,11 @@ import {
 } from '../../../../shared/labs/words';
 import { invoke } from '../../api';
 import { ErrorText } from '../../components/ErrorText';
+import { Question } from '../../components/Question';
 import { useAction } from '../../hooks/useAction';
 import { DateField, ProblemContext, TextField } from './fields';
 import { MaterialNote, Table } from './parts';
 import { isPrintable, PrintButtons } from './print';
-import { Question } from './Question';
 
 const LABELS: Record<keyof RunSize, string> = {
   sections: 'Class sections',
