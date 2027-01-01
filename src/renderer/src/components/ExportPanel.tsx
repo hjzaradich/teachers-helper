@@ -1,0 +1,94 @@
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useLocation } from 'react-router';
+import { invoke } from '../api';
+import { useAction } from '../hooks/useAction';
+import { ErrorText } from './ErrorText';
+import { Field } from './Field';
+
+/** Navigating to Settings with this state goes straight to the export. */
+export const SHOW_EXPORT = { show: 'export' };
+
+const WRONG_PASSCODE = 'That passcode is not right.';
+const WRITE_FAILED = 'The export could not be written. Check that the folder is still there and that its disk has room.';
+
+export function ExportPanel() {
+  const [passcode, setPasscode] = useState('');
+  const [exportedTo, setExportedTo] = useState<string | null>(null);
+  const { error, run } = useAction();
+  const { panel, field } = useShownOnRequest();
+  const headingId = useId();
+  const errorId = useId();
+
+  const exportEverything = (event: FormEvent) => {
+    event.preventDefault();
+    void run(async () => {
+      setExportedTo(null);
+      // Checked before the folder dialog, so that she is not asked for a folder and then turned away.
+      // On an unlocked vault this only checks. The export checks again.
+      if (!(await invoke('vault:unlock', { passcode })).ok) return WRONG_PASSCODE;
+      const targetDir = await invoke('dialog:pickFolder', { title: 'Export everything' });
+      if (targetDir === null) return;
+      const result = await invoke('export:all', { passcode, targetDir });
+      if (!result.ok) return result.reason === 'wrong-passcode' ? WRONG_PASSCODE : WRITE_FAILED;
+      setPasscode('');
+      setExportedTo(result.path);
+    });
+  };
+
+  return (
+    <section className="panel" aria-labelledby={headingId} ref={panel}>
+      <h2 id={headingId}>Export everything</h2>
+      <p>Saves a copy of everything in the app as ordinary files, which other programs can open.</p>
+      <p>This export is not encrypted. Anyone who can open the folder can read it.</p>
+      <form className="export-form" onSubmit={exportEverything}>
+        <Field
+          label="Passcode"
+          ref={field}
+          value={passcode}
+          onChange={setPasscode}
+          errorId={error === WRONG_PASSCODE ? errorId : undefined}
+        />
+        <ErrorText text={error} id={errorId} />
+        <button className="primary">Choose folder and export</button>
+      </form>
+      {exportedTo && (
+        <div className="exported">
+          <p role="status">
+            Exported to <span className="path">{exportedTo}</span>
+          </p>
+          <button type="button" onClick={() => void run(() => invoke('export:reveal', undefined))}>
+            Show in Finder
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** Brings the panel into view, with its field focused, when the search box asks for it. */
+function useShownOnRequest() {
+  const panel = useRef<HTMLElement>(null);
+  const field = useRef<HTMLInputElement>(null);
+  const { key, state } = useLocation();
+  const asked = (state as typeof SHOW_EXPORT | null)?.show === SHOW_EXPORT.show;
+
+  useEffect(() => {
+    const section = panel.current;
+    const input = field.current;
+    if (!asked || !section || !input) return;
+    input.focus({ preventScroll: true });
+    // What is above, such as the list of backups, can arrive later and push the panel down.
+    const observer = new ResizeObserver(() => section.scrollIntoView({ block: 'nearest' }));
+    observer.observe(section.parentElement!);
+    const stop = () => observer.disconnect();
+    input.addEventListener('blur', stop);
+    window.addEventListener('wheel', stop); // she is looking elsewhere now
+    return () => {
+      stop();
+      input.removeEventListener('blur', stop);
+      window.removeEventListener('wheel', stop);
+    };
+  }, [key, asked]);
+
+  return { panel, field };
+}

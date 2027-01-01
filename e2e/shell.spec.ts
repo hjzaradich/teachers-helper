@@ -71,7 +71,7 @@ test('the search box works from the keyboard and gives focus back', async ({ lau
   await field.focus();
   await page.keyboard.press('ControlOrMeta+K');
   await expect(palette(page).getByRole('combobox', { name: 'Search' })).toBeFocused();
-  await expect(palette(page).getByRole('option')).toHaveText(['Today', 'Classes', 'Grading', 'Teaching', 'Claude drafts', 'School setup', 'Settings', 'Lock', 'Back up now']);
+  await expect(palette(page).getByRole('option')).toHaveText(['Today', 'Classes', 'Grading', 'Teaching', 'Claude drafts', 'School setup', 'Settings', 'Lock', 'Back up now', 'Export everything']);
   await page.keyboard.type('zzz');
   await expect(palette(page).getByText('Nothing matches that.')).toBeVisible();
   await page.keyboard.press('Escape');

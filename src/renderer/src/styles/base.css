@@ -292,6 +292,18 @@ kbd {
   margin-top: 0;
 }
 
+.export-form {
+  max-width: 360px;
+}
+
+.export-form [role='alert'] {
+  margin-top: 0;
+}
+
+.exported {
+  margin-top: var(--space-4);
+}
+
 .copies {
   margin: 0 0 var(--space-4);
   padding: 0;

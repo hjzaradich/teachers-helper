@@ -38,7 +38,8 @@ const FAILED = 'The backup did not work. Check the backup folder in Settings.';
 const backupFolder = (documentsDir: string) => `${documentsDir}/Teacher's Helper/Backups`;
 const backupsIn = (dir: string) => (existsSync(dir) ? readdirSync(dir).filter((name) => existsSync(`${dir}/${name}/manifest.json`)) : []);
 const restoreButtons = (page: Page) => page.getByRole('button', { name: 'Restore…' });
-const passcodeField = (page: Page) => page.getByLabel('Passcode', { exact: true });
+// The field of a restore form. Settings has a second passcode field, for the export.
+const passcodeField = (page: Page) => page.locator('.copies').getByLabel('Passcode', { exact: true });
 const pickNext = (app: ElectronApplication, dir: string) =>
   app.evaluate((_, d) => { (globalThis as any).__thTest.nextFolderPick = d; }, dir);
 
