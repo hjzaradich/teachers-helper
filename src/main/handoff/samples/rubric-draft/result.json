@@ -1,0 +1,155 @@
+{
+  "format": "teachers-helper/result",
+  "version": 1,
+  "batchId": "sample-rubric-draft",
+  "jobs": [
+    {
+      "id": "rubric-1",
+      "status": "done",
+      "note": "The total is 40 points: model 20 and writing 20, as in your directions. You gave no points for the smaller parts, so the split is mine: 8, 8 and 4 for the model, and 8, 8 and 4 for the writing. Readable labels and picture sources are scored with the labels.\n\nThe late penalty is left out, because you record late work separately. The one-page length is not scored either.\n\nPlease check the biology your directions do not spell out:\n- Heads face outward and tails inward.\n- Active transport has to go through a pump protein. The directions ask only for a channel and one other protein, so students may not know they need a pump. You may want to tell them. If you teach vesicles as active transport, accept those too.\n- For the writing on the bilayer, the key idea is that the tails repel water. Small nonpolar things such as oxygen pass, and ions and large polar things are blocked.\n- For the difference from a real membrane, full points need both sides: what the model is like and what a real membrane is like.",
+      "output": {
+        "title": "Cell membrane model project",
+        "criteria": [
+          {
+            "name": "Model: membrane parts",
+            "weight": 1,
+            "levels": [
+              {
+                "points": 8,
+                "description": "The 3D model shows all four parts right: a bilayer with heads on the outside and tails on the inside, a channel protein, a second kind of protein, and cholesterol."
+              },
+              {
+                "points": 6,
+                "description": "Three of the four parts are right, or all four are right but the model is flat."
+              },
+              {
+                "points": 3,
+                "description": "One or two of the four parts are right, or three are right but the model is flat."
+              },
+              {
+                "points": 0,
+                "description": "None of the four parts is shown right."
+              }
+            ],
+            "basis": "Build a 3D model of a cell membrane\na phospholipid bilayer with heads and tails facing the right way\nat least two different membrane proteins, one of them a channel protein\ncholesterol"
+          },
+          {
+            "name": "Model: crossing the membrane",
+            "weight": 1,
+            "levels": [
+              {
+                "points": 8,
+                "description": "Shows one thing crossing by diffusion and one by active transport, each in a place that works: diffusion between the lipids or through a channel, active transport through a pump protein."
+              },
+              {
+                "points": 6,
+                "description": "Shows one thing crossing by diffusion and one by active transport, but one of them crosses in a place that does not work."
+              },
+              {
+                "points": 3,
+                "description": "Shows only one of the two, or shows both but neither crosses in a place that works."
+              },
+              {
+                "points": 0,
+                "description": "Nothing is shown crossing the membrane."
+              }
+            ],
+            "basis": "something that is crossing the membrane by diffusion and something that is crossing by active transport"
+          },
+          {
+            "name": "Model: labels and picture sources",
+            "weight": 1,
+            "levels": [
+              {
+                "points": 4,
+                "description": "Every part has a correct label or is in the key, and all of it can be read. Any pictures used have a source."
+              },
+              {
+                "points": 3,
+                "description": "One or two labels or picture sources are missing, wrong or too hard to read."
+              },
+              {
+                "points": 1,
+                "description": "At least one label is correct and can be read, but three or more labels or picture sources are missing, wrong or too hard to read."
+              },
+              {
+                "points": 0,
+                "description": "No label or key is both correct and readable."
+              }
+            ],
+            "basis": "a label or key for every part\nneat enough that someone else can read the labels\nCite any pictures you used."
+          },
+          {
+            "name": "Writing: how the bilayer controls crossing",
+            "weight": 1,
+            "levels": [
+              {
+                "points": 8,
+                "description": "Explains that the tails in the middle repel water, and uses this to say what kind of thing can pass through and what kind is blocked."
+              },
+              {
+                "points": 6,
+                "description": "Uses the tails in the middle to explain what can pass or what is blocked, but not both."
+              },
+              {
+                "points": 3,
+                "description": "Describes the bilayer, or says that only some things can cross, but does not link the structure to what crosses."
+              },
+              {
+                "points": 0,
+                "description": "Says nothing correct about the bilayer or what can cross it."
+              }
+            ],
+            "basis": "Explain how the structure of the bilayer controls what can cross it."
+          },
+          {
+            "name": "Writing: diffusion and active transport",
+            "weight": 1,
+            "levels": [
+              {
+                "points": 8,
+                "description": "Gets both differences right: diffusion goes down the concentration gradient and needs no energy from the cell, and active transport goes against it and uses energy. Uses both terms."
+              },
+              {
+                "points": 6,
+                "description": "Covers both differences, direction and energy, but one has a mistake or one of the two terms is not used."
+              },
+              {
+                "points": 3,
+                "description": "Says something correct, but covers only one difference or one process, or has mistakes in both differences."
+              },
+              {
+                "points": 0,
+                "description": "Says nothing correct about diffusion or active transport."
+              }
+            ],
+            "basis": "Compare diffusion and active transport. Use the words concentration gradient and energy."
+          },
+          {
+            "name": "Writing: model and real membrane",
+            "weight": 1,
+            "levels": [
+              {
+                "points": 4,
+                "description": "Describes one true difference, and says both what the model is like and what a real membrane is like."
+              },
+              {
+                "points": 3,
+                "description": "Gives one true difference, but describes only the model or only the real membrane."
+              },
+              {
+                "points": 1,
+                "description": "Gives a difference that is not true, or one too general to check, such as \"it is not real\"."
+              },
+              {
+                "points": 0,
+                "description": "No difference is given."
+              }
+            ],
+            "basis": "Describe one way your model is different from a real membrane."
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -11,7 +11,7 @@ const UNLOCKED = { requiresUnlocked: true };
 const FIELDS = {
   dueDate: z.string().nullable().optional(),
   notes: z.string().optional(),
-  link: z.strictObject({ kind: z.enum(['unit', 'lab']), id: z.string() }).nullable().optional(),
+  link: z.strictObject({ kind: z.enum(['unit', 'lab', 'student']), id: z.string() }).nullable().optional(),
 };
 
 export function registerTaskHandlers(vault: Vault, clock: Clock): void {

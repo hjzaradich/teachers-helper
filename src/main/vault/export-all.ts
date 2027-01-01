@@ -72,6 +72,11 @@ function readmeText(tables: ExportFile[], now: Date, appVersion: string): string
     `${DATABASE}  -  all of the tables together, as an SQLite database`,
     `${README}  -  this page`,
     '',
+    `${DATABASE} is an exact copy of the data. In the CSV files, some cells start with an apostrophe (') that`,
+    'is not in the data: it is put in front of text that begins with =, +, -, @, a tab or a line break, so',
+    'that a spreadsheet shows the text and does not run it as a formula.',
+    'Text that is only a number gets no apostrophe.',
+    '',
   ].join('\n');
 }
 

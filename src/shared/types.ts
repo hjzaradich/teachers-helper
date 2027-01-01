@@ -13,8 +13,8 @@ export interface VaultStatus {
 
 export type TaskSource = 'own' | 'lab-prep' | 'checklist';
 
-/** The unit or lab a task is about, with its name as it is now. */
-export type TaskLink = { kind: 'unit' | 'lab'; id: string; title: string };
+/** The unit, lab or student a task is about, with its name as it is now. */
+export type TaskLink = { kind: 'unit' | 'lab' | 'student'; id: string; title: string };
 
 export interface Task {
   id: string;

@@ -79,3 +79,10 @@ it('says in a sentence why a link is refused', async () => {
     message: 'The unit or lab for this task is no longer there.',
   });
 });
+
+it('takes a link to a student from a window', async () => {
+  vault.write((db) => db.run("INSERT INTO student(id,code,name,sort_name,created_at) VALUES('s','S1','Ana Ruiz','Ruiz, Ana','')"), ['student']);
+  const id = await add({ title: 'Call back', link: { kind: 'student', id: 's' } });
+  expect(await list()).toMatchObject([{ link: { kind: 'student', id: 's', title: 'Ana Ruiz' } }]);
+  expect(await ask('tasks:update', { id, link: { kind: 'student', id: 's' } })).toMatchObject({ ok: true });
+});
