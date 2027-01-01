@@ -45,11 +45,17 @@ describe('key file', () => {
     expect(next).toHaveProperty('future', 1);
   });
 
-  it('reports a cut-off or overwritten wrapped key as damage, not as a wrong passcode', () => {
+  it('reports a wrapped key or salt of the wrong size, or a wrapped key without the magic, as damage', () => {
     const { keyFile } = createKeyFile('correct horse', generateRecoveryCode(), FAST);
-    for (const wrapped of ['', Buffer.alloc(64).toString('base64')]) {
-      const damaged = { ...keyFile, passcode: { ...keyFile.passcode, wrapped } };
-      expect(() => unlockWithPasscode(damaged, 'correct horse')).toThrow(IntegrityError);
+    const { salt, wrapped } = keyFile.passcode;
+    const cut = (text: string, length: number) => Buffer.from(text, 'base64').subarray(0, length).toString('base64');
+    const damaged = [
+      ...[0, 40, 63].map((length) => ({ salt, wrapped: cut(wrapped, length) })),
+      { salt, wrapped: Buffer.alloc(64).toString('base64') },
+      { salt: cut(salt, 15), wrapped },
+    ];
+    for (const passcode of damaged) {
+      expect(() => unlockWithPasscode({ ...keyFile, passcode }, 'correct horse')).toThrow(IntegrityError);
     }
   });
 });

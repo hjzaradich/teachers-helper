@@ -24,6 +24,16 @@ describe('envelope', () => {
     expect(() => decryptBytes(randomBytes(32), env, 'vault')).toThrow(IntegrityError);
   });
 
+  it('rejects a flipped bit in the magic, the iv or the tag', () => {
+    const key = randomBytes(32);
+    const env = encryptBytes(key, Buffer.from('hello'), 'vault');
+    for (const offset of [0, 4, 16]) {
+      const flipped = Buffer.from(env);
+      flipped[offset] ^= 1;
+      expect(() => decryptBytes(key, flipped, 'vault')).toThrow(IntegrityError);
+    }
+  });
+
   it('never produces the same output twice', () => {
     const key = randomBytes(32);
     expect(encryptBytes(key, Buffer.from('x'), 'vault').equals(encryptBytes(key, Buffer.from('x'), 'vault'))).toBe(false);
