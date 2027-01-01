@@ -171,7 +171,7 @@ git add -A && git commit -m "Skeleton app that launches under test"
 - Produces: when `TH_APP_PATH` is set, all three fixture functions start that executable instead of the build output, with the same environment and the same `--no-sandbox` rule.
 - Produces: npm script `e2e:packaged` = `playwright test -c e2e/playwright.packaged.config.ts`. That config has `testMatch: 'smoke.spec.ts'`. `e2e/playwright.config.ts` gains `testIgnore: 'smoke.spec.ts'`, so `npm run e2e` never runs the packaged test.
 - Produces: on Linux `dist/linux-unpacked/teachers-helper`. On a Mac `dist/Teachers-Helper-<version>-arm64.dmg` and `-x64.dmg`, with the app folders at `dist/mac-arm64/Teacher's Helper.app` and `dist/mac/Teacher's Helper.app`.
-- Produces: a Mac build on request, by pushing any commit to a branch named `mac-test/<anything>`.
+- Produces: a Mac build on request, by pushing a commit that changes code to a branch named `mac-test/<anything>`. A push that brings only notes, or no new commit, starts no run.
 - Produces: `scripts/wait-for-ci.sh <branch>`, which waits for the GitHub run of the current commit on that branch, prints each job's result and the names of the files it produced, and exits 0 only if the run succeeded.
 
 - [ ] **Step 1: Write the failing test** in `e2e/smoke.spec.ts`

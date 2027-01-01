@@ -15,6 +15,7 @@ The task-by-task record of a running milestone is its ledger, `.superpowers/sdd/
 
 ## Waiting on the project owner
 
+- 2027-01-01: publish the install trial. Version `v0.0.1`, a trial (tick pre-release), target branch `mac-test/v0.0.1`. That branch is frozen at the finished Task 2, so work on later tasks cannot change what is published.
 - 2027-01-01, optional: the branch `mac-test/probe` is left over from a push test before hand-over. It holds nothing of its own and can be deleted from the repository's Branches page. Sessions cannot delete branches.
 
 When a session needs something from the project owner, it goes here with the date.
@@ -156,6 +157,12 @@ GitHub, from a cloud session on this repository:
 - REST reads work for runs, jobs, artifacts, releases, check runs and branches. GraphQL does not, so `gh repo view` and `gh release view` fail.
 - `gh api` fills in `{owner}` and `{repo}` from the checkout, including in the lookup `scripts/wait-for-ci.sh` uses.
 
+Settled by Milestone 0, Task 2, on 2027-01-01:
+
+- A cloud session may push a workflow file.
+- `mac.identity: "-"` gives an ad-hoc signature, and the packaged app starts on GitHub's Apple silicon Mac. The Intel build is made but not started there.
+- `scripts/wait-for-ci.sh` works. A push that brings only notes, or no new commit, starts no run, and the script then gives up after five minutes.
+
 The plan:
 
 - The skill's `task-brief` script extracts every task of the Milestone 0 plan.
@@ -163,11 +170,8 @@ The plan:
 
 ## Not checked
 
-- Whether a cloud session may push a workflow file under `.github/workflows/`. Milestone 0, Task 2 finds out. If GitHub refuses it, the fix is on the project owner's side.
-- Whether `mac.identity: "-"` gives an ad-hoc signature. Only a Mac can show it, and the Mac job fails if it does not.
+- The workflow's `release` job. It has been read through twice but cannot run until the first release is published.
 - Whether an ad-hoc-signed app downloaded from GitHub opens after "Open Anyway" in System Settings. That needs her Mac. The trial build after Task 2 exists to find out early, and the fallbacks are in section 11 of the spec.
-- `scripts/wait-for-ci.sh` past its first lookup, because no run existed to wait for.
-- The current versions of the `actions/*` steps in the workflow. The plan starts them at `@v4`.
 - Three of the reviewer's points could not be settled by reading and were answered by making the plan stricter: the menu bar image is now checked in every build, the save timer test waits for the real write, and idle time is fixed at 0 under test until a test sets it.
 
 ## Questions still open for the teacher

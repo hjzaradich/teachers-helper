@@ -55,7 +55,7 @@ Checked on 2027-01-01 against this repository:
 - Node 22.22 or later. The first `npm ci` downloads Electron, about 100 MB.
 - End-to-end tests drive the real app: `xvfb-run -a npm run e2e -- --trace off`. Electron gets `--no-sandbox` only when the session runs as root; the test fixture handles this.
 - Playwright is pinned to the preinstalled version, 1.63.0. Never run `playwright install`.
-- The Mac build cannot run here. Push any commit to a branch named `mac-test/<name>` to get one from GitHub's Mac machines, then run `scripts/wait-for-ci.sh mac-test/<name>`.
+- The Mac build cannot run here. Push a commit that changes code to a branch named `mac-test/<name>` to get one from GitHub's Mac machines (a push that brings only notes, or nothing new, starts no run), then run `scripts/wait-for-ci.sh mac-test/<name>`.
 
 ## Commands
 

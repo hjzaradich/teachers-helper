@@ -75,3 +75,7 @@ Briefs, reports and review packages sit beside this file and are not versioned.
 - Task 1: Ruling: the stated Node minimum becomes 22.22 — react-router 8 asks for 22.22.0 — costs nothing if wrong.
 - Task 1: minor (carried to Task 10): no test shows that a second copy brings the first window forward.
 - Task 1: minor (carried to Task 8): no test shows that the preload loaded; bundle the preload's imports (`externalizeDeps: false`) before it grows.
+- Task 2: complete (commits 0b05021..2d0114f, review clean after wording fixes). Mac run: https://github.com/hjzaradich/teachers-helper/actions/runs/53171820410
+- Task 2: Ruling: `paths-ignore` stays, and CLAUDE.md and the plan now say a `mac-test/*` push needs a code change — ledger commits would otherwise cost a build each — costs a five-minute wait if someone forgets.
+- Task 2: Ruling: `v0.0.1` is published from a frozen branch, `mac-test/v0.0.1`, not from the moving milestone branch — the project owner may publish hours later, when the milestone branch holds half-tested work — costs one extra branch to delete.
+- Task 2: note for Task 3: Electron on Linux tried to reach redirector.gvt1.com, probably for a spell-check dictionary.
