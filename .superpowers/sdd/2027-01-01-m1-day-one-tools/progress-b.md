@@ -46,3 +46,14 @@ Spec: docs/superpowers/specs/2027-01-01-teachers-helper-design.md (read). Branch
 - R13 Ruling: empty folders are followed only when renamed while the app was watching the same library folder — no files means no evidence — costs the links of an empty unit renamed while the app was closed.
 - R14 Ruling: a partly unreadable new folder is not added while a vanished unit or course could still be it.
 - Task B2: the minors go into the same round, except swapped file names inside one unit (kind stays with the name; deferred).
+- Task B1: fix round 1/5 (3 addressed, 0 open; commit 823d7c3)
+- Task B1: complete (commits 5a58bba..823d7c3, review clean)
+- R15 Ruling: a folder that keeps a unit's name loses it only if it holds files and most of them are not that unit's. So a unit that is split in Finder keeps its id and its labs — costs nothing if wrong.
+- R16 Ruling: files that turn up in the folder of a unit that had none were moved there: that unit keeps its folder.
+- R17 Ruling: B4 is built at the same time as B3, in a worktree of its own, because they share no file and the project owner asked for parallel work. B4 leaves `index.ts` alone; B5 wires it in.
+- R18 Ruling: a unit folder moved into another course is followed by its files too, after the matching inside each course. Sorting inherited folders into courses is likely on the first day — costs nothing if wrong.
+- R19 Ruling: a file that could not be read in time while it is not downloaded from iCloud is not remembered as by name only, or it would never be searched.
+- Task B4: review of 9e737d7..0d15595 (branch track-b4) found two Important: an end of the worker while it loads kept text wipes that text; snippets of many very long files take longer than a search may wait.
+- Task B4: Ruling: the quick minors go into the same round (stored zip entries, stray quotes in HTML, superscript minus, slow patterns, a version in the cache).
+- Task B4: minor (deferred): about 6 MB of memory for each file of 2 million characters while the app runs; ordinary files are far smaller.
+- Task B2: known limits: a unit that leaves a course while another takes its exact name there in the same sync is not followed; nothing has run on a Mac.
