@@ -75,7 +75,11 @@ export interface DraftInfo {
   state: 'waiting' | 'approved' | 'discarded';
 }
 
-export interface Draft extends DraftInfo {
+export interface Draft extends Omit<DraftInfo, 'state'> {
+  /** One that was replaced is on no list, and can only be read. */
+  state: DraftInfo['state'] | 'replaced';
+  /** The newest draft of the same job, once this one is replaced. */
+  newerId: string | null;
   unitId: string | null;
   /** With her edits, so it may not fit the schema of its type. */
   content: unknown;

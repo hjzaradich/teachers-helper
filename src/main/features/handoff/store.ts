@@ -2,6 +2,7 @@
 // A function that writes must run inside a transaction, as `vault.write` does.
 import { randomInt, randomUUID } from 'node:crypto';
 import type { Ask, BatchInfo, Draft, DraftInfo, HandoffView, JobInfo } from '../../../shared/contract/handoff';
+import { isDeepStrictEqual } from 'node:util';
 import { localDate } from '../../../shared/dates';
 import type { HandoffJob } from '../../handoff/formats';
 import type { JobTypeName } from '../../handoff/job-types';
@@ -54,6 +55,7 @@ interface JobRow {
 
 interface DraftRow {
   id: string;
+  job_id: string;
   type: JobTypeName;
   unit_id: string | null;
   unit_name: string | null;
@@ -62,7 +64,7 @@ interface DraftRow {
   content: string;
   note: string;
   left_out: string;
-  state: DraftInfo['state'] | 'replaced';
+  state: Draft['state'];
   received_at: string;
   became_id: string | null;
 }
@@ -105,17 +107,28 @@ export function changeJob(db: Db, id: string, { ask, job, files }: NewJob): void
 }
 
 /** Deletes it from the outbox. One that was sent is closed: an answer may still come. */
-export function removeJob(db: Db, id: string): void {
+export function removeJob(db: Db, id: string, now: Date): void {
   const { state } = findJob(db, id);
   if (state === 'answered') throw new PlainError('Claude has answered this request already.');
   if (state === 'outbox') db.run('DELETE FROM handoff_job WHERE id = ?', [id]);
-  else markJob(db, id, 'closed');
+  else markJob(db, id, 'closed', now);
 }
 
-/** For a job that was sent. `reason` says why it failed. */
-export function markJob(db: Db, id: string, state: 'answered' | 'failed' | 'closed', reason = ''): void {
-  if (findJob(db, id).state === 'outbox') throw new Error('This job was never sent');
-  db.run('UPDATE handoff_job SET state = ?, reason = ? WHERE id = ?', [state, reason, id]);
+/**
+ * For a job that was sent. `reason` says why it failed. Changes nothing and gives false for one in the
+ * outbox, and for a failure of one that has an answer or that she has given up on.
+ */
+export function markJob(db: Db, id: string, state: 'answered' | 'failed' | 'closed', now: Date, reason = ''): boolean {
+  const { state: before } = findJob(db, id);
+  if (before === 'outbox' || (state === 'failed' && before !== 'sent' && before !== 'failed')) return false;
+  db.run('UPDATE handoff_job SET state = ?, reason = ?, closed_at = CASE WHEN ? THEN coalesce(closed_at, ?) END WHERE id = ?', [
+    state,
+    reason,
+    state === 'closed' ? 1 : 0,
+    now.toISOString(),
+    id,
+  ]);
+  return true;
 }
 
 export function getJob(db: Db, id: string): StoredJob {
@@ -241,30 +254,48 @@ export function listBatches(db: Db): StoredBatch[] {
 export const markWritten = (db: Db, batchId: string, now: Date): void =>
   db.run('UPDATE handoff_batch SET written_at = ? WHERE id = ?', [now.toISOString(), batchId]);
 
-export const markRead = (db: Db, batchId: string, sha: string): void =>
-  db.run('UPDATE handoff_batch SET read_sha = ? WHERE id = ?', [sha, batchId]);
+/** A result proves that the batch was written. A new one is in the folder, so that has to be cleared again. */
+export const markRead = (db: Db, batchId: string, sha: string, now: Date): void =>
+  db.run(
+    `UPDATE handoff_batch SET read_sha = ?1, written_at = coalesce(written_at, ?2),
+       cleared_at = CASE WHEN read_sha = ?1 THEN cleared_at END WHERE id = ?3`,
+    [sha, now.toISOString(), batchId],
+  );
 
 export const markCleared = (db: Db, batchId: string, now: Date): void =>
   db.run('UPDATE handoff_batch SET cleared_at = ? WHERE id = ?', [now.toISOString(), batchId]);
 
-/** Puts the jobs of a batch that did not reach the folder back in the outbox, with the reason in words. */
-export function putBack(db: Db, batchId: string, reason: string): void {
-  if (db.get('SELECT 1 FROM handoff_batch WHERE id = ? AND written_at IS NOT NULL', [batchId])) {
-    throw new Error('This batch is in the folder, so Claude may be at work on it');
-  }
+/**
+ * Puts the jobs of a batch that did not reach the folder back in the outbox, with the reason in words.
+ * Changes nothing and gives false if the batch was written, or if any answer shows that Claude has had it.
+ */
+export function putBack(db: Db, batchId: string, reason: string): boolean {
+  const unsent = db.get(
+    `SELECT 1 FROM handoff_batch AS batch WHERE id = ? AND written_at IS NULL AND read_sha IS NULL
+       AND NOT EXISTS(SELECT 1 FROM handoff_job AS job WHERE job.batch_id = batch.id AND (job.state IN ('answered', 'failed')
+         OR EXISTS(SELECT 1 FROM claude_draft WHERE job_id = job.id)))`,
+    [batchId],
+  );
+  if (!unsent) return false;
   // Claude never got these, and she has given up on them.
   db.run("DELETE FROM handoff_job WHERE batch_id = ? AND state = 'closed'", [batchId]);
   db.run("UPDATE handoff_job SET batch_id = NULL, state = 'outbox', reason = ? WHERE batch_id = ?", [reason, batchId]);
   db.run('DELETE FROM handoff_batch WHERE id = ?', [batchId]);
+  return true;
 }
 
-/** Deletes each finished batch whose last draft was decided before this, with its jobs and drafts. */
+/**
+ * Deletes each finished batch, with its jobs and drafts, if the last of them was decided or closed before
+ * this. One that is not cleared from the folder stays, because clearing needs what is kept here.
+ */
 export function deleteOldBatches(db: Db, before: Date): void {
   const old = db.all<{ id: string }>(
     `SELECT batch.id FROM handoff_batch AS batch
-      WHERE NOT EXISTS(${OPEN_JOBS})
-        AND coalesce((SELECT max(draft.decided_at) FROM claude_draft AS draft JOIN handoff_job AS job ON job.id = draft.job_id
-                       WHERE job.batch_id = batch.id), batch.sent_at) < ?`,
+      WHERE batch.cleared_at IS NOT NULL AND NOT EXISTS(${OPEN_JOBS})
+        AND max(batch.sent_at,
+          coalesce((SELECT max(closed_at) FROM handoff_job WHERE batch_id = batch.id), ''),
+          coalesce((SELECT max(draft.decided_at) FROM claude_draft AS draft JOIN handoff_job AS job ON job.id = draft.job_id
+                     WHERE job.batch_id = batch.id), '')) < ?`,
     [before.toISOString()],
   );
   for (const { id } of old) {
@@ -276,19 +307,27 @@ export function deleteOldBatches(db: Db, before: Date): void {
 
 // Drafts.
 
-/** Adds what came for a job, as a new draft that waits for her, and gives its id. */
+/**
+ * Adds what came for a job, as a new draft that waits for her, and gives its id. `replaces` is a waiting
+ * draft of the same job that it takes the place of, in the unit that one is in.
+ */
 export function addDraft(
   db: Db,
-  { jobId, content, note }: { jobId: string; content: unknown; note: string },
+  { jobId, content, note, replaces }: { jobId: string; content: unknown; note: string; replaces?: string },
   now: Date,
 ): string {
   const job = findJob(db, jobId);
+  const old = replaces === undefined ? null : findWaiting(db, replaces);
+  if (old) {
+    if (old.job_id !== jobId) throw new Error('A draft replaces only one of the same job');
+    db.run("UPDATE claude_draft SET state = 'replaced', decided_at = ? WHERE id = ?", [now.toISOString(), old.id]);
+  }
   const id = randomUUID();
   const received = JSON.stringify(content);
   db.run(
     `INSERT INTO claude_draft(id, job_id, type, unit_id, title, received, content, note, state, received_at)
      VALUES(?, ?, ?, ?, ?, ?, ?, ?, 'waiting', ?)`,
-    [id, jobId, job.type, job.unit_id, titleOf(content) ?? job.title, received, received, note, now.toISOString()],
+    [id, jobId, job.type, (old ?? job).unit_id, titleOf(content) ?? job.title, received, received, note, now.toISOString()],
   );
   return id;
 }
@@ -308,6 +347,8 @@ export function getDraft(db: Db, id: string): Omit<Draft, 'lookAt'> {
   const row = findDraft(db, id);
   return {
     ...draftInfo(row),
+    state: row.state,
+    newerId: row.state === 'replaced' ? newestOther(db, row) : null,
     unitId: row.unit_id,
     content: JSON.parse(row.content),
     leftOut: JSON.parse(row.left_out) as string[],
@@ -316,6 +357,12 @@ export function getDraft(db: Db, id: string): Omit<Draft, 'lookAt'> {
     becameId: row.became_id,
   };
 }
+
+const newestOther = (db: Db, { id, job_id }: DraftRow): string | null =>
+  db.get<{ id: string }>(
+    'SELECT id FROM claude_draft WHERE job_id = ? AND id <> ? ORDER BY received_at DESC, rowid DESC LIMIT 1',
+    [job_id, id],
+  )?.id ?? null;
 
 /** The job that a draft answers, as Claude got it. */
 export function jobOfDraft(db: Db, draftId: string): HandoffJob {
@@ -327,20 +374,17 @@ export function jobOfDraft(db: Db, draftId: string): HandoffJob {
   return JSON.parse(row.job) as HandoffJob;
 }
 
-/** Every draft of a job, also replaced ones, the oldest first. `received` is what came, without her edits. */
-export function draftsOfJob(
-  db: Db,
-  jobId: string,
-): { id: string; state: DraftRow['state']; received: unknown; edited: boolean }[] {
-  return db
-    .all<DraftRow>(`${SELECT_DRAFTS} WHERE draft.job_id = ? ORDER BY draft.received_at, draft.rowid`, [jobId])
-    .map((row) => ({ id: row.id, state: row.state, received: JSON.parse(row.received), edited: isEdited(row) }));
-}
+const rowsOfJob = (db: Db, jobId: string): DraftRow[] =>
+  db.all<DraftRow>(`${SELECT_DRAFTS} WHERE draft.job_id = ? ORDER BY draft.received_at, draft.rowid`, [jobId]);
 
-/** For one that a newer answer takes the place of. */
-export function replaceDraft(db: Db, id: string, now: Date): void {
-  findWaiting(db, id);
-  db.run("UPDATE claude_draft SET state = 'replaced', decided_at = ? WHERE id = ?", [now.toISOString(), id]);
+/** Every draft of a job, also replaced ones, the oldest first. */
+export const draftsOfJob = (db: Db, jobId: string): { id: string; state: Draft['state']; edited: boolean }[] =>
+  rowsOfJob(db, jobId).map((row) => ({ id: row.id, state: row.state, edited: isEdited(row) }));
+
+/** True if this is what came for the job before, whatever she has done with that draft. */
+export function hasReceived(db: Db, jobId: string, content: unknown): boolean {
+  const text = JSON.stringify(content);
+  return rowsOfJob(db, jobId).some((row) => sameJson(row.received, text));
 }
 
 /** Keeps her edits, also if they do not fit the schema yet. Without a title, the last one stays on the list. */
@@ -377,10 +421,11 @@ export function decideDraft(
 
 /** Only one that was discarded. */
 export function bringBackDraft(db: Db, id: string): void {
-  if (findDraft(db, id).state !== 'discarded') throw new PlainError('This draft was not discarded.');
+  if (findNewest(db, id).state !== 'discarded') throw new PlainError('This draft was not discarded.');
   db.run("UPDATE claude_draft SET state = 'waiting', decided_at = NULL WHERE id = ?", [id]);
 }
 
+/** For a list, which has none that were replaced. */
 const draftInfo = (row: DraftRow): DraftInfo => ({
   id: row.id,
   type: row.type,
@@ -390,20 +435,28 @@ const draftInfo = (row: DraftRow): DraftInfo => ({
   state: row.state as DraftInfo['state'],
 });
 
-const isEdited = (row: DraftRow): boolean => row.content !== row.received || row.left_out !== '[]';
+const isEdited = (row: DraftRow): boolean => !sameJson(row.content, row.received) || row.left_out !== '[]';
+
+/** Whatever the order of the keys. Both are text made by JSON.stringify, which writes -0 as 0. */
+const sameJson = (a: string, b: string): boolean => a === b || isDeepStrictEqual(JSON.parse(a), JSON.parse(b));
 
 const DRAFT_GONE = 'That draft is no longer there.';
 
-/** Refuses one that was replaced, so that she never decides about something other than what she was reading. */
 function findDraft(db: Db, id: string): DraftRow {
   const row = db.get<DraftRow>(`${SELECT_DRAFTS} WHERE draft.id = ?`, [id]);
   if (!row) throw new PlainError(DRAFT_GONE);
+  return row;
+}
+
+/** Refuses one that was replaced, so that she never decides about something other than what she was reading. */
+function findNewest(db: Db, id: string): DraftRow {
+  const row = findDraft(db, id);
   if (row.state === 'replaced') throw new PlainError('Claude has sent a newer version of this draft.');
   return row;
 }
 
 function findWaiting(db: Db, id: string): DraftRow {
-  const row = findDraft(db, id);
+  const row = findNewest(db, id);
   if (row.state === 'approved') throw new PlainError('You have approved this draft already.');
   if (row.state === 'discarded') throw new PlainError('You have discarded this draft. Bring it back first.');
   return row;

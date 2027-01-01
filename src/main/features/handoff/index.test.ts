@@ -138,7 +138,7 @@ it('reads a draft with what deserves a second look, also after an edit that does
   const jobId = addRubricJob();
   const id = vault.write((db) => {
     makeBatch(db, [jobId], now);
-    markJob(db, jobId, 'answered');
+    markJob(db, jobId, 'answered', now);
     return addDraft(db, { jobId, content: answer, note: 'Check it.' }, now);
   }, []);
   expect(await ask('drafts:list')).toMatchObject({ value: [{ id, title: 'Lab report', state: 'waiting' }] });
@@ -146,6 +146,7 @@ it('reads a draft with what deserves a second look, also after an edit that does
     ok: true,
     value: { id, content: answer, note: 'Check it.', lookAt: ['The rubric adds up to 4 points, and you asked for 10.'] },
   });
+  expect(await ask('drafts:get', { id })).toMatchObject({ value: { newerId: null } });
   vault.write((db) => saveDraft(db, id, { content: { ...answer, title: '' }, leftOut: [] }), []);
   expect(await ask('drafts:get', { id })).toMatchObject({ ok: true, value: { edited: true, lookAt: [] } });
 });

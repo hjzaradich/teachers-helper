@@ -29,7 +29,7 @@ function receiveLab(db: Db): string {
   const job = labDraftJob(newJobId(), 'Foam lab', input);
   addJob(db, { ask: { type: 'lab-draft', unitId: null, input }, job, files: [] }, now);
   makeBatch(db, [job.id], now);
-  markJob(db, job.id, 'answered');
+  markJob(db, job.id, 'answered', now);
   return addDraft(db, { jobId: job.id, content: sampleLab(), note: '' }, now);
 }
 
