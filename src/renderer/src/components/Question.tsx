@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef } from 'react';
+import { onEscape } from '../on-escape';
 
 interface QuestionProps {
   text: string;
@@ -20,7 +21,7 @@ export function Question({ text, yes, no, onYes, onNo }: QuestionProps) {
       className="question"
       role="alertdialog"
       aria-labelledby={textId}
-      onKeyDown={(event) => event.key === 'Escape' && onNo()}
+      onKeyDown={onEscape(onNo)}
     >
       <p id={textId}>{text}</p>
       <div className="actions">

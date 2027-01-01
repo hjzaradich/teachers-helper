@@ -26,10 +26,6 @@
   color: var(--ink-quiet);
 }
 
-.library .back {
-  margin-bottom: var(--space-2);
-}
-
 .library .rows {
   margin: 0 0 var(--space-4);
   padding: 0;
@@ -118,23 +114,8 @@
   color: var(--ink-quiet);
 }
 
-.library .asking {
+.library .missing .question {
   margin: var(--space-3) 0 var(--space-2);
-}
-
-.library .asking p {
-  margin: 0;
-}
-
-.library .asking .actions {
-  flex-wrap: wrap;
-  margin-top: var(--space-3);
-}
-
-.library .asking button {
-  min-width: 0;
-  white-space: normal;
-  overflow-wrap: anywhere;
 }
 
 .library .unit-actions {

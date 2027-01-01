@@ -170,6 +170,11 @@ test('Cancel, another screen or a lock before Finish leaves the old recovery cod
   await start.click();
   await page.getByRole('button', { name: 'Cancel' }).click();
   await expect(start).toBeFocused();
+  await start.click();
+  await expect(page.getByLabel('Your passcode')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.getByLabel('Your passcode')).toHaveCount(0);
+  await expect(start).toBeFocused();
 
   await startNewCode(page, 'correct horse');
   const code = await shown.innerText();

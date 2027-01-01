@@ -99,6 +99,11 @@ test('a unit whose folder is gone is marked, and can be forgotten', async ({ lau
   const missing = page.getByRole('listitem').filter({ hasText: 'Proteins' });
   await expect(missing).toContainText('Its folder cannot be found');
   await missing.getByRole('button', { name: 'Forget this unit…' }).click();
+  await expect(missing.getByRole('button', { name: 'Keep it' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(missing.getByRole('button', { name: 'Keep it' })).toHaveCount(0);
+  await expect(missing.getByRole('button', { name: 'Forget this unit…' })).toBeFocused();
+  await missing.getByRole('button', { name: 'Forget this unit…' }).click();
   await missing.getByRole('button', { name: 'Keep it' }).click();
   await expect(missing.getByRole('button', { name: 'Forget this unit…' })).toBeFocused();
 
@@ -109,7 +114,7 @@ test('a unit whose folder is gone is marked, and can be forgotten', async ({ lau
   await expect(missing).not.toContainText('Its folder cannot be found');
   await rm(path.join(course, 'Proteins'), { recursive: true });
   await missing.getByRole('button', { name: 'Forget this unit…' }).click();
-  await missing.getByRole('button', { name: 'Forget Proteins' }).click();
+  await missing.getByRole('button', { name: 'Forget unit', exact: true }).click();
   await expect(missing).toHaveCount(0);
   await expect(unitLink(page, 'Cells')).toBeVisible();
 });
@@ -143,7 +148,8 @@ test('a page of a unit that is not there says so', async ({ launchApp }) => {
   const ctx = await launchApp(); await completeFirstRun(ctx, 'correct horse'); const { page } = ctx;
   await page.evaluate(() => { window.location.hash = '/teaching/units/none'; });
   await expect(page.getByText('This unit is no longer in your library.')).toBeVisible();
-  await page.getByRole('link', { name: 'All units' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Unit');
+  await page.getByRole('link', { name: 'Back to units' }).click();
   await expect(heading(page, 'Units')).toBeVisible();
 });
 

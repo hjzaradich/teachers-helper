@@ -45,6 +45,7 @@ export function EditLab() {
   if (lab.data) return <EditorWithEdit key={id} lab={lab.data} />;
   return (
     <main className="screen">
+      {lab.error && <h1>Edit lab</h1>}
       <ErrorText text={lab.error} />
     </main>
   );
@@ -66,6 +67,7 @@ function EditorWithEdit({ lab }: { lab: Lab | null }) {
   }
   return (
     <main className="screen">
+      {kept.error && <h1>{lab ? 'Edit lab' : 'New lab'}</h1>}
       <ErrorText text={kept.error} />
     </main>
   );

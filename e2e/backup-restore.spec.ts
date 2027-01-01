@@ -27,6 +27,11 @@ test('an unusable backup folder shows a warning and the app keeps working', asyn
   const ctx = await launchApp(); await completeFirstRun(ctx, 'correct horse');
   await ctx.page.getByRole('link', { name: 'Settings' }).click();
   await expect(ctx.page.getByText(/Last backup: /)).toBeVisible();                 // the first-unlock backup has finished writing
+  await restoreButtons(ctx.page).click();
+  await expect(passcodeField(ctx.page)).toBeFocused();
+  await ctx.page.keyboard.press('Escape');
+  await expect(passcodeField(ctx.page)).toHaveCount(0);
+  await expect(restoreButtons(ctx.page)).toBeFocused();
   const backups = `${documentsDir}/Teacher's Helper/Backups`;
   rmSync(backups, { recursive: true }); writeFileSync(backups, 'not a folder');
   await ctx.page.getByRole('button', { name: 'Back up now' }).click();
