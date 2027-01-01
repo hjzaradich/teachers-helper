@@ -48,6 +48,11 @@
         "note": "One for yeast, one for sugar solutions."
       },
       {
+        "name": "Dropper",
+        "perGroup": 1,
+        "note": ""
+      },
+      {
         "name": "Thermometer",
         "perGroup": 1,
         "note": "Alcohol or digital, not mercury."
@@ -146,7 +151,7 @@
           "If there is an air bubble at the top of the small tube, measure its length in millimeters and record it as the starting gas.",
           "Do the same for the other four tubes. Work quickly, so that they all start at about the same time.",
           "Stand all five in the warm bath and start the timer. Leave the large tubes open at the top.",
-          "Every 5 minutes for 25 minutes, measure the length of the gas space at the top of each small tube in millimeters. Lift a tube only for as long as it takes to measure.",
+          "Every 5 minutes for 20 minutes, measure the length of the gas space at the top of each small tube in millimeters. Lift a tube only for as long as it takes to measure.",
           "Check the bath temperature each time. Ask your teacher for more warm water if it falls below 35 °C.",
           "If a small tube fills with gas, write down the time and stop measuring that one.",
           "Pour everything down the sink with plenty of water, wash the tubes, wipe the bench, and wash your hands."
@@ -212,14 +217,6 @@
             "",
             "",
             ""
-          ],
-          [
-            "25",
-            "",
-            "",
-            "",
-            "",
-            ""
           ]
         ]
       }
@@ -254,7 +251,7 @@
         "answer": "The rate at which gas was made. Yeast does not like things. A scientist would ask which sugar it ferments fastest."
       }
     ],
-    "teacherNotes": "Solutions\n- Yeast mixture: 7 g of active dry yeast in 100 mL of water at about 40 °C. Mix it 10 to 15 minutes before class. Make 25 mL for each group. With back-to-back classes, make a fresh batch for each, because the yeast slowly uses up its own stored food and the control starts to make gas. Do not add sugar to wake it up, since that spoils the control.\n- Sugar solutions, 10%: 10 g of sugar made up to 100 mL with water. Make 5 mL for each group. They can be made the day before and kept cold.\n- Weigh the yeast and sugars yourself. The dust can bother people with asthma or allergies.\n\nThe tubes\n- The trick is to fill the small tube to the brim and turn both tubes over in one smooth movement. Show it once with colored water. A little air at the top is fine if it is recorded.\n- Tube sizes vary. A 13 × 100 mm tube holds about 9 mL. If 4 mL and 4 mL do not nearly fill yours, change both volumes equally, and top up with water.\n\nTrial run\n- Time it with your own yeast. If tubes fill in less than 15 minutes, halve the yeast. If little has happened by 15 minutes, check that the yeast is not past its date and that the bath is close to 40 °C.\n\nWhat to expect\n- In one published class investigation, glucose, sucrose and fructose made gas at about the same starting rate, while lactose alone did not ferment. Differences between the first three in one lesson may be no bigger than the error. Use the class average to talk about that.\n\nCommon wrong ideas to listen for\n- \"Yeast isn't alive because it comes dry in a packet.\"\n- \"Fermentation and respiration are the same\", or \"respiration is breathing.\"\n- \"Lactose has no energy in it.\"\n\nDisposal\n- Everything goes down the sink with plenty of water on the same day. Never store yeast and sugar in a closed container, because the gas can burst it.",
+    "teacherNotes": "Solutions\n- Yeast mixture: 7 g of active dry yeast in 100 mL of water at about 40 °C. Mix it 10 to 15 minutes before class. Make 25 mL for each group. With back-to-back classes, make a fresh batch for each, because the yeast slowly uses up its own stored food and the control starts to make gas. Do not add sugar to wake it up, since that spoils the control.\n- Sugar solutions, 10%: 10 g of sugar made up to 100 mL with water. Make 5 mL for each group. They can be made the day before and kept cold.\n- Weigh the yeast and sugars yourself. The dust can bother people with asthma or allergies.\n\nThe tubes\n- The trick is to fill the small tube to the brim and turn both tubes over in one smooth movement. Show it once with colored water. A little air at the top is fine if it is recorded.\n- Tube sizes vary. A 13 × 100 mm tube holds about 9 mL. If 4 mL and 4 mL do not nearly fill yours, change both volumes equally, and top up with water.\n\nTiming\n- Set-up takes about 15 minutes, the run 20 and clean-up 5 to 10. In a period under 50 minutes, stop at 15 minutes and graph as homework. Pouring the sugar solutions into cups beforehand saves the most time.\n\nTrial run\n- Time it with your own yeast. If tubes fill in less than 15 minutes, halve the yeast. If little has happened by 15 minutes, check that the yeast is not past its date and that the bath is close to 40 °C.\n\nWhat to expect\n- In one published class investigation, glucose, sucrose and fructose made gas at about the same starting rate, while lactose alone did not ferment. Differences between the first three in one lesson may be no bigger than the error. Use the class average to talk about that.\n\nCommon wrong ideas to listen for\n- \"Yeast isn't alive because it comes dry in a packet.\"\n- \"Fermentation and respiration are the same\", or \"respiration is breathing.\"\n- \"Lactose has no energy in it.\"\n\nDisposal\n- Everything goes down the sink with plenty of water on the same day. Never store yeast and sugar in a closed container, because the gas can burst it.",
     "hazards": [
       {
         "hazard": "Yeast and sugar make gas. In a closed container, pressure builds up and it can burst.",

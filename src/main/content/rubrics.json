@@ -155,7 +155,7 @@
           },
           {
             "points": 2,
-            "description": "Answers only part of the question, or is unclear."
+            "description": "The claim is unclear, or partly incorrect."
           },
           {
             "points": 1,

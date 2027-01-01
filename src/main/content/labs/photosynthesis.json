@@ -28,6 +28,11 @@
         "note": "Never one that has had a needle on it."
       },
       {
+        "name": "Dropper",
+        "perGroup": 1,
+        "note": "For diluted soap."
+      },
+      {
         "name": "Hole punch",
         "perGroup": 1,
         "note": "A single-hole paper punch."
@@ -120,13 +125,13 @@
           "Put on goggles and an apron. Keep the lamp cord and plug dry and away from the cups.",
           "Label four beakers: Bright, Dim, Dark, and No baking soda.",
           "Pour 100 mL of baking soda solution into Bright, Dim and Dark. Pour 100 mL of plain water into the fourth. Add 1 drop of diluted soap to each and swirl gently. Try not to make suds.",
-          "Punch 40 disks from the spinach. Avoid the thick veins.",
+          "Punch 50 disks from the spinach: 40 to use and 10 spare. Avoid the thick veins.",
           "Take the plunger out of one syringe. Drop in 10 disks, put the plunger back, and push it down gently without crushing them.",
           "Draw in about 5 mL of solution from the Bright beaker. Point the tip up and push out the air.",
           "Cover the tip with a finger and pull the plunger back. Hold for 10 seconds while you swirl, then let go of the plunger and take your finger away. Air comes out of the disks and solution goes in.",
           "Repeat until the disks sink, but no more than 3 times, because the disks can be damaged. Tip them into the Bright beaker.",
           "Do the same for the other beakers, drawing liquid from the beaker the disks will go into. Use the second syringe only for the beaker with no baking soda.",
-          "Check that 10 disks lie on the bottom of every beaker. Replace any that float.",
+          "Check that 10 disks lie on the bottom of every beaker. Swap any that float for spare disks that you have sunk in the same way.",
           "Put Bright and No baking soda side by side, 15 cm from the lamp. Put Dim 45 cm from the lamp. Wrap Dark completely in foil, top included.",
           "Turn on the lamp and start the timer. Every minute, count the floating disks in the three uncovered beakers. Give each a small swirl first, to free disks that are stuck.",
           "Stop when all the disks in Bright are floating, or after 20 minutes. Then unwrap Dark and count its floating disks straight away.",
@@ -134,11 +139,11 @@
         ]
       },
       "questionOnly": {
-        "intro": "A disk punched from a leaf floats because of the air inside it. If you pull the air out with a syringe, it sinks. When it carries out photosynthesis, it makes oxygen and floats up again.\n\nPlan an experiment that answers this question: how does the amount of light affect the rate of photosynthesis? You may use spinach, a hole punch, syringes without needles, 0.2% baking soda solution (which supplies carbon dioxide), diluted soap, a lamp, foil and cups.\n\nYour plan needs a hypothesis, the variable you will change, the variable you will measure, at least three things you will keep the same, a control, and a data table. Keep the lamp and its cord away from water. Your teacher must approve the plan before you start.",
+        "intro": "A disk punched from a leaf floats because of the air inside it. If you pull the air out with a syringe, it sinks. When it carries out photosynthesis, it makes oxygen and floats up again.\n\nPlan an experiment that answers this question: how does the amount of light affect the rate of photosynthesis? You may use spinach, a hole punch, syringes without needles, 0.2% baking soda solution (which supplies carbon dioxide), diluted soap, a lamp with an LED bulb, foil and cups.\n\nYour plan needs a hypothesis, the variable you will change, the variable you will measure, at least three things you will keep the same, a control, and a data table. Keep the lamp and its cord away from water. Your teacher must approve the plan before you start.",
         "steps": []
       },
       "studentDesigned": {
-        "intro": "Sunken leaf disks float when photosynthesis fills them with oxygen, so you can time photosynthesis with a cup and a clock. Choose your own question about what affects it, and design the whole investigation. You might look at light color, distance from the lamp, the amount of baking soda, kinds of leaves, or what happens when floating disks are put in the dark.\n\nLimits for every plan: baking soda solution no stronger than 1%, water no hotter than 40 °C, syringes without needles, only leaves your teacher has checked, and lamps and cords kept away from water. Your teacher must approve your question, your procedure and your safety plan before you start.",
+        "intro": "Sunken leaf disks float when photosynthesis fills them with oxygen, so you can time photosynthesis with a cup and a clock. Choose your own question about what affects it, and design the whole investigation. You might look at light color, distance from the lamp, the amount of baking soda, kinds of leaves, or what happens when floating disks are put in the dark.\n\nLimits for every plan: baking soda solution no stronger than 1%, water no hotter than 40 °C, LED bulbs only, syringes without needles, no knives, only leaves your teacher has checked, and lamps and cords kept away from water. Your teacher must approve your question, your procedure and your safety plan before you start.",
         "steps": []
       }
     },
@@ -324,7 +329,7 @@
         "answer": "Temperature. A lamp can warm the nearer beaker. Controls: an LED bulb, a clear container of water between lamp and beaker to absorb heat, or a thermometer in each beaker."
       }
     ],
-    "teacherNotes": "Solutions\n- Baking soda solution, 0.2%: 2 g in every 1 liter of water. Make about 400 mL for each group. Make it the same day.\n- Diluted soap: 5 mL of dish soap in 250 mL of water, for the whole class. One drop in each beaker is enough. Too much makes suds that hold disks up.\n\nTrial run\n- Spinach varies a lot. Test your bag the day before. If nothing rises in 15 minutes under bright light, leave the leaves in the light for 30 minutes before class, use a brighter bulb, or buy fresher spinach.\n- Practice the syringe step. It is the part students find hardest, and a short demonstration saves a lot of time.\n\nWhat to expect\n- Under bright light the first disks often rise within about 5 to 10 minutes. Dim is slower. No baking soda and Dark should stay down, or nearly so.\n- Room light reaches every uncovered beaker, so dim the room lights if you can do so safely.\n\nTiming\n- One period if solutions are ready and the syringe step goes well. For two periods, use the first to practice the syringe step and plan, and the second for the timed run and graph.\n\nGoing further\n- Put a beaker of floating disks in the dark and check it now and then. They sink again as respiration uses up the oxygen.\n\nCommon wrong ideas to listen for\n- \"Plants photosynthesize and animals respire.\" Plants do both.\n- \"The oxygen comes from the carbon dioxide.\" It comes from water.\n- \"The baking soda made the bubbles.\" The control with plain water, and the dark beaker with baking soda, argue against it.\n\nDisposal\n- All liquids go down the sink, and the leaves in the trash.",
+    "teacherNotes": "Solutions\n- Baking soda solution, 0.2%: 2 g in every 1 liter of water. Make about 400 mL for each group. Make it the same day.\n- Diluted soap: 5 mL of dish soap in 250 mL of water, for the whole class. One drop in each beaker is enough. Too much makes suds that hold disks up.\n\nTrial run\n- Spinach varies a lot. Test your bag the day before. If nothing rises in 15 minutes under bright light, leave the leaves in the light for 30 minutes before class, use a brighter bulb, or buy fresher spinach.\n- Practice the syringe step. It is the part students find hardest, and a short demonstration saves a lot of time.\n\nWhat to expect\n- Under bright light the first disks often rise within about 5 to 10 minutes. Dim is slower. No baking soda and Dark should stay down, or nearly so.\n- Room light reaches every uncovered beaker, so dim the room lights if you can do so safely.\n\nTiming\n- One period if solutions are ready and the syringe step goes well. For two periods, use the first to practice the syringe step and plan, and the second for the timed run and graph.\n\nGoing further\n- Put a beaker of floating disks in the dark and check it now and then. They sink again as respiration uses up the oxygen.\n\nCommon wrong ideas to listen for\n- \"Plants photosynthesize and animals respire.\" Plants do both.\n- \"The oxygen comes from the carbon dioxide.\" It comes from water.\n- \"The baking soda made the bubbles.\" The dark beaker had the same baking soda, and its disks stayed down. The plain-water beaker cannot settle this.\n\nDisposal\n- All liquids go down the sink, and the leaves in the trash.",
     "hazards": [
       {
         "hazard": "Water near a lamp, cord or outlet can give an electric shock.",
@@ -337,6 +342,10 @@
       {
         "hazard": "Liquid can squirt from a syringe.",
         "precaution": "Wear splash goggles. Never point a syringe at anyone, and never use one that has had a needle on it."
+      },
+      {
+        "hazard": "Glass beakers can break.",
+        "precaution": "Keep them away from the edge of the bench. Tell the teacher about any broken glass and do not pick it up."
       },
       {
         "hazard": "Spilled water makes floors slippery.",

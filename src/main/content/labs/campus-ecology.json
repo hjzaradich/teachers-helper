@@ -19,7 +19,7 @@
       },
       {
         "name": "Measuring tape, 20 m or longer",
-        "perGroup": 0.25,
+        "perGroup": 0.5,
         "note": "Two for each of the two areas, so four for the class."
       },
       {
@@ -43,6 +43,11 @@
         "note": "Alcohol or digital, not mercury."
       },
       {
+        "name": "Ruler",
+        "perGroup": 1,
+        "note": ""
+      },
+      {
         "name": "First aid kit",
         "perGroup": 0.125,
         "note": "One for the class. Take it outside with you."
@@ -64,14 +69,6 @@
         "per": "group",
         "sds": false,
         "note": "Not latex. For anyone who handles plants or soil."
-      },
-      {
-        "name": "Small paper or plastic cup",
-        "amount": 1,
-        "unit": "each",
-        "per": "group",
-        "sds": false,
-        "note": "Clear, for looking at a small animal for a moment before letting it go."
       }
     ],
     "procedures": {
@@ -305,11 +302,11 @@
         "answer": "Biotic: grass, ants, fungi. Abiotic: light, temperature, soil moisture. Example: tall grass shades the soil, so it stays damper."
       },
       {
-        "question": "The mowed area measures 500 m². Use the class data to estimate how many of one kind of plant or animal live there. What could make your estimate wrong?",
-        "answer": "Average number in one square meter × 500. It could be wrong if the living things are clumped, if few plots were used, if small or hidden animals were missed, or if a kind was wrongly identified."
+        "question": "Choose one small animal that you counted in your mowed plot. Suppose the mowed area measures 500 m². Use your count to estimate how many live there. Why would counts from the whole class be better, and what could make the estimate wrong?",
+        "answer": "Number in one square meter × 500. More plots even out unusual ones. It could be wrong if the living things are clumped, if few plots were used, if small or hidden animals were missed, or if a kind was wrongly identified."
       }
     ],
-    "teacherNotes": "Before you go outside\n- Get permission to take the class out, and ask the grounds staff about mowing. Ask exactly when pesticide, herbicide or fertilizer was last used, and when it will be used next. Stay off treated ground until the label says people may go back on it, and choose another place if you cannot find out.\n- Walk both areas the day before, and again that morning. Look for broken glass, holes, sprinkler heads, wasp and ant nests, poison ivy, poison oak or poison sumac, needles, animal waste and traffic. Mark the boundaries. If you find a needle, do not touch it. Follow the school's rules.\n- Find pictures of the harmful plants, ticks and biting or stinging animals in your own area, and show them to students.\n- Tell the office where you will be. Take a phone or radio, a first aid kit, the class list and water.\n\nHealth\n- Ask about sting, pollen and plant allergies and asthma in the private way your school uses. Emergency medicine such as an inhaler or epinephrine must go outside with the student or with you, as the school's plan says.\n- Insect repellent and sunscreen: follow your school's rules. In many schools families must supply them. Use only repellent registered with the EPA.\n- Any student may choose to record data from a path instead of working in the grass.\n- Watch the weather. Go in for thunder, high heat or poor air quality.\n- Send a note home asking for long pants, closed shoes and socks, and asking families to do a full tick check that evening.\n\nRunning it\n- Allow 5 minutes to get out, 15 minutes for each plot and 5 minutes to get back. If your period is short, have half the groups do each area.\n- Random numbers: draw numbered cards, or use any random number generator.\n- If nothing on campus is left unmowed, compare the middle of a lawn with a fence line, a ditch or a flower bed. You could also ask for a small strip to be left unmowed for a few weeks.\n- In winter or in a dry season there may be little to count. Early fall and spring are best.\n- Students do not need names. \"Plant A, three round leaflets\" is enough. If you use an identification app, check your school's rules first and keep people out of the photos.\n\nTrial run\n- Do one plot in each area yourself and time it.\n\nCommon wrong ideas to listen for\n- \"Grass is one kind of plant.\"\n- \"There's nothing living here.\"\n- \"Only animals count as living things.\"\n- \"More plants means more diversity.\"",
+    "teacherNotes": "Before you go outside\n- Get permission to take the class out, and ask the grounds staff about mowing. Ask exactly when pesticide, herbicide or fertilizer was last used, and when it will be used next. Stay off treated ground until the label says people may go back on it, and choose another place if you cannot find out.\n- Walk both areas the day before, and again that morning. Look for broken glass, holes, sprinkler heads, wasp and ant nests, poison ivy, poison oak or poison sumac, needles, animal waste and traffic. Mark the boundaries. If you find a needle, do not touch it. Follow the school's rules.\n- Find pictures of the harmful plants, ticks and biting or stinging animals in your own area, and show them to students.\n- Tell the office where you will be. Take a phone or radio, a first aid kit, the class list and water.\n\nHealth\n- Ask about sting, pollen and plant allergies and asthma in the private way your school uses. Emergency medicine such as an inhaler or epinephrine must go outside with the student or with you, as the school's plan says.\n- Insect repellent and sunscreen: follow your school's rules. In many schools families must supply them. Use only repellent registered with the EPA.\n- Any student may choose to record data from a path instead of working in the grass.\n- Watch the weather. Go in for thunder, high heat or poor air quality.\n- Send a note home asking for long pants, closed shoes and socks, and asking families to do a full tick check that evening.\n\nRunning it\n- Allow 5 minutes to get out, 15 minutes for each plot, and 10 minutes to get back, check for ticks and wash hands. Share out jobs and go over harmful plants at the end of the lesson before. In a period under 55 minutes, have each group do one area only.\n- Random numbers: draw numbered cards, or use any random number generator.\n- If nothing on campus is left unmowed, compare the middle of a lawn with a fence line, a ditch or a flower bed. You could also ask for a small strip to be left unmowed for a few weeks.\n- In winter or in a dry season there may be little to count. Early fall and spring are best.\n- Students do not need names. \"Plant A, three round leaflets\" is enough. If you use an identification app, check your school's rules first and keep people out of the photos.\n\nTrial run\n- Do one plot in each area yourself and time it. Check that there is enough to count, that percent cover is easy to judge, and that the two areas really differ.\n\nCommon wrong ideas to listen for\n- \"Grass is one kind of plant.\"\n- \"There's nothing living here.\"\n- \"Only animals count as living things.\"\n- \"More plants means more diversity.\"",
     "hazards": [
       {
         "hazard": "Ticks can carry disease.",
@@ -320,8 +317,8 @@
         "precaution": "Learn what they look like. Do not touch a plant you do not know. If you think you touched one, tell the teacher and wash with soap and water straight away."
       },
       {
-        "hazard": "Bees, wasps, ants and spiders can sting or bite, and some people have a serious allergic reaction.",
-        "precaution": "Look before you reach or kneel, and never disturb a nest. Tell the teacher privately, before the lab, about any sting allergy. Tell the teacher at once if anyone is stung, feels ill or has trouble breathing."
+        "hazard": "Bees, wasps, ants and spiders, and in some areas snakes, can sting or bite. Some people have a serious allergic reaction.",
+        "precaution": "If you see a snake, back away and tell the teacher. Look before you reach or kneel, and never disturb a nest. Tell the teacher privately, before the lab, about any sting allergy. Tell the teacher at once if anyone is stung, feels ill or has trouble breathing."
       },
       {
         "hazard": "There may be broken glass, needles, holes or animal waste on the ground.",
