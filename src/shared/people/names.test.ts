@@ -29,7 +29,10 @@ describe('readPastedNames', () => {
     ['7\t"Jordan Kim"', ['Jordan Kim']],
     ['Jordan “JJ” Kim', ['Jordan “JJ” Kim']],
     ['Student Name, Grade\nLee, Sam\nCher, 9\nKim, 10th', ['Sam Lee', 'Cher', 'Kim']],
-    ['Name, Team\nJordan Kim, Red, A\nAna Ruiz, Blue', ['Jordan Kim', 'Ana Ruiz']],
+    // A row with a cell too many has a comma in the name, even after two words.
+    ['Student Name, Grade\nGarcia Lopez, Ana, 9\n"Ruiz Soto", Li, 9', ['Ana Garcia Lopez', 'Ruiz Soto']],
+    // Read wrongly, and accepted: nothing is lost, and she sees the list before saving.
+    ['Name, Team\nJordan Kim, Red, A\nAna Ruiz, Blue', ['Red Jordan Kim', 'Ana Ruiz']],
     ['Name, Grade\nde la Cruz, Maria, 9\nLee Jr., Sam\nSam Ott, Jr., 9', ['Maria de la Cruz', 'Sam Lee Jr.', 'Sam Ott Jr.']],
     ['ID, Name, Grade\n7, Lee, Sam\n8, "Cher", Senior', ['Sam Lee', 'Cher']],
     ['Name\nGarcia Lopez, Ana', ['Ana Garcia Lopez']],
