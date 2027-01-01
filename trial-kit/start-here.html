@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Teacher's Helper: trying the Claude part</title>
+<style>
+  @page { size: letter; margin: 0.7in 0.8in; }
+  body { font: 11.5pt/1.45 -apple-system, "Helvetica Neue", Arial, "Liberation Sans", sans-serif; color: #1c1c1e; }
+  h1 { font-size: 21pt; line-height: 1.2; margin: 0 0 6pt; }
+  h2 { font-size: 14pt; margin: 18pt 0 4pt; break-after: avoid; }
+  p { margin: 5pt 0; }
+  ol, ul { margin: 5pt 0; padding-left: 20pt; }
+  li { margin: 4pt 0; break-inside: avoid; }
+  .say { border-left: 3pt solid #2f7d6b; padding: 3pt 10pt; margin: 6pt 0; font-weight: 600; }
+  .plan-b { border: 1pt solid #b9bec4; border-radius: 6pt; padding: 2pt 12pt 8pt; margin-top: 16pt; }
+  .questions li { margin: 7pt 0; }
+</style>
+</head>
+<body>
+<h1>Trying the Claude part of Teacher's Helper</h1>
+<p>Later on, Teacher's Helper will be able to ask Claude for drafts, such as a lab or a rubric. The work happens in your own Claude account. This trial finds out whether your account can do that, before it gets built.</p>
+<p>It takes about 15 minutes. You do not need the Teacher's Helper app for it. If a step does not work, that is a useful answer: write down what you saw and go to Plan B on the next page.</p>
+
+<h2>What is in this folder</h2>
+<ul>
+  <li><b>teachers-helper-skill.zip</b> teaches Claude how to answer the app. Leave it zipped.</li>
+  <li><b>Claude hand-off</b> is a folder with one sample request, for a lab about enzymes. Nothing in it is about students. Please do not add anything about students to it.</li>
+</ul>
+
+<h2>1. Get ready</h2>
+<ol>
+  <li>Drag this whole folder to your Desktop.</li>
+  <li>Open the Claude app on your Mac and sign in to your teacher account. If you only use Claude in a web browser, get the Mac app from <b>claude.com/download</b>. Claude can only reach a folder on your Mac through the app.</li>
+</ol>
+
+<h2>2. Add the skill</h2>
+<ol>
+  <li>In Claude, click <b>Plugins</b> in the sidebar. Click <b>Add</b>, then <b>Upload skill</b>. If you do not see that, choose <b>Upload plugin</b>.<br>If your sidebar says <b>Customize</b> instead: click it, then <b>Skills</b>, the <b>+</b> button, <b>Create skill</b> and <b>Upload a skill</b>.</li>
+  <li>Choose <b>teachers-helper-skill.zip</b>.</li>
+  <li>Check that <b>teachers-helper</b> is in your list and turned on.</li>
+</ol>
+<p>If Claude says that code execution or file creation is off, open <b>Settings</b>, then <b>Capabilities</b>, and turn on <b>Code execution and file creation</b>. It may be called <b>Create and edit files</b>.</p>
+
+<h2>3. Ask Claude to do the request</h2>
+<ol>
+  <li>Start a new conversation in the Claude app. If the message box offers <b>Chat</b> and <b>Cowork</b>, choose <b>Cowork</b>.</li>
+  <li>Click <b>Project or folder</b> below the message box, then <b>Add folder</b>. If you do not see that, look under the <b>+</b> button. Choose the <b>Claude hand-off</b> folder on your Desktop, and allow Claude to use it.</li>
+  <li>Type this and send it:
+    <div class="say">Do my Teacher's Helper requests.</div></li>
+  <li>Say yes if Claude asks to read the folder or to save a file in it. Keep the app open. It may take several minutes.</li>
+  <li>When Claude is done, open <b>Claude hand-off</b> and then <b>results</b>. It worked if there is a file called <b>result-trial-enzyme-lab.json</b>.</li>
+</ol>
+<p>The file is meant for the app, so it is not nice to read. To see the lab, ask Claude: “Show me the lab in a form I can read.” It is an untested draft, so please do not use it with students.</p>
+
+<div class="plan-b">
+<h2>Plan B: a normal chat</h2>
+<p>Use this if step 2 or step 3 did not work.</p>
+<ol>
+  <li>Start a normal chat in Claude, in the app or in a web browser.</li>
+  <li>Attach the file <b>request.json</b>. It is inside <b>Claude hand-off</b>, then <b>requests</b>, then <b>trial-enzyme-lab</b>.</li>
+  <li>Type this and send it:
+    <div class="say">Please do this request from my Teacher's Helper app.</div></li>
+  <li>Claude should give you a file to download. If it writes a long block of text instead, click the copy button on that block and paste it into an email to the person who gave you this folder.</li>
+</ol>
+</div>
+
+<h2>4. Send back what happened</h2>
+<p>Please send these to the person who gave you this folder:</p>
+<ol class="questions">
+  <li>The result file, or the text you copied.</li>
+  <li>Could you add the skill? Did you find it under <b>Plugins</b> or <b>Customize</b>?</li>
+  <li>Did you see <b>Cowork</b>, or just one message box?</li>
+  <li>Could you give Claude the folder, and did the result file appear in <b>results</b>? Or did you use Plan B?</li>
+  <li>About how long did it take? Did Claude say anything about a usage limit?</li>
+  <li>Any message that looked like a problem. A screenshot is perfect.</li>
+  <li>How good is the lab? What would you change before you used something like it?</li>
+</ol>
+</body>
+</html>
