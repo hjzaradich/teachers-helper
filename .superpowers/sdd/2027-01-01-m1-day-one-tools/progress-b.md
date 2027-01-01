@@ -75,3 +75,6 @@ Spec: docs/superpowers/specs/2027-01-01-teachers-helper-design.md (read). Branch
 - Task B4: minor (deferred): a file that timed out several times and then gives a disk error keeps its long wait.
 - Task B5: Ruling: `library:search` also returns `more`, and a hit names its course, because units in two courses can share a name.
 - Task B5: review of e8efb84..592dfc5 found two Important, both because the index does not say when it has not really searched: results vanish for a moment while a big file is read, and "No files found" is shown when the reader is down or files could not be read. The minors go into the same round.
+- Task B3: fix round 2/5 (2 addressed, 0 open; commit 0860e38)
+- Task B3: complete (commits ff51813..0860e38, review clean)
+- Task B5: fix round 1/5 done in e0eb778.
