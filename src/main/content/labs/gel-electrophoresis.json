@@ -85,7 +85,7 @@
         "unit": "g",
         "per": "group",
         "sds": true,
-        "note": "Makes one 50 mL gel at 1%."
+        "note": "For the teacher to weigh and mix. Makes one 50 mL gel at 1%."
       },
       {
         "name": "TAE buffer, 50× concentrate",
@@ -93,7 +93,7 @@
         "unit": "mL",
         "per": "group",
         "sds": true,
-        "note": "Makes 400 mL at working strength (1×): 50 mL for the gel, 50 mL to store it in and about 300 mL for the chamber. Check how much your chamber holds."
+        "note": "For the teacher to weigh and mix. Makes 400 mL at working strength (1×): 50 mL for the gel, 50 mL to store it in and about 300 mL for the chamber. Check how much your chamber holds."
       },
       {
         "name": "Distilled water",
@@ -101,7 +101,7 @@
         "unit": "mL",
         "per": "group",
         "sds": false,
-        "note": "To dilute the buffer."
+        "note": "For the teacher to weigh and mix. To dilute the buffer."
       },
       {
         "name": "Liquid food coloring, red, yellow and blue",
@@ -109,7 +109,7 @@
         "unit": "each",
         "per": "run",
         "sds": true,
-        "note": "One grocery set of small bottles. Liquid, not gel."
+        "note": "For the teacher to weigh and mix. One grocery set of small bottles. Liquid, not gel."
       },
       {
         "name": "Glycerol",
@@ -117,7 +117,7 @@
         "unit": "mL",
         "per": "run",
         "sds": true,
-        "note": "Makes the samples heavy enough to sink into the wells."
+        "note": "For the teacher to weigh and mix. Makes the samples heavy enough to sink into the wells."
       },
       {
         "name": "Micropipette tip",

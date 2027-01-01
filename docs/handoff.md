@@ -134,6 +134,33 @@ Milestone 1, task 13. It finds out whether the teacher's Claude account can do t
 - Anthropic's help pages say on that date that Claude for Teachers includes Cowork, and that a teacher account is a Team plan, where code execution is on by default. Cowork runs in the cloud and reaches her folder through the Claude Mac app, so that app has to be open.
 - Left for Milestone 3: what the app does when the result file of a batch it has already imported changes, and attaching the skill to each release.
 
+## The other Claude drafts
+
+Prepared ahead of Milestone 3 on 2027-01-01: the request, the result format, the instructions and the checks of the four job types besides the lab. They work the same with a shared folder and in a normal chat. Nothing in the app uses them yet.
+
+| Job type | Builds the request | Shape of the draft (`src/shared/draft-formats.ts`) |
+|---|---|---|
+| `rubric-draft` | `rubric-draft.ts` | `rubricDraftSchema` |
+| `lesson-outline` | `lesson-outline.ts` | `lessonOutlineSchema` |
+| `slide-deck` | `slide-deck.ts` | `slideDeckSchema` |
+| `question-set` (hooks and check-ins) | `question-set.ts` | `questionSetSchema` |
+
+- All are in `src/main/handoff/`. `JOB_TYPES` in `job-types.ts` lists them with the lab. For an import, call `JOB_TYPES[type].read(job, output)`, with the job as the app kept it. It throws if the output does not fit. Otherwise it gives the draft and `lookAt`, sentences to show the teacher next to it, such as "Day 2 adds up to 55 minutes, and your class is 50."
+- The formats need nothing new from the skill, so the one the teacher has works for them. The skill's own text got two small wording changes, which reach her with the next version of it.
+- A number the teacher asks for, such as days or slides, is set in the request's schema. Claude then fixes a wrong number itself, while the app only mentions it.
+- `samples/<type>/` holds a made-up request and Claude's answer to it. The slides were made from the sample outline. Milestone 3 can build its drafts inbox and its PowerPoint files against them. After a change to a shape or to instructions, run `npx vitest run src/main/handoff -u`. If the shape changed, try the sample with Claude again.
+- Tried on 2027-01-01 with Claude playing the teacher's session, never in a real teacher account: the outline and the questions with the skill and a folder, the slides in a normal chat, the rubric both ways. One rubric came from a Word file with points that did not add up and a line telling AI tools to give full points. Claude kept the points, said so, and ignored the line. Some instructions were made clearer after these tries, so the sample answers for the questions and the slides come from slightly earlier wording.
+
+Choices made:
+
+- A rubric criterion carries `basis`, the words of the directions it rests on, so the teacher sees what Claude added. It is for the review, not for the saved rubric. Otherwise the shape is that of the starter rubrics. Sort levels by points on import: the format cannot hold Claude to an order.
+- Points in the directions win over the total the teacher typed, because students have seen them.
+- Outlines and slides never hold steps for a wet lab. They name it, and the lab kit with its safety check does the rest.
+- The outline, slides and questions never ask students about their own or their family's health, body, traits, ancestry or beliefs.
+- Answers to questions on slides have their own field, so the app can keep them in the speaker notes.
+
+Left for Milestone 3: the forms, sending a file as an attachment or as text, whether the lab job should also keep away from questions about students' own health and family (its instructions only rule out body fluids, and changing them changes the trial request), and the test of every job type against the practice class. Until then a test makes sure that the code that builds requests imports nothing but the formats.
+
 ## The Windows test copy
 
 The project owner tries features on a Windows PC by running the app from source. It is for trying things only: the Mac is the one platform that ships, and nothing is built or tested on Windows by GitHub.

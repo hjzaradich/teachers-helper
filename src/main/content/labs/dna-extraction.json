@@ -81,7 +81,7 @@
         "unit": "mL",
         "per": "group",
         "sds": true,
-        "note": "Goes into the extraction liquid. See the teacher notes for the recipe."
+        "note": "For the teacher to weigh and mix. Goes into the extraction liquid. See the teacher notes for the recipe."
       },
       {
         "name": "Table salt",
@@ -89,7 +89,7 @@
         "unit": "g",
         "per": "group",
         "sds": false,
-        "note": "Goes into the extraction liquid."
+        "note": "For the teacher to weigh and mix. Goes into the extraction liquid."
       },
       {
         "name": "Zip-top freezer bag, quart size",
