@@ -23,6 +23,11 @@ export interface ChecklistTemplate {
   /** True for a starter that she has not been through yet. */
   draft: boolean;
   active: boolean;
+  /**
+   * Set while it is on and none is in use. `next` is the day the next one starts, or null if the school
+   * dates do not say; `passed` then tells whether the date they do give is over.
+   */
+  waiting: { next: string | null; passed: boolean } | null;
 }
 
 /** One that was started from a template. It keeps its own title and items. */

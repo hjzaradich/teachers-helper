@@ -103,3 +103,149 @@
   color: var(--ink-quiet);
   white-space: nowrap;
 }
+
+/* Checklists and school dates */
+
+.checklists h2,
+.checklists .started {
+  overflow-wrap: anywhere;
+}
+
+.checklist {
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line);
+}
+
+.checklist h2,
+.checklist .draft,
+.checklist .repeats,
+.checklist .waiting,
+.checklist .started {
+  margin-bottom: var(--space-2);
+}
+
+.checklist .draft {
+  display: inline-block;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius);
+  background: var(--notice);
+  color: var(--on-notice);
+}
+
+.checklist .repeats,
+.checklist .started {
+  color: var(--ink-quiet);
+}
+
+.checklist .check {
+  margin: 0 0 var(--space-2);
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.confirm p {
+  margin-bottom: var(--space-2);
+}
+
+.items,
+.plain {
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
+.plain li {
+  padding: var(--space-1) 0;
+}
+
+.items li {
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.item {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-4);
+}
+
+.item label {
+  display: flex;
+  flex: 1;
+  gap: var(--space-3);
+  align-items: baseline;
+  min-width: 0;
+}
+
+.item input {
+  flex: none;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.item .done {
+  color: var(--ink-quiet);
+  text-decoration: line-through;
+}
+
+.checklist summary {
+  margin-bottom: var(--space-2);
+}
+
+.make-task,
+.template-editor {
+  max-width: 460px;
+  margin: var(--space-3) 0;
+}
+
+.template-editor textarea,
+.template-editor select {
+  width: 100%;
+  padding: var(--space-2);
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius);
+  background: var(--field);
+  color: inherit;
+  font: inherit;
+}
+
+.template-editor textarea {
+  resize: vertical;
+}
+
+.make-task .controls,
+.make-task .field {
+  margin-bottom: var(--space-2);
+}
+
+.school-dates ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.school-dates li {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+
+.school-dates li .field {
+  flex: 1;
+  margin-bottom: 0;
+}
+
+.school-dates .actions {
+  align-items: baseline;
+}
+
+.school-dates {
+  margin-top: var(--space-3);
+}
