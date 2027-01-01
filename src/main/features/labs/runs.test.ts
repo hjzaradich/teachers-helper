@@ -80,7 +80,7 @@ it('leaves other runs and other tasks alone', () => {
 it('refuses a day that has passed or does not exist, and changes nothing', () => {
   const run = plan(today);
   const before = prepTasks(db);
-  for (const [date, message] of [['2027-01-07', PAST], ['2027-02-30', NOT_A_DATE], ['', NOT_A_DATE], ['tomorrow', NOT_A_DATE]] as const) {
+  for (const [date, message] of [['2027-01-07', PAST], ['0027-01-08', `${NOT_A_DATE} Type the year with four digits.`], ['2027-02-30', NOT_A_DATE], ['', NOT_A_DATE], ['tomorrow', NOT_A_DATE]] as const) {
     expect(() => plan(date), date).toThrow(message);
     expect(() => moveRun(db, run.id, date, today), date).toThrow(message);
   }
