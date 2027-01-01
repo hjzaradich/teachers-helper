@@ -93,7 +93,13 @@ function DraftView({ draft }: { draft: Draft }) {
           </ul>
         </Part>
       )}
-      <View {...shown} onChange={waiting ? change : null} />
+      <View
+        {...shown}
+        input={draft.input}
+        unitId={draft.unitId}
+        becameId={draft.becameId}
+        onChange={waiting ? change : null}
+      />
       <div className="handoff-bar">
         {saveError && <ErrorText text={`What you typed last is not saved yet. ${saveError}`} />}
         <ErrorText text={error} />

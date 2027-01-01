@@ -378,6 +378,7 @@ export function getDraft(db: Db, id: string): Omit<Draft, 'lookAt'> {
     newerId: row.state === 'replaced' ? newestOther(db, row) : null,
     unitId: row.unit_id,
     content: JSON.parse(row.content),
+    input: jobOfDraft(db, id).input,
     leftOut: JSON.parse(row.left_out) as string[],
     note: row.note,
     edited: isEdited(row),

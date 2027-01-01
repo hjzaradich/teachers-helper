@@ -108,7 +108,6 @@ it.each<[string, unknown]>([
   ['handoff:topicLabels', undefined],
   ['handoff:showFolder', undefined],
   ['handoff:showRequest', { batchId: '2027-01-06-k3f9x2ab' }],
-  ['handoff:importFile', undefined],
 ])('says that %s is not ready, and refuses what does not fit it', async (channel, payload) => {
   expect(await ask(channel, payload)).toEqual(NOT_READY);
   expect(await ask(channel, { more: 1 })).toEqual(REFUSED);
