@@ -43,3 +43,12 @@ Each task against itself: N3's sums, N4's group sizes, N5's dates and heights an
 - Task F1: review of 86900fb..e7abe05 approved, four minors. Ruling: a level must belong to its criterion in the schema itself; no CHECK lists, because a new value would need a table rebuild and the main process validates — costs nothing if wrong. The other two minors are fixed in the same round, since the version freezes at F5.
 - For Track Q: `keep_apart`, `picked` and `group_member` are not tied to enrolment; leave out students who have left. For Track G: saving a rubric keeps the ids of its criteria and levels.
 - Task N4: review found one Important: a single role never passes on. Ruling: students without a role last time come first — otherwise some never get one — costs nothing if wrong.
+- Task F1: fix round 1/5 (4 addressed, 0 open; commit 0d1e6b0, diff read by the managing session). Task F1: complete (commits 86900fb..0d1e6b0)
+- Task N4: fix round 1/5 (4 addressed, 0 open; commit 7f795b8, diff read by the managing session). Task N4: complete
+- Task N2: review found that `one` was not certain: `jordan is late` chose Isaacs. Ruling: rule 2 is stricter, as the plan now says — a note on the wrong student is the worst failure — costs an extra choice now and then. Fix rounds 1 and 2 of 5: 9b49e8e, 58026eb.
+- Task N2: for Q1: a student called Will or May makes `will call home` a note; the box must show clearly whose note it is.
+- Task F2: complete (commits 1e25b20..e17e931, review clean, 5 minors). Carried to F3: sample size after conversion to JPEG, `sortNameOf` in practice.ts, a removal test with everything made while practising, a loose timing test, renamed tags.
+- Data protection review (thread "Check how the app protects data"): three items. Ruling: 1) new keys as a separate step in Settings, task F6, no loss for an ordinary passcode change; 2) deleting student data and older copies was already P5; 3) the database's memory is overwritten at a lock, F6 — costs one more task.
+- Ruling: every work sample has its own key in its row — new vault keys then need no rewriting of files, and backups can share them — costs a column.
+- Ruling: `useAutoSave` takes the place of `beforeLock`, because Milestone 1 settled on saving while typing — costs under a second of typing at a lock from the menu.
+- Milestone 3 (claude/project-thread-s839ru) takes migration version 4 and owns its own merging.
