@@ -13,8 +13,9 @@ extraResources:
   - from: resources
     to: .
 
-# Switched off in the program itself, so that no other program can run its own scripts as this app and
-# use the folders this app may use. The library must use utilityProcess, not child_process.fork.
+# Two ways for another program to run its own scripts as this app, closed in the program itself.
+# The tests of the packaged app need a third, --inspect. child_process.fork does not work with this:
+# use utilityProcess.
 electronFuses:
   runAsNode: false
   enableNodeOptionsEnvironmentVariable: false

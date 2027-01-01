@@ -9,6 +9,8 @@ export type UnlockResult =
 
 export interface VaultStatus {
   state: VaultState;
+  /** True at an unlock that found that her recovery code does not work any more. */
+  recoveryCodeBroken?: boolean;
 }
 
 export type TaskSource = 'own' | 'lab-prep' | 'checklist';

@@ -708,8 +708,8 @@ describe('The copy of the keys file', () => {
   it('saves the recovery code when the first file is damaged in a way that the passcode does not show', async () => {
     await v.lock();
     damageRecovery(paths.keysFile);
-    expect(await v.unlockWithRecovery(code, 'new passcode')).toEqual(WRONG);
     expect(await v.unlock('correct horse')).toEqual({ ok: true });
+    expect(v.recoveryCodeBroken()).toBe(false);
     await v.lock();
     expect(readFileSync(paths.keysCopyFile, 'utf8')).toBe(readFileSync(paths.keysFile, 'utf8'));
     expect(await v.unlockWithRecovery(code, 'new passcode')).toEqual({ ok: true });
@@ -721,12 +721,34 @@ describe('The copy of the keys file', () => {
     damageRecovery(paths.keysFile); damageRecovery(paths.keysCopyFile);
     expect(await v.unlock('correct horse')).toEqual({ ok: true });
     expect(log).toHaveBeenCalledWith('The recovery code no longer opens the data');
+    expect(v.recoveryCodeBroken()).toBe(true);
     const newCode = generateRecoveryCode();
-    expect(await v.changeRecoveryCode('correct horse', newCode)).toBe(true); await v.lock();
+    expect(await v.changeRecoveryCode('correct horse', newCode)).toBe(true);
+    expect(v.recoveryCodeBroken()).toBe(false);
+    await v.lock();
     log.mockClear();
     expect(await v.unlock('correct horse')).toEqual({ ok: true }); await v.lock();
     expect(log).not.toHaveBeenCalled();
     expect(await v.unlockWithRecovery(newCode, 'new passcode')).toEqual({ ok: true });
+  });
+
+  it('saves the recovery code too when the passcode is forgotten', async () => {
+    await v.lock(); damageRecovery(paths.keysFile);
+    expect(await v.unlockWithRecovery(generateRecoveryCode(), 'new passcode')).toEqual(WRONG);
+    expect(await v.unlockWithRecovery(code, 'new passcode')).toEqual({ ok: true }); await v.lock();
+    expect(await v.unlock('correct horse')).toEqual(WRONG);
+    expect(await v.unlock('new passcode')).toEqual({ ok: true }); expectSame();
+  });
+
+  it('never brings an old recovery code back', async () => {
+    quietly();
+    const old = readFileSync(paths.keysCopyFile);
+    await v.changeRecoveryCode('correct horse', generateRecoveryCode()); await v.lock();
+    writeFileSync(paths.keysCopyFile, old); damageRecovery(paths.keysFile);
+    expect(await v.unlockWithRecovery(code, 'new passcode')).toEqual(WRONG);
+    expect(await v.unlock('correct horse')).toEqual({ ok: true });
+    expect(v.recoveryCodeBroken()).toBe(true); await v.lock();
+    expect(await v.unlockWithRecovery(code, 'new passcode')).toEqual(WRONG);
   });
 
   it('is not used for that damage if it opens with another passcode', async () => {

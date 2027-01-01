@@ -173,7 +173,7 @@ function tellWindows(vault: Vault, days: DayWatch, saveStatus: SaveStatus, safeQ
     if (state === 'locked') saveStatus.locked();
     // A quit locks first. The unlock screen must not flash up just before the window goes.
     if (safeQuit.isQuitting() && state === 'locked') return;
-    broadcast('vault:state', { state });
+    broadcast('vault:state', { state, recoveryCodeBroken: vault.recoveryCodeBroken() });
   });
   vault.on('changed', (tables) => broadcast('data:changed', { tables }));
   vault.on('save-error', (error) => {
