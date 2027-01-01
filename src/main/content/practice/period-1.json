@@ -442,7 +442,7 @@
         {"student": "devon-mills", "status": "scored", "late": false, "points": [2, 2, 2], "comments": [{"criterion": "Evidence", "kind": "next-step", "topic": "Evidence"}, {"criterion": "Reasoning", "kind": "misconception", "topic": "Energy for transport"}]},
         {"student": "hannah-lindqvist", "status": "scored", "late": false, "points": [4, 4, 4], "comments": [{"criterion": "Evidence", "kind": "praise", "topic": "Evidence"}, {"criterion": null, "kind": "praise", "topic": "Improvement"}]},
         {"student": "kayla-brandt", "status": "scored", "late": false, "points": [3, 3, 3], "comments": [{"criterion": "Reasoning", "kind": "misconception", "topic": "Direction of osmosis"}]},
-        {"student": "kayla-osei", "status": "scored", "late": false, "points": [3, 4, 3], "comments": [{"criterion": "Reasoning", "kind": "misconception", "topic": "Direction of osmosis"}, {"criterion": null, "kind": "praise", "topic": "Improvement"}]},
+        {"student": "kayla-osei", "status": "scored", "late": false, "points": [3, 4, 3], "comments": [{"criterion": null, "kind": "praise", "topic": "Improvement"}]},
         {"student": "marcus-oyelaran", "status": "scored", "late": false, "points": [2, 3, 3], "comments": [{"criterion": "Reasoning", "kind": "misconception", "topic": "Direction of osmosis"}, {"criterion": "Reasoning", "kind": "next-step", "topic": "Science vocabulary"}]},
         {"student": "sofia-delgado", "status": "scored", "late": false, "points": [4, 3, 4], "comments": []},
         {"student": "ethan-pruitt", "status": "missing", "late": false, "points": [], "comments": []},

@@ -541,7 +541,7 @@
         {"student": "omar-sayegh", "status": "scored", "late": false, "points": [4, 3, 4], "comments": [{"criterion": "Reasoning", "kind": "praise", "topic": "Reasoning"}, {"criterion": null, "kind": "praise", "topic": "Improvement"}]},
         {"student": "ximena-cortes", "status": "scored", "late": false, "points": [4, 4, 3], "comments": [{"criterion": "Evidence", "kind": "praise", "topic": "Evidence"}]},
         {"student": "wesley-park", "status": "scored", "late": false, "points": [3, 2, 3], "comments": []},
-        {"student": "tessa-quinlan", "status": "scored", "late": false, "points": [3, 1, 1], "comments": [{"criterion": "Evidence", "kind": "next-step", "topic": "Evidence"}, {"criterion": "Reasoning", "kind": "misconception", "topic": "Plants also respire"}]},
+        {"student": "tessa-quinlan", "status": "scored", "late": false, "points": [3, 1, 1], "comments": [{"criterion": "Evidence", "kind": "next-step", "topic": "Evidence"}]},
         {"student": "nikolai-petrenko", "status": "scored", "late": false, "points": [4, 4, 3], "comments": [{"criterion": "Reasoning", "kind": "misconception", "topic": "Plants also respire"}, {"criterion": null, "kind": "praise", "topic": "Improvement"}]},
         {"student": "serena-blackwood", "status": "scored", "late": false, "points": [4, 4, 4], "comments": [{"criterion": null, "kind": "praise", "topic": "Improvement"}]},
         {"student": "andre-beaumont", "status": "scored", "late": false, "points": [3, 2, 2], "comments": [{"criterion": "Evidence", "kind": "next-step", "topic": "Evidence"}, {"criterion": "Reasoning", "kind": "misconception", "topic": "Plants also respire"}]},
