@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { localDate } from '../../../shared/dates';
 import { labRecordSchema } from '../../../shared/lab-record';
+import { labEditSchema } from '../../../shared/labs/edit';
 import { runSizeSchema } from '../../../shared/labs/scale';
 import { SAFETY_STEPS } from '../../../shared/labs/words';
 import { safetySteps, starterLabs } from '../../content';
@@ -9,6 +10,7 @@ import type { PrintDoc } from '../../printing/printer';
 import type { Db } from '../../vault/db';
 import type { FeatureContext } from '../context';
 import { handout, prepSheet, teacherNotes } from './documents';
+import { dropEdit, getEdit, keepEdit } from './edits';
 import { listEquipment, setOwned } from './equipment';
 import { deleteLab, getLab, listLabs, saveLab, seedLabs, setLabVerified, unseeded } from './labs';
 import { deleteRun, getRun, moveRun, planRun } from './runs';
@@ -17,6 +19,9 @@ import { assertPrintable, confirmSafety } from './safety';
 const UNLOCKED = { requiresUnlocked: true };
 // A run has its prep tasks.
 const RUN_TABLES = ['lab_run', 'task'];
+
+/** Null is a new lab. */
+const editOf = z.strictObject({ id: z.string().nullable() });
 
 const to = z.enum(['printer', 'file']);
 const printSchema = z.discriminatedUnion('what', [
@@ -43,9 +48,26 @@ export function registerLabs({ vault, clock, printer, onDay }: FeatureContext): 
     'labs:save',
     z.strictObject({ id: z.string().nullable(), content: labRecordSchema, unitId: z.string().nullable() }),
     // Tasks show the title of the lab they are about.
-    (input) => vault.write((db) => saveLab(db, input, clock.now()), ['lab', 'lab_safety', 'task']),
+    (input) =>
+      vault.write(
+        (db) => {
+          const saved = saveLab(db, input, clock.now());
+          dropEdit(db, input.id);
+          return saved;
+        },
+        ['lab', 'lab_safety', 'task', 'draft'],
+      ),
     UNLOCKED,
   );
+  handle('labs:getEdit', editOf, ({ id }) => vault.read((db) => getEdit(db, id)), UNLOCKED);
+  handle(
+    'labs:keepEdit',
+    editOf.extend({ edit: labEditSchema }),
+    // Only 'draft', or the screens would read the lab again for every second of typing.
+    ({ id, edit }) => vault.write((db) => keepEdit(db, id, edit, clock.now()), ['draft']),
+    UNLOCKED,
+  );
+  handle('labs:dropEdit', editOf, ({ id }) => vault.write((db) => dropEdit(db, id), ['draft']), UNLOCKED);
   handle(
     'labs:setVerified',
     z.strictObject({ id: z.string(), verified: z.boolean() }),
@@ -62,7 +84,7 @@ export function registerLabs({ vault, clock, printer, onDay }: FeatureContext): 
   handle(
     'labs:delete',
     z.strictObject({ id: z.string() }),
-    ({ id }) => vault.write((db) => deleteLab(db, id), ['lab', 'lab_safety', 'lab_run', 'task']),
+    ({ id }) => vault.write((db) => deleteLab(db, id), ['lab', 'lab_safety', 'lab_run', 'task', 'draft']),
     UNLOCKED,
   );
 

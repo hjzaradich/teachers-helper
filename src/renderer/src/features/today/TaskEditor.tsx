@@ -6,7 +6,7 @@ import { ErrorText } from '../../components/ErrorText';
 import { Field } from '../../components/Field';
 import { useAction } from '../../hooks/useAction';
 import { useQuery } from '../../hooks/useQuery';
-import { useUnits } from '../labs/useUnits';
+import { useUnits } from '../../hooks/useUnits';
 
 /**
  * What is in the editor. Today keeps it, because the task can move to another list while she types,
@@ -139,7 +139,7 @@ interface LinkChoiceProps {
 
 function LinkChoice({ id, draft, onChange }: LinkChoiceProps) {
   // A list that cannot be had is left out. Its error is not hers to do anything about here.
-  const units = useUnits().map(({ id: unitId, label }) => ({ value: `unit:${unitId}`, label }));
+  const units = (useUnits() ?? []).map(({ id: unitId, label }) => ({ value: `unit:${unitId}`, label }));
   const labs = useQuery('labs:list', undefined, ['lab', 'unit']);
   const labChoices = (labs.data ?? []).map((lab) => ({ value: `lab:${lab.id}`, label: lab.title }));
   // The link the task has and the one she has chosen are always on the menu, also while their lists
