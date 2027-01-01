@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { LibraryView, Material, Unit } from '../../../shared/contract/library';
+import type { LibraryView, Material, MaterialKind, Unit } from '../../../shared/contract/library';
 import type { Db } from '../../vault/db';
 import { nameBefore, sameOnDisk, shownName } from './folders';
 import { byName } from './scan';
@@ -47,6 +47,22 @@ export const unitPlace = (db: Db, id: string): UnitPlace | undefined =>
      FROM unit JOIN course ON course.id = unit.course_id WHERE unit.id = ?`,
     [id],
   );
+
+/** Where a file is. Its path is inside the unit, with '/'. */
+export interface MaterialPlace extends UnitPlace {
+  path: string;
+}
+
+export const materialPlace = (db: Db, id: string): MaterialPlace | undefined =>
+  db.get<MaterialPlace>(
+    `SELECT course.folder AS courseFolder, unit.folder AS unitFolder, material.path AS path
+     FROM material JOIN unit ON unit.id = material.unit_id JOIN course ON course.id = unit.course_id
+     WHERE material.id = ?`,
+    [id],
+  );
+
+export const setKind = (db: Db, id: string, kind: MaterialKind): void =>
+  db.run('UPDATE material SET kind = ? WHERE id = ?', [kind, id]);
 
 /** After its folder was made. A scan can have added it already, and one whose folder was gone is there again. */
 export function saveCourse(db: Db, name: string, folder: string): string {

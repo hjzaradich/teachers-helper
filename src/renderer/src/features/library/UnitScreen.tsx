@@ -1,11 +1,14 @@
+import { useId, type ChangeEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import type { Material, Unit } from '../../../../shared/contract/library';
-import { KIND_LABELS } from '../../../../shared/library/kinds';
+import type { Unit } from '../../../../shared/contract/library';
 import { invoke } from '../../api';
 import { ErrorText } from '../../components/ErrorText';
 import { useAction } from '../../hooks/useAction';
+import { addToUnit, problemText, statusText, useAdding } from './adding';
+import { FileRow } from './FileRow';
 import { ForgetUnit } from './ForgetUnit';
 import { NoLibrary } from './NoLibrary';
+import { useFileDrop } from './useFileDrop';
 import { useLibrary } from './useLibrary';
 
 const ALL_UNITS = '/teaching/units';
@@ -32,45 +35,71 @@ export function UnitScreen() {
 function OneUnit({ courseName, unit, available }: { courseName: string; unit: Unit; available: boolean }) {
   const { error, run } = useAction();
   const navigate = useNavigate();
+  const helpId = useId();
+  const adding = useAdding(unit.id);
   const hasFolder = available && !unit.missing;
+  // Without a folder too: the answer then says why nothing was added.
+  const isOver = useFileDrop((files) => void addToUnit(unit.id, files));
 
   return (
     <>
       <div className="row">
         <h1>{unit.name}</h1>
         {hasFolder && (
-          <button type="button" onClick={() => void run(() => invoke('library:reveal', { unitId: unit.id }))}>
-            Show in Finder
-          </button>
+          <div className="unit-actions">
+            <AddFiles unitId={unit.id} />
+            <button type="button" onClick={() => void run(() => invoke('library:reveal', { unitId: unit.id }))}>
+              Show in Finder
+            </button>
+          </div>
         )}
       </div>
       <p className="quiet">{courseName}</p>
       <ErrorText text={error} />
+      <div className="adding">
+        <p role="status">{statusText(adding)}</p>
+        <ErrorText text={problemText(adding)} />
+      </div>
       {!available && <NoLibrary />}
       {available && unit.missing && <ForgetUnit unit={unit} onForgotten={() => void navigate(ALL_UNITS)} />}
-      {unit.materials.length > 0 && (
-        <ul className="rows" aria-label="Files">
-          {unit.materials.map((material) => (
-            <FileRow key={material.id} material={material} />
-          ))}
-        </ul>
+      {hasFolder && (
+        <p className="help">
+          {unit.materials.length === 0 && 'No files yet. '}
+          Drop files or folders anywhere on this page to add them. They are copied, so the originals stay where they are.
+        </p>
       )}
-      {hasFolder && unit.materials.length === 0 && (
-        <p>No files yet. Put files in this unit’s folder in Finder, and they show up here.</p>
+      {unit.materials.length > 0 && (
+        <>
+          <p className="help" id={helpId}>
+            Press Enter or double-click to open a file. Press Space to preview it.
+          </p>
+          <ul className="rows files" aria-label="Files">
+            {unit.materials.map((material) => (
+              <FileRow key={material.id} material={material} helpId={helpId} />
+            ))}
+          </ul>
+        </>
+      )}
+      {isOver && hasFolder && (
+        <div className="drop-ready">
+          <p>Drop to add to {unit.name}</p>
+        </div>
       )}
     </>
   );
 }
 
-function FileRow({ material: { name, path, kind } }: { material: Material }) {
-  const inFolder = path.slice(0, path.lastIndexOf('/') + 1);
+/** Looks like a button, and is the system's own way to choose files. */
+function AddFiles({ unitId }: { unitId: string }) {
+  const choose = ({ currentTarget: input }: ChangeEvent<HTMLInputElement>) => {
+    const files = [...(input.files ?? [])];
+    input.value = ''; // so that the same file can be chosen again
+    if (files.length > 0) void addToUnit(unitId, files);
+  };
   return (
-    <li className="row">
-      <span className="file">
-        {name}
-        {inFolder && <span className="quiet"> in {inFolder.slice(0, -1).replaceAll('/', ' › ')}</span>}
-      </span>
-      <span className="quiet">{KIND_LABELS[kind]}</span>
-    </li>
+    <label className="add-files">
+      Add files…
+      <input type="file" multiple onChange={choose} />
+    </label>
   );
 }

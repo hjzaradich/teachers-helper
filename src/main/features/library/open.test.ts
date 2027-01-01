@@ -1,0 +1,101 @@
+import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { PlainError } from '../../plain-error';
+import { isExecutable, materialPath, mayOpen } from './open';
+
+const platform = vi.hoisted(() => ({ isMac: true }));
+vi.mock('../../platform', () => platform);
+
+let root: string;
+let libraryDir: string;
+let unitDir: string;
+const at = (path: string) => ({ courseFolder: 'Biology', unitFolder: 'Enzymes', path });
+const put = (path: string) => {
+  mkdirSync(dirname(join(unitDir, path)), { recursive: true });
+  writeFileSync(join(unitDir, path), 'x');
+};
+
+beforeEach(() => {
+  platform.isMac = true;
+  root = realpathSync(mkdtempSync(join(tmpdir(), 'th-open-')));
+  libraryDir = join(root, 'Library');
+  unitDir = join(libraryDir, 'Biology', 'Enzymes');
+  mkdirSync(unitDir, { recursive: true });
+});
+afterEach(() => rmSync(root, { recursive: true, force: true }));
+
+it('finds a file, also in a folder inside the unit', async () => {
+  put('week 2/notes.pdf');
+  expect(await materialPath(libraryDir, at('week 2/notes.pdf'))).toBe(join(unitDir, 'week 2', 'notes.pdf'));
+});
+
+it('finds a name that the disk spells another way', async () => {
+  put('Ge\u0301ne\u0301tique/Re\u0301sume\u0301.pdf');
+  expect(await materialPath(libraryDir, at('G\u00e9n\u00e9tique/r\u00e9sum\u00e9.pdf'))).toBe(
+    join(unitDir, 'Ge\u0301ne\u0301tique', 'Re\u0301sume\u0301.pdf'),
+  );
+});
+
+it('finds a file in a library that is reached through a link', async () => {
+  put('notes.pdf');
+  symlinkSync(libraryDir, join(root, 'way'));
+  expect(await materialPath(join(root, 'way'), at('notes.pdf'))).toBe(join(unitDir, 'notes.pdf'));
+});
+
+it('will not follow a link out of the library', async () => {
+  symlinkSync('/etc/hosts', join(unitDir, 'x.txt'));
+  await expect(materialPath(libraryDir, at('x.txt'))).rejects.toThrow(PlainError);
+  // The same when a folder on the way has become one.
+  mkdirSync(join(root, 'Library elsewhere', 'Enzymes'), { recursive: true });
+  writeFileSync(join(root, 'Library elsewhere', 'Enzymes', 'notes.pdf'), 'x');
+  rmSync(join(libraryDir, 'Biology'), { recursive: true });
+  symlinkSync(join(root, 'Library elsewhere'), join(libraryDir, 'Biology'));
+  await expect(materialPath(libraryDir, at('notes.pdf'))).rejects.toThrow(PlainError);
+});
+
+it('says so if a file, or a folder on the way to it, is gone', async () => {
+  for (const path of ['notes.pdf', 'week 2/notes.pdf', '../Enzymes', '..']) {
+    await expect(materialPath(libraryDir, at(path)), path).rejects.toThrow(/cannot be found/);
+  }
+  put('week 2');
+  await expect(materialPath(libraryDir, at('week 2/notes.pdf'))).rejects.toThrow(PlainError);
+  rmSync(libraryDir, { recursive: true });
+  await expect(materialPath(libraryDir, at('notes.pdf'))).rejects.toThrow(PlainError);
+});
+
+it('opens documents, and no programs, scripts or links', () => {
+  for (const name of ['notes.pdf', 'Lab.DOCX', 'Deck.key', 'clip.mov', 'no extension', 'v1.2 notes']) {
+    expect(mayOpen(`/Library/${name}`), name).toBe(true);
+  }
+  const programs =
+    'app command sh zsh terminal workflow scpt pkg dmg jar js py exe bat cmd ps1 msi vbs ' +
+    'tool action applescript osascript mpkg mjs cjs pl rb php scr com hta lnk reg msc jse vbe wsf wsh ' +
+    'inetloc fileloc desktop appimage webloc url bash csh ksh fish';
+  for (const extension of programs.split(' ')) {
+    expect(mayOpen(`/Library/notes.pdf.${extension}`), extension).toBe(false);
+    expect(mayOpen(`/Library/X.${extension.toUpperCase()}`), extension).toBe(false);
+  }
+  expect(mayOpen('/Library/run.exe. ')).toBe(false);
+});
+
+it('opens a file marked as a program only if its name says that it is a document', () => {
+  expect(mayOpen('/Library/run', true)).toBe(false);
+  expect(mayOpen('/Library/run.thing', true)).toBe(false);
+  // Everything copied from a USB stick can be marked like this.
+  for (const name of ['notes.PDF', 'lab.docx', 'photo.jpg', 'data.csv']) expect(mayOpen(name, true), name).toBe(true);
+});
+
+it('looks for that mark on a Mac only, and not on folders', async () => {
+  put('run');
+  put('plain');
+  put('Deck.key/Index.zip');
+  chmodSync(join(unitDir, 'run'), 0o755);
+  chmodSync(join(unitDir, 'plain'), 0o644);
+  expect(await isExecutable(join(unitDir, 'run'))).toBe(true);
+  expect(await isExecutable(join(unitDir, 'plain'))).toBe(false);
+  expect(await isExecutable(join(unitDir, 'Deck.key'))).toBe(false);
+  platform.isMac = false;
+  expect(await isExecutable(join(unitDir, 'run'))).toBe(false);
+});

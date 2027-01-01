@@ -128,7 +128,7 @@ const nameOf = (entry: Dirent): string => entry.name.normalize('NFC');
 const isFolder = (entry: Dirent): boolean => entry.isDirectory() && !isPackage(entry.name);
 
 // Word keeps a "~$" file beside an open document, and Finder keeps a folder's own picture in "Icon\r".
-const isHidden = (name: string): boolean => name.startsWith('.') || name.startsWith('~$') || name === 'Icon\r';
+export const isHidden = (name: string): boolean => name.startsWith('.') || name.startsWith('~$') || name === 'Icon\r';
 
 /** The files and folders in a folder, by name. Two spellings of one name are listed once. */
 async function list(dir: string): Promise<Dirent[]> {

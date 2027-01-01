@@ -49,9 +49,9 @@ test('a course and a unit become folders, and a file put in one shows by itself'
   await expect(page.getByText('No files yet.')).toBeVisible();
   await writeFile(path.join(unitDir, 'Enzyme Lab.docx'), 'x');
   const files = page.getByRole('list', { name: 'Files' });
-  await expect(files.getByRole('listitem')).toHaveText([/Enzyme Lab\.docx.*Lab/]);
+  await expect(files.getByRole('listitem')).toHaveText([/^Enzyme Lab\.docx/]);
 
-  await page.getByRole('button', { name: 'Show in Finder' }).click();
+  await page.getByRole('button', { name: 'Show in Finder', exact: true }).click();
   await expect.poll(() => app.evaluate(() => (globalThis as any).__thTest.revealCalls)).toEqual([unitDir]);
 
   await page.getByRole('link', { name: 'Units', exact: true }).click();

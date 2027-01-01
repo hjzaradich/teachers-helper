@@ -1,4 +1,5 @@
-import { existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import * as fsp from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -12,17 +13,42 @@ import type { FeatureContext } from '../context';
 import { registerLibrary } from '.';
 
 type Listener = (event: unknown, payload: unknown) => Promise<{ ok: boolean; value?: unknown; message?: string }>;
-const { listeners, appEvents, shown } = vi.hoisted(() => ({
+const { listeners, appEvents, shown, opened, previewed, quits, system } = vi.hoisted(() => ({
   listeners: new Map<string, Listener>(),
-  appEvents: new Map<string, () => void>(),
+  appEvents: new Map<string, (event?: unknown) => void>(),
   shown: [] as string[],
+  opened: [] as string[],
+  previewed: [] as string[],
+  quits: [] as string[],
+  system: { isMac: true, openError: '', copying: null as (() => Promise<void>) | null },
 }));
 
+vi.mock('../../platform', () => ({
+  isWindows: false,
+  get isMac() {
+    return system.isMac;
+  },
+}));
+vi.mock('node:fs/promises', async (original) => {
+  const real = await original<typeof fsp>();
+  const copyFile: typeof real.copyFile = async (...args) => {
+    await system.copying?.();
+    return real.copyFile(...args);
+  };
+  return { ...real, copyFile };
+});
+
 vi.mock('electron', () => ({
-  app: { isPackaged: true, on: (name: string, fn: () => void) => appEvents.set(name, fn), once: () => {} },
+  app: { isPackaged: true, on: (name: string, fn: () => void) => appEvents.set(name, fn), once: () => {}, quit: () => quits.push('quit') },
   BrowserWindow: { getAllWindows: () => [] },
   ipcMain: { handle: (channel: string, listener: Listener) => listeners.set(channel, listener) },
-  shell: { showItemInFolder: (path: string) => shown.push(path) },
+  shell: {
+    showItemInFolder: (path: string) => shown.push(path),
+    openPath: async (path: string) => {
+      opened.push(path);
+      return system.openError;
+    },
+  },
 }));
 
 let root: string;
@@ -42,8 +68,9 @@ const put = (path: string) => {
 
 beforeEach(async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
-  shown.length = 0;
-  root = mkdtempSync(join(tmpdir(), 'th-library-handlers-'));
+  for (const calls of [shown, opened, previewed, quits]) calls.length = 0;
+  Object.assign(system, { isMac: true, openError: '', copying: null });
+  root = realpathSync(mkdtempSync(join(tmpdir(), 'th-library-handlers-')));
   dir = join(root, 'Library');
   mkdirSync(dir);
   vault = new Vault(resolvePaths(join(root, 'user'), join(root, 'documents')), {
@@ -57,6 +84,7 @@ beforeEach(async () => {
     vault,
     settings: { get: () => ({ libraryDir: dir }) },
     onDay: (fn: typeof onDay) => (onDay = fn),
+    mainWindow: () => ({ previewFile: (path: string) => previewed.push(path) }),
   } as unknown as FeatureContext);
 });
 afterEach(async () => {
@@ -187,12 +215,148 @@ it('looks again at a new day, when a window gets focus, and after another folder
   ]);
 });
 
+/** A unit with one file, and a folder outside the library to add from. */
+async function withFile(name = 'notes.pdf') {
+  put(`Biology/Enzymes/${name}`);
+  await ask('library:rescan');
+  const unit = (await get()).courses[0].units[0];
+  const desktop = join(root, 'Desktop');
+  mkdirSync(desktop, { recursive: true });
+  const source = (file: string) => {
+    writeFileSync(join(desktop, file), 'new');
+    return join(desktop, file);
+  };
+  return { unitId: unit.id, materialId: unit.materials[0].id, unitDir: join(dir, 'Biology', 'Enzymes'), source };
+}
+const namesNow = async () => (await get()).courses[0].units[0].materials.map((m) => m.name);
+
+it('adds files, and lists them without waiting for the watch', async () => {
+  const { unitId, source } = await withFile();
+  expect(await ask('library:addFiles', { unitId, paths: [source('Quiz.pdf'), join(root, 'gone.pdf')] })).toEqual({
+    ok: true,
+    value: { added: 1, refused: ['gone.pdf'] },
+  });
+  await vi.waitFor(async () => expect(await namesNow()).toEqual(['notes.pdf', 'Quiz.pdf']), { timeout: 400 });
+});
+
+it('adds nothing to a unit that is gone or missing, or while the library is', async () => {
+  const { unitId, unitDir, source } = await withFile();
+  const paths = [source('Quiz.pdf')];
+  expect(await ask('library:addFiles', { unitId: 'no', paths })).toMatchObject({ ok: false, message: /no longer there/ });
+  for (const bad of [[''], ['Quiz.pdf'], []]) expect(await ask('library:addFiles', { unitId, paths: bad })).toMatchObject({ ok: false });
+  renameSync(unitDir, join(root, 'away'));
+  expect(await ask('library:addFiles', { unitId, paths })).toMatchObject({ ok: false, message: /nothing was added/ });
+  expect(existsSync(unitDir)).toBe(false);
+  // A link would lead the copies out of the library.
+  symlinkSync(join(root, 'away'), unitDir);
+  expect(await ask('library:addFiles', { unitId, paths })).toMatchObject({ ok: false });
+  expect(readdirSync(join(root, 'away'))).toEqual(['notes.pdf']);
+  rmSync(dir, { recursive: true });
+  expect(await ask('library:addFiles', { unitId, paths })).toMatchObject({ ok: false, message: /library folder/ });
+  expect(existsSync(dir)).toBe(false);
+});
+
+it('lets a second copy wait, and writes nothing to the vault after a lock', async () => {
+  const { unitId, unitDir, source } = await withFile();
+  let go = () => {};
+  const held = new Promise<void>((resolve) => (go = resolve));
+  let copies = 0;
+  system.copying = () => {
+    copies++;
+    return held;
+  };
+  const first = ask('library:addFiles', { unitId, paths: [source('a.pdf')] });
+  const second = ask('library:addFiles', { unitId, paths: [source('b.pdf')] });
+  await vi.waitFor(() => expect(copies).toBe(1));
+  await vault.lock();
+  changed = [];
+  go();
+  expect(await first).toEqual({ ok: true, value: { added: 1, refused: [] } });
+  expect(await second).toEqual({ ok: true, value: { added: 1, refused: [] } });
+  expect(copies).toBe(2);
+  expect(readdirSync(unitDir).sort()).toEqual(['a.pdf', 'b.pdf', 'notes.pdf']);
+  expect(changed).toEqual([]);
+  await vault.unlock('correct horse');
+  onDay('2027-01-04');
+  await vi.waitFor(async () => expect(await namesNow()).toHaveLength(3));
+});
+
+it('takes half a copy away before a quit', async () => {
+  const { unitId, unitDir, source } = await withFile();
+  let begun = false;
+  system.copying = () => {
+    begun = true;
+    return new Promise(() => {});
+  };
+  void ask('library:addFiles', { unitId, paths: [source('a.pdf')] });
+  await vi.waitFor(() => expect(begun).toBe(true));
+  const event = { preventDefault: vi.fn() };
+  appEvents.get('will-quit')!(event);
+  expect(event.preventDefault).toHaveBeenCalledTimes(1);
+  await vi.waitFor(() => expect(quits).toEqual(['quit']));
+  expect(readdirSync(unitDir)).toEqual(['notes.pdf']);
+  appEvents.get('will-quit')!(event);
+  expect(event.preventDefault).toHaveBeenCalledTimes(1);
+});
+
+it('changes a kind, which a rescan keeps, also while the folder is gone', async () => {
+  const { materialId } = await withFile();
+  changed = [];
+  expect(await ask('library:setKind', { materialId, kind: 'quiz' })).toMatchObject({ ok: true });
+  expect(changed).toEqual([['material']]);
+  put('Biology/Enzymes/other.pdf');
+  await ask('library:rescan');
+  await vi.waitFor(async () => expect(await namesNow()).toHaveLength(2));
+  const kindNow = async () => (await get()).courses[0].units[0].materials.find((m) => m.id === materialId)?.kind;
+  expect(await kindNow()).toBe('quiz');
+  renameSync(dir, `${dir} away`);
+  expect(await ask('library:setKind', { materialId, kind: 'lab' })).toMatchObject({ ok: true });
+  expect(await kindNow()).toBe('lab');
+  expect(await ask('library:setKind', { materialId, kind: 'song' })).toMatchObject({ ok: false });
+  expect(await ask('library:setKind', { materialId: 'no', kind: 'lab' })).toMatchObject({ ok: false, message: /no longer/ });
+});
+
+it('opens, previews and shows a file', async () => {
+  const { materialId, unitDir } = await withFile();
+  const path = join(unitDir, 'notes.pdf');
+  for (const channel of ['open', 'preview', 'reveal']) {
+    expect(await ask(`library:${channel}`, { materialId }), channel).toMatchObject({ ok: true });
+  }
+  expect([opened, previewed, shown]).toEqual([[path], [path], [path]]);
+  system.isMac = false;
+  await ask('library:preview', { materialId });
+  expect([opened, previewed]).toEqual([[path, path], [path]]);
+
+  system.openError = 'Failed to open path /secret';
+  const reply = await ask('library:open', { materialId });
+  expect(reply).toMatchObject({ ok: false, message: /could not be opened/ });
+  expect(reply.message).not.toContain('secret');
+
+  rmSync(path);
+  for (const channel of ['open', 'preview', 'reveal']) {
+    expect(await ask(`library:${channel}`, { materialId }), channel).toMatchObject({ ok: false, message: /cannot be found|no longer/ });
+  }
+});
+
+it('shows a program in Finder, and says why', async () => {
+  const { materialId, unitDir } = await withFile('setup.command');
+  const path = join(unitDir, 'setup.command');
+  const refusal = { ok: false, message: 'This kind of file can start a program, so it is not opened from here. It is shown in Finder instead.' };
+  expect(await ask('library:open', { materialId })).toEqual(refusal);
+  expect([opened, shown]).toEqual([[], [path]]);
+  // Quick Look only shows it. Elsewhere a preview opens the file.
+  expect(await ask('library:preview', { materialId })).toMatchObject({ ok: true });
+  system.isMac = false;
+  expect(await ask('library:preview', { materialId })).toEqual(refusal);
+  expect([opened, previewed]).toEqual([[], [path]]);
+});
+
 it('answers nothing while locked, and takes no field it does not know', async () => {
   expect(await ask('library:addCourse', { name: 'Art', folder: '../Art' })).toMatchObject({ ok: false });
   expect(await ask('library:reveal', { unitId: 'x', path: '/etc' })).toMatchObject({ ok: false });
   await vault.lock();
   onDay('2027-01-04');
-  for (const channel of ['get', 'rescan', 'addCourse', 'addUnit', 'forgetUnit', 'reveal']) {
+  for (const channel of ['get', 'rescan', 'addCourse', 'addUnit', 'forgetUnit', 'reveal', 'addFiles', 'setKind', 'open', 'preview']) {
     expect(await ask(`library:${channel}`), channel).toEqual({ ok: false, message: "Teacher's Helper is locked." });
   }
 });

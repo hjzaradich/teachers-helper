@@ -136,3 +136,112 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
+
+.library .unit-actions {
+  display: flex;
+  flex: none;
+  gap: var(--space-2);
+}
+
+/* A file field under a button's looks. It keeps the keyboard and the click. */
+.library .add-files {
+  position: relative;
+  padding: var(--space-1) var(--space-4);
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius);
+  background: var(--button);
+  white-space: nowrap;
+}
+
+.library .add-files:active {
+  background: var(--button-active);
+}
+
+.library .add-files:focus-within:has(:focus-visible) {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.library .add-files input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+}
+
+/* In sight also when she drops files far down a long list. */
+.library .adding {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--background);
+}
+
+.library .adding > * {
+  margin: 0;
+  padding-block: var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+.library .adding > :empty {
+  padding: 0;
+}
+
+.library .files {
+  margin-top: var(--space-3);
+}
+
+.library .files > li {
+  padding-inline: var(--space-2);
+  cursor: default;
+}
+
+/* Also after a click, which shows no outline: Space and Enter now go to this file. */
+.library .files > li:focus {
+  background: var(--hover);
+}
+
+.library .files .file {
+  flex: 1;
+  user-select: none; /* a double click opens the file */
+}
+
+.library .files .kind {
+  flex: none;
+}
+
+.library select {
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius);
+  background: var(--button);
+  color: inherit;
+  font: inherit;
+}
+
+.library .files [role='alert'] {
+  margin: var(--space-2) 0 0;
+}
+
+/* Over the whole window. The drag goes on to what is under it. */
+.library .drop-ready {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: var(--space-5);
+  border: 4px dashed var(--accent);
+  background: var(--backdrop);
+  pointer-events: none;
+}
+
+.library .drop-ready p {
+  margin: 0;
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-card);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: var(--text-heading);
+  overflow-wrap: anywhere;
+}

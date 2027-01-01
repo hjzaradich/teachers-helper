@@ -1,20 +1,35 @@
 import { app, shell } from 'electron';
+import { isAbsolute } from 'node:path';
 import { z } from 'zod';
+import type { MaterialKind } from '../../../shared/contract/library';
+import { KIND_LABELS } from '../../../shared/library/kinds';
+import { atMost } from '../../at-most';
 import { broadcast, handle } from '../../ipc/register';
 import { PlainError } from '../../plain-error';
+import { isMac } from '../../platform';
 import { testHooks } from '../../test-hooks';
 import type { FeatureContext } from '../context';
+import { addFiles } from './add-files';
 import { findOnDisk, folderName, makeFolder } from './folders';
 import { LibraryFolder } from './library-folder';
-import { courseFolder, deleteUnit, listCourses, saveCourse, saveUnit, unitPlace, type UnitPlace } from './library';
+import {
+  courseFolder, deleteUnit, listCourses, materialPlace, saveCourse, saveUnit, setKind, unitPlace, type UnitPlace,
+} from './library';
+import { insideLibrary, isExecutable, materialPath, mayOpen } from './open';
 
 const NO_LIBRARY =
   'Your library folder cannot be opened. If it is on a drive, plug the drive in. If you moved the folder, choose it again in Settings.';
 
+const IS_A_PROGRAM =
+  'This kind of file can start a program, so it is not opened from here. It is shown in Finder instead.';
+
+// How long a quit waits while a half-made copy is taken away.
+const CLEAN_UP_MS = 2000;
+
 const unlocked = { requiresUnlocked: true };
 
 /** Called once, at start-up. */
-export function registerLibrary({ vault, settings, onDay }: FeatureContext): void {
+export function registerLibrary({ vault, settings, onDay, mainWindow }: FeatureContext): void {
   const libraryDir = () => settings.get().libraryDir;
   const folder = new LibraryFolder({
     vault,
@@ -25,11 +40,67 @@ export function registerLibrary({ vault, settings, onDay }: FeatureContext): voi
 
   onDay(() => folder.rescanSoon());
   app.on('browser-window-focus', () => folder.rescanSoon());
-  app.on('will-quit', () => {
+
+  // Copies can take minutes, so nothing but the next copy waits for them. They go on after a lock.
+  let lastCopy: Promise<unknown> = Promise.resolve();
+  let copies = 0;
+  const quitting = new AbortController();
+  const inTurn = <T>(copy: () => Promise<T>): Promise<T> => {
+    copies++;
+    const result = lastCopy.then(copy).finally(() => copies--);
+    lastCopy = result.catch(() => {});
+    return result;
+  };
+
+  app.on('will-quit', (event) => {
     folder.stop();
-    // A disk that does not answer would keep the process from ending. Everything is saved by now.
-    if (folder.hangs()) app.once('quit', () => process.kill(process.pid, 'SIGKILL'));
+    if (copies > 0 && !quitting.signal.aborted) {
+      // Half a copy is taken away first, and then this runs again.
+      event.preventDefault();
+      quitting.abort();
+      void atMost(CLEAN_UP_MS, lastCopy).finally(() => app.quit());
+      return;
+    }
+    // A disk that does not answer would keep the process from ending, and so would the rest of a big copy.
+    // Everything is saved by now.
+    if (quitting.signal.aborted || folder.hangs()) app.once('quit', () => process.kill(process.pid, 'SIGKILL'));
   });
+
+  /** Throws a PlainError if the file is no longer in the list. */
+  const placeOf = (materialId: string) => {
+    const place = vault.read((db) => materialPlace(db, materialId));
+    if (!place) throw new PlainError('That file is no longer in this unit.');
+    return place;
+  };
+
+  /** Where a file is now. Throws a PlainError if it is not there. */
+  const findMaterial = async (materialId: string): Promise<string> => {
+    const place = placeOf(materialId);
+    const dir = libraryDir();
+    try {
+      return await folder.answer(inLibrary(dir, () => materialPath(dir, place)));
+    } catch (error) {
+      folder.rescanSoon(); // the list can be behind
+      throw error;
+    }
+  };
+
+  const show = (path: string) => {
+    if (testHooks) testHooks.revealCalls.push(path);
+    else shell.showItemInFolder(path);
+  };
+
+  const open = async (path: string) => {
+    if (!mayOpen(path, await folder.answer(isExecutable(path)))) {
+      show(path);
+      throw new PlainError(IS_A_PROGRAM);
+    }
+    if (testHooks) return void testHooks.openedPaths.push(path);
+    // What it says can name the path, and is not written for her.
+    if ((await shell.openPath(path)) !== '') {
+      throw new PlainError('This file could not be opened. There may be no app for it on this computer.');
+    }
+  };
 
   handle(
     'library:get',
@@ -109,14 +180,60 @@ export function registerLibrary({ vault, settings, onDay }: FeatureContext): voi
   );
 
   handle(
+    'library:addFiles',
+    z.strictObject({ unitId: z.string(), paths: z.array(z.string().refine(isAbsolute)).min(1) }),
+    async ({ unitId, paths }) => {
+      const place = vault.read((db) => unitPlace(db, unitId));
+      if (!place) throw new PlainError('That unit is no longer there, so nothing was added.');
+      const dir = libraryDir();
+      const unitDir = await folder.answer(inLibrary(dir, () => insideLibrary(dir, [place.courseFolder, place.unitFolder])));
+      if (unitDir === null) {
+        folder.rescanSoon();
+        throw new PlainError('The folder for this unit cannot be found, so nothing was added. Put it back in Finder first.');
+      }
+      const result = await inTurn(() => addFiles(unitDir, paths, quitting.signal));
+      if (!quitting.signal.aborted) folder.edited();
+      return result;
+    },
+    unlocked,
+  );
+
+  handle(
+    'library:setKind',
+    z.strictObject({ materialId: z.string(), kind: z.enum(Object.keys(KIND_LABELS) as MaterialKind[]) }),
+    ({ materialId, kind }) => {
+      placeOf(materialId);
+      vault.write((db) => setKind(db, materialId, kind), ['material']);
+    },
+    unlocked,
+  );
+
+  const oneFile = z.strictObject({ materialId: z.string() });
+
+  handle('library:open', oneFile, async ({ materialId }) => open(await findMaterial(materialId)), unlocked);
+
+  handle(
+    'library:preview',
+    oneFile,
+    async ({ materialId }) => {
+      const path = await findMaterial(materialId);
+      if (testHooks) testHooks.previewedPaths.push(path);
+      // Quick Look shows what is in a file and runs nothing, so it may have any file.
+      else if (isMac) mainWindow()?.previewFile(path);
+      else await open(path);
+    },
+    unlocked,
+  );
+
+  handle(
     'library:reveal',
-    z.strictObject({ unitId: z.string() }),
+    z.union([oneFile, z.strictObject({ unitId: z.string() })]),
     async (req) => {
-      const place = 'unitId' in req ? vault.read((db) => unitPlace(db, req.unitId)) : undefined;
+      if ('materialId' in req) return show(await findMaterial(req.materialId));
+      const place = vault.read((db) => unitPlace(db, req.unitId));
       const path = place && (await folder.answer(findUnit(libraryDir(), place)));
       if (!path) throw new PlainError('The folder for this unit cannot be found.');
-      if (testHooks) testHooks.revealCalls.push(path);
-      else shell.showItemInFolder(path);
+      show(path);
     },
     unlocked,
   );

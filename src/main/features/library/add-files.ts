@@ -1,0 +1,188 @@
+import { randomUUID } from 'node:crypto';
+import { constants } from 'node:fs';
+import { copyFile, cp, link, lstat, mkdir, open, readdir, realpath, rename, rm, stat, utimes } from 'node:fs/promises';
+import { basename, dirname, extname, join } from 'node:path';
+import { isPackage, sameOnDisk, shownName } from './folders';
+import { isHidden } from './scan';
+
+// A Mac's own disk makes such a copy at once and without using more space.
+const COPY = constants.COPYFILE_EXCL | constants.COPYFILE_FICLONE;
+
+const MAX_NAME_BYTES = 255;
+
+// Each failure means that something else has just taken the name.
+const MAX_TRIES = 100;
+
+interface Added {
+  /** How many of `sources` are in the unit now. A folder counts as one. */
+  added: number;
+  /** Names of what could not be added, also of single parts of a folder that was. */
+  refused: string[];
+}
+
+/**
+ * Copies files and folders into a unit's folder. Nothing there is ever replaced: a name that is taken gets a
+ * number. What is in the unit already stays where it is, and counts as neither added nor refused.
+ * Each copy is made under a hidden name, so that half of one is never listed. `signal` ends the work early.
+ */
+export async function addFiles(unitDir: string, sources: string[], signal?: AbortSignal): Promise<Added> {
+  const result: Added = { added: 0, refused: [] };
+  for (const source of new Set(sources)) {
+    try {
+      const left = await addOne(unitDir, source, signal);
+      if (left === 'there already') continue;
+      result.added++;
+      result.refused.push(...left);
+    } catch (error) {
+      logFailure(error);
+      result.refused.push(shownName(basename(source)));
+    }
+  }
+  return result;
+}
+
+/** Returns the parts of a folder that could not be copied. Throws if nothing was added. */
+async function addOne(unitDir: string, source: string, signal?: AbortSignal): Promise<string[] | 'there already'> {
+  signal?.throwIfAborted();
+  const name = basename(source);
+  const entry = await lstat(source);
+  // She chose this one herself, so it is not left out without a word.
+  if (isHidden(name) || !(entry.isFile() || entry.isDirectory())) throw new Error('Not a file or folder to add');
+  const unit = await foldersUpFrom(unitDir);
+  const from = await foldersUpFrom(source);
+  if (unit.includes(from[0])) throw new Error('The unit is inside this folder');
+  if (from.includes(unit[0])) return 'there already';
+
+  const hidden = join(unitDir, `.adding-${randomUUID()}`);
+  try {
+    const left = await unlessStopped(copy(source, hidden, entry.isDirectory(), signal), signal);
+    await putInPlace(hidden, unitDir, name, entry.isDirectory());
+    return left;
+  } finally {
+    await rm(hidden, { recursive: true, force: true, maxRetries: 3 }).catch(logFailure);
+  }
+}
+
+/** What tells this file or folder, and each folder it is in, from any other, whatever way led there. */
+async function foldersUpFrom(path: string): Promise<string[]> {
+  const ids: string[] = [];
+  let at = await realpath(path);
+  for (;;) {
+    const { dev, ino } = await stat(at, { bigint: true });
+    ids.push(`${dev}:${ino}`);
+    if (dirname(at) === at) return ids;
+    at = dirname(at);
+  }
+}
+
+/** Returns the names of what could not be copied inside a folder, each with its own folder in front. */
+async function copy(from: string, to: string, isFolder: boolean, signal?: AbortSignal): Promise<string[]> {
+  if (!isFolder) {
+    await copyFile(from, to, COPY);
+    const { atime, mtime } = await stat(from);
+    await utimes(to, atime, mtime).catch(logFailure); // nice to have
+    return [];
+  }
+  if (isPackage(from)) {
+    // One document: all of it or nothing.
+    await cp(from, to, { recursive: true, verbatimSymlinks: true, preserveTimestamps: true, mode: constants.COPYFILE_FICLONE });
+    return [];
+  }
+  const entries = await readdir(from, { withFileTypes: true });
+  await mkdir(to);
+  const left: string[] = [];
+  for (const entry of entries) {
+    if (isHidden(entry.name) || entry.isSymbolicLink()) continue;
+    signal?.throwIfAborted();
+    try {
+      if (!entry.isFile() && !entry.isDirectory()) throw new Error('Not a file or folder to add');
+      left.push(...(await copy(join(from, entry.name), join(to, entry.name), entry.isDirectory(), signal)));
+    } catch (error) {
+      logFailure(error);
+      left.push(shownName(entry.name));
+    }
+  }
+  return left.map((part) => `${shownName(basename(from))} › ${part}`);
+}
+
+/** Ends with an error once `signal` says so, even if the disk is still busy. */
+function unlessStopped<T>(work: Promise<T>, signal?: AbortSignal): Promise<T> {
+  if (!signal) return work;
+  return new Promise((resolve, reject) => {
+    const stop = () => reject(new Error('Stopped'));
+    if (signal.aborted) stop();
+    signal.addEventListener('abort', stop);
+    void work.then(resolve, reject).finally(() => signal.removeEventListener('abort', stop));
+  });
+}
+
+/** Gives a finished copy its real name, or the first one with a number that is free. */
+async function putInPlace(hidden: string, dir: string, name: string, isFolder: boolean): Promise<void> {
+  const taken = new Set<string>();
+  for (let tries = 0; tries < MAX_TRIES; tries++) {
+    for (const other of await readdir(dir)) taken.add(sameOnDisk(other));
+    let number = 1;
+    while (taken.has(sameOnDisk(numbered(name, number, isFolder)))) number++;
+    const free = numbered(name, number, isFolder);
+    if (await (isFolder ? placeFolder : placeFile)(hidden, join(dir, free))) return;
+    taken.add(sameOnDisk(free));
+  }
+  throw new Error('No name was free');
+}
+
+/** "notes (2).pdf". A very long name is cut so that the number fits. */
+function numbered(name: string, number: number, isFolder: boolean): string {
+  if (number === 1) return name;
+  // In the name of a folder, what follows a dot is no extension.
+  const extension = isFolder && !isPackage(name) ? '' : extname(name);
+  const end = ` (${number})${extension}`;
+  const start = [...name.slice(0, name.length - extension.length)];
+  while (Buffer.byteLength(start.join('') + end) > MAX_NAME_BYTES) start.pop();
+  return start.join('') + end;
+}
+
+// Both say false if something has taken the name, and never replace it.
+
+/**
+ * A rename would replace a file that has appeared in the meantime. A second link to the copy cannot, and the
+ * hidden name is removed after it. Disks without links, such as a USB stick, get an empty file first, which
+ * cannot replace anything either, and the rename then replaces only that.
+ */
+async function placeFile(hidden: string, target: string): Promise<boolean> {
+  try {
+    await link(hidden, target);
+    return true;
+  } catch (error) {
+    if (codeOf(error) === 'EEXIST') return false;
+  }
+  try {
+    await (await open(target, 'wx')).close();
+  } catch (error) {
+    if (codeOf(error) === 'EEXIST') return false;
+    throw error;
+  }
+  try {
+    await rename(hidden, target);
+    return true;
+  } catch (error) {
+    const empty = await lstat(target).then(({ size }) => size === 0, () => false);
+    if (empty) await rm(target, { force: true }).catch(logFailure);
+    throw error;
+  }
+}
+
+/** Renaming a folder fails if there is a file or a folder with something in it. Only an empty folder is replaced. */
+async function placeFolder(hidden: string, target: string): Promise<boolean> {
+  try {
+    await rename(hidden, target);
+    return true;
+  } catch (error) {
+    if (await lstat(target).then(() => true, () => false)) return false;
+    throw error;
+  }
+}
+
+const codeOf = (error: unknown) => (error as NodeJS.ErrnoException).code;
+
+// The code only: the message names the file.
+const logFailure = (error: unknown) => console.error('Something could not be added to a unit:', codeOf(error) ?? 'refused');
