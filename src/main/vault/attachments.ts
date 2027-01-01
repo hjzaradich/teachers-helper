@@ -37,13 +37,15 @@ export type Owed = z.infer<typeof owedSchema>[number];
 
 export const owedFile = (dir: string): string => join(dir, OWED);
 
-export async function readOwed(dir: string): Promise<Owed[]> {
+/** Empty if there is no list. Null if there is one and it cannot be read: it is then not to be written over. */
+export async function readOwed(dir: string): Promise<Owed[] | null> {
   try {
     return owedSchema.parse(JSON.parse(await readFile(owedFile(dir), 'utf8')));
   } catch (error) {
     const { code, name } = error as NodeJS.ErrnoException;
-    if (code !== 'ENOENT') console.error('The list of attachments still to come cannot be read', code ?? name);
-    return [];
+    if (code === 'ENOENT') return [];
+    console.error('The list of attachments still to come cannot be read', code ?? name);
+    return null;
   }
 }
 
@@ -52,6 +54,7 @@ export const owedBytes = (owed: Owed[]): Buffer => Buffer.from(JSON.stringify(ow
 /** Their rows are gone, so nothing is to bring them back. */
 async function forgetOwed(dir: string, ids: string[]): Promise<void> {
   const owed = await readOwed(dir);
+  if (!owed) return;
   const gone = new Set(ids);
   const kept = owed.filter(({ name }) => !gone.has(name.slice(0, name.indexOf('.'))));
   if (kept.length === owed.length) return;

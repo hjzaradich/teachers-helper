@@ -788,6 +788,29 @@ describe('attachments in backups', () => {
       expect(localNames()).toEqual(['a.tha', 'b.tha', 'c.tha']);
     });
 
+    it('takes nothing more that arrives while the last files are being written here', async () => {
+      quietly();
+      const info = await backedUp('a', 'b', 'c');
+      const actual = await vi.importActual<typeof import('node:fs/promises')>('node:fs/promises');
+      vi.mocked(writeFile).mockImplementation(async (path, data, options) => {
+        // The first two files are slow to write here, the third is not.
+        if (String(path).startsWith(staging()) && !String(path).endsWith('2')) await after(600, async () => {});
+        return actual.writeFile(path, data, options);
+      });
+      let askedForB = 0;
+      const again = await onRead(shared, (path, real) => {
+        if (path.endsWith('a.tha')) return after(90, real);
+        // b comes only when it is no longer waited for, and a is still being written.
+        if (path.endsWith('b.tha')) return askedForB++ ? never() : after(340, real);
+        return real();
+      });
+      expect(await limited(60).restore(info.id)).toMatchObject({ missing: 0, unanswered: 1 });
+      again();
+      vi.mocked(writeFile).mockImplementation(actual.writeFile);
+      expect(localNames()).toEqual(['a.tha', 'c.tha']);
+      expect(readFileSync(join(paths.attachmentsDir, 'owed.json'), 'utf8')).toContain('b.tha');
+    });
+
     it('asks again at the end for a file that did not answer the first time', async () => {
       quietly();
       const info = await backedUp('a', 'b');
@@ -934,6 +957,32 @@ describe('attachments in backups', () => {
       rmSync(`${paths.vaultFile}.tmp`, { recursive: true });
       tomorrow();
       expect(listedIn((await run()).id)).toContain('a.tha');
+    });
+  });
+
+  describe('a list of files still to come that cannot be read', () => {
+    const list = () => join(paths.attachmentsDir, 'owed.json');
+    const damaged = '[{"name":';
+
+    it('does not stop a backup, and keeps every shared file', async () => {
+      quietly();
+      await addFile('a'); await addFile('b'); const first = await run(); await files.remove(['a']);
+      writeFileSync(list(), damaged);
+      rmSync(join(backupDir, first.id), { recursive: true });
+      tomorrow();
+      await run();
+      expect(sharedNames()).toEqual(['a.tha', 'b.tha']);
+      await files.remove(['b']);
+      expect(readFileSync(list(), 'utf8')).toBe(damaged);
+    });
+
+    it('is not written over by a restore that has files to add to it', async () => {
+      quietly();
+      await addFile('a'); const info = await run(); await files.remove(['a']);
+      rmSync(join(shared(), 'a.tha'));
+      writeFileSync(list(), damaged);
+      expect((await backups.restore(info.id)).missing).toBe(1);
+      expect(readFileSync(list(), 'utf8')).toBe(damaged);
     });
   });
 

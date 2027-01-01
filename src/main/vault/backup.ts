@@ -23,6 +23,7 @@ import {
   whileAttachmentsHeld,
   type Owed,
 } from './attachments';
+import { keptKeys, keptKeysName } from './set-aside';
 import type { Clock } from './snapshots';
 
 export type BackupReason = 'daily' | 'quit' | 'manual' | 'pre-migration';
@@ -162,7 +163,8 @@ export class Backups {
         console.error('An old backup could not be removed', error);
       }
     }
-    await removeUnlisted(dir, this.options.clock.now());
+    // Without the list of what is still to come, nobody can tell which shared files are needed.
+    if (await readOwed(this.options.paths.attachmentsDir)) await removeUnlisted(dir, this.options.clock.now());
   }
 
   /**
@@ -368,24 +370,29 @@ export class Backups {
 
   /** Changes the data files. Everything it needs is on this computer, so only its disk is used. */
   private async replace(vault: Buffer, keys: Buffer, attachments: Incoming[]): Promise<{ movedAsideTo: string }> {
-    const { vaultFile, keysFile, keysCopyFile, keysNextFile, attachmentsDir } = this.options.paths;
+    const { userData, vaultFile, keysFile, keysCopyFile, keysNextFile, attachmentsDir } = this.options.paths;
     const movedAsideTo = await this.copyAside().catch(stopped);
     // The backup may not know the newest samples. First, so that no crash leaves them to a sweep.
     await restartStrayClocks(attachmentsDir, this.options.clock.now());
-    // The backup can have keys of its own, and a crash can come between any two files. So its keys first
-    // wait under another name, where the next unlock finds them, until its data is in place.
+    // The backup can have keys of its own, and a crash can come between any two files. So the keys that
+    // are there first get another name as well, which the next unlock also tries. Keys that wait there
+    // already, after something else was cut short, stay until the data is replaced: they may be the ones.
+    // The vault file goes last, so that from then on the backup's keys are there for it.
     // The copy of the keys goes before the new keys come, so that it is never older than they are.
     // Attachments of the current data that the backup lacks stay: nothing of hers is deleted here.
-    const putVault = { path: vaultFile, load: async () => vault };
-    const putKeys = [
+    const current = (await Promise.all([keysFile, keysCopyFile].map(readIfThere))).filter((bytes) => bytes !== undefined);
+    const different = current.filter((bytes, at) => current.findIndex((other) => other.equals(bytes)) === at);
+    const files: Incoming[] = [
+      ...attachments,
+      // Named one by one, as each name is free only until it is used.
+      ...different.map((bytes, at) => ({
+        path: keptKeysName(userData, new Date(this.options.clock.now().getTime() + at)),
+        load: async () => bytes,
+      })),
       { path: keysCopyFile, load: async () => null },
       { path: keysFile, load: async () => keys },
+      { path: vaultFile, load: async () => vault },
     ];
-    // Keys that wait there already may be the only ones for the data she has now, so they stay until
-    // that is replaced.
-    const files: Incoming[] = existsSync(keysNextFile)
-      ? [...attachments, ...putKeys, putVault]
-      : [...attachments, { path: keysNextFile, load: async () => keys }, putVault, ...putKeys];
     const begun: string[] = [];
     try {
       for (const { path, load } of files) {
@@ -405,9 +412,9 @@ export class Backups {
       );
     }
     // Left there, they do no harm: the next unlock sees that they are not needed.
-    await removeFile(keysNextFile).catch((error) =>
-      console.error('The waiting keys could not be removed', codeOf(error)),
-    );
+    for (const path of [keysNextFile, ...keptKeys(userData)]) {
+      await removeFile(path).catch((error) => console.error('Waiting keys could not be removed', codeOf(error)));
+    }
     // Without it all is well too: the next unlock makes one.
     await writeFileAtomic(keysCopyFile, keys).catch((error) =>
       console.error('The copy of the keys file could not be written', error),
@@ -535,7 +542,7 @@ async function share(from: string, shared: string): Promise<Listed[]> {
   const listed: Listed[] = [];
   // What a restore could not bring back is listed as it was, until it is here again.
   const here = new Set(names);
-  const owed = (await readOwed(from)).filter(({ name }) => !here.has(localName(name)));
+  const owed = ((await readOwed(from)) ?? []).filter(({ name }) => !here.has(localName(name)));
   if (names.length === 0) return owed;
   await mkdir(shared, { recursive: true });
   for (const name of names) {
@@ -753,6 +760,8 @@ async function askForEach<F extends Wanted>(
       // With no room to ask again, a failure to read is what there is to report.
       if (!again && outcome !== 'unanswered' && 'failed' in outcome) await handle(file, outcome);
     }
+    // Nothing more is taken from here on: it would be neither put in place nor counted.
+    closed = true;
     await Promise.all(handled.values());
     return files.filter((file) => !handled.has(file));
   } finally {
@@ -807,9 +816,11 @@ async function gatherShared(shared: string, listed: Listed[], to: string, stagin
   });
   let unanswered = 0;
   for (const file of never) if (await isLost(file)) unanswered++;
-  if (lost.length > 0) {
+  const before = lost.length > 0 ? await readOwed(to) : null;
+  // A list that cannot be read is left as it is. While it is there, no shared file is removed.
+  if (before) {
     // With what was owed before: the data being replaced may yet come back.
-    const owed = new Map([...(await readOwed(to)), ...lost].map((file) => [localName(file.name), file]));
+    const owed = new Map([...before, ...lost].map((file) => [localName(file.name), file]));
     const bytes = owedBytes([...owed.values()]);
     // First, so that no crash leaves the data in place without it.
     incoming.unshift({ path: owedFile(to), load: async () => bytes });
@@ -950,17 +961,17 @@ async function writeWhole(path: string, bytes: Uint8Array): Promise<void> {
  * keys wait beside them from before the first until after the second. So the two belong together if
  * nothing else waits once the data is read, and the keys are still the same after that.
  */
-async function readPair({ vaultFile, keysFile, keysNextFile }: Paths) {
+async function readPair({ userData, vaultFile, keysFile, keysNextFile }: Paths) {
   for (let tries = 1; ; tries++) {
     const keys = await readIfThere(keysFile);
     const vault = await readIfThere(vaultFile);
-    const waiting = await readIfThere(keysNextFile);
+    const waiting = await Promise.all([keysNextFile, ...keptKeys(userData)].map(readIfThere));
     const after = await readIfThere(keysFile);
     const same = (other: Buffer | undefined) => (keys && other ? keys.equals(other) : keys === other);
-    if (same(after) && (!waiting || same(waiting))) return { vault, keys };
+    if (same(after) && waiting.every((other) => !other || same(other))) return { vault, keys };
     if (tries === PAIR_TRIES) {
       throw new PlainError(
-        'There was no backup, because the change to your new passcode is not finished. Lock the app, unlock it and press Back up now.',
+        'There was no backup, because a change of your passcode or a restore is not finished. Lock the app, unlock it and press Back up now.',
       );
     }
     await new Promise((resolve) => setTimeout(resolve, PAIR_WAIT_MS));
@@ -983,12 +994,12 @@ async function copyIfThere(from: string, to: string): Promise<number> {
 }
 
 /** Returns files to how they are in the copy aside, where one that did not exist is missing. False if any could not be. */
-async function putBack(changed: string[], { userData, keysCopyFile, keysNextFile }: Paths, aside: string): Promise<boolean> {
+async function putBack(changed: string[], { userData, attachmentsDir }: Paths, aside: string): Promise<boolean> {
   let allBack = true;
   for (const path of changed) {
-    // If the files before them are not back, the copy may not belong to them, and the waiting keys may
-    // be the only ones that open the vault file.
-    if ([keysCopyFile, keysNextFile].includes(path) && !allBack) continue;
+    // The vault file comes first. If it is not back, the backup's keys must stay with it. If the keys
+    // are not, the ones that were kept must stay, which then open it.
+    if (!allBack && dirname(path) !== attachmentsDir) continue;
     try {
       const before = await readIfThere(join(aside, relative(userData, path)));
       const now = await readIfThere(path);
