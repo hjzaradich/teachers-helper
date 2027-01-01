@@ -119,6 +119,10 @@ Also check that your Mac encrypts its own disk. This protects everything on it i
 2. Click **Privacy & Security**, then **FileVault**.
 3. If it is off, turn it on. Keep the key it gives you somewhere safe, away from the Mac.
 
+## If you keep your library in iCloud
+
+The library folder, with your courses and units, can be in iCloud Drive if your Mac has macOS 14 (Sonoma) or later. On macOS 13, keep it in a folder that is not in iCloud, because there the app cannot see files that iCloud has moved off the Mac.
+
 ## Removing the app
 
 1. Quit the app.

@@ -95,3 +95,5 @@ Each task against itself: arithmetic in A1, A2, B1, C3 worked by hand, agrees. T
 - J1b: Ruling: the page that shows a new recovery code does not close on Escape — a stray key could drop a code she has just printed — costs nothing if wrong. Ruling: after a whole screen gives way to another, focus stays at the start of the new screen, as on every change of screen — costs a few keystrokes. Ruling: "please try again" stays in the two places the plan words that way.
 - J1b: minor (deferred): a checklist's name on Today opens the top of Checklists; two missing units with equal names in one course look the same in menus.
 - Join 7: steadier library tests (2e3c719), tests only. The run at 37bc30b failed on two of them in its Linux part; its Mac part is green.
+- Task J1b: complete (commits 58b6e69..226dd38 and 35d6763; the fix diff read by the managing session)
+- Task J2: `docs/mac-checklist-m1.md` checked label by label against the code and given the tracks' items (26 items now), iCloud and macOS 14 in `docs/install.md`, version 0.2.0. Next: the whole-branch review.
