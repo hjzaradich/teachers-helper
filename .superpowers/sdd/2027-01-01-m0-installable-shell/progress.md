@@ -145,3 +145,14 @@ Briefs, reports and review packages sit beside this file and are not versioned.
 - Task 14: Ruling: a new backup folder also gets a backup when the last one failed — otherwise the warning would stay although the folder is fixed — costs one extra backup.
 - Task 14: minor (for the final review to weigh): a passcode change alone does not lead to a quit backup; no test for a failed keys-file write in the passcode change; a fixed 500 ms wait in settings.spec.ts; two quick edits of the idle minutes can leave the field showing the unsaved one.
 - Milestone 1's foundation starts from c1ac18a in another thread. Tell it what the final review changes.
+Task 15: complete (commits a4805aa..572d1a9, reviewed inside the final whole-branch review)
+Final review (544291d..572d1a9): merge with fixes. Critical: none. Fix wave brief: final-fix-brief.md, BASE 572d1a9.
+Ruling: restoring while unlocked first makes an ordinary backup, and stops if it cannot — the newest work was otherwise only in a hidden folder — cost if wrong: one extra backup per restore.
+Ruling: a second copy of the keys file is added now, before real data — one damaged small file could lock her out for good — cost if wrong: one more small file to keep in step.
+Ruling: replacing a lost recovery code is left to Milestone 1 — the spec is silent, and no real data exists yet — cost if wrong: until then a lost paper code cannot be replaced.
+Ruling: splitting src/main/index.ts (backup timing, and lock-before-quit with the save-status flags) is the first task of Milestone 1, not done here — no behaviour change, and it would collide with work already started — cost if wrong: a little more merging.
+minor (deferred): Settings lists only the current backup folder; an older folder needs the setting changed first.
+minor (deferred): deleting a task has no undo.
+minor (deferred): reopening the app during a slow quit (up to 15 seconds) shows nothing.
+minor (deferred): text typed but not submitted is lost at auto-lock; decide before the longer notes of Milestone 2.
+minor (deferred): pre-restore folders are never cleaned up.
