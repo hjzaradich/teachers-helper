@@ -47,7 +47,7 @@ it('makes an approved draft an outline in its unit, with the length of the class
   const id = approve();
   expect(approver.tables).toEqual(['lesson_outline']);
   expect(getOutline(db, id)).toEqual({
-    id, unitId: 'u1', title: sample().title, updatedAt: now.toISOString(), content: sample(), unfinished: null, classMinutes: 50,
+    id, unitId: 'u1', title: sample().title, updatedAt: now.toISOString(), content: sample(), unfinished: null, missing: null, classMinutes: 50,
   });
   expect(getOutline(db, approve({ input: { classMinutes: 'fifty' }, unitId: null }))).toMatchObject({ classMinutes: null, unitId: null });
 });
@@ -75,7 +75,7 @@ it('keeps what does not fit beside the whole version, and has no list read again
   const id = approve();
   const content = { ...sample(), title: ' ' };
   expect(save(id, content)).toEqual({ missing: 'The outline needs a title.' });
-  expect(getOutline(db, id)).toMatchObject({ title: sample().title, content: sample(), unfinished: content, updatedAt: now.toISOString() });
+  expect(getOutline(db, id)).toMatchObject({ title: sample().title, content: sample(), unfinished: content, missing: 'The outline needs a title.', updatedAt: now.toISOString() });
   expect(changed).toEqual([['draft']]);
 
   // The unit is saved all the same, and the lists show that.
@@ -90,7 +90,7 @@ it('keeps what does not fit beside the whole version, and has no list read again
 it('takes an unfinished one that cannot be read for none', () => {
   const id = approve();
   keepDraft(db, `outline:${id}`, '{"title": "Osm', now);
-  expect(getOutline(db, id).unfinished).toBeNull();
+  expect(getOutline(db, id)).toMatchObject({ unfinished: null, missing: null });
 });
 
 it('deletes the unfinished one too, and keeps nothing for an outline that is gone', () => {

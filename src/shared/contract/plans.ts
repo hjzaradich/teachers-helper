@@ -15,6 +15,8 @@ export interface Plan<Content> extends PlanInfo {
   content: Content;
   /** What she has typed since, if it does not fit the schema yet, such as a new segment without a title. Otherwise null. */
   unfinished: unknown;
+  /** What the unfinished edit needs, in a sentence. Null if there is none. */
+  missing: string | null;
 }
 
 /**

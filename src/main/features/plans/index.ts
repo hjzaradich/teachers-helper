@@ -1,11 +1,12 @@
 import { z } from 'zod';
-import type { QuestionSet } from '../../../shared/draft-formats';
+import { questionSetSchema, type QuestionSet } from '../../../shared/draft-formats';
 import { handle } from '../../ipc/register';
 import { PlainError } from '../../plain-error';
 import type { FeatureContext } from '../context';
 import { outlineDoc } from './documents';
+import { firstMissing } from './missing';
 import { getOutline, OUTLINES } from './outlines';
-import { deletePlan, getPlan, listPlans, savePlan, type PlanTable } from './saved-plans';
+import { deletePlan, getPlan, listPlans, savePlan, type PlanKind } from './saved-plans';
 
 const UNLOCKED = { requiresUnlocked: true };
 
@@ -15,7 +16,21 @@ const to = z.enum(['printer', 'file']);
 
 const saveSchema = planSchema.extend({ unitId, content: z.json() });
 
-const QUESTIONS: PlanTable = { table: 'question_set', key: 'questions', gone: 'That question set is no longer there.' };
+const QUESTIONS: PlanKind<QuestionSet> = {
+  table: 'question_set',
+  key: 'questions',
+  gone: 'That question set is no longer there.',
+  schema: questionSetSchema,
+  // Without the names of its places yet, so the sentence is a general one.
+  missing: (content) =>
+    firstMissing(questionSetSchema, content, {
+      whole: 'The question set',
+      rows: {},
+      needs: {},
+      many: {},
+      otherwise: 'Something in this question set is missing or too long.',
+    }),
+};
 
 /** Called once, at start-up. */
 export function registerPlans({ vault, clock, printer }: FeatureContext): void {
@@ -36,7 +51,7 @@ export function registerPlans({ vault, clock, printer }: FeatureContext): void {
   );
 
   handle('questions:list', z.void(), () => vault.read((db) => listPlans(db, QUESTIONS)), UNLOCKED);
-  handle('questions:get', planSchema, ({ id }) => vault.read((db) => getPlan<QuestionSet>(db, QUESTIONS, id)), UNLOCKED);
+  handle('questions:get', planSchema, ({ id }) => vault.read((db) => getPlan(db, QUESTIONS, id)), UNLOCKED);
   // Nothing stands behind these yet. What they take is checked all the same.
   handle('questions:save', saveSchema, notReady, UNLOCKED);
   handle('questions:delete', planSchema, notReady, UNLOCKED);

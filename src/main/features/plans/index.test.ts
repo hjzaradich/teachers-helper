@@ -81,7 +81,7 @@ it.each([
   const cells = { id: '2', unitId: null, title: 'Cells', updatedAt: 'now' };
   expect(await ask(`${name}:list`)).toEqual({ ok: true, value: [cells, { ...cells, id: '1', title: 'osmosis' }] });
   const minutes = name === 'outlines' ? { classMinutes: null } : {};
-  expect(await ask(`${name}:get`, { id: '2' })).toEqual({ ok: true, value: { ...cells, content, unfinished: null, ...minutes } });
+  expect(await ask(`${name}:get`, { id: '2' })).toEqual({ ok: true, value: { ...cells, content, unfinished: null, missing: null, ...minutes } });
   expect(await ask(`${name}:get`, { id: '3' })).toEqual({ ok: false, message: gone });
 
   expect(await ask(`${name}:save`, { id: '2', unitId: 7, content })).toEqual(REFUSED);
@@ -108,6 +108,14 @@ it('saves, prints and deletes outlines, and prints the last whole version', asyn
   for (const [channel, more] of [['get', {}], ['delete', {}], ['print', { to: 'file' }], ['save', { unitId: null, content }]] as const) {
     expect(await ask(`outlines:${channel}`, { id: '1', ...more }), channel).toEqual(gone);
   }
+});
+
+it('has a sentence for an unfinished question set too', async () => {
+  db.run("INSERT INTO question_set(id, title, content, created_at, updated_at) VALUES('1', 'Cells', '{}', 'then', 'now')");
+  db.run("INSERT INTO draft(key, content, updated_at) VALUES('questions:1', '{\"title\":\"\"}', 'now')");
+  expect(await ask('questions:get', { id: '1' })).toMatchObject({
+    value: { unfinished: { title: '' }, missing: 'Something in this question set is missing or too long.' },
+  });
 });
 
 it('has nothing behind the rest of the question sets yet', async () => {

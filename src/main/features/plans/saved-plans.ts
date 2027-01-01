@@ -29,11 +29,18 @@ const keyOf = ({ key }: PlanTable, id: string) => `${key}:${id}`;
 export const listPlans = (db: Db, { table }: PlanTable): PlanInfo[] =>
   db.all<PlanInfo>(`SELECT ${INFO} FROM ${table} ORDER BY title COLLATE NOCASE, created_at, rowid`);
 
-export function getPlan<Content>(db: Db, kind: PlanTable, id: string): Plan<Content> {
-  const row = db.get<PlanInfo & { content: string }>(`SELECT ${INFO}, content FROM ${kind.table} WHERE id = ?`, [id]);
-  if (!row) throw new PlainError(kind.gone);
+export function getPlan<Content extends { title: string }>(db: Db, kind: PlanKind<Content>, id: string): Plan<Content> {
+  const row = findPlan(db, kind, id);
+  const unfinished = getUnfinished(db, kind, id);
   // Checked before it was stored.
-  return { ...row, content: JSON.parse(row.content) as Content, unfinished: getUnfinished(db, kind, id) };
+  const content = JSON.parse(row.content) as Content;
+  return { ...row, content, unfinished, missing: unfinished === null ? null : kind.missing(unfinished) };
+}
+
+function findPlan(db: Db, { table, gone }: PlanTable, id: string): PlanInfo & { content: string } {
+  const row = db.get<PlanInfo & { content: string }>(`SELECT ${INFO}, content FROM ${table} WHERE id = ?`, [id]);
+  if (!row) throw new PlainError(gone);
+  return row;
 }
 
 // An error from JSON.parse quotes the text, so it must not get as far as the log.
@@ -70,7 +77,7 @@ export function savePlan<Content extends { title: string }>(
 ): PlanSaved {
   const whole = kind.schema.safeParse(content);
   const unit = vault.read((db) => (db.get('SELECT 1 FROM unit WHERE id = ?', [unitId]) ? unitId : null));
-  const moved = vault.read((db) => getPlan(db, kind, id).unitId !== unit);
+  const moved = vault.read((db) => findPlan(db, kind, id).unitId !== unit);
   vault.write(
     (db) => {
       if (moved) db.run(`UPDATE ${kind.table} SET unit_id = ? WHERE id = ?`, [unit, id]);
@@ -90,7 +97,7 @@ export function savePlan<Content extends { title: string }>(
 }
 
 export function deletePlan(db: Db, kind: PlanTable, id: string): void {
-  getPlan(db, kind, id);
+  findPlan(db, kind, id);
   db.run(`DELETE FROM ${kind.table} WHERE id = ?`, [id]);
   dropDraft(db, keyOf(kind, id));
 }

@@ -343,7 +343,7 @@ type ImportAnswer = { added: number; message: string | null };
 'drafts:approve': [{ id: string }, { becameId: string }];  'drafts:discard': [{ id: string }, void];  'drafts:bringBack': [{ id: string }, void];
 // contract/plans.ts
 interface PlanInfo { id: string; unitId: string | null; title: string; updatedAt: string }
-'outlines:list': [void, PlanInfo[]];  'outlines:get': [{ id: string }, PlanInfo & { content: LessonOutline; unfinished: unknown; classMinutes: number | null }];  'outlines:save': [{ id: string; unitId: string | null; content: unknown }, { missing: string | null }];  'outlines:delete': [{ id: string }, void];
+'outlines:list': [void, PlanInfo[]];  'outlines:get': [{ id: string }, PlanInfo & { content: LessonOutline; unfinished: unknown; missing: string | null; classMinutes: number | null }];  'outlines:save': [{ id: string; unitId: string | null; content: unknown }, { missing: string | null }];  'outlines:delete': [{ id: string }, void];
 'outlines:print': [{ id: string; to: 'printer' | 'file' }, { savedAs: string | null }];
 'questions:list' | 'questions:get' | 'questions:save' | 'questions:delete': the same with QuestionSet and without classMinutes;  'questions:print': [{ id: string; answers: boolean; to: 'printer' | 'file' }, { savedAs: string | null }];
 ```

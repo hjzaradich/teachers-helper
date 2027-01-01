@@ -54,7 +54,7 @@ export function addOutline(
 }
 
 export function getOutline(db: Db, id: string): Plan<LessonOutline> & { classMinutes: number | null } {
-  const plan = getPlan<LessonOutline>(db, OUTLINES, id);
+  const plan = getPlan(db, OUTLINES, id);
   const row = db.get<{ minutes: number | null }>('SELECT class_minutes AS minutes FROM lesson_outline WHERE id = ?', [id]);
   return { ...plan, classMinutes: row?.minutes ?? null };
 }
