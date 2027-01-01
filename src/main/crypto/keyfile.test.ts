@@ -3,6 +3,7 @@ import { IntegrityError, WrongSecretError } from './errors';
 import {
   createKeyFile,
   rewrapPasscode,
+  rewrapRecoveryCode,
   unlockWithPasscode,
   unlockWithRecoveryCode,
   type KdfParams,
@@ -42,6 +43,16 @@ describe('key file', () => {
     expect(() => unlockWithPasscode(next, 'first-pass')).toThrow(WrongSecretError);
     expect(unlockWithPasscode(next, 'second-pass').equals(dataKey)).toBe(true);
     expect(unlockWithRecoveryCode(next, code).equals(dataKey)).toBe(true);
+    expect(next).toHaveProperty('future', 1);
+  });
+
+  it('rewraps for a new recovery code without changing the data key, the passcode or unknown fields', () => {
+    const [old, code] = [generateRecoveryCode(), generateRecoveryCode()];
+    const { keyFile, dataKey } = createKeyFile('first-pass', old, FAST);
+    const next = rewrapRecoveryCode({ ...keyFile, future: 1 } as KeyFile, dataKey, code.toLowerCase());
+    expect(() => unlockWithRecoveryCode(next, old)).toThrow(WrongSecretError);
+    expect(unlockWithRecoveryCode(next, code).equals(dataKey)).toBe(true);
+    expect(next.passcode).toEqual(keyFile.passcode);
     expect(next).toHaveProperty('future', 1);
   });
 

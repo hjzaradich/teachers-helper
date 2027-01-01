@@ -9,7 +9,7 @@ import type { BackupInfo, BackupStatus, Settings, Task, TaskLink, UnlockResult, 
  */
 export interface IpcInvoke extends TodayInvoke, LibraryInvoke, LabsInvoke {
   'vault:status': [void, VaultStatus];
-  /** Makes up a code. Nothing is stored until vault:create. */
+  /** Makes up a code. Nothing is stored until vault:create or vault:changeRecoveryCode. */
   'vault:newRecoveryCode': [void, { recoveryCode: string }];
   'vault:create': [{ passcode: string; recoveryCode: string }, void];
   'vault:unlock': [{ passcode: string }, UnlockResult];
@@ -17,6 +17,10 @@ export interface IpcInvoke extends TodayInvoke, LibraryInvoke, LabsInvoke {
   'vault:lock': [void, void];
   /** `ok` is false if `current` is wrong. Only while unlocked. */
   'vault:changePasscode': [{ current: string; next: string }, { ok: boolean }];
+  /** Only checks, before a new recovery code is shown. Only while unlocked. */
+  'vault:checkPasscode': [{ passcode: string }, { ok: boolean }];
+  /** `ok` is false if the passcode is wrong. Only while unlocked. */
+  'vault:changeRecoveryCode': [{ passcode: string; recoveryCode: string }, { ok: boolean }];
   'vault:recoverOptions': [void, { id: string; takenAt: string }[]];
   'vault:recoverFrom': [{ id: string; passcode: string }, UnlockResult];
   /** Without `dir`, the backup folder in the settings. */
@@ -71,6 +75,8 @@ export const INVOKE_CHANNELS: Record<keyof IpcInvoke, true> = {
   'vault:unlockWithRecovery': true,
   'vault:lock': true,
   'vault:changePasscode': true,
+  'vault:checkPasscode': true,
+  'vault:changeRecoveryCode': true,
   'vault:recoverOptions': true,
   'vault:recoverFrom': true,
   'backup:list': true,

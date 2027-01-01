@@ -426,7 +426,7 @@ Runs beside the tracks. `src/main/index.ts` has grown past what one file should 
 
 ### Task F5: A new recovery code
 
-Runs beside the tracks. Settings, Security gets `Make a new recovery code`, behind the passcode: it shows the new code once, with Print and the same tick box as first run, and says `Your old code no longer works here. Backups made before today still need the old code or the passcode you had then.` Nothing changes until she ticks the box and finishes.
+Runs beside the tracks. Settings, Security gets `Make a new recovery code`, behind the passcode: it shows the new code once, with Print and the same tick box as first run, and says `Keep your old code until you see "New recovery code saved." After that it no longer works here, but backups you already have still need it, or the passcode you had then.` The printed sheet carries the date. Nothing changes until she ticks the box and finishes.
 
 ---
 
@@ -906,19 +906,7 @@ An unverified lab's file begins with `Draft, not yet verified by you.`, and a sa
 
 **Files:** Create `docs/mac-checklist-m1.md`. Modify `package.json` (version `0.2.0`), `docs/install.md` if the update steps need it.
 
-- [ ] **Step 1: Write the checklist,** each item with a yes/no box and a line for notes:
-
-1. Installing over the earlier version: the tasks were still there.
-2. Dropping files from Finder onto a unit; a new folder made in Finder shows up.
-3. Opening a file, and Space for Quick Look.
-4. Finding a file by a phrase inside it.
-5. The print window for a handout, a prep sheet and the data-handling summary; Cancel; Save as PDF.
-6. The permission question for notifications, a reminder at the set time, and one while locked.
-7. Today after the Mac slept overnight.
-8. Starter labs: anything wrong, unsafe or not how she would do it.
-9. Prep that falls on a weekend: leave it there, or move it to Friday?
-10. Checklists and school questions: what is missing, what is not useful.
-11. Anything confusing, slow or wrong.
+- [ ] **Step 1: Check `docs/mac-checklist-m1.md`** against the finished app. It was written on 2027-01-01, before the tracks were joined, and takes in Milestone 0's checklist, because `v0.1.0` was not published. Every label in bold must be on the screen as written, and every item must still be true.
 
 - [ ] **Step 2: Set the version, run the whole suite and the packaged app.** Expected: all passed.
 - [ ] **Step 3: Commit,** then the whole-branch review, then "Finishing a milestone" in `docs/handoff.md`.

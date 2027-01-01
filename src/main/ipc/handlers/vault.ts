@@ -47,6 +47,27 @@ export function registerVaultHandlers(vault: Vault, lock: () => Promise<void>): 
     },
     { requiresUnlocked: true },
   );
+  handle(
+    'vault:checkPasscode',
+    z.strictObject({ passcode: z.string() }),
+    ({ passcode }) => ({ ok: vault.verifyPasscode(passcode) }),
+    { requiresUnlocked: true },
+  );
+  handle(
+    'vault:changeRecoveryCode',
+    z.strictObject({ passcode: z.string(), recoveryCode: z.string() }),
+    async ({ passcode, recoveryCode }) => {
+      try {
+        return { ok: await vault.changeRecoveryCode(passcode, recoveryCode) };
+      } catch (error) {
+        console.error('The recovery code could not be changed', error);
+        throw new PlainError(
+          'The new code was not saved, and your old one still works. Check that this computer has free space, then try again.',
+        );
+      }
+    },
+    { requiresUnlocked: true },
+  );
   handle('vault:recoverOptions', z.void(), async () =>
     (await vault.recoverOptions()).map(({ id, takenAt }) => ({ id, takenAt: takenAt.toISOString() })),
   );
