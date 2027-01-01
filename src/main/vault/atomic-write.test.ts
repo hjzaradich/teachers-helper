@@ -1,9 +1,9 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { open } from 'node:fs/promises';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanStaleTemp, writeFileAtomic } from './atomic-write';
+import { cleanStaleTemp, writeChosenFile, writeFileAtomic } from './atomic-write';
 
 const system = vi.hoisted(() => ({ isWindows: false }));
 vi.mock('../platform', () => system);
@@ -30,10 +30,29 @@ describe('writeFileAtomic', () => {
     expect(readFileSync(p, 'utf8')).toBe('one');
   });
 
+  it('keeps the file private', async () => {
+    await writeFileAtomic(p, Buffer.from('one')); expect(statSync(p).mode & 0o777).toBe(0o600);
+  });
+
   it('removes its temp file when the rename fails', async () => {
     mkdirSync(p);                                            // a file cannot be renamed over a folder
     await expect(writeFileAtomic(p, Buffer.from('one'))).rejects.toThrow();
     expect(readdirSync(dir)).toEqual(['vault.thdb']);
+  });
+});
+
+describe('writeChosenFile', () => {
+  it('leaves every other file beside it alone, and can be read by others', async () => {
+    writeFileSync(p, 'old'); writeFileSync(p + '.tmp', 'hers');
+    await writeChosenFile(p, Buffer.from('new'));
+    expect(readFileSync(p, 'utf8')).toBe('new'); expect(readFileSync(p + '.tmp', 'utf8')).toBe('hers');
+    expect(readdirSync(dir)).toHaveLength(2);
+    expect(statSync(p).mode & 0o777).toBe(0o666 & ~process.umask());
+  });
+
+  it('works for the longest name a folder can hold', async () => {
+    const long = join(dir, 'x'.repeat(255));
+    await writeChosenFile(long, Buffer.from('new')); expect(readFileSync(long, 'utf8')).toBe('new');
   });
 });
 
@@ -55,6 +74,11 @@ describe('flushing the folder', () => {
   it('is done everywhere else, and a failure is not hidden', async () => {
     system.isWindows = false;
     await expect(writeFileAtomic(p, Buffer.from('one'))).rejects.toThrow('EPERM');
+  });
+
+  it('is not needed for a file she chose, which is in place by then', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    await writeChosenFile(p, Buffer.from('one')); expect(readFileSync(p, 'utf8')).toBe('one');
   });
 });
 

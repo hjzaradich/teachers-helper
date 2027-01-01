@@ -1,0 +1,86 @@
+[
+  {
+    "key": "gradebook",
+    "question": "Which gradebook does the school use, and can scores be imported from a file?",
+    "why": "The school's gradebook is the official record. Knowing its name and whether it accepts a file tells you if scores can be moved over in one go or have to be typed in.",
+    "switchesOn": "Exporting scores in your gradebook's own layout."
+  },
+  {
+    "key": "learning-platform",
+    "question": "Which learning platform do classes use, such as Google Classroom, Canvas or Schoology, and how do you get access?",
+    "why": "This is where assignments, handouts and announcements go. Access often takes a few days, so ask early.",
+    "switchesOn": "Choosing how materials and answers move between the app and the platform."
+  },
+  {
+    "key": "approval-and-ai-policy",
+    "question": "Who approves apps that hold student information, and what does the school's AI policy allow?",
+    "why": "Real student names, notes and scores should go into the app only after the school says yes. Offer the one-page data-handling summary to whoever decides. Ask about AI separately: using it for your own lesson materials, and using it on student work.",
+    "switchesOn": "Using the app with real classes, and whether help with student work from AI is ever turned on."
+  },
+  {
+    "key": "roster-export",
+    "question": "Can you download your class lists as a file, and who can show you how?",
+    "why": "A file saves typing about 150 names, and avoids spelling mistakes. Ask what the file contains, so you can leave out details you do not need.",
+    "switchesOn": "Importing real class lists and seating charts, and a quiz for learning names."
+  },
+  {
+    "key": "bell-schedule",
+    "question": "What is the bell schedule, including late starts, assembly days and any rotating days?",
+    "why": "Period length decides whether a lab fits in one class. Special schedules catch new teachers out most often.",
+    "switchesOn": "Showing your actual periods on Today."
+  },
+  {
+    "key": "calendar",
+    "question": "What are the dates for terms, grading periods, holidays, testing days and report cards?",
+    "why": "These dates decide when units can start and when grades are due. Type the grading periods and the first and last day of school into Settings, so that the right checklists start on time.",
+    "switchesOn": "A pacing calendar, and checklists that follow the school year."
+  },
+  {
+    "key": "grading-categories",
+    "question": "What grading categories, weights and late-work rules apply? Are they set by the school, the department or you?",
+    "why": "Students and families will compare your grades with the written policy. Find out whether retakes, minimum scores or a set scale are required before you grade anything.",
+    "switchesOn": "Totals that match the school's math, and a tracker for missing work."
+  },
+  {
+    "key": "turning-in-work",
+    "question": "How do students usually turn in work: on paper, through the platform, or both?",
+    "why": "This decides how you collect, grade and return work, and where missing work shows up.",
+    "switchesOn": "Either importing typed answers for grading with names hidden, or the route for paper."
+  },
+  {
+    "key": "standards",
+    "question": "Which science standards does the school follow, and is there a required course outline or shared tests?",
+    "why": "Some states use the Next Generation Science Standards and some have their own. A required outline or shared test fixes the order of some units.",
+    "switchesOn": "Units loaded for each course, and tagging materials and assignments by standard."
+  },
+  {
+    "key": "copier-scan",
+    "question": "Can the copier scan a stack of pages to PDF, and where does the file go?",
+    "why": "If it can, graded papers and student work can be saved without a phone. Ask about codes, page limits and color too.",
+    "switchesOn": "Scanning paper answers and filing them by student."
+  },
+  {
+    "key": "family-contact",
+    "question": "How should teachers contact families, and what has to be written down?",
+    "why": "Schools often have rules about which email or messaging tool to use, when to call, how to reach an interpreter, and which contacts to log. Ask where to check who may be contacted.",
+    "switchesOn": "A contact log, follow-up reminders, and email drafts."
+  },
+  {
+    "key": "conference-dates",
+    "question": "When are family conferences, how long is each one, and who sets the schedule?",
+    "why": "Conference sheets take time to prepare. Knowing the dates lets you collect strengths, goals and work samples ahead of time.",
+    "switchesOn": "Reminders ahead of conferences, and a list of which families to meet first."
+  },
+  {
+    "key": "lab-safety",
+    "question": "Is there a lab safety contract, a chemical inventory and a written safety plan? Who is in charge of lab safety?",
+    "why": "Students and families usually sign a safety contract before the first lab. Ask where Safety Data Sheets are kept, how chemical waste is collected, how you are told about allergies, and what to do in an emergency.",
+    "switchesOn": "Nothing in the app waits on this, but do not run a lab until you have the answers."
+  },
+  {
+    "key": "prep-room",
+    "question": "What is in the prep room: equipment, supplies, a lab refrigerator, a flammables cabinet? How do you order more?",
+    "why": "It decides which labs you can run now and which need an order. Check that the eyewash, safety shower and fume hood work, and count the goggles.",
+    "switchesOn": "Limiting the lab finder to equipment you have."
+  }
+]

@@ -1,12 +1,12 @@
 import { existsSync, mkdirSync, readFileSync, rmdirSync, rmSync, writeFileSync } from 'node:fs';
 import type { ElectronApplication, Page } from '@playwright/test';
-import { addTask, completeFirstRun, expect, test, unlock } from './fixtures';
+import { addTask, completeFirstRun, expect, goTo, test, unlock } from './fixtures';
 
 test('the sidebar lists the seven areas in order and navigates', async ({ launchApp }) => {
   const ctx = await launchApp(); await completeFirstRun(ctx, 'correct horse');
   await expect(ctx.page.getByRole('navigation').getByRole('link')).toHaveText(['Today', 'Classes', 'Grading', 'Teaching', 'Claude drafts', 'School setup', 'Settings']);
-  await ctx.page.getByRole('link', { name: 'Teaching' }).click();
-  await expect(ctx.page.getByRole('heading', { name: 'Teaching' })).toBeVisible();
+  await ctx.page.getByRole('link', { name: 'Classes' }).click();
+  await expect(ctx.page.getByRole('heading', { name: 'Classes' })).toBeVisible();
   await expect(ctx.page.getByText('This arrives in a later build.')).toBeVisible();
 });
 test('the search box jumps to a screen', async ({ launchApp }) => {
@@ -71,7 +71,9 @@ test('the search box works from the keyboard and gives focus back', async ({ lau
   await field.focus();
   await page.keyboard.press('ControlOrMeta+K');
   await expect(palette(page).getByRole('combobox', { name: 'Search' })).toBeFocused();
-  await expect(palette(page).getByRole('option')).toHaveText(['Today', 'Classes', 'Grading', 'Teaching', 'Claude drafts', 'School setup', 'Settings', 'Lock', 'Back up now', 'Export everything']);
+  // Each once and in this order. What the features add is for their own tests.
+  const own = ['Today', 'Classes', 'Grading', 'Teaching', 'Claude drafts', 'School setup', 'Settings', 'Units', 'Labs', 'Solution calculator', 'Lock', 'Back up now', 'Export everything'];
+  await expect.poll(async () => (await palette(page).getByRole('option').allInnerTexts()).filter((label) => own.includes(label))).toEqual(own);
   await page.keyboard.type('zzz');
   await expect(palette(page).getByText('Nothing matches that.')).toBeVisible();
   await page.keyboard.press('Escape');
@@ -85,6 +87,39 @@ test('the search box works from the keyboard and gives focus back', async ({ lau
   await expect(page.getByRole('heading', { name: 'Classes' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Classes' })).toHaveAttribute('aria-current', 'page');
   await expect(search).toBeFocused();
+});
+
+test('the search box opens each place in Teaching', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  const { page } = ctx;
+  await completeFirstRun(ctx, 'correct horse');
+  for (const [label, address] of [['Solution calculator', 'calculator'], ['Labs', 'labs'], ['Units', 'units']]) {
+    await page.keyboard.press('ControlOrMeta+K');
+    await page.keyboard.type(label);
+    await palette(page).getByRole('option', { name: label, exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`#/teaching/${address}$`));
+    const place = page.getByRole('navigation', { name: 'Teaching' }).getByRole('link', { name: label, exact: true });
+    await expect(place).toHaveAttribute('aria-current', 'page');
+  }
+});
+
+test('what the search box would open is in sight once she has typed', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  const { page } = ctx;
+  await completeFirstRun(ctx, 'correct horse');
+  // A label of two lines among many that match, which once left the list scrolled past its start.
+  await page.evaluate(async () => {
+    const { invoke } = (window as any).th;
+    const course = await invoke('library:addCourse', { name: 'Environmental science, second semester' });
+    await invoke('library:addUnit', { courseId: course.id, name: 'Ecosystems of the schoolyard' });
+  });
+  await page.keyboard.press('ControlOrMeta+K');
+  await expect(palette(page).getByRole('option', { name: /^Unit: Ecosystems/ })).toBeAttached();
+  await page.keyboard.type('en');
+  const first = palette(page).getByRole('option').first();
+  await expect(first).toHaveText('Checklist: End of the week');
+  await expect(first).toHaveAttribute('aria-selected', 'true');
+  await expect(first).toBeInViewport({ ratio: 1 });
 });
 
 const isVisible = (app: ElectronApplication) =>
@@ -168,4 +203,27 @@ test('the window size is kept without waiting for a quit, and only once it chang
   expect(existsSync(file)).toBe(false);
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(850, 620));
   await expect.poll(() => existsSync(file) && JSON.parse(readFileSync(file, 'utf8')).windowBounds).toMatchObject({ width: 850, height: 620 });
+});
+
+test('a screen that fails says so in a sentence, and the rest goes on working', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  const { app, page } = ctx;
+  await completeFirstRun(ctx, 'correct horse');
+  const logged: string[] = [];
+  page.on('console', (message) => message.type() === 'error' && logged.push(message.text()));
+  // An answer that no screen can draw.
+  await app.evaluate(({ ipcMain }) => {
+    ipcMain.removeHandler('backup:list');
+    ipcMain.handle('backup:list', () => ({ ok: true, value: { length: 1 } }));
+  });
+  await goTo(page, 'Settings');
+  await expect(page.getByRole('alert')).toHaveText('This screen could not be shown. Open another one, or try this one again.');
+  await expect(page.getByText(/TypeError|is not a function|Unexpected/)).toHaveCount(0);
+  expect(logged.join()).toContain('A screen could not be shown');
+  await goTo(page, 'Classes');
+  await expect(page.getByRole('heading', { name: 'Classes' })).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await goTo(page, 'Settings');
+  await page.getByRole('button', { name: 'Lock', exact: true }).click();
+  await unlock(page, 'correct horse');
 });

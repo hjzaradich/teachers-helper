@@ -1,0 +1,300 @@
+{
+  "key": "cellular-respiration",
+  "lab": {
+    "title": "Yeast and sugar: a fermentation race",
+    "topic": "Cellular respiration",
+    "drivingQuestion": "Which sugar does yeast like best?",
+    "summary": "Students mix yeast with four different sugars, trap the gas it makes, and compare how fast each one is used.",
+    "periods": {
+      "min": 1,
+      "max": 1
+    },
+    "studentsPerGroup": 4,
+    "costPerGroup": 1,
+    "equipment": [
+      {
+        "name": "Chemical splash goggles",
+        "perGroup": 4,
+        "note": "Chemical-resistant, indirectly vented, marked Z87 and D3. One for each student and adult in the room."
+      },
+      {
+        "name": "Lab apron",
+        "perGroup": 4,
+        "note": ""
+      },
+      {
+        "name": "Small test tube (13 × 100 mm)",
+        "perGroup": 5,
+        "note": "Fits inside the larger tube."
+      },
+      {
+        "name": "Test tube (18 × 150 mm)",
+        "perGroup": 5,
+        "note": "Check that the small tube slides in easily and the gap is narrow."
+      },
+      {
+        "name": "400 mL beaker",
+        "perGroup": 1,
+        "note": "For the warm bath. Must be deep enough to hold five tubes upright."
+      },
+      {
+        "name": "Test tube rack",
+        "perGroup": 1,
+        "note": ""
+      },
+      {
+        "name": "10 mL graduated cylinder",
+        "perGroup": 2,
+        "note": "One for yeast, one for sugar solutions."
+      },
+      {
+        "name": "Dropper",
+        "perGroup": 1,
+        "note": ""
+      },
+      {
+        "name": "Thermometer",
+        "perGroup": 1,
+        "note": "Alcohol or digital, not mercury."
+      },
+      {
+        "name": "Ruler",
+        "perGroup": 1,
+        "note": ""
+      },
+      {
+        "name": "Timer",
+        "perGroup": 1,
+        "note": ""
+      },
+      {
+        "name": "Digital balance",
+        "perGroup": 0.125,
+        "note": "For the teacher, to weigh yeast and sugars. One for the room."
+      }
+    ],
+    "materials": [
+      {
+        "name": "Active dry yeast",
+        "amount": 1.75,
+        "unit": "g",
+        "per": "group",
+        "sds": false,
+        "note": "For the teacher to weigh and mix. Makes 25 mL of yeast mixture. 20 mL is used."
+      },
+      {
+        "name": "Glucose (dextrose)",
+        "amount": 0.5,
+        "unit": "g",
+        "per": "group",
+        "sds": false,
+        "note": "For the teacher to weigh and mix. Makes 5 mL of 10% solution. 4 mL is used."
+      },
+      {
+        "name": "Sucrose (table sugar)",
+        "amount": 0.5,
+        "unit": "g",
+        "per": "group",
+        "sds": false,
+        "note": "For the teacher to weigh and mix. Makes 5 mL of 10% solution. 4 mL is used."
+      },
+      {
+        "name": "Fructose",
+        "amount": 0.5,
+        "unit": "g",
+        "per": "group",
+        "sds": false,
+        "note": "For the teacher to weigh and mix. Makes 5 mL of 10% solution. 4 mL is used."
+      },
+      {
+        "name": "Lactose",
+        "amount": 0.5,
+        "unit": "g",
+        "per": "group",
+        "sds": false,
+        "note": "For the teacher to weigh and mix. Makes 5 mL of 10% solution. 4 mL is used. Powdered milk is not a substitute."
+      },
+      {
+        "name": "Small paper or plastic cup",
+        "amount": 6,
+        "unit": "each",
+        "per": "group",
+        "sds": false,
+        "note": "For handing out the solutions and yeast."
+      },
+      {
+        "name": "Masking tape for labels",
+        "amount": 1,
+        "unit": "each",
+        "per": "run",
+        "sds": false,
+        "note": "One roll."
+      },
+      {
+        "name": "Paper towels",
+        "amount": 6,
+        "unit": "each",
+        "per": "group",
+        "sds": false,
+        "note": ""
+      }
+    ],
+    "procedures": {
+      "full": {
+        "intro": "Yeast is a living, single-celled fungus. When it breaks down sugar without oxygen, it makes carbon dioxide gas and ethanol. This is called fermentation, and it is why bread rises. You will give yeast four different sugars and trap the gas. More gas in the same time means the yeast is using that sugar faster. Predict the order before you start, and give a reason.",
+        "steps": [
+          "Put on goggles and an apron. Label five small test tubes G (glucose), S (sucrose), F (fructose), L (lactose) and W (water).",
+          "Check that the water in the warm bath is close to 40 °C.",
+          "Measure 4 mL of each sugar solution into its tube, and 4 mL of water into W. Rinse the cylinder between sugars.",
+          "Swirl the yeast mixture well. Add 4 mL to tube G, then add drops of water until the tube is full to the brim.",
+          "Slide a large tube upside down over tube G, all the way down. Press the small tube up against the closed end of the large one with a finger or pencil, and turn both over together. The small tube is now upside down inside the large one, full of liquid, with little or no air at its top.",
+          "If there is an air bubble at the top of the small tube, measure its length in millimeters and record it as the starting gas.",
+          "Do the same for the other four tubes. Work quickly, so that they all start at about the same time.",
+          "Stand all five in the warm bath and start the timer. Leave the large tubes open at the top.",
+          "Every 5 minutes for 20 minutes, measure the length of the gas space at the top of each small tube in millimeters. Lift a tube only for as long as it takes to measure.",
+          "Check the bath temperature each time. Ask your teacher for more warm water if it falls below 35 °C.",
+          "If a small tube fills with gas, write down the time and stop measuring that one.",
+          "Pour everything down the sink with plenty of water, wash the tubes, wipe the bench, and wash your hands."
+        ]
+      },
+      "questionOnly": {
+        "intro": "Yeast breaks down sugar without oxygen, and makes carbon dioxide gas and ethanol. This is called fermentation. A small tube full of yeast and sugar, turned upside down inside a larger open tube, traps the gas so you can measure it.\n\nPlan an experiment that answers this question: which sugar does yeast use fastest? You may use yeast mixture, 10% solutions of glucose, sucrose, fructose and lactose, water, test tubes in two sizes, and a warm bath at no more than 40 °C.\n\nYour plan needs a hypothesis with a reason, the variable you will change, the variable you will measure, at least three things you will keep the same, a control, and a data table. Never seal a container that holds yeast and sugar. Your teacher must approve the plan before you start.",
+        "steps": []
+      },
+      "studentDesigned": {
+        "intro": "Yeast makes carbon dioxide gas when it ferments sugar, and you can trap and measure that gas. Choose your own question about what affects fermentation, and design the whole investigation. You might look at temperature, the amount of sugar, the amount of yeast, salt, sweeteners, or fruit juice.\n\nLimits for every plan: no bath hotter than 40 °C unless your teacher handles it, nothing sealed, nothing tasted, and no latex balloons. Your teacher must approve your question, your procedure and your safety plan before you start.",
+        "steps": []
+      }
+    },
+    "dataTables": [
+      {
+        "title": "Length of the gas space (mm)",
+        "columns": [
+          "Time (min)",
+          "Glucose",
+          "Sucrose",
+          "Fructose",
+          "Lactose",
+          "Water"
+        ],
+        "rows": [
+          [
+            "0",
+            "",
+            "",
+            "",
+            "",
+            ""
+          ],
+          [
+            "5",
+            "",
+            "",
+            "",
+            "",
+            ""
+          ],
+          [
+            "10",
+            "",
+            "",
+            "",
+            "",
+            ""
+          ],
+          [
+            "15",
+            "",
+            "",
+            "",
+            "",
+            ""
+          ],
+          [
+            "20",
+            "",
+            "",
+            "",
+            "",
+            ""
+          ]
+        ]
+      }
+    ],
+    "analysisQuestions": [
+      {
+        "question": "Subtract the starting gas from each reading. Then graph gas length against time, with one line for each tube.",
+        "answer": "Time goes across the bottom and millimeters of gas up the side. There are five lines with a key."
+      },
+      {
+        "question": "Use the steepest part of each line to find a rate in millimeters per minute. Put the sugars in order.",
+        "answer": "Glucose, sucrose and fructose usually come out close together, and lactose close to the water control. Accept the order the data show."
+      },
+      {
+        "question": "Why was there a tube with yeast and water but no sugar?",
+        "answer": "It is the control. It shows how much gas comes from the yeast's own stored food, or from air coming out of the water, and not from the added sugar."
+      },
+      {
+        "question": "Yeast did little or nothing with lactose. Suggest why, thinking about enzymes.",
+        "answer": "Baker's yeast has no lactase, the enzyme that splits lactose, and cannot bring lactose into the cell. An enzyme is needed to match each sugar. It is the same reason some people have trouble digesting milk."
+      },
+      {
+        "question": "Sucrose is two sugars joined together, yet yeast uses it well. What must yeast have?",
+        "answer": "An enzyme, called sucrase or invertase, that splits sucrose into glucose and fructose. Much of it works just outside the cell."
+      },
+      {
+        "question": "Write the word equation for fermentation. How is it different from aerobic respiration?",
+        "answer": "Glucose → ethanol + carbon dioxide (+ a little energy, 2 ATP). Aerobic respiration uses oxygen, makes carbon dioxide and water, and releases far more energy, about 30 ATP per glucose."
+      },
+      {
+        "question": "The question asks which sugar yeast \"likes\". What did you really measure, and what word would a scientist use?",
+        "answer": "The rate at which gas was made. Yeast does not like things. A scientist would ask which sugar it ferments fastest."
+      }
+    ],
+    "teacherNotes": "Solutions\n- Yeast mixture: 7 g of active dry yeast in 100 mL of water at about 40 °C. Mix it 10 to 15 minutes before class. Make 25 mL for each group. With back-to-back classes, make a fresh batch for each, because the yeast slowly uses up its own stored food and the control starts to make gas. Do not add sugar to wake it up, since that spoils the control.\n- Sugar solutions, 10%: 10 g of sugar made up to 100 mL with water. Make 5 mL for each group. They can be made the day before and kept cold.\n- Weigh the yeast and sugars yourself. The dust can bother people with asthma or allergies.\n\nThe tubes\n- The trick is to fill the small tube to the brim and turn both tubes over in one smooth movement. Show it once with colored water. A little air at the top is fine if it is recorded.\n- Tube sizes vary. A 13 × 100 mm tube holds about 9 mL. If 4 mL and 4 mL do not nearly fill yours, change both volumes equally, and top up with water.\n\nTiming\n- Set-up takes about 15 minutes, the run 20 and clean-up 5 to 10. In a period under 50 minutes, stop at 15 minutes and graph as homework. Pouring the sugar solutions into cups beforehand saves the most time.\n\nTrial run\n- Time it with your own yeast. If tubes fill in less than 15 minutes, halve the yeast. If little has happened by 15 minutes, check that the yeast is not past its date and that the bath is close to 40 °C.\n\nWhat to expect\n- In one published class investigation, glucose, sucrose and fructose made gas at about the same starting rate, while lactose alone did not ferment. Differences between the first three in one lesson may be no bigger than the error. Use the class average to talk about that.\n\nCommon wrong ideas to listen for\n- \"Yeast isn't alive because it comes dry in a packet.\"\n- \"Fermentation and respiration are the same\", or \"respiration is breathing.\"\n- \"Lactose has no energy in it.\"\n\nDisposal\n- Everything goes down the sink with plenty of water on the same day. Never store yeast and sugar in a closed container, because the gas can burst it.",
+    "hazards": [
+      {
+        "hazard": "Yeast and sugar make gas. In a closed container, pressure builds up and it can burst.",
+        "precaution": "Leave the large tubes open. Never cap, stopper or seal anything that holds yeast and sugar."
+      },
+      {
+        "hazard": "Glass tubes can break, especially when one is pushed into another.",
+        "precaution": "Wear goggles. Slide tubes gently and never force them. Tell the teacher about broken glass and do not pick it up."
+      },
+      {
+        "hazard": "Warm water can spill.",
+        "precaution": "Use only the warm water your teacher gives you, at about 40 °C. Wipe up spills at once."
+      },
+      {
+        "hazard": "Yeast dust can set off asthma or an allergy in some people.",
+        "precaution": "Your teacher mixes the dry yeast. Tell the teacher privately if yeast is a problem for you."
+      },
+      {
+        "hazard": "The mixture contains a little alcohol and live yeast. It is not food.",
+        "precaution": "Do not taste anything, including the sugars. Wash your hands with soap before you leave."
+      }
+    ],
+    "prepSteps": [
+      {
+        "text": "Check that you have both sizes of test tube and that the small one slides into the large one. Order lactose and fructose if you need them.",
+        "daysBefore": 7
+      },
+      {
+        "text": "Do a trial run with your own yeast and tubes, and adjust the amounts.",
+        "daysBefore": 3
+      },
+      {
+        "text": "Make the four 10% sugar solutions: 10 g of sugar made up to 100 mL. Label them and keep them cold.",
+        "daysBefore": 1
+      },
+      {
+        "text": "10 to 15 minutes before each class, mix 7 g of yeast for every 100 mL of water at 40 °C.",
+        "daysBefore": 0
+      },
+      {
+        "text": "Bring the sugar solutions to room temperature, and fill the warm baths at about 42 °C just before class.",
+        "daysBefore": 0
+      }
+    ]
+  }
+}

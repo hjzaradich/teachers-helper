@@ -1,0 +1,286 @@
+[
+  {
+    "kind": "praise",
+    "topic": "Hypothesis",
+    "text": "{name}, your hypothesis is clear and can be tested, and you gave a reason for it."
+  },
+  {
+    "kind": "praise",
+    "topic": "Evidence",
+    "text": "You backed up your claim with specific numbers from your data, {name}. That makes it convincing."
+  },
+  {
+    "kind": "praise",
+    "topic": "Reasoning",
+    "text": "{name}, you explained why the evidence supports your claim, and not just that it does."
+  },
+  {
+    "kind": "praise",
+    "topic": "Data table",
+    "text": "Your data table is complete, labeled and easy to read, {name}."
+  },
+  {
+    "kind": "praise",
+    "topic": "Graph",
+    "text": "Good choice of graph, {name}. The title, labels and units make it easy to understand."
+  },
+  {
+    "kind": "praise",
+    "topic": "Error analysis",
+    "text": "You named a real source of error and said how it would change the result, {name}. That is careful thinking."
+  },
+  {
+    "kind": "praise",
+    "topic": "Science vocabulary",
+    "text": "{name}, you used science words accurately and in the right places."
+  },
+  {
+    "kind": "praise",
+    "topic": "Lab skills",
+    "text": "Careful, safe work at the bench, {name}."
+  },
+  {
+    "kind": "praise",
+    "topic": "Improvement",
+    "text": "{name}, this is a clear step up from your last piece of work. I can see what you changed."
+  },
+  {
+    "kind": "praise",
+    "topic": "Questions",
+    "text": "You asked a question that made the whole class think, {name}."
+  },
+  {
+    "kind": "praise",
+    "topic": "Teamwork",
+    "text": "{name}, you helped your group do better work and made sure everyone had a part."
+  },
+  {
+    "kind": "praise",
+    "topic": "Model",
+    "text": "{name}, your model shows how the parts work together, and not only what they are."
+  },
+  {
+    "kind": "next-step",
+    "topic": "Hypothesis",
+    "text": "Next time, {name}, add \"because\" to your hypothesis and give the science reason behind your prediction."
+  },
+  {
+    "kind": "next-step",
+    "topic": "Variables",
+    "text": "{name}, name the one variable you changed, the one you measured, and the ones you kept the same."
+  },
+  {
+    "kind": "next-step",
+    "topic": "Control",
+    "text": "Explain what your control was, {name}, and what it let you compare."
+  },
+  {
+    "kind": "next-step",
+    "topic": "Evidence",
+    "text": "{name}, add specific numbers from your data to support this claim."
+  },
+  {
+    "kind": "next-step",
+    "topic": "Reasoning",
+    "text": "You have a claim and evidence, {name}. Now add the science idea that connects them."
+  },
+  {
+    "kind": "next-step",
+    "topic": "Graph",
+    "text": "{name}, check your graph for a title, labels on both axes, and units."
+  },
+  {
+    "kind": "next-step",
+    "topic": "Units",
+    "text": "Put units on every measurement, {name}. A number alone does not tell the reader what it means."
+  },
+  {
+    "kind": "next-step",
+    "topic": "Procedure",
+    "text": "{name}, add amounts and times, so that someone else could repeat exactly what you did."
+  },
+  {
+    "kind": "next-step",
+    "topic": "Error analysis",
+    "text": "Instead of \"human error\", {name}, say what went wrong and how it would change your result."
+  },
+  {
+    "kind": "next-step",
+    "topic": "Conclusion",
+    "text": "Begin your conclusion by answering the question directly, {name}."
+  },
+  {
+    "kind": "next-step",
+    "topic": "Science vocabulary",
+    "text": "{name}, try replacing everyday words here with the science words from this unit."
+  },
+  {
+    "kind": "next-step",
+    "topic": "Answering the question",
+    "text": "{name}, this question has more than one part. Go back and check that you answered each one."
+  },
+  {
+    "kind": "next-step",
+    "topic": "Own words",
+    "text": "Put this in your own words, {name}, so that I can see what you understand."
+  },
+  {
+    "kind": "next-step",
+    "topic": "Show your work",
+    "text": "Show the steps of your calculation, {name}, so that I can follow your thinking."
+  },
+  {
+    "kind": "misconception",
+    "topic": "Cause and correlation",
+    "text": "{name}, two things changing together does not show that one caused the other. What else could explain it?"
+  },
+  {
+    "kind": "misconception",
+    "topic": "Proving a hypothesis",
+    "text": "{name}, one experiment can support a hypothesis, but it does not prove it. Try \"the data support\"."
+  },
+  {
+    "kind": "misconception",
+    "topic": "Direction of osmosis",
+    "text": "Look again at which way the water moved, {name}. It moves toward the side with more dissolved particles.",
+    "unit": "Cell transport"
+  },
+  {
+    "kind": "misconception",
+    "topic": "Diffusion at equilibrium",
+    "text": "{name}, molecules do not stop moving at equilibrium. They cross equally in both directions.",
+    "unit": "Cell transport"
+  },
+  {
+    "kind": "misconception",
+    "topic": "Energy for transport",
+    "text": "{name}, diffusion and osmosis need no energy from the cell. Active transport does.",
+    "unit": "Cell transport"
+  },
+  {
+    "kind": "misconception",
+    "topic": "Enzymes used up",
+    "text": "{name}, the enzyme is not used up in the reaction. It can be used again and again.",
+    "unit": "Enzymes"
+  },
+  {
+    "kind": "misconception",
+    "topic": "Enzymes are not alive",
+    "text": "Enzymes are molecules and not living things, {name}, so they cannot be killed. Use \"denatured\".",
+    "unit": "Enzymes"
+  },
+  {
+    "kind": "misconception",
+    "topic": "Cold and enzymes",
+    "text": "{name}, cold slows an enzyme but does not denature it. It works again when it warms up.",
+    "unit": "Enzymes"
+  },
+  {
+    "kind": "misconception",
+    "topic": "Where oxygen comes from",
+    "text": "{name}, the oxygen released in photosynthesis comes from water, not from carbon dioxide.",
+    "unit": "Photosynthesis"
+  },
+  {
+    "kind": "misconception",
+    "topic": "Where plant mass comes from",
+    "text": "Most of a plant's dry mass comes from carbon dioxide in the air, {name}, not from the soil.",
+    "unit": "Photosynthesis"
+  },
+  {
+    "kind": "misconception",
+    "topic": "Plants also respire",
+    "text": "{name}, plants carry out cellular respiration too, all day and all night.",
+    "unit": "Cellular respiration"
+  },
+  {
+    "kind": "misconception",
+    "topic": "Respiration and breathing",
+    "text": "Breathing moves air in and out, {name}. Cellular respiration releases energy from food inside cells.",
+    "unit": "Cellular respiration"
+  },
+  {
+    "kind": "misconception",
+    "topic": "Making energy",
+    "text": "{name}, cells do not make energy. They move it from food into ATP.",
+    "unit": "Cellular respiration"
+  },
+  {
+    "kind": "misconception",
+    "topic": "Genes, DNA and chromosomes",
+    "text": "{name}, a gene is a section of DNA, and a chromosome is one long DNA molecule that holds many genes.",
+    "unit": "DNA"
+  },
+  {
+    "kind": "misconception",
+    "topic": "Same DNA in every cell",
+    "text": "{name}, nearly all of your body cells hold the same DNA. They differ because they use different genes.",
+    "unit": "DNA"
+  },
+  {
+    "kind": "misconception",
+    "topic": "Dominant means common",
+    "text": "Dominant does not mean more common, {name}. It means that one copy is enough for the trait to show.",
+    "unit": "Genetics"
+  },
+  {
+    "kind": "misconception",
+    "topic": "Punnett squares and chance",
+    "text": "{name}, a Punnett square gives the chance for each child separately. It does not say what four children will be.",
+    "unit": "Genetics"
+  },
+  {
+    "kind": "misconception",
+    "topic": "Distance on a gel",
+    "text": "{name}, smaller DNA pieces travel further through the gel than larger ones.",
+    "unit": "Biotechnology"
+  },
+  {
+    "kind": "misconception",
+    "topic": "What a match shows",
+    "text": "{name}, a match shows that two samples look the same by this test. It does not prove what happened.",
+    "unit": "Biotechnology"
+  },
+  {
+    "kind": "misconception",
+    "topic": "Individuals evolving",
+    "text": "{name}, populations evolve and individuals do not. What changed is how common the trait is.",
+    "unit": "Natural selection"
+  },
+  {
+    "kind": "misconception",
+    "topic": "Changing because of need",
+    "text": "{name}, living things do not gain a trait because they need it. The variation was there already, and some survived better.",
+    "unit": "Natural selection"
+  },
+  {
+    "kind": "misconception",
+    "topic": "Meaning of fitness",
+    "text": "{name}, fitness in biology is about leaving offspring, and not about being the strongest.",
+    "unit": "Natural selection"
+  },
+  {
+    "kind": "misconception",
+    "topic": "Energy and matter in ecosystems",
+    "text": "{name}, matter is recycled in an ecosystem, but energy flows through it and leaves as heat.",
+    "unit": "Ecology"
+  },
+  {
+    "kind": "misconception",
+    "topic": "Richness and diversity",
+    "text": "{name}, the number of species is only part of diversity. How evenly they are spread matters too.",
+    "unit": "Ecology"
+  },
+  {
+    "kind": "misconception",
+    "topic": "Meaning of homeostasis",
+    "text": "{name}, homeostasis does not mean that nothing changes. It means that conditions stay within a healthy range.",
+    "unit": "Homeostasis"
+  },
+  {
+    "kind": "misconception",
+    "topic": "Negative feedback",
+    "text": "{name}, negative feedback is not harmful. It reverses a change and brings conditions back.",
+    "unit": "Homeostasis"
+  }
+]

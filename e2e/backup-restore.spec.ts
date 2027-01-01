@@ -27,6 +27,11 @@ test('an unusable backup folder shows a warning and the app keeps working', asyn
   const ctx = await launchApp(); await completeFirstRun(ctx, 'correct horse');
   await ctx.page.getByRole('link', { name: 'Settings' }).click();
   await expect(ctx.page.getByText(/Last backup: /)).toBeVisible();                 // the first-unlock backup has finished writing
+  await restoreButtons(ctx.page).click();
+  await expect(passcodeField(ctx.page)).toBeFocused();
+  await ctx.page.keyboard.press('Escape');
+  await expect(passcodeField(ctx.page)).toHaveCount(0);
+  await expect(restoreButtons(ctx.page)).toBeFocused();
   const backups = `${documentsDir}/Teacher's Helper/Backups`;
   rmSync(backups, { recursive: true }); writeFileSync(backups, 'not a folder');
   await ctx.page.getByRole('button', { name: 'Back up now' }).click();
@@ -97,6 +102,17 @@ test('in Settings a wrong passcode changes nothing, and a restore goes back to t
   await giveSecret(page, 'wrong horse');
   await expect(passcodeField(page)).toHaveAccessibleDescription(/That does not open this copy/);
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
+  // Closing the form, either way, takes the error with it.
+  await passcodeField(page).press('Escape');
+  await expect(passcodeField(page)).toHaveCount(0);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await restoreButtons(page).click();
+  await giveSecret(page, 'wrong horse');
+  await expect(passcodeField(page)).toHaveAccessibleDescription(/That does not open this copy/);
+  await restoreButtons(page).click();
+  await expect(passcodeField(page)).toHaveCount(0);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await restoreButtons(page).click();
   await giveSecret(page, 'correct horse');
   await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible();
   await expect(page.getByText('No tasks yet.')).toBeVisible();

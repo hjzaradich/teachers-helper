@@ -1,0 +1,444 @@
+[
+  {
+    "key": "lab-report",
+    "title": "Lab report",
+    "criteria": [
+      {
+        "name": "Question and hypothesis",
+        "weight": 1,
+        "levels": [
+          {
+            "points": 4,
+            "description": "Asks a clear question that can be tested. The hypothesis predicts a result and gives a scientific reason."
+          },
+          {
+            "points": 3,
+            "description": "Asks a question that can be tested. The hypothesis predicts a result, with a reason that is partly explained."
+          },
+          {
+            "points": 2,
+            "description": "The question or hypothesis is there but is vague or cannot be tested."
+          },
+          {
+            "points": 1,
+            "description": "The question or hypothesis is missing, or does not fit the investigation."
+          }
+        ]
+      },
+      {
+        "name": "Procedure and variables",
+        "weight": 1,
+        "levels": [
+          {
+            "points": 4,
+            "description": "Someone else could repeat it exactly. Names the changed, measured and controlled variables and the control."
+          },
+          {
+            "points": 3,
+            "description": "Could be repeated with small questions. Most variables are named correctly."
+          },
+          {
+            "points": 2,
+            "description": "Important steps or amounts are missing, or variables are mixed up."
+          },
+          {
+            "points": 1,
+            "description": "Too little is written to follow what was done."
+          }
+        ]
+      },
+      {
+        "name": "Data",
+        "weight": 1,
+        "levels": [
+          {
+            "points": 4,
+            "description": "Data are complete and accurate, in a labeled table with units. The graph is the right kind, with title, labels and units."
+          },
+          {
+            "points": 3,
+            "description": "Data are complete. The table and graph have one or two small errors."
+          },
+          {
+            "points": 2,
+            "description": "Some data are missing, or the table or graph is hard to read."
+          },
+          {
+            "points": 1,
+            "description": "Data are mostly missing, or not organized."
+          }
+        ]
+      },
+      {
+        "name": "Analysis and conclusion",
+        "weight": 2,
+        "levels": [
+          {
+            "points": 4,
+            "description": "Answers the question, backs the answer with specific data, and explains the science correctly."
+          },
+          {
+            "points": 3,
+            "description": "Answers the question with some data. The science is mostly correct."
+          },
+          {
+            "points": 2,
+            "description": "Gives an answer but little data, or the explanation has a clear error."
+          },
+          {
+            "points": 1,
+            "description": "No conclusion, or it does not come from the data."
+          }
+        ]
+      },
+      {
+        "name": "Sources of error and next steps",
+        "weight": 1,
+        "levels": [
+          {
+            "points": 4,
+            "description": "Names specific sources of error, says how each could change the result, and suggests a useful improvement."
+          },
+          {
+            "points": 3,
+            "description": "Names specific sources of error and an improvement."
+          },
+          {
+            "points": 2,
+            "description": "Names only general errors, such as \"human error\"."
+          },
+          {
+            "points": 1,
+            "description": "Errors and improvements are missing."
+          }
+        ]
+      },
+      {
+        "name": "Writing and presentation",
+        "weight": 0.5,
+        "levels": [
+          {
+            "points": 4,
+            "description": "Clear, organized, and uses science words correctly."
+          },
+          {
+            "points": 3,
+            "description": "Clear, with a few mistakes."
+          },
+          {
+            "points": 2,
+            "description": "Hard to follow in places."
+          },
+          {
+            "points": 1,
+            "description": "Hard to follow throughout."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "claim-evidence-reasoning",
+    "title": "Claim, evidence and reasoning",
+    "criteria": [
+      {
+        "name": "Claim",
+        "weight": 1,
+        "levels": [
+          {
+            "points": 4,
+            "description": "Answers the whole question in one clear, correct statement."
+          },
+          {
+            "points": 3,
+            "description": "Answers the question correctly but leaves out a part."
+          },
+          {
+            "points": 2,
+            "description": "The claim is unclear, or partly incorrect."
+          },
+          {
+            "points": 1,
+            "description": "No claim, or it does not answer the question."
+          }
+        ]
+      },
+      {
+        "name": "Evidence",
+        "weight": 1,
+        "levels": [
+          {
+            "points": 4,
+            "description": "Uses enough specific, relevant data or observations to support the claim."
+          },
+          {
+            "points": 3,
+            "description": "Uses relevant evidence, but needs more or needs to be more specific."
+          },
+          {
+            "points": 2,
+            "description": "The evidence is general, or some of it does not support the claim."
+          },
+          {
+            "points": 1,
+            "description": "No evidence, or only opinion."
+          }
+        ]
+      },
+      {
+        "name": "Reasoning",
+        "weight": 1,
+        "levels": [
+          {
+            "points": 4,
+            "description": "Explains, with the right science idea, why the evidence supports the claim."
+          },
+          {
+            "points": 3,
+            "description": "Uses the right science idea, but the link to the evidence is incomplete."
+          },
+          {
+            "points": 2,
+            "description": "Repeats the evidence, or the science idea has an error."
+          },
+          {
+            "points": 1,
+            "description": "No reasoning."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "model",
+    "title": "Scientific model or diagram",
+    "criteria": [
+      {
+        "name": "Accuracy",
+        "weight": 2,
+        "levels": [
+          {
+            "points": 4,
+            "description": "All parts and relationships are scientifically correct."
+          },
+          {
+            "points": 3,
+            "description": "Mostly correct, with one small error."
+          },
+          {
+            "points": 2,
+            "description": "Some parts are correct, but there is an important error."
+          },
+          {
+            "points": 1,
+            "description": "Mostly incorrect."
+          }
+        ]
+      },
+      {
+        "name": "Completeness",
+        "weight": 1,
+        "levels": [
+          {
+            "points": 4,
+            "description": "Shows every important part and labels each one."
+          },
+          {
+            "points": 3,
+            "description": "Shows the important parts, with one missing or unlabeled."
+          },
+          {
+            "points": 2,
+            "description": "Several parts are missing or unlabeled."
+          },
+          {
+            "points": 1,
+            "description": "Few parts are shown."
+          }
+        ]
+      },
+      {
+        "name": "Explains how it works",
+        "weight": 2,
+        "levels": [
+          {
+            "points": 4,
+            "description": "Shows how the parts interact, including what cannot be seen, and explains the process or cause."
+          },
+          {
+            "points": 3,
+            "description": "Shows most interactions, with some explanation."
+          },
+          {
+            "points": 2,
+            "description": "Shows the parts but says little about how they interact."
+          },
+          {
+            "points": 1,
+            "description": "Shows parts only."
+          }
+        ]
+      },
+      {
+        "name": "Limits of the model",
+        "weight": 1,
+        "levels": [
+          {
+            "points": 4,
+            "description": "Says clearly what the model shows well and what it leaves out or gets wrong."
+          },
+          {
+            "points": 3,
+            "description": "Names one limit."
+          },
+          {
+            "points": 2,
+            "description": "A limit is mentioned but is not about this model."
+          },
+          {
+            "points": 1,
+            "description": "No limits are given."
+          }
+        ]
+      },
+      {
+        "name": "Clarity",
+        "weight": 0.5,
+        "levels": [
+          {
+            "points": 4,
+            "description": "Easy to read, with a key, arrows or colors that carry meaning."
+          },
+          {
+            "points": 3,
+            "description": "Easy to read."
+          },
+          {
+            "points": 2,
+            "description": "Takes effort to read."
+          },
+          {
+            "points": 1,
+            "description": "Very hard to read."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "project",
+    "title": "Project",
+    "criteria": [
+      {
+        "name": "Science content",
+        "weight": 2,
+        "levels": [
+          {
+            "points": 4,
+            "description": "Accurate, and goes deeper than what was covered in class."
+          },
+          {
+            "points": 3,
+            "description": "Accurate, and covers what was asked."
+          },
+          {
+            "points": 2,
+            "description": "Some errors or gaps."
+          },
+          {
+            "points": 1,
+            "description": "Major errors, or little content."
+          }
+        ]
+      },
+      {
+        "name": "Use of sources",
+        "weight": 1,
+        "levels": [
+          {
+            "points": 4,
+            "description": "Uses several reliable sources, puts ideas in the student's own words, and cites them fully."
+          },
+          {
+            "points": 3,
+            "description": "Uses reliable sources, and cites them with small errors."
+          },
+          {
+            "points": 2,
+            "description": "Few sources, some weak, or citations are incomplete."
+          },
+          {
+            "points": 1,
+            "description": "No sources, or text is copied."
+          }
+        ]
+      },
+      {
+        "name": "Making sense of it",
+        "weight": 2,
+        "levels": [
+          {
+            "points": 4,
+            "description": "Connects ideas, draws conclusions, and explains why the topic matters."
+          },
+          {
+            "points": 3,
+            "description": "Draws some conclusions and connections."
+          },
+          {
+            "points": 2,
+            "description": "Mostly lists facts."
+          },
+          {
+            "points": 1,
+            "description": "Facts are few or not connected."
+          }
+        ]
+      },
+      {
+        "name": "Presentation",
+        "weight": 1,
+        "levels": [
+          {
+            "points": 4,
+            "description": "Well organized, clear, and suited to its audience. Visuals add to the meaning."
+          },
+          {
+            "points": 3,
+            "description": "Organized and clear."
+          },
+          {
+            "points": 2,
+            "description": "Parts are hard to follow."
+          },
+          {
+            "points": 1,
+            "description": "Disorganized."
+          }
+        ]
+      },
+      {
+        "name": "Process",
+        "weight": 1,
+        "levels": [
+          {
+            "points": 4,
+            "description": "Met every checkpoint, and used feedback to improve the work."
+          },
+          {
+            "points": 3,
+            "description": "Met most checkpoints, and used some feedback."
+          },
+          {
+            "points": 2,
+            "description": "Missed several checkpoints."
+          },
+          {
+            "points": 1,
+            "description": "Little sign of planning or revision."
+          }
+        ]
+      }
+    ]
+  }
+]

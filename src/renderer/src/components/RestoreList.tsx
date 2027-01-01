@@ -1,18 +1,18 @@
-import { useId, useState, type FormEvent } from 'react';
+import { useId, useRef, useState, type FormEvent } from 'react';
 import type { BackupInfo, UnlockFailure, UnlockResult } from '../../../shared/types';
 import { invoke, messageOf } from '../api';
 import { useAction } from '../hooks/useAction';
+import { onEscape } from '../on-escape';
 import { showBanner } from './Banners';
 import { ErrorText } from './ErrorText';
 import { Field } from './Field';
 
 export const BACKUP_PASSCODE_NOTE =
-  'A backup opens with the passcode you had when it was made, or with your recovery code.';
+  'A backup opens with the passcode or recovery code you had when it was made.';
 export const NO_BACKUPS_HERE =
   'There are no copies to restore here. Choose another folder: the one that holds the folders named TH-backup.';
 
-const WRONG_SECRET =
-  'That does not open this copy. Type the passcode you had when it was made, or your recovery code.';
+const WRONG_SECRET = 'That does not open this copy. Type the passcode or recovery code you had when it was made.';
 const STILL_LOCKED = 'Your data is restored. To open it, use your recovery code and choose a new passcode.';
 
 function explain(reason: UnlockFailure): string {
@@ -93,7 +93,10 @@ export function RestoreList({ copies, passcode, onStillLocked }: RestoreListProp
     });
 
   const pick = (copy: Copy) => {
-    if (asking === copy.key) return setAsking(null);
+    if (asking === copy.key) {
+      setAsking(null);
+      return void run(async () => {}); // clears the error, unless a restore is still to say how it went
+    }
     if (passcode !== undefined) {
       setAsking(null);
       return void restore(copy, passcode);
@@ -129,6 +132,11 @@ interface CopyRowProps {
 
 function CopyRow({ copy, asking, error, onPick, onRestore }: CopyRowProps) {
   const id = useId();
+  const button = useRef<HTMLButtonElement>(null);
+  const close = () => {
+    onPick(); // a second press of Restore… closes the form
+    button.current?.focus();
+  };
   return (
     <li>
       <div className="copy">
@@ -136,16 +144,20 @@ function CopyRow({ copy, asking, error, onPick, onRestore }: CopyRowProps) {
           {timeText(copy.madeAt)}
           {copy.kind && <span className="kind"> {copy.kind}</span>}
         </span>
-        <button type="button" aria-describedby={id} aria-expanded={asking} onClick={onPick}>
+        <button type="button" ref={button} aria-describedby={id} aria-expanded={asking} onClick={onPick}>
           Restore…
         </button>
       </div>
-      {asking ? <SecretForm error={error} onRestore={onRestore} /> : <ErrorText text={error} />}
+      {asking ? <SecretForm error={error} onRestore={onRestore} onClose={close} /> : <ErrorText text={error} />}
     </li>
   );
 }
 
-function SecretForm({ error, onRestore }: Pick<CopyRowProps, 'error' | 'onRestore'>) {
+interface SecretFormProps extends Pick<CopyRowProps, 'error' | 'onRestore'> {
+  onClose(): void;
+}
+
+function SecretForm({ error, onRestore, onClose }: SecretFormProps) {
   const [secret, setSecret] = useState('');
   const errorId = useId();
   const submit = (event: FormEvent) => {
@@ -153,7 +165,7 @@ function SecretForm({ error, onRestore }: Pick<CopyRowProps, 'error' | 'onRestor
     onRestore(secret);
   };
   return (
-    <form onSubmit={submit}>
+    <form onSubmit={submit} onKeyDown={onEscape(onClose)}>
       <Field
         label="Passcode"
         value={secret}

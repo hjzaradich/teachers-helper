@@ -58,6 +58,7 @@ beforeEach(async () => {
     autoLockMinutes: 15,
     shortcut: 'Control+Alt+N',
     windowBounds: null,
+    reminderTime: null,
   });
   vault.on('changed', () => (changed = true));
   // As in the app: save, then copy.

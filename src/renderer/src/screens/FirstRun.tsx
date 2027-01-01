@@ -4,6 +4,7 @@ import { ActionLink } from '../components/ActionLink';
 import { ErrorText } from '../components/ErrorText';
 import { Field } from '../components/Field';
 import { FolderTable, type Folders } from '../components/FolderTable';
+import { RecoveryCodeForm } from '../components/RecoveryCodeForm';
 import {
   BACKUP_PASSCODE_NOTE,
   backupCopy,
@@ -11,13 +12,10 @@ import {
   NO_BACKUPS_HERE,
   RestoreList,
 } from '../components/RestoreList';
+import { focusHeading } from '../focus-heading';
 import { useAction } from '../hooks/useAction';
 import { useQuery } from '../hooks/useQuery';
 import { canUsePasscode, mismatchHelp } from '../new-passcode';
-
-// Steps after the first have no text field to start in. Focus goes to the heading, so that a
-// screen reader reads the new step and Tab starts at its top.
-const focusHeading = (heading: HTMLHeadingElement | null) => heading?.focus();
 
 /** Nothing is written to disk until Finish, so leaving halfway leaves nothing behind. */
 export function FirstRun() {
@@ -42,8 +40,11 @@ export function FirstRun() {
           </p>
         </>
       ) : !folders ? (
-        <RecoveryCodeStep
+        <RecoveryCodeForm
+          title="Your recovery code"
+          level="h1"
           recoveryCode={recoveryCode}
+          doneLabel="Continue"
           onDone={async () => {
             const { libraryDir, backupDir, handoffDir } = await invoke('settings:get', undefined);
             setFolders({ libraryDir, backupDir, handoffDir });
@@ -114,46 +115,6 @@ function PasscodeStep({ onDone }: { onDone(passcode: string): Promise<void> }) {
         <button className="primary" disabled={!canUsePasscode(passcode, again)}>
           Continue
         </button>
-      </div>
-    </form>
-  );
-}
-
-function RecoveryCodeStep({ recoveryCode, onDone }: { recoveryCode: string; onDone(): Promise<void> }) {
-  const [kept, setKept] = useState(false);
-  const next = useAction();
-  const print = useAction();
-
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    void next.run(onDone);
-  };
-
-  return (
-    <form onSubmit={submit}>
-      <p className="print-only">Teacher's Helper</p>
-      <h1 tabIndex={-1} ref={focusHeading}>
-        Your recovery code
-      </h1>
-      <p className="code recovery-code" data-testid="recovery-code">
-        {recoveryCode}
-      </p>
-      <p>If you forget your passcode, this code is the only way back to your data. Nobody else has it.</p>
-      <div className="no-print">
-        <button type="button" onClick={() => void print.run(() => invoke('print:window', undefined))}>
-          Print
-        </button>
-        <ErrorText text={print.error} />
-        <label className="check">
-          <input type="checkbox" checked={kept} onChange={(event) => setKept(event.target.checked)} />I have printed or
-          written down this code
-        </label>
-        <ErrorText text={next.error} />
-        <div className="actions">
-          <button className="primary" disabled={!kept}>
-            Continue
-          </button>
-        </div>
       </div>
     </form>
   );

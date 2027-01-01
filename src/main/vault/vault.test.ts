@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmdirSyn
 import { link, open } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { inspect } from 'node:util';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { decryptBytes, encryptBytes } from '../crypto/envelope';
 import { IntegrityError } from '../crypto/errors';
@@ -9,7 +10,7 @@ import { unlockWithPasscode, type KdfParams, type KeyFile } from '../crypto/keyf
 import { generateRecoveryCode } from '../crypto/recovery-code';
 import { resolvePaths, type Paths } from '../paths';
 import { Db } from './db';
-import { MIGRATIONS, type Migration } from './migrations';
+import { latestVersion, MIGRATIONS, type Migration } from './migrations';
 import { Vault, VaultLockedError } from './vault';
 
 // Real files throughout; a test can make `link` fail, or look at the files at each `open`.
@@ -22,7 +23,7 @@ const FAST: KdfParams = { name: 'scrypt', N: 1024, r: 8, p: 1 };
 const CORRUPT = { ok: false, reason: 'corrupt' };
 const KEYS_UNUSABLE = { ok: false, reason: 'keys-unusable' };
 const WRONG = { ok: false, reason: 'wrong-passcode' };
-const next: Migration = { version: 2, name: 'next', up: (db) => db.run('CREATE TABLE t2(x)') };
+const next: Migration = { version: latestVersion() + 1, name: 'next', up: (db) => db.run('CREATE TABLE t2(x)') };
 const code = generateRecoveryCode();
 let root: string;
 let paths: Paths;
@@ -34,6 +35,13 @@ const titles = (vault: Vault) =>
   vault.read((db) => db.all<{ title: string }>('SELECT title FROM task ORDER BY title')).map((t) => t.title);
 const readKeys = () => JSON.parse(readFileSync(paths.keysFile, 'utf8')) as KeyFile;
 const truncateVault = () => writeFileSync(paths.vaultFile, readFileSync(paths.vaultFile).subarray(0, 10));
+/** Alters one character of the key that the recovery code opens. The file still looks whole. */
+const damageRecovery = (path: string) => {
+  const keys = JSON.parse(readFileSync(path, 'utf8')) as KeyFile;
+  const { wrapped } = keys.recovery;
+  keys.recovery.wrapped = `${wrapped.slice(0, 40)}${wrapped[40] === 'A' ? 'B' : 'A'}${wrapped.slice(41)}`;
+  writeFileSync(path, JSON.stringify(keys, null, 2));
+};
 const damagedFiles = () => readdirSync(paths.userData).filter((name) => name.startsWith('vault.damaged-'));
 /** Replaces the data file with these bytes, correctly encrypted. */
 const replaceContents = (change: (plain: Buffer) => Uint8Array) => {
@@ -119,7 +127,7 @@ describe('Vault', () => {
   });
 
   it('refuses a file from a newer version and leaves it untouched', async () => {
-    const newer = new Vault(paths, { kdf: FAST, migrations: [...MIGRATIONS, { version: 2, name: 'future', up: () => {} }] });
+    const newer = new Vault(paths, { kdf: FAST, migrations: [...MIGRATIONS, { ...next, name: 'future', up: () => {} }] });
     await newer.create('correct horse', code); await newer.lock();
     const before = readFileSync(paths.vaultFile);
     expect(await new Vault(paths, { kdf: FAST }).unlock('correct horse')).toEqual({ ok: false, reason: 'newer-version' });
@@ -129,7 +137,7 @@ describe('Vault', () => {
   it('snapshots and calls beforeMigrate before upgrading an older file', async () => {
     await v.create('correct horse', code); await v.lock();
     const calls: string[] = [];
-    const upgraded = new Vault(paths, { kdf: FAST, migrations: [...MIGRATIONS, { version: 2, name: 'next', up: (db) => db.run('CREATE TABLE t2(x)') }],
+    const upgraded = new Vault(paths, { kdf: FAST, migrations: [...MIGRATIONS, next],
       beforeMigrate: async () => { calls.push('backup'); } });
     const snapshotsBefore = readdirSync(paths.snapshotsDir).length;
     expect(await upgraded.unlock('correct horse')).toEqual({ ok: true });
@@ -362,7 +370,7 @@ describe('Vault upgrade', () => {
     expect(readFileSync((await first.recoverOptions())[0].path).equals(before)).toBe(true);
     const second = new Vault(paths, { kdf: FAST, migrations, beforeMigrate });
     await second.unlock('correct horse');
-    expect(second.read((db) => db.userVersion())).toBe(2); expect(titles(second)).toEqual(['kept']);
+    expect(second.read((db) => db.userVersion())).toBe(next.version); expect(titles(second)).toEqual(['kept']);
     expect(beforeMigrate).toHaveBeenCalledTimes(1);
   });
 
@@ -520,6 +528,73 @@ describe('Vault and a backup', () => {
   });
 });
 
+describe('A new recovery code', () => {
+  const newCode = generateRecoveryCode();
+  const keys = () => [paths.keysFile, paths.keysCopyFile].map((file) => readFileSync(file, 'utf8'));
+  beforeEach(async () => { await v.create('correct horse', code); addTask(v, 'kept'); });
+
+  it('opens the data in place of the old one, and the passcode still works', async () => {
+    expect(await v.changeRecoveryCode('correct horse', newCode)).toBe(true);
+    const [first, copy] = keys(); expect(copy).toBe(first);
+    expect(v.verifyPasscode('correct horse')).toBe(true);
+    expect(await v.unlockWithRecovery(code, 'new passcode')).toEqual(WRONG);
+    await v.lock(); expect(keys()).toEqual([first, first]);   // the repair at a lock does not put the old one back
+
+    const again = new Vault(paths, { kdf: FAST });
+    expect(await again.unlockWithRecovery(code, 'new passcode')).toEqual(WRONG);
+    expect(await again.unlock('correct horse')).toEqual({ ok: true }); await again.lock();
+    expect(await again.unlockWithRecovery(newCode, 'new passcode')).toEqual({ ok: true }); expect(titles(again)).toEqual(['kept']);
+    await again.lock();
+  });
+
+  it('needs the right passcode and a complete code, or changes nothing', async () => {
+    const before = keys();
+    expect(await v.changeRecoveryCode('wrong horse', newCode)).toBe(false);
+    for (const incomplete of ['', 'ABCD-1234', newCode.slice(0, -1)]) {
+      await expect(v.changeRecoveryCode('correct horse', incomplete)).rejects.toThrow('not complete');
+    }
+    expect(keys()).toEqual(before);
+    await v.lock(); expect(keys()).toEqual(before);
+    expect(await v.unlockWithRecovery(code, 'new passcode')).toEqual({ ok: true });
+  });
+
+  it('that cannot be saved leaves the old one working, and no secret in the log', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const before = keys(); const inTheWay = `${paths.keysFile}.tmp`;
+    mkdirSync(inTheWay);
+    mkdirSync(`${paths.keysCopyFile}.tmp`);                  // so that putting the copy back fails too, and is logged
+    await expect(v.changeRecoveryCode('correct horse', newCode)).rejects.toThrow();
+    expect(log).toHaveBeenCalled();
+    for (const secret of [code, newCode, 'correct horse']) expect(inspect(log.mock.calls, { depth: null })).not.toContain(secret);
+    rmdirSync(inTheWay); rmdirSync(`${paths.keysCopyFile}.tmp`);
+    await v.lock(); expect(keys()).toEqual(before);          // the lock puts the copy back
+    expect(await v.unlockWithRecovery(code, 'new passcode')).toEqual({ ok: true });
+  });
+
+  it('is not saved when a lock comes first', async () => {
+    const before = keys(); const locked = v.lock();
+    await expect(v.changeRecoveryCode('correct horse', newCode)).rejects.toThrow(VaultLockedError);
+    await locked; expect(keys()).toEqual(before);
+    expect(await v.unlockWithRecovery(code, 'new passcode')).toEqual({ ok: true });
+  });
+
+  it('takes its turn with a passcode change, so that neither undoes the other', async () => {
+    const changes = [v.changePasscode('correct horse', 'newer passcode'), v.changeRecoveryCode('newer passcode', newCode)];
+    expect(await Promise.all(changes)).toEqual([true, true]); await v.lock();
+    expect(await v.unlock('newer passcode')).toEqual({ ok: true }); await v.lock();
+    expect(await v.unlockWithRecovery(newCode, 'third passcode')).toEqual({ ok: true });
+  });
+
+  it('does not open a backup from before it; the old one does', async () => {
+    await v.flush();
+    const backup = { vaultFile: join(root, 'copy.thdb'), keysFile: join(root, 'copy.keys.json') };
+    for (const file of ['vaultFile', 'keysFile'] as const) writeFileSync(backup[file], readFileSync(paths[file]));
+    await v.changeRecoveryCode('correct horse', newCode);
+    expect(await v.opensWith(backup, newCode)).toEqual(WRONG);
+    expect(await v.opensWith(backup, code)).toEqual({ ok: true, value: 'recovery-code' });
+  });
+});
+
 describe('The copy of the keys file', () => {
   const both = () => [paths.keysFile, paths.keysCopyFile].map((file) => readFileSync(file, 'utf8'));
   const expectSame = () => { const [first, copy] = both(); expect(copy).toBe(first); };
@@ -628,6 +703,70 @@ describe('The copy of the keys file', () => {
     await expect(v.changePasscode('correct horse', 'newer passcode')).rejects.toThrow();
     expect(readFileSync(paths.keysCopyFile, 'utf8')).toBe(old);
     rmdirSync(inTheWay); await v.lock(); expect(both()).toEqual([old, old]);
+  });
+
+  it('saves the recovery code when the first file is damaged in a way that the passcode does not show', async () => {
+    await v.lock();
+    damageRecovery(paths.keysFile);
+    expect(await v.unlock('correct horse')).toEqual({ ok: true });
+    expect(v.recoveryCodeBroken()).toBe(false);
+    await v.lock();
+    expect(readFileSync(paths.keysCopyFile, 'utf8')).toBe(readFileSync(paths.keysFile, 'utf8'));
+    expect(await v.unlockWithRecovery(code, 'new passcode')).toEqual({ ok: true });
+  });
+
+  it('does not stop the passcode from working when both files have that damage, and a new code ends it', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await v.lock();
+    damageRecovery(paths.keysFile); damageRecovery(paths.keysCopyFile);
+    expect(await v.unlock('correct horse')).toEqual({ ok: true });
+    expect(log).toHaveBeenCalledWith('The recovery code no longer opens the data');
+    expect(v.recoveryCodeBroken()).toBe(true);
+    const newCode = generateRecoveryCode();
+    expect(await v.changeRecoveryCode('correct horse', newCode)).toBe(true);
+    expect(v.recoveryCodeBroken()).toBe(false);
+    await v.lock();
+    log.mockClear();
+    expect(await v.unlock('correct horse')).toEqual({ ok: true }); await v.lock();
+    expect(log).not.toHaveBeenCalled();
+    expect(await v.unlockWithRecovery(newCode, 'new passcode')).toEqual({ ok: true });
+  });
+
+  it('saves the recovery code too when the passcode is forgotten', async () => {
+    await v.lock(); damageRecovery(paths.keysFile);
+    expect(await v.unlockWithRecovery(generateRecoveryCode(), 'new passcode')).toEqual(WRONG);
+    expect(await v.unlockWithRecovery(code, 'new passcode')).toEqual({ ok: true }); await v.lock();
+    expect(await v.unlock('correct horse')).toEqual(WRONG);
+    expect(await v.unlock('new passcode')).toEqual({ ok: true }); expectSame();
+  });
+
+  it('that is cut short does not turn a mistyped code into damaged data', async () => {
+    await v.lock();
+    const copy = JSON.parse(readFileSync(paths.keysCopyFile, 'utf8')) as KeyFile;
+    copy.recovery.wrapped = copy.recovery.wrapped.slice(0, 20);
+    writeFileSync(paths.keysCopyFile, JSON.stringify(copy));
+    expect(await v.unlockWithRecovery(generateRecoveryCode(), 'new passcode')).toEqual(WRONG);
+  });
+
+  it('never brings an old recovery code back', async () => {
+    quietly();
+    const old = readFileSync(paths.keysCopyFile);
+    await v.changeRecoveryCode('correct horse', generateRecoveryCode()); await v.lock();
+    writeFileSync(paths.keysCopyFile, old); damageRecovery(paths.keysFile);
+    expect(await v.unlockWithRecovery(code, 'new passcode')).toEqual(WRONG);
+    expect(await v.unlock('correct horse')).toEqual({ ok: true });
+    expect(v.recoveryCodeBroken()).toBe(true); await v.lock();
+    expect(await v.unlockWithRecovery(code, 'new passcode')).toEqual(WRONG);
+  });
+
+  it('is not used for that damage if it opens with another passcode', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const old = readFileSync(paths.keysCopyFile);
+    await v.changePasscode('correct horse', 'another one'); await v.lock();
+    writeFileSync(paths.keysCopyFile, old); damageRecovery(paths.keysFile);
+    expect(await v.unlock('another one')).toEqual({ ok: true }); await v.lock();
+    expect(await v.unlock('correct horse')).toEqual(WRONG);
+    expect(await v.unlock('another one')).toEqual({ ok: true });
   });
 
   it('left by an earlier setup is set aside, not used', async () => {

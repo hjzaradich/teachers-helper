@@ -1,9 +1,15 @@
-import type { BackupInfo, BackupStatus, Settings, Task, UnlockResult, VaultStatus } from './types';
+import { LABS_CHANNELS, type LabsInvoke } from './contract/labs';
+import { LIBRARY_CHANNELS, type LibraryInvoke } from './contract/library';
+import { TODAY_CHANNELS, type TodayInvoke } from './contract/today';
+import type { BackupInfo, BackupStatus, Settings, Task, TaskLink, UnlockResult, VaultStatus } from './types';
 
-/** What a window can ask of the main process: channel → [request, response]. */
-export interface IpcInvoke {
+/**
+ * What a window can ask of the main process: channel → [request, response].
+ * The channels of the day-one tools are in `contract/`.
+ */
+export interface IpcInvoke extends TodayInvoke, LibraryInvoke, LabsInvoke {
   'vault:status': [void, VaultStatus];
-  /** Makes up a code. Nothing is stored until vault:create. */
+  /** Makes up a code. Nothing is stored until vault:create or vault:changeRecoveryCode. */
   'vault:newRecoveryCode': [void, { recoveryCode: string }];
   'vault:create': [{ passcode: string; recoveryCode: string }, void];
   'vault:unlock': [{ passcode: string }, UnlockResult];
@@ -11,6 +17,10 @@ export interface IpcInvoke {
   'vault:lock': [void, void];
   /** `ok` is false if `current` is wrong. Only while unlocked. */
   'vault:changePasscode': [{ current: string; next: string }, { ok: boolean }];
+  /** Only checks, before a new recovery code is shown. Only while unlocked. */
+  'vault:checkPasscode': [{ passcode: string }, { ok: boolean }];
+  /** `ok` is false if the passcode is wrong. Only while unlocked. */
+  'vault:changeRecoveryCode': [{ passcode: string; recoveryCode: string }, { ok: boolean }];
   'vault:recoverOptions': [void, { id: string; takenAt: string }[]];
   'vault:recoverFrom': [{ id: string; passcode: string }, UnlockResult];
   /** Without `dir`, the backup folder in the settings. */
@@ -25,7 +35,6 @@ export interface IpcInvoke {
   'print:window': [void, void];
   'app:version': [void, string];
   /** Only checks. Unlike vault:unlock it can never open the vault. */
-  'export:checkPasscode': [{ passcode: string }, { ok: boolean }];
   /** Writes everything, unencrypted, into a new folder in `targetDir`. */
   'export:all': [
     { passcode: string; targetDir: string },
@@ -34,7 +43,13 @@ export interface IpcInvoke {
   /** Shows the newest export of this run in Finder. A window cannot say which folder. */
   'export:reveal': [void, void];
   'tasks:list': [void, Task[]];
-  'tasks:add': [{ title: string; dueDate?: string | null }, Task];
+  'tasks:add': [{ title: string; dueDate?: string | null; notes?: string; link?: Pick<TaskLink, 'kind' | 'id'> | null }, Task];
+  /** A field that is left out stays as it is. null clears the due date or the link. */
+  'tasks:update': [
+    { id: string; title?: string; dueDate?: string | null; notes?: string; link?: Pick<TaskLink, 'kind' | 'id'> | null },
+    void,
+  ];
+  'tasks:setStarred': [{ id: string; starred: boolean }, void];
   'tasks:setDone': [{ id: string; done: boolean }, void];
   'tasks:delete': [{ id: string }, void];
 }
@@ -59,6 +74,8 @@ export const INVOKE_CHANNELS: Record<keyof IpcInvoke, true> = {
   'vault:unlockWithRecovery': true,
   'vault:lock': true,
   'vault:changePasscode': true,
+  'vault:checkPasscode': true,
+  'vault:changeRecoveryCode': true,
   'vault:recoverOptions': true,
   'vault:recoverFrom': true,
   'backup:list': true,
@@ -70,13 +87,17 @@ export const INVOKE_CHANNELS: Record<keyof IpcInvoke, true> = {
   'dialog:pickFolder': true,
   'print:window': true,
   'app:version': true,
-  'export:checkPasscode': true,
   'export:all': true,
   'export:reveal': true,
   'tasks:list': true,
   'tasks:add': true,
+  'tasks:update': true,
+  'tasks:setStarred': true,
   'tasks:setDone': true,
   'tasks:delete': true,
+  ...TODAY_CHANNELS,
+  ...LIBRARY_CHANNELS,
+  ...LABS_CHANNELS,
 };
 
 export const EVENT_CHANNELS: Record<keyof IpcEvents, true> = {
@@ -96,4 +117,6 @@ export interface ThBridge {
   invoke<K extends keyof IpcInvoke>(channel: K, req: IpcInvoke[K][0]): Promise<IpcInvoke[K][1]>;
   /** Returns a function that stops listening. */
   on<K extends keyof IpcEvents>(channel: K, cb: (payload: IpcEvents[K]) => void): () => void;
+  /** Where files that she chose or dropped are on the disk, in the same order. '' for one that is not on it. */
+  pathsOf(files: File[]): string[];
 }

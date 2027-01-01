@@ -86,6 +86,8 @@ If you chose **Don't Allow**, the app cannot make backups there. To change it:
 3. Find **Teacher's Helper** and turn on **Documents**.
 4. Quit the app and open it again.
 
+If this happens before you have finished setting up, the app starts over and shows a new recovery code. Throw away the first one.
+
 Your Mac may ask again after you install a newer version. Choose **Allow** again.
 
 ## Installing a newer version
@@ -103,7 +105,7 @@ Your data is not touched.
 Your data stays on your Mac. It is not inside the app, so replacing the app keeps it.
 
 - The main data file is in your Library folder, at `Library/Application Support/Teacher's Helper`.
-- Backup copies and other files are in **Documents**, in the folder **Teacher's Helper**.
+- Your backup copies and your **Library**, the folder with your courses, units and teaching files, are in **Documents**, in the folder **Teacher's Helper**, unless you chose other folders.
 
 At first, your backups are on the same Mac as your data. If the Mac is lost or breaks, both can be gone. To be safe, choose a folder somewhere else:
 
@@ -111,7 +113,17 @@ At first, your backups are on the same Mac as your data. If the Mac is lost or b
 2. Under **Folders**, click **Change…** next to **Backups**.
 3. Pick a folder on an external drive, or one that is synced, such as iCloud Drive.
 
-Backups are encrypted. Nobody can read them without your passcode or your recovery code, so a synced folder is fine.
+Backups are encrypted, and open only with the passcode or recovery code you had when they were made. Choose a passcode that is hard to guess, and do not use it anywhere else.
+
+Also check that your Mac encrypts its own disk. This protects everything on it if the Mac is lost:
+
+1. Click the Apple menu and choose **System Settings**.
+2. Click **Privacy & Security**, then **FileVault**.
+3. If it is off, turn it on. Keep the key it gives you somewhere safe, away from the Mac.
+
+## If you keep your library in iCloud
+
+The library folder, with your courses and units, can be in iCloud Drive if your Mac has macOS 14 (Sonoma) or later. On macOS 13, keep it in a folder that is not in iCloud, because there the app cannot see files that iCloud has moved off the Mac.
 
 ## Removing the app
 
@@ -119,4 +131,4 @@ Backups are encrypted. Nobody can read them without your passcode or your recove
 2. Open **Applications**.
 3. Drag **Teacher's Helper** to the Trash.
 
-Your data stays on your Mac. If you also want to erase your data, delete the two folders named above. This cannot be undone. To find the first one, open Finder, click the **Go** menu, choose **Go to Folder**, and type `~/Library/Application Support`.
+Your data stays on your Mac. If you also want to erase your data, first move the **Library** folder out of **Documents**, **Teacher's Helper**, because it holds your teaching files. Then delete the two folders named above. This cannot be undone. To find the first one, open Finder, click the **Go** menu, choose **Go to Folder**, and type `~/Library/Application Support`.

@@ -12,6 +12,7 @@ const fields = {
   autoLockMinutes: z.number(),
   shortcut: z.string().min(1),
   windowBounds: z.object({ x: z.number(), y: z.number(), width: z.number(), height: z.number() }).nullable(),
+  reminderTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullable(),
 } satisfies { [K in keyof Settings]: z.ZodType<Settings[K]> };
 
 export const settingsPatchSchema = z.strictObject(fields).partial();

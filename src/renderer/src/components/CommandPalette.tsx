@@ -1,7 +1,7 @@
 import { Command } from 'cmdk';
 import { useEffect, useRef, type MouseEvent } from 'react';
 import { useNavigate } from 'react-router';
-import { ROUTES, usePaletteCommands, type PaletteCommand } from '../routes';
+import { ROUTES, TEACHING_PLACES, usePaletteCommands, type PaletteCommand } from '../routes';
 
 const onMac = navigator.platform.startsWith('Mac');
 
@@ -17,6 +17,7 @@ export function isPaletteShortcut(event: KeyboardEvent): boolean {
 export function CommandPalette({ onLock, onClose }: { onLock(): void; onClose(): void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const field = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
   const added = usePaletteCommands();
 
@@ -25,8 +26,11 @@ export function CommandPalette({ onLock, onClose }: { onLock(): void; onClose():
     field.current?.focus();
   }, []);
 
+  // Typing selects the best match, which comes first. cmdk scrolls to where it was before the list was put in order.
+  const showFirst = () => requestAnimationFrame(() => list.current?.scrollTo(0, 0));
+
   const commands: PaletteCommand[] = [
-    ...ROUTES.map(({ path, label }) => ({ id: path, label, run: () => void navigate(path) })),
+    ...[...ROUTES, ...TEACHING_PLACES].map(({ path, label }) => ({ id: path, label, run: () => void navigate(path) })),
     { id: 'lock', label: 'Lock', run: onLock },
     ...added,
   ];
@@ -43,8 +47,8 @@ export function CommandPalette({ onLock, onClose }: { onLock(): void; onClose():
   return (
     <dialog className="palette" aria-label="Search" ref={dialog} onClose={onClose} onClick={closeIfOutside}>
       <Command label="Search" vimBindings={false}>
-        <Command.Input ref={field} placeholder="Go to a screen or run a command" />
-        <Command.List label="Results">
+        <Command.Input ref={field} placeholder="Go to a screen or run a command" onValueChange={showFirst} />
+        <Command.List label="Results" ref={list}>
           <Command.Empty>Nothing matches that.</Command.Empty>
           {commands.map((command) => (
             <Command.Item key={command.id} value={command.label} onSelect={() => choose(command)}>

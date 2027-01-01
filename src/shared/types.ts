@@ -9,7 +9,14 @@ export type UnlockResult =
 
 export interface VaultStatus {
   state: VaultState;
+  /** True while open, if her recovery code may not work any more. */
+  recoveryCodeBroken?: boolean;
 }
+
+export type TaskSource = 'own' | 'lab-prep' | 'checklist';
+
+/** The unit or lab a task is about, with its name as it is now. */
+export type TaskLink = { kind: 'unit' | 'lab'; id: string; title: string };
 
 export interface Task {
   id: string;
@@ -17,8 +24,18 @@ export interface Task {
   /** YYYY-MM-DD: a day, without a time. */
   dueDate: string | null;
   done: boolean;
+  /** Null while it is open, and for one that was finished before the app kept this. */
+  doneAt: string | null;
   createdAt: string;
+  notes: string;
+  /** One of the few picked out to do first. A finished task has no star. */
+  starred: boolean;
+  source: TaskSource;
+  link: TaskLink | null;
 }
+
+/** The four steps of the safety check that a lab needs before its handout prints. */
+export type SafetyStep = 'sds' | 'risks' | 'actions' | 'trial-run';
 
 export interface Settings {
   libraryDir: string;
@@ -26,6 +43,8 @@ export interface Settings {
   handoffDir: string;
   autoLockMinutes: number;
   shortcut: string;
+  /** When to remind her of what is due, as 'HH:MM' on a 24-hour clock. Null is off. */
+  reminderTime: string | null;
   windowBounds: { x: number; y: number; width: number; height: number } | null;
 }
 

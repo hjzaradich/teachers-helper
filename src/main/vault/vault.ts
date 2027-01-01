@@ -12,7 +12,9 @@ import {
   DEFAULT_KDF,
   isWhole,
   parseKeyFile,
+  recoveryIsIntact,
   rewrapPasscode,
+  rewrapRecoveryCode,
   unlockWithPasscode,
   unlockWithRecoveryCode,
   type KdfParams,
@@ -107,9 +109,7 @@ export class Vault extends EventEmitter<VaultEvents> {
   create(passcode: string, recoveryCode: string): Promise<void> {
     return this.inTurn(async () => {
       assertPasscode(passcode);
-      if (!RECOVERY_CODE_PATTERN.test(normalizeRecoveryCode(recoveryCode))) {
-        throw new Error('The recovery code is not complete');
-      }
+      assertRecoveryCode(recoveryCode);
       const { vaultFile, keysFile, keysCopyFile, userData } = this.paths;
       if (this.state() !== 'none') throw new Error('There is already a vault here');
       await mkdir(userData, { recursive: true });
@@ -146,8 +146,7 @@ export class Vault extends EventEmitter<VaultEvents> {
     return this.inTurn(async () => {
       assertPasscode(newPasscode);
       const unwrapped = await attempt(() => {
-        const keyFile = this.readKeyFile();
-        return { keyFile, key: unlockWithRecoveryCode(keyFile, recoveryCode) };
+        return this.openWithCode(recoveryCode);
       });
       if (!unwrapped.ok) return unwrapped;
       const { keyFile, key } = unwrapped.value;
@@ -184,13 +183,19 @@ export class Vault extends EventEmitter<VaultEvents> {
   changePasscode(current: string, next: string): Promise<boolean> {
     return this.inTurn(async () => {
       assertPasscode(next);
-      const keyFile = this.readKeyFile();
-      const key = keyOrNothing(keyFile, current);
-      if (!key) return false;
-      const updated = rewrapPasscode(keyFile, key, next);
-      await this.replaceKeyFile(keyFile, updated);
-      if (this.session) this.session.keyFile = updated;
-      return true;
+      return this.rewrapNow(current, (keyFile, key) => rewrapPasscode(keyFile, key, next));
+    });
+  }
+
+  /**
+   * The old code then only opens backups made before this. Returns false only for a wrong passcode.
+   * Throws VaultLockedError if a lock came first: she would not be told that her old code is gone.
+   */
+  changeRecoveryCode(passcode: string, recoveryCode: string): Promise<boolean> {
+    return this.inTurn(async () => {
+      assertRecoveryCode(recoveryCode);
+      this.unlocked();
+      return this.rewrapNow(passcode, (keyFile, key) => rewrapRecoveryCode(keyFile, key, recoveryCode));
     });
   }
 
@@ -299,8 +304,20 @@ export class Vault extends EventEmitter<VaultEvents> {
     const { keyFile, key } = unwrapped.value;
     const loaded = await this.load(key);
     if (!loaded.ok) return loaded;
-    await this.upgradeAndOpen(key, keyFile, loaded.value);
+    await this.upgradeAndOpen(key, this.withRecovery(keyFile, key, passcode), loaded.value);
     return { ok: true };
+  }
+
+  /** Saves the keys file that `rewrap` makes, or returns false for a wrong passcode. */
+  private async rewrapNow(passcode: string, rewrap: (keyFile: KeyFile, key: Buffer) => KeyFile): Promise<boolean> {
+    const keyFile = this.readKeyFile();
+    const key = keyOrNothing(keyFile, passcode);
+    if (!key) return false;
+    const updated = rewrap(keyFile, key);
+    await this.replaceKeyFile(keyFile, updated);
+    // A lock puts back what the session holds, which must not be the old keys.
+    if (this.session) this.session.keyFile = updated;
+    return true;
   }
 
   private async lockNow(): Promise<void> {
@@ -435,6 +452,51 @@ export class Vault extends EventEmitter<VaultEvents> {
     throw new KeysUnusableError('Neither keys file can be used', { cause: problem });
   }
 
+  /** True if her recovery code is known not to open the data any more. A new one puts that right. */
+  recoveryCodeBroken(): boolean {
+    return this.session !== undefined && !recoveryIsIntact(this.session.keyFile, this.session.key);
+  }
+
+  /** The copy, if it was made for the same recovery code as `keyFile`. An outdated one was not. */
+  private copyOf({ recoveryCheck }: KeyFile): KeyFile | undefined {
+    try {
+      const copy = parseKeyFile(readFileSync(this.paths.keysCopyFile, 'utf8'));
+      return recoveryCheck !== undefined && copy.recoveryCheck === recoveryCheck && isWhole(copy) ? copy : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
+  /** Uses the copy only if the recovery code opens it and the first file turns out to be damaged. */
+  private openWithCode(recoveryCode: string): { keyFile: KeyFile; key: Buffer } {
+    const keyFile = this.readKeyFile();
+    try {
+      return { keyFile, key: unlockWithRecoveryCode(keyFile, recoveryCode) };
+    } catch (error) {
+      const copy = error instanceof WrongSecretError && this.copyOf(keyFile);
+      if (!copy) throw error;
+      const key = unlockWithRecoveryCode(copy, recoveryCode);
+      if (!recoveryIsIntact(copy, key) || recoveryIsIntact(keyFile, key)) throw error;
+      return { keyFile: copy, key };
+    }
+  }
+
+  /**
+   * The same keys file, or the copy if only that one still opens with the recovery code. The passcode
+   * must open it too, so neither an old passcode nor an old code is ever brought back.
+   */
+  private withRecovery(keyFile: KeyFile, key: Buffer, passcode: string): KeyFile {
+    if (recoveryIsIntact(keyFile, key)) return keyFile;
+    const copy = this.copyOf(keyFile);
+    try {
+      if (copy && unlockWithPasscode(copy, passcode).equals(key) && recoveryIsIntact(copy, key)) return copy;
+    } catch {
+      // No better than the first.
+    }
+    console.error('The recovery code no longer opens the data');
+    return keyFile;
+  }
+
   private anyKeysFile(): boolean {
     return existsSync(this.paths.keysFile) || existsSync(this.paths.keysCopyFile);
   }
@@ -515,6 +577,12 @@ export class Vault extends EventEmitter<VaultEvents> {
 function assertPasscode(passcode: string): void {
   if (!isLongEnough(passcode)) {
     throw new Error(`The passcode needs at least ${MIN_PASSCODE_LENGTH} characters`);
+  }
+}
+
+function assertRecoveryCode(recoveryCode: string): void {
+  if (!RECOVERY_CODE_PATTERN.test(normalizeRecoveryCode(recoveryCode))) {
+    throw new Error('The recovery code is not complete');
   }
 }
 

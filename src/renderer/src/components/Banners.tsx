@@ -1,6 +1,9 @@
 import { useSyncExternalStore } from 'react';
 import { invoke, on } from '../api';
 
+const RECOVERY_CODE_BROKEN =
+  'Your recovery code may no longer work, because a file was damaged. Make a new one in Settings, under Security.';
+
 let banners: readonly { id: string; text: string }[] = [];
 const listeners = new Set<() => void>();
 
@@ -27,9 +30,16 @@ on('backup:changed', async () => {
   const status = await invoke('backup:status', undefined).catch(() => null);
   if (status?.lastError === null) clearBanner('backup');
 });
+// A page that loads while the data is open was not there for the unlock.
+void invoke('vault:status', undefined).then(
+  ({ recoveryCodeBroken }) => recoveryCodeBroken && showBanner('recovery', RECOVERY_CODE_BROKEN),
+  () => {}, // App says that it could not ask
+);
 // What a restore left to say is out of date once the data is open.
-on('vault:state', ({ state }) => {
+on('vault:state', ({ state, recoveryCodeBroken }) => {
   if (state === 'unlocked') clearBanner('restore');
+  if (recoveryCodeBroken) showBanner('recovery', RECOVERY_CODE_BROKEN);
+  else clearBanner('recovery');
 });
 
 function subscribe(listener: () => void) {

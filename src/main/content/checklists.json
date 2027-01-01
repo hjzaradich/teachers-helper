@@ -1,0 +1,179 @@
+[
+  {
+    "key": "week-start",
+    "title": "Start of the week",
+    "repeat": {
+      "kind": "weekly",
+      "weekday": 1
+    },
+    "items": [
+      "Check the week's plans against the school calendar",
+      "Check which labs are coming up in the next two weeks and what needs ordering",
+      "Print or copy handouts for the week",
+      "Choose this week's top three tasks",
+      "Pick a few students you have not spoken with lately and make time for them"
+    ]
+  },
+  {
+    "key": "week-end",
+    "title": "End of the week",
+    "repeat": {
+      "kind": "weekly",
+      "weekday": 5
+    },
+    "items": [
+      "Enter finished scores in the school gradebook",
+      "Send the family messages you have been meaning to send, including one piece of good news",
+      "Write down what worked and what to change in this week's lessons",
+      "File new materials into their unit folders",
+      "Clear the lab benches and lock the prep room",
+      "Set out what you need for Monday"
+    ]
+  },
+  {
+    "key": "lab-safety-weekly",
+    "title": "Weekly lab safety check",
+    "repeat": {
+      "kind": "weekly",
+      "weekday": 1
+    },
+    "items": [
+      "Run the eyewash until the water is clear, and note the date",
+      "Check that nothing blocks the eyewash, safety shower, fire extinguisher, fire blanket or exits",
+      "Count the goggles, and clean or replace any that need it",
+      "Check that chemicals are put away, labeled and locked up",
+      "Look for broken glass, damaged cords and gas taps left on"
+    ]
+  },
+  {
+    "key": "lab-safety-monthly",
+    "title": "Monthly prep room check",
+    "repeat": {
+      "kind": "monthly",
+      "day": 1
+    },
+    "items": [
+      "Check the fire extinguisher gauge and inspection tag",
+      "Restock the first aid kit, gloves and spill kit",
+      "Check chemical bottles for damage, missing labels and expiry dates",
+      "Check that every chemical in the room has a Safety Data Sheet you can find quickly",
+      "Check waste containers and arrange a pickup if one is nearly full",
+      "Check that the lab refrigerator is clean, cold enough and holds no food for people",
+      "Ask who tests the safety shower, and when it was last done"
+    ]
+  },
+  {
+    "key": "grading-period-start",
+    "title": "Start of a grading period",
+    "repeat": {
+      "kind": "grading-period"
+    },
+    "items": [
+      "Check that the last period's grades are in and final",
+      "Enter the new period's major assignments and due dates",
+      "Check the weights and categories in the school gradebook",
+      "Update the seating charts",
+      "Tell students what is coming up and how it will be graded",
+      "Look over the labs for this period and order supplies",
+      "Put the progress report and report card deadlines on your task list"
+    ]
+  },
+  {
+    "key": "year-start",
+    "title": "Get ready for a new school year",
+    "repeat": {
+      "kind": "year-start"
+    },
+    "items": [
+      "Get the calendar, bell schedule and room assignment",
+      "Get keys, passwords and access to the gradebook and learning platform",
+      "Check the prep room, and compare what is there with the chemical inventory",
+      "Test the eyewash, and ask when the safety shower, fume hood and extinguishers were last checked",
+      "Count goggles and aprons for your largest class, and order more if you need them",
+      "Sketch the year: units in order, with rough dates",
+      "Plan the first unit in detail, and choose its first lab",
+      "Update the syllabus, grading policy and lab safety contract",
+      "Order lab supplies for the first grading period",
+      "Set up the room: seats, board, safety posters, and where work is turned in",
+      "Print the syllabus, safety contract and first week's handouts",
+      "Plan the first day, with time to learn names and go over safety",
+      "Check rosters, and ask the office how you will learn about health and support plans",
+      "Write a welcome message to families, in the way the school prefers"
+    ]
+  },
+  {
+    "key": "year-end",
+    "title": "Close out the school year",
+    "repeat": {
+      "kind": "year-end"
+    },
+    "items": [
+      "Check the deadlines for final grades, exams and checkout",
+      "Write the final exam or project, and make the copies",
+      "List missing work and tell students the last day it will be accepted",
+      "Return student work, books and equipment",
+      "Finish grading and enter final grades in the school gradebook",
+      "Clean and put away lab equipment, and note what is broken",
+      "Update the chemical inventory, and arrange disposal of old chemicals",
+      "Empty and clean the lab refrigerator",
+      "Write down what to keep, change and drop in each unit",
+      "File the year's best materials into their unit folders",
+      "Write the supply order for next year",
+      "Ask how long to keep student records, and delete what you no longer need",
+      "Make a backup and keep a copy somewhere safe",
+      "Turn in keys and the checkout form"
+    ]
+  },
+  {
+    "key": "lab-day",
+    "title": "Lab day",
+    "repeat": {
+      "kind": "manual"
+    },
+    "items": [
+      "Finish the four-step safety check for this lab",
+      "Prepare solutions and label each container with its contents, strength and date",
+      "Set out one tray for each group",
+      "Set out goggles, aprons and gloves for everyone",
+      "Check that the eyewash is clear and the spill kit is within reach",
+      "Go over the hazards with students before anything is handed out",
+      "Leave time for clean-up and hand washing",
+      "Dispose of waste in the right containers",
+      "Count equipment back in",
+      "Note what to change next time"
+    ]
+  },
+  {
+    "key": "sub-day",
+    "title": "Getting ready for a substitute",
+    "repeat": {
+      "kind": "manual"
+    },
+    "items": [
+      "Report the absence in the way the school asks",
+      "Choose work that needs no lab, chemicals, flames or sharp tools",
+      "Write the plan for each period, with times",
+      "Leave seating charts, emergency steps and a colleague's name",
+      "Leave copies, and an extra activity in case there is time left over",
+      "Lock the prep room and put lab equipment away",
+      "Say where finished work should go"
+    ]
+  },
+  {
+    "key": "conference-week",
+    "title": "Getting ready for family conferences",
+    "repeat": {
+      "kind": "manual"
+    },
+    "items": [
+      "Check the schedule, the room and who needs an interpreter",
+      "Bring scores up to date",
+      "Choose one or two pieces of work to show for each student",
+      "For each student, write down one strength, one goal and one question for the family",
+      "Decide who you most need to meet, and contact those families first",
+      "Print what you will hand out",
+      "Put out water, tissues and a clock you can see",
+      "Afterwards, write down what you promised and by when"
+    ]
+  }
+]

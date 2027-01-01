@@ -4,10 +4,14 @@ import { invoke } from '../api';
 import { useAction } from '../hooks/useAction';
 import { useSettings } from '../hooks/useSettings';
 import { mismatchHelp } from '../new-passcode';
+import { onEscape } from '../on-escape';
+import { clearBanner } from './Banners';
 import { ErrorText } from './ErrorText';
 import { Field } from './Field';
+import { RecoveryCodeForm } from './RecoveryCodeForm';
 
 const WRONG_PASSCODE = 'That passcode is not right.';
+const PASSCODE_CHANGED = 'Your passcode has changed, so this code was not saved. Cancel and start again.';
 const TOO_SHORT = 'At least 6 characters.';
 
 export function SecurityPanel() {
@@ -17,6 +21,7 @@ export function SecurityPanel() {
       <h2 id={headingId}>Security</h2>
       <IdleMinutes />
       <ChangePasscode />
+      <NewRecoveryCode />
     </section>
   );
 }
@@ -112,8 +117,100 @@ function ChangePasscode() {
       {/* The empty element stays, so that a screen reader announces what is put in it. */}
       <div role="status">{changed && <p className="changed">Passcode changed.</p>}</div>
       <p className="help">
-        Earlier backups still open with the passcode they were made with, or with your recovery code.
+        Earlier backups still open with the passcode or recovery code they were made with.
+        If someone else may know your old passcode or code, press Back up now and wait until the new backup is
+        listed. Then delete the earlier backups in Finder. You cannot go back to those days after that.
       </p>
+    </form>
+  );
+}
+
+/** `cameBack` is false until she has been through the steps once. */
+type NewCodeStep =
+  | { name: 'closed'; cameBack: boolean; saved: boolean }
+  | { name: 'passcode' }
+  | { name: 'code'; passcode: string; recoveryCode: string };
+
+/** Nothing is saved until Finish, so cancelling, leaving the screen or a lock keeps the old code. */
+function NewRecoveryCode() {
+  const [step, setStep] = useState<NewCodeStep>({ name: 'closed', cameBack: false, saved: false });
+  const close = (saved: boolean) => setStep({ name: 'closed', cameBack: true, saved });
+
+  return (
+    <div className="new-recovery-code">
+      {step.name === 'closed' && (
+        // Takes the focus back, which would be lost with the form that had it.
+        <button type="button" autoFocus={step.cameBack} onClick={() => setStep({ name: 'passcode' })}>
+          Make a new recovery code
+        </button>
+      )}
+      {step.name === 'passcode' && (
+        <AskPasscode
+          onRight={async (passcode) => {
+            const { recoveryCode } = await invoke('vault:newRecoveryCode', undefined);
+            // She can have cancelled while the passcode was checked.
+            setStep((now) => (now.name === 'passcode' ? { name: 'code', passcode, recoveryCode } : now));
+          }}
+          onCancel={() => close(false)}
+        />
+      )}
+      {step.name === 'code' && (
+        <RecoveryCodeForm
+          title="Your new recovery code"
+          level="h3"
+          recoveryCode={step.recoveryCode}
+          doneLabel="Finish"
+          onDone={async () => {
+            const { passcode, recoveryCode } = step;
+            // It was right a moment ago, but the form above can change it in the meantime.
+            if (!(await invoke('vault:changeRecoveryCode', { passcode, recoveryCode })).ok) return PASSCODE_CHANGED;
+            clearBanner('recovery');
+            close(true);
+          }}
+          onCancel={() => close(false)}
+        >
+          <p>
+            Keep your old code until you see "New recovery code saved." After that it no longer works here, but backups
+            you already have still need it, or the passcode you had then.
+          </p>
+        </RecoveryCodeForm>
+      )}
+      <div role="status">
+        {step.name === 'closed' && step.saved && <p className="changed">New recovery code saved.</p>}
+      </div>
+    </div>
+  );
+}
+
+function AskPasscode({ onRight, onCancel }: { onRight(passcode: string): Promise<void>; onCancel(): void }) {
+  const [passcode, setPasscode] = useState('');
+  const { error, run } = useAction();
+  const errorId = useId();
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    void run(async () => {
+      if (!(await invoke('vault:checkPasscode', { passcode })).ok) return WRONG_PASSCODE;
+      await onRight(passcode);
+    });
+  };
+
+  return (
+    <form className="narrow-form" onSubmit={submit} onKeyDown={onEscape(onCancel)}>
+      <Field
+        label="Your passcode"
+        value={passcode}
+        onChange={setPasscode}
+        errorId={error === WRONG_PASSCODE ? errorId : undefined}
+        autoFocus
+      />
+      <ErrorText text={error} id={errorId} />
+      <div className="actions">
+        <button type="button" onClick={onCancel}>
+          Cancel
+        </button>
+        <button className="primary">Continue</button>
+      </div>
     </form>
   );
 }

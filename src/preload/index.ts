@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
+import { contextBridge, ipcRenderer, webUtils, type IpcRendererEvent } from 'electron';
 import { EVENT_CHANNELS, INVOKE_CHANNELS, type IpcReply, type ThBridge } from '../shared/ipc-contract';
 
 function assertKnown(channels: object, channel: string): void {
@@ -20,6 +20,7 @@ const bridge: ThBridge = {
     ipcRenderer.on(channel, listener);
     return () => void ipcRenderer.off(channel, listener);
   },
+  pathsOf: (files) => files.map((file) => webUtils.getPathForFile(file)),
 };
 
 contextBridge.exposeInMainWorld('th', bridge);

@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 
 /** The areas of the app, in the order the sidebar shows them. */
 export const ROUTES = [
@@ -11,9 +11,17 @@ export const ROUTES = [
   { path: '/settings', label: 'Settings' },
 ] as const;
 
+/** The parts of Teaching, for its links and the search box. */
+export const TEACHING_PLACES = [
+  { path: '/teaching/units', label: 'Units' },
+  { path: '/teaching/labs', label: 'Labs' },
+  { path: '/teaching/calculator', label: 'Solution calculator' },
+] as const;
+
 /** Something the search box can do besides opening a screen. */
 export interface PaletteCommand {
   id: string;
+  /** What she reads and searches. No two commands may have the same. */
   label: string;
   run(): void;
 }
@@ -26,10 +34,12 @@ function setCommands(next: readonly PaletteCommand[]) {
   for (const listener of listeners) listener();
 }
 
-/** Adds a command to the search box. Returns a function that takes it out again. */
-export function registerPaletteCommand(cmd: PaletteCommand): () => void {
-  setCommands([...commands, cmd]);
-  return () => setCommands(commands.filter((other) => other !== cmd));
+/** Adds commands to the search box for as long as the caller is on the page. Keep the list with useMemo. */
+export function useAddPaletteCommands(added: readonly PaletteCommand[]): void {
+  useEffect(() => {
+    setCommands([...commands, ...added]);
+    return () => setCommands(commands.filter((command) => !added.includes(command)));
+  }, [added]);
 }
 
 function subscribe(listener: () => void) {

@@ -1,0 +1,231 @@
+{
+  "key": "heart-rate-recovery",
+  "lab": {
+    "title": "Heart rate and recovery",
+    "topic": "Homeostasis",
+    "drivingQuestion": "How fast does your body recover?",
+    "summary": "Volunteers march gently in place for two minutes, and their groups track how heart rate returns to its resting level. Anyone can take a data role instead, without giving a reason.",
+    "periods": {
+      "min": 1,
+      "max": 1
+    },
+    "studentsPerGroup": 4,
+    "costPerGroup": 0,
+    "equipment": [
+      {
+        "name": "Timer",
+        "perGroup": 1,
+        "note": ""
+      },
+      {
+        "name": "Calculator",
+        "perGroup": 1,
+        "note": ""
+      }
+    ],
+    "materials": [
+      {
+        "name": "Recording sheet",
+        "amount": 1,
+        "unit": "each",
+        "per": "group",
+        "sds": false,
+        "note": "No names on it."
+      },
+      {
+        "name": "Graph paper",
+        "amount": 4,
+        "unit": "each",
+        "per": "group",
+        "sds": false,
+        "note": ""
+      }
+    ],
+    "procedures": {
+      "full": {
+        "intro": "Your body keeps conditions inside it steady, even when you move. This is called homeostasis. When you exercise, your heart beats faster. When you stop, it settles again. You will measure how that happens.\n\nEvery job in this lab matters equally: volunteer, pulse counter, timekeeper, and recorder. Nobody has to exercise, and nobody has to say why. You can also stop at any time. If your group has no volunteer, your teacher will give you data to work with.",
+        "steps": [
+          "Choose your jobs. The volunteer exercises. The pulse counter helps with counting, the timekeeper calls the times, and the recorder writes. Do not ask anyone why they chose a job.",
+          "Clear the floor around the volunteer. The volunteer wears flat, closed shoes, and has nothing loose underfoot.",
+          "The volunteer sits quietly for 3 minutes and finds the pulse in their own wrist, on the thumb side, with two fingers. Do not press on the neck.",
+          "The timekeeper calls start and stop for 15 seconds while the volunteer counts beats. Multiply by 4 to get beats per minute. Record it as the resting heart rate.",
+          "Do this twice more and work out the average.",
+          "Predict how high the heart rate will go, and how many minutes it will take to come back down.",
+          "The volunteer marches gently in place for 2 minutes, at a pace at which they can still talk easily. It is not a race. Stop straight away if anything feels wrong.",
+          "The volunteer sits down. Count the pulse for 15 seconds at once, and record it as 0 minutes.",
+          "Count for 15 seconds again at 1, 2, 3, 4, 5 and 6 minutes after the exercise stopped.",
+          "Multiply every count by 4, and plot heart rate against time. Draw a line across the graph at the resting heart rate.",
+          "Write your recovery time on a slip of paper with no name, and hand it in for the class graph. You may choose not to."
+        ]
+      },
+      "questionOnly": {
+        "intro": "When you exercise, your heart beats faster. When you stop, it settles again. This is part of homeostasis: keeping conditions inside the body steady.\n\nPlan an investigation that answers this question: how fast does heart rate return to its resting level after light exercise? You may use a timer and a volunteer who counts the pulse in their own wrist.\n\nYour plan needs a hypothesis, how you will find the resting heart rate, a gentle exercise of no more than 2 minutes, when you will measure, what you will keep the same, and a data table. Nobody has to exercise, nobody has to say why, and the volunteer can stop at any time. Keep names off the data. Your teacher must approve the plan before you start.",
+        "steps": []
+      },
+      "studentDesigned": {
+        "intro": "Your body keeps conditions inside it steady even when the world around it changes. Choose your own question about how heart rate or breathing rate responds to something gentle, and design the whole investigation. You might look at different kinds of light movement, sitting compared with standing, calm music, or slow breathing.\n\nLimits for every plan: light activity only, for no more than 2 minutes at a time, and no competitions. No holding your breath, no fast or deep breathing on purpose, no caffeine or energy drinks, no food, no hot or cold treatments, nothing that frightens or embarrasses anyone. People take part only if they want to, can stop at any time, and need not say why. No names and no health information in your data. Your teacher must approve your question, your procedure and your safety plan before you start.",
+        "steps": []
+      }
+    },
+    "dataTables": [
+      {
+        "title": "Resting heart rate",
+        "columns": [
+          "Trial",
+          "Beats in 15 seconds",
+          "Beats per minute (× 4)"
+        ],
+        "rows": [
+          [
+            "1",
+            "",
+            ""
+          ],
+          [
+            "2",
+            "",
+            ""
+          ],
+          [
+            "3",
+            "",
+            ""
+          ],
+          [
+            "Average",
+            "",
+            ""
+          ]
+        ]
+      },
+      {
+        "title": "Recovery after exercise",
+        "columns": [
+          "Minutes after exercise",
+          "Beats in 15 seconds",
+          "Beats per minute (× 4)",
+          "Beats above resting"
+        ],
+        "rows": [
+          [
+            "0",
+            "",
+            "",
+            ""
+          ],
+          [
+            "1",
+            "",
+            "",
+            ""
+          ],
+          [
+            "2",
+            "",
+            "",
+            ""
+          ],
+          [
+            "3",
+            "",
+            "",
+            ""
+          ],
+          [
+            "4",
+            "",
+            "",
+            ""
+          ],
+          [
+            "5",
+            "",
+            "",
+            ""
+          ],
+          [
+            "6",
+            "",
+            "",
+            ""
+          ]
+        ]
+      }
+    ],
+    "analysisQuestions": [
+      {
+        "question": "Describe the shape of your graph. When was heart rate falling fastest?",
+        "answer": "It falls quickly in the first minute or so and then more slowly as it nears the resting rate."
+      },
+      {
+        "question": "How long did it take to come within 10 beats per minute of the resting rate?",
+        "answer": "Read from the graph. Often a few minutes after light exercise. If it did not get there in 6 minutes, say so."
+      },
+      {
+        "question": "Why does the heart beat faster during exercise?",
+        "answer": "Working muscles need more oxygen and glucose, and make more carbon dioxide and heat. A faster heartbeat moves blood more quickly to bring and remove them."
+      },
+      {
+        "question": "Homeostasis often works by negative feedback. Use heart rate to explain what that means.",
+        "answer": "A change sets off a response that reverses it. During exercise, signals from the brain, the muscles and sensors in the blood vessels speed up the heart so that supply matches need. When exercise stops, those signals fade and the heart slows. The response shrinks as the need for it shrinks."
+      },
+      {
+        "question": "Name two other things your body did during or after exercise to keep conditions steady.",
+        "answer": "Examples: breathing faster, sweating, sending more blood to the skin and muscles, releasing stored glucose."
+      },
+      {
+        "question": "Look at the class graph. Why do recovery times differ, and why would it be wrong to call one of them \"normal\"?",
+        "answer": "Resting rate, sleep, fitness, medicines, excitement, effort and counting mistakes all make a difference. People vary naturally, and an average only describes the group. This is not a medical test."
+      },
+      {
+        "question": "Counting for 15 seconds and multiplying by 4 makes the result less exact. If you miscount by one beat, how far out is your answer? How could you do better?",
+        "answer": "4 beats per minute. Counting for longer is more exact at rest, but during recovery the rate is changing while you count. Repeating the experiment, or using a sensor, would help."
+      }
+    ],
+    "teacherNotes": "Taking part is a free choice\n- Say this to the whole class before groups form: every role earns the same credit, nobody has to exercise, and nobody has to explain. Let students tell you privately, ahead of time, if they want a data role. Do not ask for volunteers by name.\n- Do not collect or write down health information, and do not ask about it in front of others. Follow any activity limits the school has already told you about. Check with the school nurse or PE staff if you are not sure.\n- Check whether your school wants a permission form for student exercise or for collecting this sort of data.\n- Keep data free of names. Collect recovery times on slips, and leave out any result that would stand out as belonging to one person.\n\nExercise\n- Marching in place is used so that nobody can trip on a step. Keep it gentle: the volunteer should be able to talk easily the whole time.\n- Move desks back, and have water nearby. Students who use an inhaler should have it with them and follow their own plan.\n- Know how to reach the nurse, and where the nearest AED is. If a student has chest pain, collapses or has trouble breathing, call for emergency help straight away.\n- Skip the exercise on very hot days, or use the data below for everyone.\n\nMade-up data for groups without a volunteer\n- Resting: 72 beats per minute.\n- After exercise: 0 minutes, 124. 1 minute, 100. 2 minutes, 88. 3 minutes, 80. 4 minutes, 76. 5 minutes, 76. 6 minutes, 72.\n- Second set. Resting: 64. After exercise: 0 minutes, 108. 1 minute, 84. 2 minutes, 76. 3 minutes, 72. 4 minutes, 68. 5 minutes, 64. 6 minutes, 64.\n\nTips\n- Finding a pulse takes practice. Spend 3 minutes on it with everyone first, and that part needs no exercise.\n- Volunteers should count their own pulse. Nobody has to let another person touch them.\n\nTrial run\n- Do the whole sequence yourself, with a colleague timing it, to check that it fits the period.\n\nCommon wrong ideas to listen for\n- \"Homeostasis means nothing changes.\"\n- \"A faster recovery means a better person\", or \"an average is what everyone should have.\"\n- \"The heart decides to speed up.\" The brain and hormones control it.",
+    "hazards": [
+      {
+        "hazard": "Exercise can bring on illness in some people, including some who do not know they have a condition.",
+        "precaution": "Exercising is your choice, and you never have to say why not. Keep it gentle. Stop at once and tell the teacher if you feel dizzy, sick, short of breath, or have pain in your chest. Never hold your breath, or breathe fast or deeply on purpose, for an experiment."
+      },
+      {
+        "hazard": "Exercise can set off asthma.",
+        "precaution": "If you use an inhaler, have it with you and follow your own plan."
+      },
+      {
+        "hazard": "You could trip or bump into something.",
+        "precaution": "Clear the floor, wear flat closed shoes, and march in place without rushing."
+      },
+      {
+        "hazard": "Heart rate is private information about a person.",
+        "precaution": "Keep names off the data. Do not compare people, or comment on their bodies or results."
+      },
+      {
+        "hazard": "Pressing on the neck can make a person faint.",
+        "precaution": "Take the pulse at the wrist only."
+      }
+    ],
+    "prepSteps": [
+      {
+        "text": "Check whether the school needs a permission form, and ask the nurse or PE staff about any concerns.",
+        "daysBefore": 7
+      },
+      {
+        "text": "Tell students about the lab and that exercising is a free choice. Give them a private way to ask for a data role.",
+        "daysBefore": 3
+      },
+      {
+        "text": "Do a trial run to check the timing.",
+        "daysBefore": 3
+      },
+      {
+        "text": "Print recording sheets, and copies of the made-up data for groups without a volunteer.",
+        "daysBefore": 1
+      },
+      {
+        "text": "Clear floor space, and check that you know how to reach the nurse and where the nearest AED is.",
+        "daysBefore": 0
+      }
+    ]
+  }
+}

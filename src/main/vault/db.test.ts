@@ -64,6 +64,18 @@ describe('Db', () => {
     await expect(Db.open(new Uint8Array())).rejects.toThrow('not a database');
   });
 
+  it('keeps nothing of a text that was deleted, also after an export', async () => {
+    const db = await Db.create(); migrate(db);
+    const addAndDelete = (marker: string) => {
+      db.run("INSERT INTO task(id,title,notes,created_at) VALUES('1',?,?,'2027-01-04')", [marker, `${marker} `.repeat(2000)]);
+      expect(Buffer.from(db.export()).includes(marker)).toBe(true);
+      db.run('DELETE FROM task');
+      expect(Buffer.from(db.export()).includes(marker)).toBe(false);
+    };
+    addAndDelete('first-marker');
+    addAndDelete('second-marker');
+  });
+
   it('does not write into the bytes it was opened from', async () => {
     const db = await Db.create(); migrate(db);
     addTask(db, '1');

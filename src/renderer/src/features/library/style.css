@@ -1,0 +1,302 @@
+/* Loaded after base.css, so a rule here wins over an equal one there. */
+
+.library .row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-4);
+}
+
+.library .row > :first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.library h1,
+.library h2 {
+  overflow-wrap: anywhere;
+}
+
+.library .row > button,
+.library .row > .quiet {
+  flex: none;
+}
+
+.library .quiet {
+  color: var(--ink-quiet);
+}
+
+.library .rows {
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
+}
+
+.library .rows > li {
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.library .loose,
+.library .no-library {
+  margin: var(--space-4) 0 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius);
+  background: var(--notice);
+  color: var(--on-notice);
+}
+
+.library .no-library h2 {
+  margin-bottom: var(--space-1);
+}
+
+.library .no-library p {
+  margin-bottom: var(--space-3);
+}
+
+/* Both on the left: one is not about the other. */
+.library .no-library .row {
+  justify-content: flex-start;
+}
+
+.library .no-library button {
+  color: var(--ink);
+}
+
+.library .no-library a,
+.library .no-library [role='alert'] {
+  color: inherit;
+}
+
+.library .no-library [role='alert'] {
+  margin: var(--space-3) 0 0;
+}
+
+.library .start {
+  margin-top: var(--space-5);
+  padding: var(--space-5);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+.library .add {
+  max-width: 440px;
+}
+
+.library .add-line {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+
+.library .add-line .field {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+
+/* As high as the field beside it. */
+.library .add-line button {
+  padding-block: calc(var(--space-2) - 1px);
+}
+
+.library .add [role='alert'] {
+  margin: var(--space-2) 0 0;
+}
+
+.library .missing {
+  margin-top: var(--space-1);
+}
+
+.library .missing .row > span {
+  color: var(--ink-quiet);
+}
+
+.library .missing .question {
+  margin: var(--space-3) 0 var(--space-2);
+}
+
+.library .unit-actions {
+  display: flex;
+  flex: none;
+  gap: var(--space-2);
+}
+
+/* A file field under a button's looks. It keeps the keyboard and the click. */
+.library .add-files {
+  position: relative;
+  padding: var(--space-1) var(--space-4);
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius);
+  background: var(--button);
+  white-space: nowrap;
+}
+
+.library .add-files:active {
+  background: var(--button-active);
+}
+
+.library .add-files:focus-within:has(:focus-visible) {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.library .add-files input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+}
+
+/* In sight also when she drops files far down a long list. */
+.library .adding {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--background);
+}
+
+.library .adding > * {
+  margin: 0;
+  padding-block: var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+.library .adding > :empty {
+  padding: 0;
+}
+
+/* In the row of a unit there is nothing to stay in sight over. */
+.library .rows .adding {
+  position: static;
+  background: none;
+}
+
+.library .rows .adding > :not(:empty) {
+  padding-block: var(--space-1) 0;
+}
+
+/* Files are held over this unit. */
+.library .rows > .ready {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--radius);
+  background: var(--hover);
+}
+
+.library .loose p {
+  margin: 0 0 var(--space-3);
+}
+
+.library .loose button {
+  color: var(--ink);
+}
+
+.library .loose [role='alert'] {
+  margin: var(--space-3) 0 0;
+  color: inherit;
+}
+
+.library .or-finder {
+  margin-top: var(--space-4);
+}
+
+.library .or-finder p {
+  margin-bottom: var(--space-2);
+}
+
+.library .files {
+  margin-top: var(--space-3);
+}
+
+.library .files > li {
+  padding-inline: var(--space-2);
+  cursor: default;
+}
+
+/* Also after a click, which shows no outline: Space and Enter now go to this file. */
+.library .files > li:focus {
+  background: var(--hover);
+}
+
+.library .files .file {
+  flex: 1;
+  user-select: none; /* a double click opens the file */
+}
+
+.library .files .kind {
+  flex: none;
+}
+
+.library select {
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius);
+  background: var(--button);
+  color: inherit;
+  font: inherit;
+}
+
+.library .files [role='alert'] {
+  margin: var(--space-2) 0 0;
+}
+
+.library .search-files {
+  max-width: 440px;
+  margin: var(--space-4) 0;
+}
+
+.library .search-files .field {
+  margin: 0;
+}
+
+.library .search-files + [role='status'],
+.library [role='status'] ~ .quiet {
+  margin: 0;
+}
+
+/* The unit of a file that was found. A long name leaves room for that of the file. */
+.library .files .place {
+  flex: 0 1 auto;
+  max-width: 40%;
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+
+.library .files .snippet {
+  margin: 0;
+  color: var(--ink-quiet);
+  overflow-wrap: anywhere;
+  user-select: none;
+}
+
+.library mark {
+  border-radius: 2px;
+  background: var(--notice);
+  color: var(--on-notice);
+}
+
+/* Over the whole window. The drag goes on to what is under it. */
+.library .drop-ready {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: var(--space-5);
+  border: 4px dashed var(--accent);
+  background: var(--backdrop);
+  pointer-events: none;
+}
+
+.library .drop-ready p {
+  margin: 0;
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-card);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: var(--text-heading);
+  overflow-wrap: anywhere;
+}

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Settings } from '../shared/types';
 import { isWindows } from './platform';
-import { SettingsStore } from './settings';
+import { settingsPatchSchema, SettingsStore } from './settings';
 
 const defaults: Settings = {
   libraryDir: '/docs/Library',
@@ -13,6 +13,7 @@ const defaults: Settings = {
   autoLockMinutes: 15,
   shortcut: 'Control+Alt+N',
   windowBounds: null,
+  reminderTime: '07:30',
 };
 
 let dir: string;
@@ -55,6 +56,20 @@ it('keeps what is valid in a partly wrong file and drops what it does not know',
     windowBounds: bounds,
   });
 });
+
+it('reminds at the usual time until told otherwise, and keeps a reminder that is off', () => {
+  const oldFile: Partial<Settings> = { ...defaults };
+  delete oldFile.reminderTime;
+  writeFileSync(file, JSON.stringify(oldFile));
+  expect(new SettingsStore(file, defaults).get().reminderTime).toBe('07:30');
+  store.update({ reminderTime: null });
+  expect(new SettingsStore(file, defaults).get().reminderTime).toBeNull();
+});
+
+it.each([['00:00', true], ['23:59', true], [null, true], ['7:30', false], ['24:00', false], ['25:00', false], ['07:60', false], ['07:30\n', false], ['', false]])(
+  'takes %j as a reminder time: %s',
+  (reminderTime, taken) => expect(settingsPatchSchema.safeParse({ reminderTime }).success).toBe(taken),
+);
 
 it('changes only what it is given, and leaves no temporary file', () => {
   store.update({ backupDir: '/b' });

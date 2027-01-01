@@ -1,0 +1,318 @@
+{
+  "key": "enzymes",
+  "lab": {
+    "title": "Enzymes and temperature",
+    "topic": "Enzymes",
+    "drivingQuestion": "Why can a high fever be dangerous?",
+    "summary": "Students mix yeast, which contains the enzyme catalase, with 3% hydrogen peroxide at different temperatures and measure the foam. They also test yeast that was heated and then cooled.",
+    "periods": {
+      "min": 1,
+      "max": 2
+    },
+    "studentsPerGroup": 4,
+    "costPerGroup": 0.75,
+    "equipment": [
+      {
+        "name": "Chemical splash goggles",
+        "perGroup": 4,
+        "note": "Chemical-resistant, indirectly vented, marked Z87 and D3. One for each student and adult in the room."
+      },
+      {
+        "name": "Lab apron",
+        "perGroup": 4,
+        "note": ""
+      },
+      {
+        "name": "100 mL graduated cylinder",
+        "perGroup": 1,
+        "note": "Plastic is best, because it is knocked over easily. With two per group the lab fits one period more comfortably."
+      },
+      {
+        "name": "10 mL graduated cylinder",
+        "perGroup": 2,
+        "note": "One for yeast and one for hydrogen peroxide. Label them so they are never swapped."
+      },
+      {
+        "name": "Test tube (16 × 150 mm)",
+        "perGroup": 10,
+        "note": ""
+      },
+      {
+        "name": "Test tube rack",
+        "perGroup": 1,
+        "note": ""
+      },
+      {
+        "name": "400 mL beaker",
+        "perGroup": 2,
+        "note": "One for the ice bath and one for the warm bath."
+      },
+      {
+        "name": "Thermometer",
+        "perGroup": 2,
+        "note": "Alcohol or digital, not mercury."
+      },
+      {
+        "name": "Timer",
+        "perGroup": 1,
+        "note": ""
+      },
+      {
+        "name": "Tray",
+        "perGroup": 1,
+        "note": "Catches overflowing foam."
+      },
+      {
+        "name": "Dropper",
+        "perGroup": 1,
+        "note": "For dish soap."
+      },
+      {
+        "name": "250 mL beaker",
+        "perGroup": 0.25,
+        "note": "For the teacher, to heat yeast and mix the rest."
+      },
+      {
+        "name": "Heat-resistant gloves, pair",
+        "perGroup": 0.125,
+        "note": "For the teacher."
+      },
+      {
+        "name": "Digital balance",
+        "perGroup": 0.125,
+        "note": "For the teacher, to weigh yeast. One for the room."
+      },
+      {
+        "name": "Hot plate",
+        "perGroup": 0.125,
+        "note": "For the teacher only, to make the heated yeast. One for the room."
+      }
+    ],
+    "materials": [
+      {
+        "name": "Hydrogen peroxide, 3%",
+        "amount": 30,
+        "unit": "mL",
+        "per": "group",
+        "sds": true,
+        "note": "Ordinary drugstore 3% strength, used as it comes. Do not buy hair developer, food-grade or 30% peroxide. 25 mL is used and 5 mL is spare. Double it if groups will do every run twice."
+      },
+      {
+        "name": "Active dry yeast",
+        "amount": 0.5,
+        "unit": "g",
+        "per": "group",
+        "sds": false,
+        "note": "For the teacher to weigh and mix. Makes 50 mL of yeast mixture. A 7 g packet is enough for 14 groups."
+      },
+      {
+        "name": "Dish soap",
+        "amount": 5,
+        "unit": "drop",
+        "per": "group",
+        "sds": true,
+        "note": "One drop for each run. It traps the oxygen as foam."
+      },
+      {
+        "name": "Ice",
+        "amount": 1,
+        "unit": "cup",
+        "per": "group",
+        "sds": false,
+        "note": ""
+      },
+      {
+        "name": "Small paper or plastic cup",
+        "amount": 5,
+        "unit": "each",
+        "per": "group",
+        "sds": false,
+        "note": "For handing out yeast, heated yeast, peroxide, soap and water. Label them."
+      },
+      {
+        "name": "Masking tape for labels",
+        "amount": 1,
+        "unit": "each",
+        "per": "run",
+        "sds": false,
+        "note": "One roll."
+      },
+      {
+        "name": "Paper towels",
+        "amount": 6,
+        "unit": "each",
+        "per": "group",
+        "sds": false,
+        "note": ""
+      }
+    ],
+    "procedures": {
+      "full": {
+        "intro": "Your cells run on enzymes, and enzymes are affected by temperature. Yeast cells contain catalase, an enzyme that breaks hydrogen peroxide into water and oxygen gas. With a drop of soap, the oxygen makes foam. More foam in the same time means a faster enzyme. You will test yeast at three temperatures, and also yeast that was heated by your teacher and then cooled. Write a hypothesis before you start: how will foam height change with temperature?",
+        "steps": [
+          "Put on goggles and an apron. Set the 100 mL cylinder on the tray.",
+          "Label five test tubes P for peroxide. Measure 5 mL of hydrogen peroxide into each one.",
+          "Label three test tubes Y-ice, Y-room and Y-warm. Swirl the yeast mixture, then measure 5 mL into each one.",
+          "Rinse the yeast cylinder well, so that no live yeast is left in it. Label a test tube W and measure 5 mL of water into it. This is your control. Label the last test tube Y-heated, swirl the heated yeast mixture, and measure 5 mL into it.",
+          "Put Y-ice and one P tube in the ice bath. Put Y-warm and one P tube in the warm bath, which should be close to 37 °C. Leave all the other tubes in the rack at room temperature.",
+          "Wait 5 minutes so the liquids reach the temperature of their bath. Measure and record the temperature of each bath and of the room.",
+          "Put 1 drop of dish soap in the 100 mL cylinder.",
+          "Pour in one room-temperature P tube. Then pour in Y-room and start the timer straight away. Leave the cylinder open at the top.",
+          "Record the mL mark at the top of the foam at 30 seconds and again at 2 minutes.",
+          "Empty the cylinder into the sink, rinse it until no foam is left, and shake out the water.",
+          "Repeat with a new drop of soap for each of the others: Y-ice with the ice-cold P tube, Y-warm with the warm P tube, Y-heated with a room-temperature P tube, and W with the last P tube.",
+          "Share your results with the class so that every group can work out class averages.",
+          "Pour the liquids down the sink with plenty of water, wipe the bench, and wash your hands."
+        ]
+      },
+      "questionOnly": {
+        "intro": "Yeast cells contain catalase, an enzyme that breaks hydrogen peroxide into water and oxygen gas. With a drop of soap, the oxygen makes foam. Plan an experiment that answers this question: how does temperature affect how fast catalase works?\n\nYou may use the yeast mixture, yeast that was heated and then cooled, 3% hydrogen peroxide, dish soap, ice, and a warm bath no hotter than 40 °C. Use no more than 5 mL of peroxide and 5 mL of yeast in any one run, and leave the cylinder open at the top.\n\nYour plan needs a hypothesis, the variable you will change, the variable you will measure, at least three things you will keep the same, a control, and a data table. Your teacher must approve the plan before you start.",
+        "steps": []
+      },
+      "studentDesigned": {
+        "intro": "Catalase is an enzyme in yeast and potato cells that breaks hydrogen peroxide into water and oxygen gas. Choose your own question about what affects how well it works, and design the whole investigation. You might look at temperature, the amount of enzyme, the amount of peroxide, or where the enzyme comes from.\n\nLimits for every plan: hydrogen peroxide no stronger than 3%, no more than 5 mL of it in a run, no bath hotter than 40 °C, and no lids or stoppers on anything that is making gas. No knives unless your teacher does the cutting, and no raw meat or liver. Do not add any other chemical unless your teacher has checked it with you. Your teacher must approve your question, your procedure and your safety plan before you start.",
+        "steps": []
+      }
+    },
+    "dataTables": [
+      {
+        "title": "Foam height (mL mark at the top of the foam)",
+        "columns": [
+          "Yeast",
+          "Measured temperature (°C)",
+          "At 30 seconds (mL)",
+          "At 2 minutes (mL)",
+          "Class average at 30 seconds (mL)"
+        ],
+        "rows": [
+          [
+            "In ice bath",
+            "",
+            "",
+            "",
+            ""
+          ],
+          [
+            "Room temperature",
+            "",
+            "",
+            "",
+            ""
+          ],
+          [
+            "In warm bath",
+            "",
+            "",
+            "",
+            ""
+          ],
+          [
+            "Heated, then cooled",
+            "",
+            "",
+            "",
+            ""
+          ],
+          [
+            "Control: water, no yeast",
+            "",
+            "",
+            "",
+            ""
+          ]
+        ]
+      }
+    ],
+    "analysisQuestions": [
+      {
+        "question": "Which variable did you change, which did you measure, and which did you keep the same?",
+        "answer": "Changed: the temperature of the yeast and peroxide (and, in one run, whether the yeast had been heated). Measured: foam height at set times. Kept the same: amounts of yeast, peroxide and soap, strength of the peroxide, size of the cylinder, timing."
+      },
+      {
+        "question": "Draw a graph of foam height at 30 seconds against temperature for the ice, room and warm runs. Describe the pattern.",
+        "answer": "Foam at 30 seconds should rise from ice to room temperature to warm. Molecules move faster when warmer, so enzyme and substrate meet more often."
+      },
+      {
+        "question": "The heated yeast was tested at room temperature. Compare it with the normal yeast at room temperature. What does this tell you about what heating did to the enzyme?",
+        "answer": "Both were tested at the same temperature, so the difference comes from the heating. The heated yeast should make little or no foam. Heating changed the shape of the enzyme, including its active site. This is called denaturing. Cooling it did not bring it back."
+      },
+      {
+        "question": "How is being cold different from being heated too much? Use your results.",
+        "answer": "Cold slows an enzyme down but does not damage it. It works again when warmed. Strong heating changes its shape and it stops working for good."
+      },
+      {
+        "question": "Why did you need the control with water and no yeast?",
+        "answer": "To show that the foam comes from something in the yeast and not from peroxide and soap alone. Hydrogen peroxide breaks down very slowly without a catalyst."
+      },
+      {
+        "question": "Normal body temperature is about 37 °C. Use what you learned to explain why a very high fever can be dangerous. What does this experiment not show about fevers?",
+        "answer": "Enzymes in the body work best within a narrow range. If temperature rises too far, some enzymes and other proteins begin to lose their shape and reactions the body depends on are disturbed. Limits: the yeast was heated far above any fever, yeast catalase is not a human enzyme, and most fevers are well below the temperature at which enzymes are ruined. A mild fever is a normal part of fighting infection."
+      },
+      {
+        "question": "Name one source of error in your results and one way to reduce it.",
+        "answer": "Examples: the tubes warm up or cool down while pouring, foam has an uneven top, yeast settles and was not swirled, timing starts late. Improvements: more trials, class averages, one person timing and one reading, swirling before each measurement."
+      }
+    ],
+    "teacherNotes": "Before class\n- Normal yeast: stir 1 g of active dry yeast into every 100 mL of lukewarm water (about 35 °C) about 30 minutes before class. Make 50 mL for each group. Use it the same day.\n- Heated yeast: mix about 10 mL for each group separately, about 90 minutes before class. Put it in a loosely covered beaker, and stand the beaker in a pan or larger beaker of very hot water on a hot plate. Once the yeast mixture itself is above 80 °C, hold it there for 15 minutes. Let it cool to room temperature before class. Do this away from students. Label it clearly.\n- Warm baths: mix hot and cold tap water to about 40 °C, and hand out just before use. They drift down toward 37 °C. Do not let students use water above 40 °C, and do not put a kettle or hot plate on student benches.\n- Hydrogen peroxide: use a newly opened 3% bottle. Old peroxide loses strength. Keep it in its own dark bottle and never pour unused peroxide back into the bottle, because dirt makes it break down and build up pressure.\n\nTrial run\n- Do the whole lab once with your own yeast and cylinder. Yeast brands differ. If foam at room temperature is finished before 30 seconds, dilute the yeast. If there is little foam by 2 minutes, use 2 g for every 100 mL.\n- 5 mL of 3% peroxide can give at most about 55 mL of oxygen, so the foam should stay inside a 100 mL cylinder. Do not use a smaller cylinder or more peroxide.\n\nWhat to expect\n- At 30 seconds: warm highest, then room, then ice. The heated yeast and the control should show little or no foam.\n- By 2 minutes the ice, room and warm runs may look alike, because the amount of peroxide sets the final amount of oxygen. That is why the 30 second reading matters most. It makes a good discussion point.\n\nTiming\n- One period if baths and yeast are ready and groups share out the runs. For two periods, use the first for planning and the second for the runs and graph.\n\nPotato instead of yeast\n- A 1 cm cube of raw potato, chopped finely, can replace 5 mL of yeast. Use it fresh. Foam is slower and lower. Students must not cut it themselves unless you have planned for knives.\n\nCommon wrong ideas to listen for\n- \"The cold killed the enzyme.\" Enzymes are not alive, and cold only slows them.\n- \"The enzyme was used up.\" The peroxide is used up. The enzyme is not.\n- \"Any fever ruins your enzymes.\"\n\nDisposal\n- At this strength and amount the leftovers normally go down the sink with plenty of water. Check your school's rules.",
+    "hazards": [
+      {
+        "hazard": "3% hydrogen peroxide can irritate eyes and skin and can bleach clothing.",
+        "precaution": "Wear splash goggles and an apron the whole time, including during clean-up. Rinse skin with water straight away. If any gets in an eye, tell the teacher and rinse at the eyewash for at least 15 minutes."
+      },
+      {
+        "hazard": "The reaction makes oxygen gas. In a closed container, pressure builds up and the container can burst.",
+        "precaution": "Never put a lid, stopper, thumb or hand over the cylinder or a tube. Do not look down into it."
+      },
+      {
+        "hazard": "Oxygen makes flames burn harder.",
+        "precaution": "No flames or sparks in the room."
+      },
+      {
+        "hazard": "Glass tubes and thermometers can break.",
+        "precaution": "Keep tubes in the rack. Tell the teacher about any broken glass and do not pick it up."
+      },
+      {
+        "hazard": "Spilled liquid and foam make floors slippery.",
+        "precaution": "Work over the tray and wipe up spills at once."
+      },
+      {
+        "hazard": "Yeast can set off asthma or an allergy in some people.",
+        "precaution": "Your teacher mixes the dry yeast. Tell the teacher privately if yeast is a problem for you."
+      },
+      {
+        "hazard": "Yeast and other lab materials are not food.",
+        "precaution": "Do not eat or drink anything in the lab. Wash your hands with soap before you leave."
+      }
+    ],
+    "prepSteps": [
+      {
+        "text": "Check supplies: fresh 3% hydrogen peroxide, active dry yeast, dish soap, test tubes, cylinders, goggles for everyone. Order or buy what is missing.",
+        "daysBefore": 7
+      },
+      {
+        "text": "Read the Safety Data Sheets for hydrogen peroxide 3% and dish soap. Check that the eyewash works.",
+        "daysBefore": 7
+      },
+      {
+        "text": "Do a full trial run and adjust the yeast strength if needed.",
+        "daysBefore": 2
+      },
+      {
+        "text": "Set out trays, tubes, cylinders and labels. Make sure there is enough ice.",
+        "daysBefore": 1
+      },
+      {
+        "text": "About 90 minutes before class, mix the portion of yeast to be heated, hold it above 80 °C for 15 minutes, and let it cool to room temperature.",
+        "daysBefore": 0
+      },
+      {
+        "text": "About 30 minutes before class, mix the rest of the yeast.",
+        "daysBefore": 0
+      },
+      {
+        "text": "Just before class, fill ice baths, and fill warm baths with water at about 40 °C.",
+        "daysBefore": 0
+      }
+    ]
+  }
+}

@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
-import { useLocation } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import { invoke } from '../api';
 import { useAction } from '../hooks/useAction';
 import { ErrorText } from './ErrorText';
@@ -37,7 +37,7 @@ export function ExportPanel() {
     setExportedTo(null);
     // Checked before the folder dialog, so that she is not asked for a folder and then turned away.
     // The export checks again.
-    if (!(await invoke('export:checkPasscode', { passcode })).ok) return WRONG_PASSCODE;
+    if (!(await invoke('vault:checkPasscode', { passcode })).ok) return WRONG_PASSCODE;
     const targetDir = await invoke('dialog:pickFolder', { title: 'Export everything' });
     // A lock takes the panel off the page. What was asked before it is dropped.
     if (targetDir === null || !onPage.current) return;
@@ -95,13 +95,23 @@ function useOnPage() {
 function useShownOnRequest() {
   const panel = useRef<HTMLElement>(null);
   const field = useRef<HTMLInputElement>(null);
-  const { key, state } = useLocation();
+  const { key, state, pathname } = useLocation();
+  const navigate = useNavigate();
   const asked = (state as typeof SHOW_EXPORT | null)?.show === SHOW_EXPORT.show;
+  // The request that is being answered. It outlasts the one in the history, which is cleared at once: coming back to
+  // the screen later must not take the focus again.
+  const [request, setRequest] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!asked) return;
+    setRequest(key);
+    void navigate(pathname, { replace: true, state: null });
+  }, [asked, key, pathname, navigate]);
 
   useEffect(() => {
     const section = panel.current;
     const input = field.current;
-    if (!asked || !section || !input) return;
+    if (request === null || !section || !input) return;
     input.focus({ preventScroll: true });
     // What is above, such as the list of backups, can arrive later and push the panel down.
     const observer = new ResizeObserver(() => section.scrollIntoView({ block: 'nearest' }));
@@ -114,7 +124,7 @@ function useShownOnRequest() {
       input.removeEventListener('blur', stop);
       window.removeEventListener('wheel', stop);
     };
-  }, [key, asked]);
+  }, [request]);
 
   return { panel, field };
 }

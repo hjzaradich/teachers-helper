@@ -107,7 +107,7 @@ test('a page cannot send WebRTC packets', async ({ launchApp }) => {
   }
 });
 
-test('the page reaches the main process only through invoke and on, for known channels', async ({ launchApp }) => {
+test('the page reaches the main process only through invoke and on, for known channels, and can ask where a file is', async ({ launchApp }) => {
   const { page } = await launchApp();
   const seen = await page.evaluate(async () => {
     const { th } = window as any;
@@ -122,5 +122,16 @@ test('the page reaches the main process only through invoke and on, for known ch
       ],
     };
   });
-  expect(seen).toEqual({ keys: ['invoke', 'on'], status: { state: 'none' }, refusals: Array(3).fill('Unknown channel') });
+  expect(seen).toEqual({ keys: ['invoke', 'on', 'pathsOf'], status: { state: 'none', recoveryCodeBroken: false }, refusals: Array(3).fill('Unknown channel') });
+});
+
+// Electron grants a page whatever it asks for unless told otherwise.
+test('a page is given no permissions', async ({ launchApp }) => {
+  const { page } = await launchApp();
+  const answers = await page.evaluate(async () => ({
+    notifications: await Notification.requestPermission(),
+    microphone: (await navigator.permissions.query({ name: 'microphone' })).state,
+    location: (await navigator.permissions.query({ name: 'geolocation' })).state,
+  }));
+  expect(answers).toEqual({ notifications: 'denied', microphone: 'denied', location: 'denied' });
 });

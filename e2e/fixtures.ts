@@ -59,6 +59,8 @@ export const test = base.extend<Fixtures>({
       executablePath: packagedApp,
       args: packagedApp ? sandboxArgs : [...sandboxArgs, projectRoot],
       env: (extra) => ({
+        // Without a UTF-8 locale, Chromium on Linux does not find files with accents in their names.
+        LC_ALL: 'C.UTF-8',
         ...(process.env as Record<string, string>),
         TH_USER_DATA_DIR: userDataDir,
         TH_DOCUMENTS_DIR: documentsDir,
@@ -102,7 +104,7 @@ export const test = base.extend<Fixtures>({
   },
 });
 
-// The three helpers below also run on the packaged app, which has no test hooks.
+// The helpers up to addTask also run on the packaged app, which has no test hooks.
 
 /** Goes through first run and ends on Today. */
 export async function completeFirstRun({ page }: Ctx, passcode: string): Promise<{ recoveryCode: string }> {
@@ -117,6 +119,10 @@ export async function completeFirstRun({ page }: Ctx, passcode: string): Promise
   return { recoveryCode };
 }
 
+/** Opens one of the areas in the sidebar. */
+export const goTo = (page: Page, label: string): Promise<void> =>
+  page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: label, exact: true }).click();
+
 /** Unlocks with the passcode and ends on Today. */
 export async function unlock(page: Page, passcode: string): Promise<void> {
   await page.getByLabel('Passcode', { exact: true }).fill(passcode);
@@ -130,6 +136,22 @@ export async function addTask(page: Page, title: string): Promise<void> {
   await field.fill(title);
   await field.press('Enter');
   await expect(page.getByRole('checkbox', { name: title, exact: true })).toBeVisible();
+}
+
+/** Stops the app's clock at a time, as in '2027-01-04T07:30'. Null starts the real one again. */
+export const setNow = (app: ElectronApplication, iso: string | null): Promise<void> =>
+  app.evaluate((_, time) => (globalThis as any).__thTest.setNow(time), iso);
+
+/** The text of the PDF that was printed or saved last. */
+export async function lastPdfText(app: ElectronApplication): Promise<string> {
+  const base64: string = await app.evaluate(() => {
+    const last = (globalThis as any).__thTest.pdfs.at(-1);
+    if (!last) throw new Error('Nothing has been printed');
+    return last.base64;
+  });
+  const { extractText } = await import('unpdf');
+  const { text } = await extractText(new Uint8Array(Buffer.from(base64, 'base64')), { mergePages: true });
+  return text;
 }
 
 /** Makes the main process answer a channel with an error. */

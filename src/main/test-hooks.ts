@@ -1,4 +1,6 @@
 import { app } from 'electron';
+import type { PrintDoc } from './printing/printer';
+import { samplePrintDoc } from './printing/sample';
 import { latestVersion, MIGRATIONS, type Migration } from './vault/migrations';
 
 // What end-to-end tests can read and set, as globalThis.__thTest.
@@ -10,10 +12,23 @@ type TestHooks = {
   /** How long a backup can hold up a quit, in place of the real limit. */
   backupLimitMs: number | null;
   setIdleSeconds(n: number): void;
+  /** Stops the app's clock at this time. Null starts the real one again. Timers and auto-lock go on as they were. */
+  setNow(iso: string | null): void;
+  /** Files that would have been opened or shown in Quick Look. */
+  openedPaths: string[];
+  previewedPaths: string[];
+  pdfs: { title: string; base64: string; to: 'printer' | 'file' }[];
+  notifications: { title: string; body: string }[];
+  /** Makes a PDF of a document with every building block, and adds it to `pdfs`. */
+  printSample(landscape?: boolean): Promise<unknown>;
 };
 
 // Zero until a test says otherwise, so that an untouched test machine never locks the app by itself.
 let idleSeconds = 0;
+
+let stoppedAt: number | null = null;
+let afterSetNow = () => {};
+let print: (doc: PrintDoc) => Promise<unknown> = async () => {};
 
 /** Null except in an unpackaged app started by the tests. */
 export const testHooks: TestHooks | null =
@@ -25,6 +40,17 @@ export const testHooks: TestHooks | null =
         nextFolderPick: null,
         backupLimitMs: null,
         setIdleSeconds: (n) => (idleSeconds = n),
+        setNow: (iso) => {
+          const time = iso === null ? null : new Date(iso).getTime();
+          if (Number.isNaN(time)) throw new Error(`Not a time: ${iso}`);
+          stoppedAt = time;
+          afterSetNow();
+        },
+        openedPaths: [],
+        previewedPaths: [],
+        pdfs: [],
+        notifications: [],
+        printSample: (landscape) => print({ ...samplePrintDoc(), landscape }),
       }
     : null;
 
@@ -32,6 +58,15 @@ if (testHooks) Object.assign(globalThis, { __thTest: testHooks });
 
 /** The idle time as the tests have it, or null to use the real one. */
 export const idleSecondsOverride = (): number | null => (testHooks ? idleSeconds : null);
+
+/** The time as the tests have it, or null to use the real one. */
+export const nowOverride = (): Date | null => (stoppedAt === null ? null : new Date(stoppedAt));
+
+/** Calls `fn` whenever a test has set the time. */
+export const onSetNow = (fn: () => void): void => void (afterSetNow = fn);
+
+/** What `printSample` prints with. */
+export const onPrintSample = (fn: typeof print): void => void (print = fn);
 
 /** With TH_TEST_EXTRA_MIGRATION=1, one migration more than this version has, to make data from a "newer" one. */
 export function testMigrations(): Migration[] | undefined {
