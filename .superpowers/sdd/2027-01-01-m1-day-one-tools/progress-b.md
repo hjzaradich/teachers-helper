@@ -64,3 +64,8 @@ Spec: docs/superpowers/specs/2027-01-01-teachers-helper-design.md (read). Branch
 - Task B2: parked — in one sync, One is renamed Two, the old Two moves to another course, and the new Two cannot be read: the old Two keeps the unreadable folder. Ruling: real, but three things must coincide within one sync.
 - Task B3: review of ff51813..abbab93 found three Important: a very long "extension" freezes the app; a document package that fails halfway inside a dropped folder is left looking whole; a Finder alias passes as a document. Minors go into the same round, but leftovers of a crash and a hanging source disk stay as known limits.
 - Task B4: fix round 1/5 (8 addressed, 1 new — files that hang while downloading are retried before files never tried; commits 0d15595..ad2fc07)
+- Task B2: fix round 2/5 (1 addressed, 0 open; commit 3201443)
+- Task B2: complete (commits e569242..3201443, 1 parked). Known exception to R15: a unit whose folder cannot be read in the very sync in which a copy of it appears moves to the copy.
+- Task B3: fix round 1/5 done in ef4275f. For the Mac checklist: adding a file that is locked in Finder (steps in the report: lock a PDF, drop it on a unit, look for a leftover `.adding-` file).
+- Task B4: fix round 2/5 done on track-b4, merged here.
+- Task B4: parked — with dozens of files that hang while downloading, the reader restarts up to about 120 times in the first hour. Ruling: files never tried go first, so nothing is lost, and it takes a dead connection and many undownloaded files.
