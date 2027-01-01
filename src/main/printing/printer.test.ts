@@ -46,7 +46,7 @@ vi.mock('electron', () => ({
   },
 }));
 
-const FAILED = 'Printing did not work. Please try again.';
+const FAILED = 'Printing did not work. Try again.';
 const doc = { title: 'Enzyme lab', body: html`<h1>Enzyme lab</h1>` };
 const mainWindow = {} as BrowserWindow;
 const held: Promise<unknown>[] = [];

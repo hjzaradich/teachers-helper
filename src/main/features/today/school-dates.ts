@@ -28,7 +28,7 @@ export function setSchoolDates(db: Db, dates: SchoolDates): void {
     throw new PlainError('The last day of school cannot be before the first day.');
   }
   if (new Set(gradingPeriods).size < gradingPeriods.length) {
-    throw new PlainError('Two grading periods start on the same day. Take one out.');
+    throw new PlainError('Two grading periods start on the same day. Remove one.');
   }
   db.run('DELETE FROM school_date');
   const add = (kind: string, date: string | null) => {

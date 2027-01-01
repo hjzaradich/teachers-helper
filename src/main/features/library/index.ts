@@ -269,7 +269,7 @@ export function registerLibrary(
       if ('materialId' in req) return show(await findMaterial(req.materialId));
       const place = vault.read((db) => unitPlace(db, req.unitId));
       const path = place && (await folder.answer(findUnit(libraryDir(), place)));
-      if (!path) throw new PlainError('The folder for this unit cannot be found.');
+      if (!path) throw new PlainError('The folder for this unit cannot be found. Put it back in Finder first.');
       show(path);
     },
     unlocked,
@@ -320,6 +320,6 @@ async function inLibrary<T>(dir: string, step: () => Promise<T>): Promise<T> {
   } catch (error) {
     if (error instanceof PlainError) throw error;
     console.error('The library folder could not be read:', (error as NodeJS.ErrnoException).code);
-    throw new PlainError('A folder in your library could not be read. Please try again.');
+    throw new PlainError('A folder in your library could not be read. Try again.');
   }
 }

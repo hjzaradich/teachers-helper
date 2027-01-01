@@ -64,7 +64,7 @@ test('a page that crashes is reported, and its window goes', async ({ launchApp 
       webContents.once('dom-ready', () => webContents.forcefullyCrashRenderer());
     });
   });
-  await expect(printSample(app)).rejects.toThrow('Printing did not work. Please try again.');
+  await expect(printSample(app)).rejects.toThrow('Printing did not work. Try again.');
   expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)).toBe(1);
 });
 

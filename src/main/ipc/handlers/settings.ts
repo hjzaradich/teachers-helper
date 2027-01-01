@@ -21,7 +21,7 @@ export function registerSettingsHandlers(settings: SettingsStore, backupDirChose
       saved = settings.update(patch);
     } catch (error) {
       console.error('The settings could not be saved', error);
-      throw new PlainError('Your settings could not be saved. Please try again.');
+      throw new PlainError('Your settings could not be saved. Try again.');
     }
     if (patch.backupDir !== undefined) backupDirChosen();
     return saved;

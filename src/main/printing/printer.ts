@@ -122,7 +122,7 @@ async function inHiddenWindow<T>(
   } catch (error) {
     // The title stays out of the log.
     console.error('Printing failed', error);
-    throw new PlainError('Printing did not work. Please try again.');
+    throw new PlainError('Printing did not work. Try again.');
   } finally {
     served.remove();
     win.destroy();
