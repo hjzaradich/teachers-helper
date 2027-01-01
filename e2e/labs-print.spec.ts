@@ -138,9 +138,9 @@ test('the teacher notes print at any time, marked as a draft until she has read 
   });
   await button(page, 'Save teacher notes as PDF').click();
   await expect(page.getByText('Saved as “Notes.pdf”.')).toBeVisible();
-  await failWith(app, 'labs:print', 'Printing did not work. Try again.');
+  await failWith(app, 'labs:print', 'Printing did not work. Please try again.');
   await button(page, 'Print teacher notes').click();
-  await expect(page.getByRole('alert')).toHaveText('Printing did not work. Try again.');
+  await expect(page.getByRole('alert')).toHaveText('Printing did not work. Please try again.');
 });
 
 test('the panel says which parts of the handout a half-written lab leaves out, and still prints it', async ({ launchApp }) => {
