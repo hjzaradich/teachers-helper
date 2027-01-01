@@ -151,7 +151,7 @@ function pairByName<K extends KnownFolder, F extends FoundFolder>(known: K[], fo
 interface Evidence {
   /** More than half of the known files are there, of those that could be seen. */
   most: boolean;
-  /** No known file could be looked for. */
+  /** It had no files to look for. */
   silent: boolean;
   /** What is there could be what is left of it: nothing, or mostly files that are known. */
   left: boolean;
@@ -173,8 +173,9 @@ function compareFiles<K extends KnownFolder, F extends FoundFolder>(): (known: K
     const all = known.files.length;
     return {
       most: shared * 2 > all - hidden,
-      silent: all === hidden,
-      left: shared * 2 >= found.files.length,
+      silent: all === 0,
+      // With nothing to see, it is empty only if all of it could be read. Or the rest is in the part that could not.
+      left: found.files.length > 0 ? shared * 2 >= found.files.length : !partly || (hidden > 0 && hidden < all),
       possible: partly && (shared + hidden) * 2 > all,
     };
   };

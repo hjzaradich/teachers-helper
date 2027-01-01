@@ -561,3 +561,79 @@ it('loses no unit, name or kind, however whole units are moved and renamed', () 
   }
   expect(moved).toBeGreaterThan(100);
 });
+
+const locked = (folder: string): FoundUnit => ({ folder, files: [], unreadable: [''] });
+const inBiology = (...found: FoundUnit[]): Found => ({ courses: [{ folder: 'Biology', units: found }], looseFiles: 0 });
+const holding = (folder: string, ...files: string[]): FoundUnit => ({ folder, files: files.map((f) => file(f)) });
+
+it('still follows units that were shifted or swapped onto a folder that cannot be read just then', () => {
+  sync({ Biology: { 'Unit 3': ['a.pdf'], 'Unit 4': ['bb.pdf'] } });
+  const before = ids();
+  syncLibrary(db, inBiology(locked('Unit 4'), holding('Unit 5', 'bb.pdf')));
+  expect(unit('Unit 5').id).toBe(before['Unit 4']);
+  expect(units()).toHaveLength(2);
+  sync({ Biology: { 'Unit 4': ['a.pdf'], 'Unit 5': ['bb.pdf'] } });
+  expect(ids()).toEqual({ 'Unit 4': before['Unit 3'], 'Unit 5': before['Unit 4'] });
+
+  syncLibrary(db, inBiology(locked('Unit 4'), holding('Unit 5', 'a.pdf')));
+  sync({ Biology: { 'Unit 4': ['bb.pdf'], 'Unit 5': ['a.pdf'] } });
+  expect(ids()).toEqual({ 'Unit 5': before['Unit 3'], 'Unit 4': before['Unit 4'] });
+  expect(units().every((u) => u.missing === 0)).toBe(true);
+});
+
+it('still follows courses that were shifted or swapped onto a folder that cannot be read just then', () => {
+  const courseIds = () => Object.fromEntries(courses().map((c) => [c.folder, c.id]));
+  const withLocked = (folder: string, rest: Parameters<typeof tree>[0]): Found => {
+    const found = tree(rest);
+    found.courses.unshift({ folder, units: [], unreadable: true });
+    return found;
+  };
+  sync({ X: { One: ['a.pdf'] }, Y: { Two: ['bb.pdf'] } });
+  const before = { ...courseIds() };
+  const unitsBefore = ids();
+  syncLibrary(db, withLocked('Y', { Z: { Two: ['bb.pdf'] } }));
+  expect(courseIds().Z).toBe(before.Y);
+  sync({ Y: { One: ['a.pdf'] }, Z: { Two: ['bb.pdf'] } });
+  expect(courseIds()).toEqual({ Y: before.X, Z: before.Y });
+
+  syncLibrary(db, withLocked('Y', { Z: { One: ['a.pdf'] } }));
+  sync({ Y: { Two: ['bb.pdf'] }, Z: { One: ['a.pdf'] } });
+  expect(courseIds()).toEqual({ Z: before.X, Y: before.Y });
+  expect(ids()).toEqual(unitsBefore);
+  expect(units().every((u) => u.missing === 0)).toBe(true);
+});
+
+it('does not take a folder for an empty one when something in it cannot be read', () => {
+  sync({ Biology: { 'Unit 3': ['a.pdf'], 'Unit 4': ['bb.pdf', 'cc.pdf'] } });
+  const before = ids();
+  syncLibrary(db, inBiology({ folder: 'Unit 4', files: [], unreadable: ['a.pdf'] }, holding('Unit 5', 'bb.pdf', 'cc.pdf')));
+  sync({ Biology: { 'Unit 4': ['a.pdf'], 'Unit 5': ['bb.pdf', 'cc.pdf'] } });
+  expect(ids()).toEqual({ 'Unit 4': before['Unit 3'], 'Unit 5': before['Unit 4'] });
+});
+
+it('leaves the id with the name when what was not moved out cannot be read', () => {
+  sync({ Biology: { 'Old stuff': ['a.pdf', 'bb.pdf', 'week 2/c.pdf'] } });
+  const before = ids();
+  syncLibrary(db, inBiology({ folder: 'Old stuff', files: [], unreadable: ['week 2'] }, holding('Enzymes', 'a.pdf', 'bb.pdf')));
+  expect(ids()).toMatchObject(before);
+  expect(paths()).toEqual(['a.pdf', 'bb.pdf', 'week 2/c.pdf']);
+});
+
+it('has every unit right again once all can be read, whatever was renamed meanwhile', () => {
+  let seed = 5;
+  const below = (n: number) => (seed = (seed * 16807) % 2147483647) % n;
+  const names = ['1', '2', '3', '4', '5', '6', '7'];
+  const owners = ['a', 'bb', 'ccc', 'dddd', 'eeeee'];
+  let place = owners.map((_, i) => names[i]);
+  const look = (hide: boolean) =>
+    inBiology(...owners.map((o, i) => (hide && below(3) === 0 ? locked(place[i]) : holding(place[i], `${o}.pdf`, `${o}.docx`))));
+  syncLibrary(db, look(false));
+  const before = place.map((name) => unit(name).id);
+  for (let round = 0; round < 200; round++) {
+    const left = [...names];
+    if (below(2) === 0) place = owners.map(() => left.splice(below(left.length), 1)[0]);
+    syncLibrary(db, look(true));
+    syncLibrary(db, look(false));
+    expect(ids(), `round ${round}`).toEqual(Object.fromEntries(place.map((name, i) => [name, before[i]])));
+  }
+});
