@@ -4,8 +4,10 @@ import { addTask, completeFirstRun, expect, test, unlock } from './fixtures';
 test('a task survives quitting and reopening, and is not readable on disk', async ({ launchApp, relaunch, userDataDir }) => {
   const ctx = await launchApp(); await completeFirstRun(ctx, 'correct horse');
   await addTask(ctx.page, 'Ask office about roster export');
-  await ctx.page.getByRole('checkbox', { name: 'Ask office about roster export' }).check();
+  await ctx.page.getByRole('checkbox', { name: 'Ask office about roster export' }).click();
+  await expect(ctx.page.getByRole('button', { name: 'Done', exact: true })).toBeFocused(); // saved, and moved
   const { page } = await relaunch(); await unlock(page, 'correct horse');
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
   await expect(page.getByRole('checkbox', { name: 'Ask office about roster export' })).toBeChecked();
   expect(readFileSync(`${userDataDir}/vault.thdb`).includes('roster export')).toBe(false);
 });
