@@ -99,3 +99,6 @@ Briefs, reports and review packages sit beside this file and are not versioned.
 - Task 7: Ruling (amends R6): with one of the two files missing the app shows the recovery path, not setup; only an interrupted setup (keys file alone, no snapshots) counts as "none", and its keys file is moved aside — setup over a lost data file would hide snapshots that can still be opened — costs a small edit if wrong.
 - Task 7: Ruling: an altered character inside a wrapped key still reads as a wrong passcode. Accepted without a checksum: the other way in (recovery code or passcode) still works — costs a confusing message in a very rare case.
 - Task 7: minor (deferred): one faulty event listener stops the ones after it; repeated failed upgrades fill the newest-ten snapshots with copies.
+- Task 7: fix round 1/5 (3 addressed, 1 open — a test checked the wrong snapshot; commits 07a4027..4e72db9)
+- Task 7: fix round 2/5 (1 addressed, 0 open; commit 8533919, test only, checked by the managing session against the implementer's failing-first proof)
+- Task 7: complete (commits c5ddd1f..8533919, review clean)
