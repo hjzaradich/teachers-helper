@@ -5,7 +5,7 @@ import path from 'node:path';
 import { test as base, _electron, type ElectronApplication, type Page } from '@playwright/test';
 
 type Ctx = { app: ElectronApplication; page: Page };
-type LaunchOptions = { env?: Record<string, string> };
+type LaunchOptions = { env?: Record<string, string>; args?: string[] };
 
 type Fixtures = {
   userDataDir: string;
@@ -40,7 +40,7 @@ async function useTempDir(prefix: string, use: (dir: string) => Promise<void>) {
 }
 
 async function launch({ executablePath, args, env, running }: AppProcess, opts: LaunchOptions = {}): Promise<Ctx> {
-  const app = await _electron.launch({ executablePath, args, env: env(opts.env) });
+  const app = await _electron.launch({ executablePath, args: [...args, ...(opts.args ?? [])], env: env(opts.env) });
   running.push(app);
   return { app, page: await app.firstWindow() };
 }

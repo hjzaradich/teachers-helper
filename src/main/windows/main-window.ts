@@ -1,5 +1,14 @@
-import { BrowserWindow } from 'electron';
+import { BrowserWindow, shell } from 'electron';
 import path from 'node:path';
+import { APP_ORIGIN } from '../security/app-protocol';
+import { installNavigationGuard } from '../security/navigation-guard';
+import { testHooks } from '../test-hooks';
+
+// Tests record the address instead of starting a browser.
+function openExternal(url: string) {
+  if (testHooks) testHooks.openExternalCalls.push(url);
+  else shell.openExternal(url).catch((error) => console.error('Could not open a link', error));
+}
 
 export function createMainWindow(): BrowserWindow {
   const win = new BrowserWindow({
@@ -14,6 +23,7 @@ export function createMainWindow(): BrowserWindow {
       nodeIntegration: false,
     },
   });
-  void win.loadFile(path.join(__dirname, '../renderer/index.html'));
+  installNavigationGuard(win, openExternal);
+  void win.loadURL(`${APP_ORIGIN}index.html`);
   return win;
 }
