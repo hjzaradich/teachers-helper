@@ -168,6 +168,12 @@ it('leaves room for cells of long terms', () => {
   expect(box(full, 'p:xfrm').bottom).toBeLessThan(6858000 - 12 * 12700);
 });
 
+it('leaves room for emoji in cells', () => {
+  const xml = slideOf({ tables: [table(1, '🟢🟢🔵🔵🔵🔵 left')] });
+  // Two lines of 20 points.
+  expect(Number([...xml.matchAll(/<a:tr h="(\d+)"/g)][1][1])).toBeGreaterThan(50 * 12700);
+});
+
 it('has a picture of the slide on the notes page in the shape of the slide', () => {
   const master = open(deckOf({}))('ppt/notesMasters/notesMaster1.xml');
   const [, width, height] = /type="sldImg".*?<a:ext cx="(\d+)" cy="(\d+)"/s.exec(master)!;

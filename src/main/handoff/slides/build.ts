@@ -60,12 +60,18 @@ const WIDTHS = [
 ];
 /** For any other character: as wide as a wide letter. */
 const OTHER_WIDTH = 65;
+/** Emoji, and the scripts of East Asia, which start at this code point. */
+const WIDE_FROM = 0x2e80;
+const WIDE_WIDTH = 125;
 /** Bold text is a little wider, and programs do not all measure alike. */
 const SPARE = 1.05;
 
 function textWidth(text: string, size: number): number {
   let hundredths = 0;
-  for (const character of text) hundredths += WIDTHS[character.codePointAt(0)! - 32] ?? OTHER_WIDTH;
+  for (const character of text) {
+    const code = character.codePointAt(0)!;
+    hundredths += WIDTHS[code - 32] ?? (code >= WIDE_FROM ? WIDE_WIDTH : OTHER_WIDTH);
+  }
   return (hundredths / 100) * size * SPARE;
 }
 
