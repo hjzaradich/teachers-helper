@@ -39,3 +39,7 @@ Branch: `claude/project-thread-63wskd`, from `m1-day-one-tools` at 0dff59e. Befo
 - Task C1: minor (deferred): `LabEditor.tsx` is long; its field layouts could have a file of their own.
 - For J1: try the unit picker and the unit name on the lab page with Track B's `library:get`; its "no handler" line in the log must be gone.
 - For C4: replace the stand-in in `e2e/labs.spec.ts` for the "starts over" sentence with real confirmations; move the reading step out of `LabPage.tsx`.
+- Task C2: complete (commits 779d286..d8cbf7a, review clean)
+- Task C2: minor (deferred): if the equipment list cannot be read while `Only labs I have the equipment for` is on, the list says that no lab fits, under the error.
+- Task C2: minor (deferred): `toText` in `draft.ts` stops at 20 decimal places.
+- For J1: try the unit filter with units from Track B.
