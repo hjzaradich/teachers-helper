@@ -216,6 +216,73 @@ test('a task can be linked to a unit or a lab, and the link is not lost without 
   await page.getByLabel('Title').fill('Order more yeast');
   await page.getByLabel('Title').press('Enter');
   await expect(button(page, 'Order more yeast')).toBeFocused();
+
+  // A lab that goes away while it is chosen stays on the menu, which must not show one thing and hold another.
+  await button(page, 'Order more yeast').click();
+  await link.selectOption({ label: 'Gel run' });
+  await app.evaluate(({ ipcMain, BrowserWindow }) => {
+    ipcMain.removeHandler('labs:list');
+    ipcMain.handle('labs:list', () => ({ ok: true, value: [] }));
+    BrowserWindow.getAllWindows()[0].webContents.send('data:changed', { tables: ['lab'] });
+  });
+  await expect(link.getByRole('group', { name: 'Labs' })).toHaveCount(0);
+  await expect(link).toHaveValue('lab:l1');
+  await expect(link.locator('option:checked')).toHaveText('Gel run');
+});
+
+test('a click on the title of an open task closes it only if nothing has changed', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  const { page } = ctx;
+  await completeFirstRun(ctx, 'correct horse');
+  await addTask(page, 'Order yeast');
+  const title = button(page, 'Order yeast');
+  const notes = page.getByLabel('Notes');
+
+  await title.click();
+  await title.click();
+  await expect(notes).toHaveCount(0);
+  await expect(title).toBeFocused();
+
+  await title.click();
+  await notes.fill('Two packets');
+  await title.click();
+  await expect(notes).toHaveValue('Two packets');
+  await expect(page.getByLabel('Title')).toBeFocused();
+  await title.press('Enter'); // from the keyboard too
+  await expect(notes).toHaveValue('Two packets');
+  await expect(page.getByLabel('Title')).toBeFocused();
+});
+
+test('saving a linked task while the lists are missing leaves the link alone', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  const { app, page } = ctx;
+  await completeFirstRun(ctx, 'correct horse');
+  await failWith(app, 'library:get', SORRY);
+  await failWith(app, 'labs:list', SORRY);
+  await app.evaluate(({ ipcMain, BrowserWindow }) => {
+    const task = {
+      id: 't1', title: 'Order yeast', dueDate: null, done: false, doneAt: null, createdAt: '', notes: '', starred: false,
+      source: 'own', link: { kind: 'lab', id: 'l1', title: 'Gel run' },
+    };
+    const value = { topThree: [], due: [], prep: [], later: [task], done: [], checklists: [], school: { answered: 0, total: 0 }, backup: null };
+    ipcMain.removeHandler('today:get');
+    ipcMain.handle('today:get', () => ({ ok: true, value }));
+    ipcMain.removeHandler('tasks:update');
+    ipcMain.handle('tasks:update', (_event, request) => {
+      (globalThis as any).updateRequest = request;
+      return { ok: true };
+    });
+    BrowserWindow.getAllWindows()[0].webContents.send('data:changed', { tables: ['task'] });
+  });
+
+  await button(page, 'Order yeast').click();
+  const link = page.getByLabel('Unit or lab');
+  await expect(link.getByRole('option')).toHaveText(['None', 'Gel run']);
+  await expect(link).toHaveValue('lab:l1');
+  await page.getByLabel('Title').fill('Order more yeast');
+  await button(page, 'Save').click();
+  await expect(page.getByLabel('Title')).toHaveCount(0);
+  expect(await app.evaluate(() => (globalThis as any).updateRequest)).toStrictEqual({ id: 't1', title: 'Order more yeast' });
 });
 
 test('the other lists, checklists, school setup and the backup warning are shown', async ({ launchApp }) => {
@@ -249,7 +316,6 @@ test('the other lists, checklists, school setup and the backup warning are shown
   await expect(section(page, 'Lab prep')).toContainText('Enzymes: Mix 3% peroxide');
   await expect(section(page, 'Checklists').getByRole('listitem')).toHaveText([/Weekly\s*3 of 7/, /New school\s*5 of 14/]);
   await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Top three', 'Due', 'Lab prep', 'Checklists']);
-  await page.screenshot({ path: process.env.TH_SHOT ?? test.info().outputPath('today.png'), scale: 'css' });
 
   await section(page, 'Checklists').getByRole('link', { name: /^New school/ }).click();
   await expect(page.getByRole('heading', { name: 'School setup' })).toBeVisible();

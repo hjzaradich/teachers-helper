@@ -6,7 +6,7 @@ import { invoke } from '../api';
 import { ErrorText } from '../components/ErrorText';
 import { Field } from '../components/Field';
 import { KeepFocus } from '../features/today/KeepFocus';
-import { draftOf, TaskEditor, type Draft } from '../features/today/TaskEditor';
+import { draftOf, isChanged, TaskEditor, type Draft } from '../features/today/TaskEditor';
 import { TaskRow } from '../features/today/TaskRow';
 import { useAction } from '../hooks/useAction';
 import { useQuery } from '../hooks/useQuery';
@@ -113,8 +113,11 @@ function Lists({ view, newTask }: { view: TodayView; newTask: RefObject<HTMLInpu
             task={task}
             prep={isPrep}
             onToggleEditor={() => {
-              setDraft(task.id, draft ? null : draftOf(task));
-              setOpening(draft ? null : task.id);
+              // What she has typed is only thrown away by Cancel or Escape.
+              const close = draft !== undefined && !isChanged(draft);
+              if (close) setDraft(task.id, null);
+              else if (!draft) setDraft(task.id, draftOf(task));
+              setOpening(close ? null : task.id); // opened or not, focus goes into it
             }}
             editor={
               draft && (
