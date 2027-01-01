@@ -4,17 +4,18 @@
 
 | Milestone | Plan | Branch | State |
 |---|---|---|---|
-| 0. An app that installs | `docs/superpowers/plans/2027-01-01-m0-installable-shell.md` | `m0-installable-shell` | In progress since 2027-01-01 |
+| 0. An app that installs | `docs/superpowers/plans/2027-01-01-m0-installable-shell.md` | `m0-installable-shell` | Finished 2027-01-01, on `main`. Waiting for `v0.1.0` to be published and the Mac checklist to come back |
 | 1. Day-one tools | `docs/superpowers/plans/2027-01-01-m1-day-one-tools.md` | `m1-day-one-tools` | In progress since 2027-01-01: shared start done, three tracks run side by side |
 | 2. Students, on a practice class | Not written yet | | Waits for Milestone 1 |
 | 3. Claude hand-off | Not written yet | | Waits for Milestone 2 |
 
-Last change: 2027-01-01. Milestone 0 is being built, task by task, on its branch. Its ledger says which task is next.
+Last change: 2027-01-01. Milestone 0 is finished. What was decided and put off is under "Milestone 0: decisions and deferred items" at the end of this file.
 
 The task-by-task record of a running milestone is its ledger, `.superpowers/sdd/<plan name>/progress.md`.
 
 ## Waiting on the project owner
 
+- 2027-01-01: publish `v0.1.0` from `main`, not as a pre-release. Steps are under "Publishing a build". Then pass on the release, `docs/install.md` and `docs/mac-checklist-m0.md`.
 - Optional: the branch `mac-test/v0.0.1` can be deleted now that the release exists.
 - 2027-01-01, optional: the branch `mac-test/probe` is left over from a push test before hand-over. It holds nothing of its own and can be deleted from the repository's Branches page. Sessions cannot delete branches.
 
@@ -180,7 +181,7 @@ GitHub, from a cloud session on this repository:
 
 Settled during Milestone 0, on 2027-01-01:
 
-- An ad-hoc-signed app downloaded from GitHub opens on the teacher's Mac. It has an Apple chip and a macOS version well past the minimum, so she takes the `arm64` file.
+- An ad-hoc-signed app downloaded from GitHub opens on the teacher's Mac. She takes the `arm64` file.
 - A cloud session may push a workflow file.
 - Publishing a release in GitHub runs the `release` job, which attached both installer files to `v0.0.1` in under ten minutes.
 - `mac.identity: "-"` gives an ad-hoc signature, and the packaged app starts on GitHub's Apple silicon Mac. The Intel build is made but not started there.
@@ -199,3 +200,84 @@ The plan:
 
 - Whether her Claude for Teachers account has Cowork and file creation turned on. The trial kit in Milestone 1 finds out.
 - The school questions behind the "In a week" list in the spec's appendix.
+
+## Milestone 0: decisions and deferred items
+
+Copied from the milestone's ledger when it ended on 2027-01-01. The ledger itself is in the git history of `.superpowers/sdd/`. Checks at the end: 273 unit tests, 81 end-to-end tests, 2 on the packaged app, and a run on GitHub's Mac.
+
+First in Milestone 1, before it builds on them:
+
+- Split `src/main/index.ts`: the backup timing, and lock-before-quit with the save-status flags, each into a module, with no change in behaviour.
+- A way to make a new recovery code from Settings, behind the passcode. Old backups still need the old code, and the screen must say so.
+
+### Rulings
+
+Each says what was decided, why, and what it costs if wrong.
+
+- R1 Ruling: until Task 10 adds `platform.ts`, no code reads `process.platform`; nothing in Tasks 1-9 needs it — the constraint binds every task — costs nothing if wrong.
+- R2 Ruling: the fixture helpers never depend on `__thTest` or on Print — the packaged app has neither — costs a fixture edit if wrong.
+- R3 Ruling: the managing session also pushes `mac-test/m0` partway, after Tasks 8, 10 and 12 — a Mac-only failure found at Task 15 would be expensive — costs some free build time.
+- R4 Ruling: `flush({ snapshot: true })` with nothing unsaved writes no data file but still takes a forced snapshot, from the encrypted data file already on disk — spec section 7 says at every lock and quit — costs a near-duplicate snapshot if wrong.
+- R5 Ruling: once the data file is written the save has succeeded. A failed snapshot or prune is logged and does not reject, retry or call `onError` — the banner would otherwise be false — costs a less visible snapshot failure if wrong.
+- R6 Ruling: `create` writes the keys file first; if the data file then cannot be written, it removes the keys file it just made, so trying again works. First run shows any setup failure in plain words — otherwise one failed Finish blocks setup for good — costs a small edit if wrong.
+- R7 Ruling: `unlockWithRecovery` also saves the new passcode when the data file is `corrupt`, but changes nothing on disk for `newer-version` — restoring a snapshot then works with the passcode just chosen — costs a small edit if wrong.
+- R8 Ruling: overlapping `Vault.lock()` calls share one lock, and locking a locked vault does nothing. Callers handle a rejection; the save banner reports it — costs nothing if wrong.
+- R9 Ruling: Task 14 adds the channel `app:version` — smallest way to show the version — costs nothing if wrong.
+- R10 Ruling: a successful `Backups.run` prunes. On quit the order is lock, then back up if something changed, then exit; a failed backup never stops the quit — the spec sets the retention but no trigger — costs a one-line move if wrong.
+- R11 Ruling: `exportAll` reads everything from the database before its first `await` — costs nothing if wrong.
+- R12 Ruling: TypeScript `strict`, without `noUncheckedIndexedAccess`; `no-explicit-any` is off for `e2e/` only — the plan's tests are written that way — costs a config edit if wrong.
+- R13 Ruling: both `dist:dir` and `dist:mac` pass `--publish never` — only the release job attaches files — costs nothing if wrong.
+- R14 Ruling: `delayMs` defaults to 200, not 300 — spec section 7 says written within 300 ms, and a large file takes about 80 ms to save; every listed test still holds — costs a few more writes if wrong.
+- R15 Ruling: where a listed test reads `__thTest` straight after a click, `expect.poll` may replace the single read — same assertion, no race — costs nothing if wrong.
+- Task 1: Ruling: the stated Node minimum becomes 22.22 — react-router 8 asks for 22.22.0 — costs nothing if wrong.
+- Task 2: Ruling: `paths-ignore` stays, and CLAUDE.md and the plan now say a `mac-test/*` push needs a code change — ledger commits would otherwise cost a build each — costs a five-minute wait if someone forgets.
+- Task 2: Ruling: `v0.0.1` is published from a frozen branch, `mac-test/v0.0.1`, not from the moving milestone branch — the project owner may publish hours later, when the milestone branch holds half-tested work — costs one extra branch to delete.
+- Task 4: Ruling (for Task 7): a `vault.keys.json` that is not valid JSON or has missing or impossible fields is reported as `corrupt`, never as a wrong passcode or a raw error — costs a small edit if wrong.
+- Task 6: Ruling: a change after a failed save retries on a 0 ms timer, not inside the call — the database cannot be exported in the middle of a transaction — costs nothing if wrong.
+- Task 7: Ruling (amends R4): before dropping the key, `lock()` checks that the data file decrypts and the keys file is whole, and rewrites them from memory if not — spec section 3 makes losing data a failure — costs about 40 ms per lock.
+- Task 7: Ruling (amends R6): with one of the two files missing the app shows the recovery path, not setup; only an interrupted setup (keys file alone, no snapshots) counts as "none", and its keys file is moved aside — setup over a lost data file would hide snapshots that can still be opened — costs a small edit if wrong.
+- Task 7: Ruling: an altered character inside a wrapped key still reads as a wrong passcode. Accepted without a checksum: the other way in (recovery code or passcode) still works — costs a confusing message in a very rare case.
+- Task 8: review of c5f5820..205798b approved; seven minors. Ruling: fix the ones a person would notice now (a hint when the two passcodes differ or are short, a message when the status cannot be read, logged settings read errors, print error hiding a later error, errors tied to their fields) — later screens copy these patterns — costs one short round.
+- Task 8: Ruling: added copy: `The two passcodes do not match yet.`, and `At least 6 characters.` on the recovery form — the spec gives no text for either — costs a wording change if wrong.
+- Task 9: Ruling: `PlainError` lives in `src/main/plain-error.ts`, outside the plan's file list — it keeps Electron out of the repo layer — costs nothing if wrong.
+- Task 10: Ruling: a failed lock keeps its banner until a lock works; a failed save clears on the next save — otherwise Lock can seem to do nothing — costs a wording change if wrong.
+- Task 12: Ruling: a restore checks the typed secret against the backup before it changes anything — the plan replaced the data first, so a typo would have swapped it — costs nothing if wrong.
+- Task 12: Ruling: the restore field also takes the recovery code — the panel's own note promises that — costs a small edit if wrong.
+- Task 12: Ruling: if the backup before an upgrade fails, the upgrade goes on, with the failure shown: a snapshot is always taken first — otherwise an unplugged drive would lock her out — costs one missing backup.
+- Task 12: Ruling: a hanging backup folder holds a quit for at most 15 seconds — costs one missing backup.
+- Task 12: Ruling: pruning keeps every backup of the current day — "newest per day" taken literally would delete this morning's backup when she presses Back up now, and two listed tests expect both — costs a little disk space.
+- Task 13: Ruling: new channel `export:checkPasscode`, so a wrong passcode is told before the folder window opens — costs nothing if wrong.
+- Task 14: Ruling: choosing a new backup folder makes a backup there at once if that folder has none from today — the old folder may be the one that failed — costs one extra backup.
+- Task 14: Ruling: a new backup folder also gets a backup when the last one failed — otherwise the warning would stay although the folder is fixed — costs one extra backup.
+- Ruling: restoring while unlocked first makes an ordinary backup, and stops if it cannot — the newest work was otherwise only in a hidden folder — cost if wrong: one extra backup per restore.
+- Ruling: a second copy of the keys file is added now, before real data — one damaged small file could lock her out for good — cost if wrong: one more small file to keep in step.
+- Ruling: replacing a lost recovery code is left to Milestone 1 — the spec is silent, and no real data exists yet — cost if wrong: until then a lost paper code cannot be replaced.
+- Ruling: splitting src/main/index.ts (backup timing, and lock-before-quit with the save-status flags) is the first task of Milestone 1, not done here — no behaviour change, and it would collide with work already started — cost if wrong: a little more merging.
+- Ruling: a readable first keys file always wins over its copy, even if altered bytes make it refuse the right passcode — trying the copy could let an old passcode back in; the recovery code still works — cost if wrong: a confusing message in a very rare case.
+- Ruling: a backup folder that can be read but not written blocks a restore from Settings — newest work is never replaced without a backup; the locked and first-run screens can still restore from it — cost if wrong: an extra step in a rare case.
+
+### Deferred minors
+
+"Carried to" items were done in the task they name.
+
+- Task 1: minor (carried to Task 10): no test shows that a second copy brings the first window forward.
+- Task 1: minor (carried to Task 8): no test shows that the preload loaded; bundle the preload's imports (`externalizeDeps: false`) before it grows.
+- Task 3: minor (deferred): a page could still open a WebRTC TCP connection to this same Mac (127.0.0.1); nothing leaves the Mac. The test title claims more than UDP.
+- Task 3: minor (deferred): the net-log test matches "local" loosely and reads only host and url fields.
+- Task 5: minor (deferred; the async half was fixed in the final round): `transaction` does not reject an async function; `all` and `get` ignore statements after the first.
+- Task 6: minor (carried to Task 7): call `onSaved` without awaiting it, so it can never stall the save queue; clear temporary files a crash left in `snapshots/`.
+- Task 6: minor (deferred): a drive that refuses to fsync a folder would make every save look failed. The data file lives on the Mac's own disk; backups must not use `writeFileAtomic` on the backup folder without thinking of this.
+- Task 7: minor (deferred): one faulty event listener stops the ones after it; repeated failed upgrades fill the newest-ten snapshots with copies.
+- Task 9: minor (carried to Task 10): an old query error can outlive its question; a window made after a failed save misses the message; the date on Today goes stale past midnight.
+- Task 9: minor (deferred): a second click on the same row while the first is running is dropped; the kill test's count does not wait for the list (the test's last check still proves the saved task).
+- Task 10: minor (deferred): no test for the query error fix (no screen changes its question yet); the tray makes Chromium print D-Bus lines on Linux.
+- Task 12: minor (deferred to the first milestone with attachments): a restore reads all attachments into memory, without a time limit of its own, and a quit deadline that passes during that read could cut the replacement short (the copy aside exists by then).
+- Task 13: minor (deferred to the roster import): CSV values that start with `=`, `+`, `-` or `@` are read as formulas by spreadsheet apps.
+- Task 14: minor (for the final review to weigh): a passcode change alone does not lead to a quit backup; no test for a failed keys-file write in the passcode change; a fixed 500 ms wait in settings.spec.ts; two quick edits of the idle minutes can leave the field showing the unsaved one.
+- minor (deferred): Settings lists only the current backup folder; an older folder needs the setting changed first.
+- minor (deferred): deleting a task has no undo.
+- minor (deferred): reopening the app during a slow quit (up to 15 seconds) shows nothing.
+- minor (deferred): text typed but not submitted is lost at auto-lock; decide before the longer notes of Milestone 2.
+- minor (deferred): pre-restore folders are never cleaned up.
+- minor (deferred): in rare timing a change made during the backup before a restore is only in the app's own folder, not in the Settings list; the second backup after the lock has no failure test, and unlocking by hand during it shows no message.
+- minor (deferred to the first milestone with attachments): the 15 second limit on the backup before a restore may be too short.
