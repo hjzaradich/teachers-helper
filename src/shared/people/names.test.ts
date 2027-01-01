@@ -1,0 +1,87 @@
+import { describe, expect, it } from 'vitest';
+import { plainName, readPastedNames, shownNames, sortNameOf } from './names';
+
+const s = (id: string, name: string, preferredName = '') => ({ id, name, preferredName });
+const shown = (...students: ReturnType<typeof s>[]) => [...shownNames(students).values()];
+
+describe('readPastedNames', () => {
+  it.each([
+    ['Jordan Kim\n\n  Ana Ruiz  ', ['Jordan Kim', 'Ana Ruiz']],
+    ['Kim, Jordan\r\nO’Neil, Sam', ['Jordan Kim', 'Sam O’Neil']],
+    ['1. Jordan Kim\n2) Ana Ruiz\n• Li Wei', ['Jordan Kim', 'Ana Ruiz', 'Li Wei']],
+    ['Last name\tFirst name\tID\nKim\tJordan\t0012', ['Jordan Kim']],
+    ['0012\tJordan Kim\t9', ['Jordan Kim']],
+  ])('reads %j', (text, names) => expect(readPastedNames(text).names.map((n) => n.name)).toEqual(names));
+
+  it.each([
+    ['First name\tLast name\nJordan\tKim\nCher\t', ['Jordan Kim', 'Cher']],
+    ['ID\tLast Name\tFirst Name\n7\tde la Cruz\tMaria', ['Maria de la Cruz']],
+    ['Student ID\tStudent name\nS0012\tJordan Kim', ['Jordan Kim']],
+    ['Name\rJordan Kim\rAna Ruiz', ['Jordan Kim', 'Ana Ruiz']],
+    ['12) Jordan  Kim\n- Ana Ruiz\n•\tLi Wei\n3.\tSam Lee\n---\n42', ['Jordan Kim', 'Ana Ruiz', 'Li Wei', 'Sam Lee']],
+    ['Kim,\nLee Jr., Sam\nSam Ott, Jr.\nOtt, Max, III', ['Kim', 'Sam Lee Jr.', 'Sam Ott Jr.', 'Max Ott III']],
+    ['', []],
+  ])('also reads %j', (text, names) => expect(readPastedNames(text).names.map((n) => n.name)).toEqual(names));
+
+  it('keeps the last name she gave for sorting', () => {
+    expect(readPastedNames('de la Cruz, Maria\nAna Lucía Ruiz').names.map((n) => n.sortName)).toEqual([
+      'de la Cruz, Maria',
+      'Ruiz, Ana Lucía',
+    ]);
+  });
+
+  it('cuts a name at 100 characters', () => {
+    const [long] = readPastedNames(`Ana ${'x'.repeat(200)}`).names;
+    expect(long!.name).toHaveLength(100);
+    expect(long!.sortName).toBe(`${'x'.repeat(96)}, Ana`);
+  });
+
+  it('keeps two students with one name, and says so', () => {
+    expect(readPastedNames('Ana Ruiz\nana ruiz')).toMatchObject({ names: [{}, {}], repeated: ['Ana Ruiz'] });
+    expect(readPastedNames('Zoë Lee\nZoe Lee\nZoe Lee\nAna Ruiz').repeated).toEqual(['Zoë Lee']);
+  });
+});
+
+it('sorts by last name', () => {
+  expect(sortNameOf('Ana Lucía Ruiz')).toBe('Ruiz, Ana Lucía');
+  expect(sortNameOf('Cher')).toBe('Cher');
+  expect(sortNameOf('  Sam  Lee Jr. ')).toBe('Lee Jr., Sam');
+});
+
+it('makes a name plain', () => {
+  expect(plainName('  Zoë   O’NEIL\t')).toBe("zoe o'neil");
+});
+
+describe('shownNames', () => {
+  it('shows as little as tells them apart', () => {
+    expect(
+      shown(
+        s('1', 'Jordan Kim'),
+        s('2', 'Jordan King'),
+        s('3', 'Maximilian Ott', 'Max'),
+        s('4', 'Ana Ruiz'),
+        s('5', 'Ana Ruiz'),
+      ),
+    ).toEqual(['Jordan Kim', 'Jordan Kin.', 'Max', 'Ana R. 1', 'Ana R. 2']);
+  });
+
+  it('is keyed by id, and uses the first word', () => {
+    expect([...shownNames([s('a', 'Ana Lucía Ruiz'), s('b', 'Li Wei')])]).toEqual([
+      ['a', 'Ana'],
+      ['b', 'Li'],
+    ]);
+  });
+
+  it('handles accents, apostrophes and missing last names', () => {
+    expect(shown(s('1', 'Zoë Hart'), s('2', 'Zoe Hall'))).toEqual(['Zoë Har.', 'Zoe Hal.']);
+    expect(shown(s('1', "Sam O'Neil"), s('2', 'Sam Oakes'))).toEqual(["Sam O'N.", 'Sam Oa.']);
+    expect(shown(s('1', 'Ana'), s('2', 'Ana Ruiz'))).toEqual(['Ana', 'Ana R.']);
+    expect(shown(s('1', 'Cher'), s('2', 'Cher'))).toEqual(['Cher 1', 'Cher 2']);
+    expect(shown(s('1', 'Ana Ruiz'), s('2', 'Ana Ruiz'), s('3', 'Ana Rey'))).toEqual(['Ana Ru. 1', 'Ana Ru. 2', 'Ana Re.']);
+  });
+
+  it('never shows two alike, even when a preferred name looks like a cut one', () => {
+    const all = shown(s('1', 'Ana Ruiz'), s('2', 'Ana Ott'), s('3', 'Anabel Diaz', 'Ana R.'));
+    expect(new Set(all).size).toBe(3);
+  });
+});
