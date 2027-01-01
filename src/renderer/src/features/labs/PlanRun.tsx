@@ -4,13 +4,24 @@ import type { LabContent } from '../../../../shared/content-formats';
 import type { Lab, LabRun } from '../../../../shared/contract/labs';
 import { localDate } from '../../../../shared/dates';
 import { firstProblem, toNumber, type Problem } from '../../../../shared/labs/draft';
+import { prepDay } from '../../../../shared/labs/prep';
 import { equipmentFor, runSizeSchema, scaleMaterials, type RunSize } from '../../../../shared/labs/scale';
-import { longDate, writtenPrepSteps } from '../../../../shared/labs/words';
+import {
+  groupsText,
+  longDate,
+  named,
+  ROUNDED_NOTE,
+  runLabels,
+  sectionsText,
+  spareText,
+  writtenPrepSteps,
+} from '../../../../shared/labs/words';
 import { invoke } from '../../api';
 import { ErrorText } from '../../components/ErrorText';
 import { useAction } from '../../hooks/useAction';
 import { DateField, ProblemContext, TextField } from './fields';
 import { MaterialNote, Table } from './parts';
+import { isPrintable, PrintButtons } from './print';
 import { Question } from './Question';
 
 const LABELS: Record<keyof RunSize, string> = {
@@ -32,6 +43,7 @@ export function PlannedRuns({ lab }: { lab: Lab }) {
   const planButton = useRef<HTMLButtonElement>(null);
   const cancelled = useRef(false);
   const headingId = useId();
+  const labels = runLabels(lab.runs, today());
 
   // The button is back only once the form is gone.
   useEffect(() => {
@@ -59,7 +71,14 @@ export function PlannedRuns({ lab }: { lab: Lab }) {
       {lab.runs.length > 0 && (
         <ul className="lab-runs" aria-labelledby={headingId}>
           {lab.runs.map((run) => (
-            <PlannedRun key={run.id} run={run} content={lab.content} onChanged={finish} />
+            <PlannedRun
+              key={run.id}
+              run={run}
+              label={labels.get(run.id) ?? ''}
+              content={lab.content}
+              printable={isPrintable(lab)}
+              onChanged={finish}
+            />
           ))}
         </ul>
       )}
@@ -110,7 +129,7 @@ function Planner({ lab, onPlanned, onCancel }: PlannerProps) {
       setProblem(found);
       if (found) return;
       await invoke('labs:planRun', { labId: lab.id, date, ...size });
-      onPlanned(`Planned for ${written(date)}. ${tasksText(writtenPrepSteps(lab.content).length)}`);
+      onPlanned(`Planned for ${written(date)}. ${tasksText(lab.content, date)}`);
     });
   };
 
@@ -169,9 +188,14 @@ function Planner({ lab, onPlanned, onCancel }: PlannerProps) {
   );
 }
 
-function tasksText(count: number): string {
-  if (count === 0) return 'The lab has no prep steps, so there are no prep tasks.';
-  return count === 1 ? 'Its 1 prep task is on Today.' : `Its ${count} prep tasks are on Today.`;
+function tasksText(content: LabContent, date: string): string {
+  const steps = writtenPrepSteps(content);
+  if (steps.length === 0) return 'The lab has no prep steps, so there are no prep tasks.';
+  const late = steps.filter(({ daysBefore }) => prepDay(date, daysBefore, today()).late).length;
+  const all = steps.length === 1 ? 'Its 1 prep task is on Today.' : `Its ${steps.length} prep tasks are on Today.`;
+  if (late === 0) return all;
+  if (late > 1) return `${all} ${late} of them are due today, because their day has passed.`;
+  return `${all} ${steps.length === 1 ? 'It' : '1 of them'} is due today, because its day has passed.`;
 }
 
 /** What keeps a form from being saved. The field it is about gets the focus. */
@@ -186,18 +210,21 @@ function useFormProblem() {
 
 interface PlannedRunProps {
   run: LabRun;
+  /** Its day, and more if there is another run on that day. */
+  label: string;
   content: LabContent;
+  printable: boolean;
   onChanged(notice: string): void;
 }
 
-function PlannedRun({ run: planned, content, onChanged }: PlannedRunProps) {
+function PlannedRun({ run: planned, label, content, printable, onChanged }: PlannedRunProps) {
   const [showing, setShowing] = useState(false);
   const [doing, setDoing] = useState<'move' | 'delete' | null>(null);
   const { error, run } = useAction();
   const moveButton = useRef<HTMLButtonElement>(null);
   const deleteButton = useRef<HTMLButtonElement>(null);
   const amountsId = useId();
-  const day = written(planned.date);
+  const notYetId = useId();
   const { sections, groupsPerSection, sparePercent } = planned;
 
   const stop = () => {
@@ -207,35 +234,34 @@ function PlannedRun({ run: planned, content, onChanged }: PlannedRunProps) {
   const remove = () =>
     run(async () => {
       await invoke('labs:deleteRun', { runId: planned.id });
-      onChanged(`The run on ${day} and its prep tasks are deleted.`);
+      onChanged(`The run on ${label} and its prep tasks are deleted.`);
     });
 
   return (
     <li>
       <div className="lab-run">
         <div>
-          <strong>{day}</strong>
+          <strong>{written(planned.date)}</strong>
           <p className="lab-quiet">
-            {sections} {sections === 1 ? 'section' : 'sections'} · {groupsPerSection}{' '}
-            {groupsPerSection === 1 ? 'group' : 'groups'} in each · {sparePercent}% spare
+            {sectionsText(sections)} · {groupsText(groupsPerSection)} · {spareText(sparePercent)}
           </p>
         </div>
         <div className="lab-buttons">
           <button
             type="button"
-            aria-label={`Amounts for ${day}`}
+            aria-label={`Amounts for ${label}`}
             aria-expanded={showing}
             aria-controls={showing ? amountsId : undefined}
             onClick={() => setShowing(!showing)}
           >
             Amounts
           </button>
-          <button type="button" aria-label={`Move the run on ${day}`} ref={moveButton} onClick={() => setDoing('move')}>
+          <button type="button" aria-label={`Move the run on ${label}`} ref={moveButton} onClick={() => setDoing('move')}>
             Move
           </button>
           <button
             type="button"
-            aria-label={`Delete the run on ${day}`}
+            aria-label={`Delete the run on ${label}`}
             ref={deleteButton}
             onClick={() => setDoing('delete')}
           >
@@ -243,6 +269,17 @@ function PlannedRun({ run: planned, content, onChanged }: PlannedRunProps) {
           </button>
         </div>
       </div>
+      <PrintButtons
+        what="prep sheet"
+        about={` for ${label}`}
+        ask={(to) => ({ runId: planned.id, what: 'prep-sheet', to })}
+        notYet={printable ? undefined : notYetId}
+      />
+      {!printable && (
+        <p className="help" id={notYetId}>
+          To print it, first finish the steps under “Before you print”.
+        </p>
+      )}
       {doing === 'move' && (
         <MoveRun
           run={planned}
@@ -255,7 +292,7 @@ function PlannedRun({ run: planned, content, onChanged }: PlannedRunProps) {
       )}
       {doing === 'delete' && (
         <Question
-          text={`Delete the run on ${day}? Its prep tasks go too, also those that are done. You cannot get them back.`}
+          text={`Delete the run on ${label}? Its prep tasks go too, also those that are done. You cannot get them back.`}
           yes="Delete run"
           no="Keep it"
           onYes={() => void remove()}
@@ -328,25 +365,28 @@ function Amounts({ content, size }: { content: LabContent; size: RunSize }) {
   return (
     <div className="lab-amounts">
       {materials.length > 0 ? (
-        <Table caption="Materials for all sections, with the spare" columns={['Name', 'Amount', 'Note']}>
-          {materials.map((item, i) => (
-            <tr key={i}>
-              <th scope="row">{item.name}</th>
-              <td>{item.text}</td>
-              <td>
-                <MaterialNote {...item} />
-              </td>
-            </tr>
-          ))}
-        </Table>
+        <>
+          <p className="help">{ROUNDED_NOTE}</p>
+          <Table items caption="Materials for all sections, with the spare" columns={['Name', 'Amount', 'Note']}>
+            {materials.map((item, i) => (
+              <tr key={i}>
+                <th scope="row">{named(item.name)}</th>
+                <td>{item.text}</td>
+                <td>
+                  <MaterialNote {...item} />
+                </td>
+              </tr>
+            ))}
+          </Table>
+        </>
       ) : (
         <p className="help">This lab has no materials yet.</p>
       )}
       {equipment.length > 0 && (
-        <Table caption="Equipment, used again by each section" columns={['Name', 'How many', 'Note']}>
+        <Table items caption="Equipment, used again by each section" columns={['Name', 'How many', 'Note']}>
           {equipment.map((item, i) => (
             <tr key={i}>
-              <th scope="row">{item.name}</th>
+              <th scope="row">{named(item.name)}</th>
               <td>{item.count}</td>
               <td>{item.note}</td>
             </tr>

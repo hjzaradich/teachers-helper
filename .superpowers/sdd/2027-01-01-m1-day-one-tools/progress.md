@@ -77,3 +77,5 @@ Each task against itself: arithmetic in A1, A2, B1, C3 worked by hand, agrees. T
 - When Milestone 1 is on `main`, tell the threads "Build the students milestone" and "Prepare the other Claude drafts" (early Milestone 3 pieces, `claude/project-thread-s839ru`, kept out of this milestone; `v0.2.0` ships without the Claude skill).
 - Join 2: Track A, all of A1 to A5 (7fc3ab4). The merged code is the same as Track A's tip, where all 144 end-to-end tests passed (one sentence on Today changed after that run, and today.spec.ts passed again). Here: lint, type check, unit tests and the packaged app passed.
 - J1, from Track A: save one real link from a task to a unit; the data-handling summary describes the search index, the library and the reminder, so reword it if one is cut; move `features/labs/Question.tsx` to `components`; watch `e2e/shell.spec.ts:66`, which failed once.
+- Join 3: Track C, C4 and C5 (f3e35d8). 836 unit and 156 end-to-end tests pass.
+- Ruling: masking tape counts once per run in the starter labs, not per section — five sections share a roll, and the spare makes it two — costs three words if wrong. It is the only reusable thing that was per section.
