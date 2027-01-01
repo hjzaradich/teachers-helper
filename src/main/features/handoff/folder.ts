@@ -537,8 +537,11 @@ async function flushFolder(path: string): Promise<void> {
 }
 
 async function removeBatch(batch: string, names: string[]): Promise<void> {
-  if (!(await isFolder(batch))) return;
-  await removeOrdinary(join(batch, REQUEST));
+  if (!(await isRealFolder(batch))) return;
+  const request = join(batch, REQUEST);
+  await removeOrdinary(request);
+  // A link or a folder of that name stays, and Claude could still find a request there.
+  if (await entryAt(request)) throw new Error('The request is still there');
   await removeOrdinary(join(batch, README));
   const files = join(batch, FILES);
   if (await isFolder(files)) {

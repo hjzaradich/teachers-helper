@@ -702,6 +702,27 @@ describe('clear', () => {
     expect(existsSync(kept)).toBe(true);
   });
 
+  it.each([
+    ['the batch is a link', () => {
+      renameSync(join(requests, 'b'), join(base, 'other'));
+      symlinkSync(join(base, 'other'), join(requests, 'b'));
+    }],
+    ['request.json is a link', () => {
+      renameSync(join(requests, 'b', 'request.json'), join(base, 'other.json'));
+      symlinkSync(join(base, 'other.json'), join(requests, 'b', 'request.json'));
+    }],
+    ['request.json is a folder', () => {
+      rmSync(join(requests, 'b', 'request.json'));
+      mkdirSync(join(requests, 'b', 'request.json'));
+    }],
+  ])('keeps the result when the request stays, because %s', async (_, change) => {
+    hushed();
+    change();
+    await expect(folder.clear('b', ['sheet.docx'], sha(resultOf('b')))).rejects.toBeInstanceOf(PlainError);
+    expect(existsSync(join(requests, 'b', 'request.json'))).toBe(true);
+    expect(existsSync(resultOf('b'))).toBe(true);
+  });
+
   it('says that the hand-off folder is away, and touches nothing', async () => {
     const away = join(base, 'away');
     renameSync(dir, away);
