@@ -11,6 +11,13 @@ export const ROUTES = [
   { path: '/settings', label: 'Settings' },
 ] as const;
 
+/** The parts of Teaching, for its links and the search box. */
+export const TEACHING_PLACES = [
+  { path: '/teaching/units', label: 'Units' },
+  { path: '/teaching/labs', label: 'Labs' },
+  { path: '/teaching/calculator', label: 'Solution calculator' },
+] as const;
+
 /** Something the search box can do besides opening a screen. */
 export interface PaletteCommand {
   id: string;

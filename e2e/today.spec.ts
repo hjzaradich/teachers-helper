@@ -317,7 +317,7 @@ test('the other lists, checklists, school setup and the backup warning are shown
       prep: [task('Mix 3% peroxide', { source: 'lab-prep', link: { kind: 'lab', id: 'l1', title: 'Enzymes' } })],
       later: [],
       done: [],
-      checklists: [{ id: 'w', title: 'Weekly', done: 3, total: 7 }],
+      checklists: [{ id: 'w', templateId: 't', title: 'Weekly', done: 3, total: 7 }],
       school: { answered: 5, total: 14 },
       backup: { lastOkAt: '2027-01-02T08:00:00Z' },
     };
@@ -339,6 +339,22 @@ test('the other lists, checklists, school setup and the backup warning are shown
   await page.goBack();
   await warning.click();
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
+});
+
+test('a checklist on Today leads to that checklist', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  const { page } = ctx;
+  await completeFirstRun(ctx, 'correct horse');
+  await page.evaluate(async () => {
+    const { invoke } = (window as any).th;
+    const repeat = { kind: 'manual' };
+    const { id } = await invoke('checklists:saveTemplate', { id: null, title: 'Field trip', repeat, items: ['Permission slips'] });
+    await invoke('checklists:startNow', { templateId: id });
+  });
+  await section(page, 'Checklists').getByRole('link', { name: /^Field trip/ }).click();
+  const heading = page.getByRole('heading', { name: 'Field trip', level: 2 });
+  await expect(heading).toBeFocused();
+  await expect(heading).toBeInViewport();
 });
 
 test('a first backup that has never worked is not called an old one', async ({ launchApp }) => {

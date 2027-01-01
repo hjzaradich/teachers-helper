@@ -12,10 +12,7 @@ export class Db {
   private inTransaction = false;
 
   private constructor(private open: { database: Database; sqlite: Sqlite } | undefined) {
-    this.run('PRAGMA foreign_keys = ON');
-    // Otherwise every change copies what was there before into a file of its own.
-    this.run('PRAGMA journal_mode = MEMORY');
-    this.run('PRAGMA temp_store = MEMORY');
+    this.configure();
   }
 
   static async create(): Promise<Db> {
@@ -100,6 +97,7 @@ export class Db {
     if (this.inTransaction) throw new Error('Cannot export inside a transaction');
     const bytes = this.database.export();
     this.opened.sqlite.giveAway(bytes);
+    this.configure();
     return bytes;
   }
 
@@ -112,6 +110,16 @@ export class Db {
     const { database, sqlite } = this.open;
     this.open = undefined;
     end(database, sqlite);
+  }
+
+  /** To be called each time the database has been opened, because it need not remember any of it. */
+  private configure(): void {
+    this.run('PRAGMA foreign_keys = ON');
+    // Without this, deleted text stays in the file until something else takes its place.
+    this.run('PRAGMA secure_delete = ON');
+    // Otherwise every change copies what was there before into a file of its own.
+    this.run('PRAGMA journal_mode = MEMORY');
+    this.run('PRAGMA temp_store = MEMORY');
   }
 
   private get opened() {

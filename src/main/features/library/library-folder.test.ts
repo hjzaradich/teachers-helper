@@ -266,3 +266,53 @@ it('tells of every sync once the vault says the same, also when nothing changed,
   await folder.rescan();
   expect(synced).toHaveBeenCalledTimes(length);
 });
+
+it('runs one step at a time, and never starts one whose turn does not come in time', async () => {
+  const order: string[] = [];
+  const step = (name: string, ms: number) => () => {
+    order.push(name);
+    return new Promise<string>((resolve) => setTimeout(() => resolve(name), ms));
+  };
+  // Quick ones all get their turn, also after one that fails.
+  const failing = folder.answer(() => Promise.reject(new Error('no such folder')));
+  const quick = ['a', 'b', 'c'].map((name) => folder.answer(step(name, 5)));
+  await expect(failing).rejects.toThrow('no such folder');
+  expect(await Promise.all(quick)).toEqual(['a', 'b', 'c']);
+
+  let end = () => {};
+  const hanging = folder.answer(() => new Promise<void>((resolve) => (end = resolve)));
+  const waiting = folder.answer(step('too late', 0));
+  await expect(hanging).rejects.toThrow('does not answer');
+  await expect(waiting).rejects.toThrow('does not answer');
+  const started = Date.now();
+  await expect(folder.answer(step('refused', 0))).rejects.toThrow('does not answer');
+  expect(Date.now() - started).toBeLessThan(100);
+  end();
+  await new Promise((resolve) => setTimeout(resolve));
+  expect(await folder.answer(step('again', 0))).toBe('again');
+  expect(order).toEqual(['a', 'b', 'c', 'again']);
+});
+
+it('does not refuse a step because the scan takes long, or because another folder hung', async () => {
+  const { letGo } = holdScan();
+  await folder.look();
+  expect(folder.hangs()).toBe(true);
+  expect(await folder.answer(async () => 'found')).toBe('found');
+
+  await expect(folder.answer(() => new Promise(() => {}))).rejects.toThrow('does not answer');
+  dir = join(root, 'Other');
+  expect(await folder.answer(async () => 'found')).toBe('found');
+  letGo();
+});
+
+it('leaves a file thread to save with, whatever else is under way', async () => {
+  let end = () => {};
+  void folder.track(new Promise<void>((resolve) => (end = resolve)));
+  for (let i = 0; i < 2; i++) void folder.track(new Promise(() => {}));
+  const step = vi.fn(async () => 'found');
+  await expect(folder.answer(step)).rejects.toThrow('does not answer');
+  expect(step).not.toHaveBeenCalled();
+  const waiting = folder.answer(step);
+  end();
+  expect(await waiting).toBe('found');
+});

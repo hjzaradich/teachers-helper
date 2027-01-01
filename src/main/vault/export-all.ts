@@ -29,6 +29,7 @@ export async function exportAll(
 ): Promise<{ path: string; fileCount: number }> {
   const tables = tableFiles(db);
   const { files: labs, unreadable } = labFiles(db);
+  db.run('VACUUM'); // the file is not encrypted, so nothing she deleted may be left in it
   const database = { name: DATABASE, content: db.export() };
   const readme = { name: README, content: readmeText(tables, labs.length > 0, unreadable, now, appVersion) };
   const files: ExportFile[] = [...tables, ...labs, database, readme];

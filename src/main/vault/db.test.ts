@@ -71,6 +71,18 @@ describe('Db', () => {
     await expect(Db.open(new Uint8Array())).rejects.toThrow('not a database');
   });
 
+  it('keeps nothing of a text that was deleted, also after an export', async () => {
+    const db = await Db.create(); migrate(db);
+    const addAndDelete = (marker: string) => {
+      db.run("INSERT INTO task(id,title,notes,created_at) VALUES('1',?,?,'2027-01-04')", [marker, `${marker} `.repeat(2000)]);
+      expect(Buffer.from(db.export()).includes(marker)).toBe(true);
+      db.run('DELETE FROM task');
+      expect(Buffer.from(db.export()).includes(marker)).toBe(false);
+    };
+    addAndDelete('first-marker');
+    addAndDelete('second-marker');
+  });
+
   it('does not write into the bytes it was opened from', async () => {
     const db = await Db.create(); migrate(db);
     addTask(db, '1');
@@ -109,8 +121,10 @@ describe('The memory of a Db', () => {
     const first = await Db.create(); migrate(first); addMarkers(first);
     const db = await Db.open(first.export());
     const { memory } = await lastSqlite();
+    db.all('SELECT title FROM task'); expect(holdsMarker(memory())).toContain(true);
+    // secure_delete may have cleared it by now, in the file and in the program.
     db.run("UPDATE task SET title = 'changed'"); db.run('DELETE FROM task');
-    const before = memory(); expect(holdsMarker(before)).toContain(true);
+    const before = memory();
     db.close(); expect(holdsMarker(before)).not.toContain(true);
   });
 

@@ -11,7 +11,8 @@ export interface TodayView {
   prep: Task[];
   later: Task[];
   done: Task[];
-  checklists: { id: string; title: string; done: number; total: number }[];
+  /** The template is null once it is deleted. */
+  checklists: { id: string; templateId: string | null; title: string; done: number; total: number }[];
   school: { answered: number; total: number };
   /** Null when there is nothing to warn about. */
   backup: { lastOkAt: string | null } | null;

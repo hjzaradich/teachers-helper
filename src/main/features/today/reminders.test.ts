@@ -59,7 +59,13 @@ beforeEach(() => {
 
 it('reminds once, also after sleeping through the time', () => {
   at(7, 0); look(); expect(shown).toEqual([]); at(8, 10); look(); look(); expect(shown).toHaveLength(1);
-  time = '09:00'; at(9, 1); look(); expect(shown).toHaveLength(1);
+});
+
+it('counts a changed time that is still ahead anew that day, and one that has passed not', () => {
+  at(7, 0); look(); at(7, 30); look(); expect(shown).toHaveLength(1);
+  at(8, 0); look(); time = '07:45'; at(8, 1); look(); expect(shown).toHaveLength(1);
+  time = '09:00'; at(8, 2); look(); expect(shown).toHaveLength(1);
+  at(9, 1); look(); at(9, 2); look(); expect(shown).toHaveLength(2);
 });
 
 it('says nothing when opened after the time', () => {
@@ -71,10 +77,12 @@ it.each([null, { count: 0, first: null }])('says nothing when nothing is due: %j
   due = nothing;
   at(7, 0); look(); at(7, 30); look();
   expect(shown).toEqual([]);
-  // That day's reminder is used up, also for a later time.
+  // That time is used up for the day, but not a later one.
   due = ONE;
-  time = '09:00'; at(9, 1); look();
+  at(7, 31); look();
   expect(shown).toEqual([]);
+  time = '09:00'; at(9, 1); look();
+  expect(shown).toHaveLength(1);
 });
 
 it('says nothing when off', () => {
