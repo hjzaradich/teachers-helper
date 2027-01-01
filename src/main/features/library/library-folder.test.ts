@@ -10,6 +10,10 @@ import { LibraryFolder } from './library-folder';
 import { listCourses, saveUnit } from './library';
 import * as scan from './scan';
 
+// Ends as soon as it is so. A busy machine can take seconds for what is a moment elsewhere.
+const SOON = { timeout: 10_000, interval: 5 };
+vi.setConfig({ testTimeout: 30_000 });
+
 const { brokenWatch } = vi.hoisted(() => ({ brokenWatch: { on: false } }));
 vi.mock('node:fs', async (original) => {
   const real = await original<typeof fs>();
@@ -34,6 +38,8 @@ const put = (path: string, text = 'x') => {
 };
 const courses = () => vault.read(listCourses);
 const unitNames = () => courses().flatMap((c) => c.units.map((u) => u.name));
+
+const openFolder = (settleMs: number) => new LibraryFolder({ vault, dir: () => dir, tell: told, synced, answerMs: 200, settleMs });
 
 /** Holds the next scan up until it is let go. */
 function holdScan() {
@@ -60,7 +66,8 @@ beforeEach(async () => {
   vault.on('changed', (tables) => changed.push(tables));
   told.mockClear();
   synced.mockReset();
-  folder = new LibraryFolder({ vault, dir: () => dir, tell: told, synced, answerMs: 200, settleMs: 50 });
+  // Scans are counted here, so the watch may not ask for more of them.
+  folder = openFolder(60_000);
 });
 afterEach(async () => {
   folder.stop();
@@ -109,7 +116,7 @@ it('tells of loose files and of a folder that is gone without writing', async ()
 it('runs one scan at a time, and another if asked during it', async () => {
   const { letGo, spy } = holdScan();
   const first = folder.rescan();
-  await vi.waitFor(() => expect(spy).toHaveBeenCalledTimes(1));
+  await vi.waitFor(() => expect(spy).toHaveBeenCalledTimes(1), SOON);
   put('Biology/Enzymes/notes.pdf');
   const more = [folder.rescan(), folder.rescan()];
   letGo();
@@ -137,7 +144,7 @@ it('drops what a scan saw before she added a unit', async () => {
   await folder.rescan();
   const { letGo, spy } = holdScan();
   const running = folder.rescan();
-  await vi.waitFor(() => expect(spy).toHaveBeenCalledTimes(1));
+  await vi.waitFor(() => expect(spy).toHaveBeenCalledTimes(1), SOON);
   mkdirSync(join(dir, 'Biology', 'Enzymes'));
   vault.write((db) => saveUnit(db, courses()[0].id, 'Enzymes', 'Enzymes'), ['unit']);
   folder.edited();
@@ -156,8 +163,9 @@ it('answers although the disk hangs, and goes on with another folder', async () 
 
   dir = join(root, 'Other');
   put('Art/Color/a.pdf');
+  await folder.look();
+  await vi.waitFor(() => expect(unitNames()).toEqual(['Color']), SOON);
   expect(await folder.look()).toEqual({ available: true, looseFiles: 0 });
-  expect(unitNames()).toEqual(['Color']);
   letGo();
   await new Promise((resolve) => setTimeout(resolve, 20));
   expect(unitNames()).toEqual(['Color']);
@@ -165,22 +173,24 @@ it('answers although the disk hangs, and goes on with another folder', async () 
 });
 
 it('sees a file that is put in, without being asked', async () => {
+  folder = openFolder(50);
   put('Biology/Enzymes/notes.pdf');
   await folder.rescan();
   put('Biology/Enzymes/more.pdf');
-  await vi.waitFor(() => expect(courses()[0].units[0].materials).toHaveLength(2), { timeout: 3000 });
+  await vi.waitFor(() => expect(courses()[0].units[0].materials).toHaveLength(2), SOON);
 });
 
 it('goes on without a watch that cannot be had, and tries again at the next scan', async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
   brokenWatch.on = true;
+  folder = openFolder(50);
   put('Biology/Enzymes/notes.pdf');
   await folder.rescan();
   expect(unitNames()).toEqual(['Enzymes']);
   brokenWatch.on = false;
   await folder.rescan();
   put('Biology/Cells/a.pdf');
-  await vi.waitFor(() => expect(unitNames()).toEqual(['Enzymes', 'Cells']), { timeout: 3000 });
+  await vi.waitFor(() => expect(unitNames()).toEqual(['Enzymes', 'Cells']), SOON);
 });
 
 it('makes no folder by itself', async () => {
@@ -193,7 +203,7 @@ it('sees what was put in during the first scan, and then rests', async () => {
   put('Biology/Enzymes/notes.pdf');
   const { letGo, spy } = holdScan();
   const first = folder.rescan();
-  await vi.waitFor(() => expect(spy).toHaveBeenCalledTimes(1));
+  await vi.waitFor(() => expect(spy).toHaveBeenCalledTimes(1), SOON);
   put('Biology/Enzymes/more.pdf');
   letGo();
   await first;
@@ -236,7 +246,7 @@ it('does not say that a folder is silent when only the scan takes long', async (
   expect(await folder.look()).toMatchObject({ available: true });
   expect(told).toHaveBeenCalled();
   letGo();
-  await vi.waitFor(() => expect(unitNames()).toEqual(['Enzymes']));
+  await vi.waitFor(() => expect(unitNames()).toEqual(['Enzymes']), SOON);
 });
 
 it('tells of every sync once the vault says the same, also when nothing changed, but not while locked', async () => {

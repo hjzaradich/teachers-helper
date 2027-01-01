@@ -5,10 +5,6 @@
   color: var(--ink-quiet);
 }
 
-.lab-draft {
-  font-weight: 600;
-}
-
 /* Text she or the app wrote in lines and paragraphs. */
 .lab-written {
   white-space: pre-line;
@@ -43,6 +39,10 @@
 
 .labs p {
   margin: 0;
+}
+
+.labs .draft {
+  margin: var(--space-1) 0;
 }
 
 /* The filters above it */
@@ -86,10 +86,6 @@
 
 /* Her equipment */
 
-.lab-back {
-  margin-bottom: var(--space-2);
-}
-
 .lab-equipment {
   margin: var(--space-4) 0 0;
   padding: 0;
@@ -120,7 +116,7 @@
   overflow-wrap: anywhere;
 }
 
-.lab .lab-draft {
+.lab .draft {
   margin-bottom: 0;
 }
 
@@ -342,7 +338,8 @@
   border-color: var(--error);
 }
 
-.lab-amounts > .help {
+.lab-amounts > .help,
+.lab .lab-runs .lab-amounts > .help {
   margin: var(--space-3) 0;
 }
 
@@ -404,6 +401,10 @@
   flex: 1 1 200px;
 }
 
+.lab-editor .lab-line + .check {
+  margin-top: 0;
+}
+
 .lab-number input {
   width: 7em;
 }
@@ -454,6 +455,11 @@
   gap: var(--space-3);
   padding: 0;
   border: 0;
+}
+
+/* As high as the field beside them. */
+.lab-rows > .lab-plain > button {
+  padding-block: calc(var(--space-2) - 1px);
 }
 
 .lab-rows > .lab-plain .lab-text {

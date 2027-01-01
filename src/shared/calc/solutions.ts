@@ -56,9 +56,9 @@ function atMost100(value: number, name: string): void {
 export function totalMl({ mlPerGroup, groups, sections, sparePercent }: Batch): number {
   positive(mlPerGroup, 'the mL for each group');
   count(groups, 'the number of groups in each section');
-  count(sections, 'the number of sections');
-  need(sparePercent, 'the spare percentage');
-  if (sparePercent < 0) throw new Error('The spare percentage cannot be less than 0.');
+  count(sections, 'the number of class sections');
+  need(sparePercent, 'the spare, in percent,');
+  if (sparePercent < 0) throw new Error('The spare, in percent, cannot be less than 0.');
   const total = round(mlPerGroup * groups * sections * (1 + sparePercent / 100));
   measured(total, 'mL');
   return total;

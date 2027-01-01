@@ -17,6 +17,7 @@ export function isPaletteShortcut(event: KeyboardEvent): boolean {
 export function CommandPalette({ onLock, onClose }: { onLock(): void; onClose(): void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const field = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
   const added = usePaletteCommands();
   const [typed, setTyped] = useState('');
@@ -25,6 +26,12 @@ export function CommandPalette({ onLock, onClose }: { onLock(): void; onClose():
     if (!dialog.current?.open) dialog.current?.showModal();
     field.current?.focus();
   }, []);
+
+  // Typing selects the best match, which comes first. cmdk scrolls to where it was before the list was put in order.
+  const type = (text: string) => {
+    setTyped(text);
+    requestAnimationFrame(() => list.current?.scrollTo(0, 0));
+  };
 
   const commands: PaletteCommand[] = [
     ...ROUTES.map(({ path, label }) => ({ id: path, label, run: () => void navigate(path) })),
@@ -44,8 +51,8 @@ export function CommandPalette({ onLock, onClose }: { onLock(): void; onClose():
   return (
     <dialog className="palette" aria-label="Search" ref={dialog} onClose={onClose} onClick={closeIfOutside}>
       <Command label="Search" vimBindings={false}>
-        <Command.Input ref={field} value={typed} onValueChange={setTyped} placeholder="Go to a screen or run a command" />
-        <Command.List label="Results">
+        <Command.Input ref={field} placeholder="Go to a screen or run a command" value={typed} onValueChange={type} />
+        <Command.List label="Results" ref={list}>
           <Command.Empty>Nothing matches that.</Command.Empty>
           {listedCommands(commands, typed).map((command) => (
             <Command.Item key={command.id} value={command.label} onSelect={() => choose(command)}>

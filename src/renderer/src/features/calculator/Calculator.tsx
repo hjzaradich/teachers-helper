@@ -158,8 +158,8 @@ export function Calculator() {
         <div className="pair">
           <Field label="mL for each group" {...field('mlPerGroup')} />
           <Field label="Groups in each section" {...field('groups')} />
-          <Field label="Sections" {...field('sections')} />
-          <Field label="Spare (%)" {...field('sparePercent')} />
+          <Field label="Class sections" {...field('sections')} />
+          <Field label="Spare, in percent" {...field('sparePercent')} />
         </div>
         <button className="primary">Show recipe</button>
       </form>

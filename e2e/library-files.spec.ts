@@ -69,7 +69,7 @@ test('adds files, and keeps the kind she gives one', async ({ launchApp, documen
   await put(unitDir, ['later.pdf']);
   await expect(files(page)).toHaveCount(3);
   await expect(kind).toHaveValue('reading');
-  await page.getByRole('link', { name: 'All units' }).click();
+  await page.getByRole('link', { name: 'Back to units' }).click();
   await page.getByRole('link', { name: 'Enzymes', exact: true }).click();
   await expect(kind).toHaveValue('reading');
   await expect(status(page)).toHaveText('');
@@ -187,7 +187,7 @@ test('takes what is dropped on a unit in the list, and says where to drop what i
   const course = path.dirname(unitDir);
   await mkdir(path.join(course, 'Cells'));
   const [notes, hidden] = await put(desktop, ['notes.pdf', '.hidden']);
-  await page.getByRole('link', { name: 'All units' }).click();
+  await page.getByRole('link', { name: 'Back to units' }).click();
   const row = (name: string) => page.getByRole('listitem').filter({ has: page.getByRole('link', { name, exact: true }) });
   const dropOn = async (on: Locator, paths: string[], drop = true) => {
     const box = (await on.boundingBox())!;

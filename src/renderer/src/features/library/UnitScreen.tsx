@@ -25,10 +25,16 @@ export function UnitScreen() {
   return (
     <main className="screen library">
       <p className="back">
-        <Link to={ALL_UNITS}>All units</Link>
+        <Link to={ALL_UNITS}>Back to units</Link>
       </p>
+      {error && !data && <h1>Unit</h1>}
       <ErrorText text={error} />
-      {data && !unit && <p>This unit is no longer in your library.</p>}
+      {data && !unit && (
+        <>
+          <h1>Unit</h1>
+          <p>This unit is no longer in your library.</p>
+        </>
+      )}
       {course && unit && <OneUnit courseName={course.name} unit={unit} available={data!.available} />}
     </main>
   );

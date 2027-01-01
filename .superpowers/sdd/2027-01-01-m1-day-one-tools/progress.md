@@ -91,3 +91,9 @@ Each task against itself: arithmetic in A1, A2, B1, C3 worked by hand, agrees. T
 - Task J1 (the pieces together, without the pass over the screens): complete (commits 37bc30b..e739ccd, review clean, four minors carried to J1b). "On Today" in the lab page is true.
 - Join 6: Track C, unfinished lab edits (5bea800). `useUnits` and `Question` now live in `hooks` and `components`. 1117 unit tests and 87 end-to-end tests (labs, Today, checklists, shell, the whole first day) pass; the full run comes after J1b.
 - Task J1b: wording, spacing and keyboard order across the new screens, and J1's minors.
+- Task J1b: review of 58b6e69..226dd38 approved, three minors. Fix round 1/5: those three, and the left-over focus request in `Export everything` and `Search inside files`.
+- J1b: Ruling: the page that shows a new recovery code does not close on Escape — a stray key could drop a code she has just printed — costs nothing if wrong. Ruling: after a whole screen gives way to another, focus stays at the start of the new screen, as on every change of screen — costs a few keystrokes. Ruling: "please try again" stays in the two places the plan words that way.
+- J1b: minor (deferred): a checklist's name on Today opens the top of Checklists; two missing units with equal names in one course look the same in menus.
+- Join 7: steadier library tests (2e3c719), tests only. The run at 37bc30b failed on two of them in its Linux part; its Mac part is green.
+- Task J1b: complete (commits 58b6e69..226dd38 and 35d6763; the fix diff read by the managing session)
+- Task J2: `docs/mac-checklist-m1.md` checked label by label against the code and given the tracks' items (26 items now), iCloud and macOS 14 in `docs/install.md`, version 0.2.0. Next: the whole-branch review.

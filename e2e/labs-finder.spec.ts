@@ -49,11 +49,11 @@ test('she ticks what one lab needs and sees that lab alone, also after a lock', 
   await expect(titles(page)).toHaveCount(9);
   await expect(count(page)).toHaveText('');
   // Before she has ticked anything, every lab would name everything.
-  await expect(page.getByText('Not ticked in your equipment')).toHaveCount(0);
+  await expect(page.getByText('Equipment you have not checked off')).toHaveCount(0);
 
   await box(page, ONLY_MINE).check();
   await expect(titles(page)).toHaveCount(0);
-  await expect(count(page)).toHaveText('You have not ticked any equipment yet. Choose Equipment to do that.');
+  await expect(count(page)).toHaveText('You have not checked off any equipment yet. Choose Equipment to do that.');
 
   await openEquipment(page);
   await expect(box(page, 'Digital balance')).toHaveCount(1); // most labs use one
@@ -69,8 +69,8 @@ test('she ticks what one lab needs and sees that lab alone, also after a lock', 
 
   await box(page, ONLY_MINE).uncheck();
   await expect(titles(page)).toHaveCount(9);
-  await expect(row(page, HEART)).not.toContainText('Not ticked');
-  const beaks = row(page, BEAKS).getByText('Not ticked in your equipment');
+  await expect(row(page, HEART)).not.toContainText('not checked off');
+  const beaks = row(page, BEAKS).getByText('Equipment you have not checked off');
   await expect(beaks).toContainText('Clothespin');
   await expect(beaks).not.toContainText('Timer');
 

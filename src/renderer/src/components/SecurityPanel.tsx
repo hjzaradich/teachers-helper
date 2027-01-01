@@ -4,6 +4,7 @@ import { invoke, messageOf } from '../api';
 import { useAction } from '../hooks/useAction';
 import { useSettings } from '../hooks/useSettings';
 import { mismatchHelp } from '../new-passcode';
+import { onEscape } from '../on-escape';
 import { clearBanner, KEYS_CHANGED, showBanner } from './Banners';
 import { ErrorText } from './ErrorText';
 import { Field } from './Field';
@@ -377,7 +378,7 @@ function AskPasscode({ onRight, onCancel }: { onRight(passcode: string): Promise
   };
 
   return (
-    <form className="narrow-form" onSubmit={submit}>
+    <form className="narrow-form" onSubmit={submit} onKeyDown={onEscape(onCancel)}>
       <Field
         label="Your passcode"
         value={passcode}

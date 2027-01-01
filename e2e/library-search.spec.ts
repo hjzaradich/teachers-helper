@@ -106,7 +106,14 @@ test('results are walked by keyboard, and the search box leads to the field', as
   await page.getByRole('link', { name: 'Enzymes', exact: true }).focus();
   await choose();
   await expect(field(page)).toBeFocused();
+  // Coming back to the page later does not.
+  await page.getByRole('link', { name: 'Enzymes', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Enzymes', level: 1 })).toBeVisible();
+  await page.evaluate(() => history.back());
+  await expect(field(page)).toBeVisible();
+  await expect(field(page)).not.toBeFocused();
 
+  await field(page).focus();
   await page.keyboard.type('lab');
   await expect(found(page)).toHaveCount(3);
   await expect(page.getByRole('main').getByRole('status')).toHaveText('3 files found.');

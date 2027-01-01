@@ -141,4 +141,12 @@ test('the summary for whoever approves apps is one page, and can be printed or s
 
   await page.getByRole('button', { name: 'Print', exact: true }).press('Enter');
   await expect.poll(() => printed(app)).toEqual(['file', 'printer']);
+
+  // Said as for a lab: the name, without the folder.
+  await app.evaluate(({ ipcMain }) => {
+    ipcMain.removeHandler('dataSummary:print');
+    ipcMain.handle('dataSummary:print', () => ({ ok: true, value: { savedAs: '/some/folder/Summary.pdf' } }));
+  });
+  await page.getByRole('button', { name: 'Save as PDF' }).click();
+  await expect(page.getByText('Saved as “Summary.pdf”.', { exact: true })).toBeVisible();
 });

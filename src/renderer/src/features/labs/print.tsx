@@ -4,6 +4,7 @@ import { SAFETY_STEPS } from '../../../../shared/labs/words';
 import { invoke } from '../../api';
 import { ErrorText } from '../../components/ErrorText';
 import { useAction } from '../../hooks/useAction';
+import { savedText } from '../../saved-text';
 
 type PrintRequest = LabsInvoke['labs:print'][0];
 
@@ -28,7 +29,7 @@ export function PrintButtons({ what, about = '', ask, notYet }: PrintButtonsProp
     run(async () => {
       setSaved('');
       const { savedAs } = await invoke('labs:print', ask(to));
-      if (savedAs !== null) setSaved(`Saved as “${savedAs.split(/[/\\]/).at(-1)}”.`);
+      if (savedAs !== null) setSaved(savedText(savedAs));
     });
   const button = (text: string, to: PrintRequest['to']) => (
     <button

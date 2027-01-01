@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent, type RefObject } from 'react';
-import { Link, useLocation } from 'react-router';
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type RefObject } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router';
 import type { Checklist, ChecklistTemplate } from '../../../../shared/contract/today';
 import type { RepeatRule } from '../../../../shared/content-formats';
 import { invoke } from '../../api';
@@ -8,6 +8,7 @@ import { Field } from '../../components/Field';
 import { Question } from '../../components/Question';
 import { useAction } from '../../hooks/useAction';
 import { useQuery } from '../../hooks/useQuery';
+import { onEscape } from '../../on-escape';
 import { AskBeforeLeaving } from './AskBeforeLeaving';
 import './style.css';
 
@@ -32,10 +33,10 @@ export function Checklists() {
 
   return (
     <main className="screen checklists">
-      <h1>Checklists</h1>
-      <p>
+      <p className="back">
         <Link to="/today">Back to Today</Link>
       </p>
+      <h1>Checklists</h1>
       <button type="button" ref={newButton} aria-expanded={adding} onClick={() => setAdding(true)}>
         New checklist
       </button>
@@ -76,14 +77,17 @@ function useFocusLater(target: RefObject<HTMLElement | null>): () => void {
 
 /** For the heading of a checklist. Also when the screen is open already. */
 function useHeadingOnRequest(templateId: string): RefObject<HTMLHeadingElement | null> {
-  const { state, key } = useLocation();
+  const { state, key, pathname } = useLocation();
+  const navigate = useNavigate();
   const asked = (state as ReturnType<typeof showChecklist> | null)?.checklist === templateId;
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     if (!asked) return;
     heading.current?.focus({ preventScroll: true });
     heading.current?.scrollIntoView(); // to the top, so that its items are in sight too
-  }, [asked, key]);
+    // Once is enough: coming back to the screen later must not take the focus again.
+    void navigate(pathname, { replace: true, state: null });
+  }, [asked, key, pathname, navigate]);
   return heading;
 }
 
@@ -108,7 +112,6 @@ function TemplateSection({ template, current, onUnsaved, onDeleted }: TemplateSe
   const startButton = useRef<HTMLButtonElement>(null);
   const deleteButton = useRef<HTMLButtonElement>(null);
   const backToEdit = useFocusLater(editButton);
-  const backToDelete = useFocusLater(deleteButton);
   // What she just chose, shown until the list says the same.
   const [chosen, setChosen] = useState<boolean | null>(null);
   useEffect(() => setChosen(null), [active]);
@@ -178,32 +181,21 @@ function TemplateSection({ template, current, onUnsaved, onDeleted }: TemplateSe
         />
       )}
       {asking === 'delete' && (
-        <div className="confirm">
-          <p>Delete this checklist? The one in use and the earlier ones will no longer be shown.</p>
-          <div className="controls">
-            <button
-              type="button"
-              autoFocus
-              onClick={() => {
-                setAsking(null);
-                backToDelete();
-              }}
-            >
-              Keep it
-            </button>
-            <button
-              type="button"
-              onClick={() =>
-                void run(async () => {
-                  await invoke('checklists:deleteTemplate', { id });
-                  onDeleted();
-                })
-              }
-            >
-              Delete checklist
-            </button>
-          </div>
-        </div>
+        <Question
+          text={`Delete “${title}”? The one in use and the earlier ones will no longer be shown.`}
+          yes="Delete checklist"
+          no="Keep it"
+          onYes={() =>
+            void run(async () => {
+              await invoke('checklists:deleteTemplate', { id });
+              onDeleted();
+            })
+          }
+          onNo={() => {
+            setAsking(null);
+            deleteButton.current?.focus();
+          }}
+        />
       )}
       <ErrorText text={error} />
       {editing && (
@@ -352,7 +344,7 @@ function NewTask({ itemId, onMade, onClose }: NewTaskProps) {
     <form className="make-task" onSubmit={submit} onKeyDown={onEscape(onClose)}>
       <Field label="Due date (optional)" type="date" value={dueDate} onChange={setDueDate} autoFocus />
       <ErrorText text={error} />
-      <div className="controls">
+      <div className="actions">
         <button type="button" onClick={onClose}>
           Cancel
         </button>
@@ -507,12 +499,6 @@ function TemplateEditor({ template, onUnsaved, onClose }: TemplateEditorProps) {
     </form>
   );
 }
-
-const onEscape = (close: () => void) => (event: KeyboardEvent) => {
-  if (event.key !== 'Escape' || event.defaultPrevented) return;
-  event.preventDefault();
-  close();
-};
 
 const progress = (list: Checklist) => `${list.items.filter((item) => item.done).length} of ${list.items.length} done`;
 

@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
-import { useLocation } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import { MAX_SEARCH } from '../../../../shared/contract/library';
 import { ErrorText } from '../../components/ErrorText';
 import { Field } from '../../components/Field';
@@ -48,13 +48,16 @@ export function Search({ children }: { children: ReactNode }) {
 
 /** Also when the page is open already. */
 function useFocusOnRequest() {
-  const { state, key } = useLocation();
+  const { state, key, pathname } = useLocation();
+  const navigate = useNavigate();
   const asked = (state as typeof SEARCH_FILES | null)?.show === SEARCH_FILES.show;
   const field = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (!asked) return;
     field.current?.focus();
     field.current?.select();
-  }, [asked, key]);
+    // Once is enough: coming back to the page later must not take the focus again.
+    void navigate(pathname, { replace: true, state: null });
+  }, [asked, key, pathname, navigate]);
   return field;
 }

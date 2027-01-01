@@ -1,7 +1,8 @@
-import { useId, useState, type FormEvent } from 'react';
+import { useId, useRef, useState, type FormEvent } from 'react';
 import type { BackupInfo, UnlockFailure, UnlockResult } from '../../../shared/types';
 import { invoke, messageOf } from '../api';
 import { useAction } from '../hooks/useAction';
+import { onEscape } from '../on-escape';
 import { clearBanner, showBanner } from './Banners';
 import { ErrorText } from './ErrorText';
 import { Field } from './Field';
@@ -113,7 +114,10 @@ export function RestoreList({ copies, passcode, onStillLocked }: RestoreListProp
     });
 
   const pick = (copy: Copy) => {
-    if (asking === copy.key) return setAsking(null);
+    if (asking === copy.key) {
+      setAsking(null);
+      return void run(async () => {}); // clears the error, unless a restore is still to say how it went
+    }
     if (passcode !== undefined) {
       setAsking(null);
       return void restore(copy, passcode);
@@ -149,6 +153,11 @@ interface CopyRowProps {
 
 function CopyRow({ copy, asking, error, onPick, onRestore }: CopyRowProps) {
   const id = useId();
+  const button = useRef<HTMLButtonElement>(null);
+  const close = () => {
+    onPick(); // a second press of Restore… closes the form
+    button.current?.focus();
+  };
   return (
     <li>
       <div className="copy">
@@ -156,16 +165,20 @@ function CopyRow({ copy, asking, error, onPick, onRestore }: CopyRowProps) {
           {timeText(copy.madeAt)}
           {copy.kind && <span className="kind"> {copy.kind}</span>}
         </span>
-        <button type="button" aria-describedby={id} aria-expanded={asking} onClick={onPick}>
+        <button type="button" ref={button} aria-describedby={id} aria-expanded={asking} onClick={onPick}>
           Restore…
         </button>
       </div>
-      {asking ? <SecretForm error={error} onRestore={onRestore} /> : <ErrorText text={error} />}
+      {asking ? <SecretForm error={error} onRestore={onRestore} onClose={close} /> : <ErrorText text={error} />}
     </li>
   );
 }
 
-function SecretForm({ error, onRestore }: Pick<CopyRowProps, 'error' | 'onRestore'>) {
+interface SecretFormProps extends Pick<CopyRowProps, 'error' | 'onRestore'> {
+  onClose(): void;
+}
+
+function SecretForm({ error, onRestore, onClose }: SecretFormProps) {
   const [secret, setSecret] = useState('');
   const errorId = useId();
   const submit = (event: FormEvent) => {
@@ -173,7 +186,7 @@ function SecretForm({ error, onRestore }: Pick<CopyRowProps, 'error' | 'onRestor
     onRestore(secret);
   };
   return (
-    <form onSubmit={submit}>
+    <form onSubmit={submit} onKeyDown={onEscape(onClose)}>
       <Field
         label="Passcode"
         value={secret}

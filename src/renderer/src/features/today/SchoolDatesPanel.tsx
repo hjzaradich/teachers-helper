@@ -116,15 +116,15 @@ export function SchoolDatesPanel() {
               setAdded(true);
             }}
           >
-            Add a grading period
+            Add grading period
           </button>
           <ErrorText text={error} />
           <div className="actions">
+            <button type="submit">Save school dates</button>
             {/* Always there, so that the word is announced when it comes. */}
             <span role="status" className="help">
               {saved && 'Saved.'}
             </span>
-            <button type="submit">Save school dates</button>
           </div>
           <AskBeforeLeaving unsaved={unsaved} />
         </form>

@@ -469,6 +469,13 @@ describe('a restore', () => {
     vi.mocked(open).mockImplementation(actual.open);
     expect(readFileSync(paths.vaultFile, 'utf8')).toBe(VAULT_2); expect(readFileSync(paths.keysFile, 'utf8')).toBe(KEYS_1);
     expect(keptKeys(paths.userData).map((path) => readFileSync(path, 'utf8'))).toEqual([KEYS_2]);
+
+    // A second restore before any unlock copies those keys aside too, with the data they open.
+    const earlier = readdirSync(paths.userData).filter((name) => name.startsWith('pre-restore-'));
+    clock.set(new Date(clock.now().getTime() + 60_000));
+    await backups.restore((await backups.list())[0].id);
+    const aside = readdirSync(paths.userData).find((name) => name.startsWith('pre-restore-') && !earlier.includes(name))!;
+    expect(keptKeys(join(paths.userData, aside)).map((path) => readFileSync(path, 'utf8'))).toEqual([KEYS_2]);
   });
 
   it('whose data cannot be taken back keeps the keys that came with it', async () => {

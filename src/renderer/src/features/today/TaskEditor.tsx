@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, type FormEvent, type KeyboardEvent } from 'react';
+import { useEffect, useId, useRef, type FormEvent } from 'react';
+import { distinctLabels } from '../../../../shared/distinct-labels';
 import type { IpcInvoke } from '../../../../shared/ipc-contract';
 import type { Task } from '../../../../shared/types';
 import { invoke } from '../../api';
@@ -7,6 +8,7 @@ import { Field } from '../../components/Field';
 import { useAction } from '../../hooks/useAction';
 import { useQuery } from '../../hooks/useQuery';
 import { useUnits } from '../../hooks/useUnits';
+import { onEscape } from '../../on-escape';
 
 /**
  * What is in the editor. Today keeps it, because the task can move to another list while she types,
@@ -80,14 +82,8 @@ export function TaskEditor({ draft, takeFocus, onFocused, onChange, onClose }: T
     });
   };
 
-  const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key !== 'Escape' || event.defaultPrevented) return;
-    event.preventDefault();
-    onClose();
-  };
-
   return (
-    <form className="task-editor" aria-label={`Edit ${draft.from.title}`} onSubmit={save} onKeyDown={onKeyDown}>
+    <form className="task-editor" aria-label={`Edit ${draft.from.title}`} onSubmit={save} onKeyDown={onEscape(onClose)}>
       <Field
         label="Title"
         type="text"
@@ -141,7 +137,8 @@ function LinkChoice({ id, draft, onChange }: LinkChoiceProps) {
   // A list that cannot be had is left out. Its error is not hers to do anything about here.
   const units = (useUnits() ?? []).map(({ id: unitId, label }) => ({ value: `unit:${unitId}`, label }));
   const labs = useQuery('labs:list', undefined, ['lab', 'unit']);
-  const labChoices = (labs.data ?? []).map((lab) => ({ value: `lab:${lab.id}`, label: lab.title }));
+  const labTitles = distinctLabels((labs.data ?? []).map((lab) => lab.title));
+  const labChoices = (labs.data ?? []).map((lab, i) => ({ value: `lab:${lab.id}`, label: labTitles[i]! }));
   // The link the task has and the one she has chosen are always on the menu, also while their lists
   // lack them. Otherwise the menu would show None while something else is saved.
   const kept = new Map([

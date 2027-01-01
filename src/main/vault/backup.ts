@@ -427,7 +427,8 @@ export class Backups {
     await copyIfThere(vaultFile, join(aside, VAULT));
     await copyIfThere(keysFile, join(aside, KEYS));
     await copyIfThere(keysCopyFile, join(aside, KEYS_COPY)); // it can be the only good one
-    await copyIfThere(keysNextFile, join(aside, KEYS_NEXT)); // so can this
+    await copyIfThere(keysNextFile, join(aside, KEYS_NEXT)); // so can this, and these
+    for (const path of keptKeys(userData)) await copyIfThere(path, join(aside, basename(path)));
     await copyFolder(attachmentsDir, join(aside, ATTACHMENTS));
     await flushFolder(aside);
     await flushFolder(userData);

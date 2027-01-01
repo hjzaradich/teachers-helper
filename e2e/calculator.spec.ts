@@ -12,7 +12,7 @@ async function openCalculator(page: Page) {
 async function fillRun(page: Page) {
   await page.getByLabel('mL for each group').fill('50');
   await page.getByLabel('Groups in each section').fill('8');
-  await page.getByLabel('Sections').fill('5');
+  await page.getByLabel('Class sections').fill('5');
 }
 
 const recipe = (page: Page) => page.getByRole('region', { name: 'Recipe' });
@@ -22,11 +22,11 @@ test('a dilution by keyboard, for one group and for all', async ({ launchApp }) 
   const ctx = await launchApp(); await completeFirstRun(ctx, 'correct horse'); const { page } = ctx;
   await openCalculator(page);
   await expect(page.getByRole('radio', { name: 'Dilute a stock' })).toBeChecked();
-  await expect(page.getByLabel('Spare (%)')).toHaveValue('10');
+  await expect(page.getByLabel('Spare, in percent')).toHaveValue('10');
   await page.getByLabel('Stock strength (%)').fill('3');
   await page.getByLabel('Strength you want (%)').fill('1.5');
   await fillRun(page);
-  await page.getByLabel('Sections').press('Enter');
+  await page.getByLabel('Class sections').press('Enter');
 
   await expect(recipe(page)).toContainText(WARNING);
   await expect(recipe(page)).toContainText('If the stock is an acid');
