@@ -122,6 +122,14 @@ scripts/wait-for-ci.sh main
 2. Send the project owner the plan's link with a short summary, and wait for their yes.
 3. Run it as above.
 
+## The Windows test copy
+
+The project owner tries features on a Windows PC by running the app from source. It is for trying things only: the Mac is the one platform that ships, and nothing is built or tested on Windows by GitHub.
+
+- A shortcut there opens the highest-numbered `m<N>-<name>` branch until `main` holds its work, and then `main`. Keep that branch naming.
+- What is pushed to the milestone branch is what gets tried, so push only work that starts.
+- Windows cannot flush a folder to disk, so `src/main/vault/atomic-write.ts` skips that step there. The shortcut looks for the word `win32` in that file, so leave the comment in place.
+
 ## Checked before hand-over
 
 These were tried on 2027-01-01 in a cloud session like the one that will do the work, so they need no re-checking.

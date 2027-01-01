@@ -113,3 +113,9 @@ Briefs, reports and review packages sit beside this file and are not versioned.
 - Task 9: minor (carried to Task 10): an old query error can outlive its question; a window made after a failed save misses the message; the date on Today goes stale past midnight.
 - Task 9: minor (deferred): a second click on the same row while the first is running is dropped; the kill test's count does not wait for the list (the test's last check still proves the saved task).
 - Task 9: for the Mac checklist (Task 15): shutting down or logging out while the app is open.
+- Task 10: complete (commits 1bc8967..648121c, review clean; three minors fixed in 7c42122, diff read by the managing session)
+- Task 10: Ruling: a failed lock keeps its banner until a lock works; a failed save clears on the next save — otherwise Lock can seem to do nothing — costs a wording change if wrong.
+- Task 10: 648121c lets the app save on Windows, for the project owner's own test copy (asked for on 2027-01-01). `isWindows` is in `platform.ts`, so the rule about `process.platform` holds.
+- Task 10: minor (deferred): no test for the query error fix (no screen changes its question yet); the tray makes Chromium print D-Bus lines on Linux.
+- Task 10: for the Mac checklist (Task 15): closing and quitting from full screen, log-out with the window hidden.
+- CI: the `mac-test/m0` run at 205798b was cancelled by GitHub after 15 minutes without a Mac machine; nothing ran. Repeated at 6f891b9.
