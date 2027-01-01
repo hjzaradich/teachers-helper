@@ -27,6 +27,7 @@ it.each([
   ['ﬂuid diﬀusion CO₂', 'fluid diffusion co2'],
   ['a\u200bb', 'ab'],
   ['🧬 DNA', '🧬 dna'],
+  ['HCO₃⁻ Ca²⁺', 'hco3- ca2+'],
   ['', ''],
 ])('makes %j plain', (text, expected) => {
   expect(plain(text)).toBe(expected);
@@ -115,4 +116,34 @@ it('marks the phrase, or else its words', () => {
   expect(marked('diﬀuse', 'dif')).toEqual(['diﬀ']);
   expect(marks('nothing', 'cell')).toEqual([]);
   expect(marks('nothing', ' ')).toEqual([]);
+});
+
+it('makes every character plain in one go', () => {
+  const wrong: string[] = [];
+  for (let code = 1; code < 0x20000; code++) {
+    const once = plain(`a${String.fromCodePoint(code)}b`);
+    if (plain(once) !== once) wrong.push(code.toString(16));
+  }
+  expect(wrong).toEqual([]);
+});
+
+// A long text is not gone through from its start, so the place to begin from must be right wherever it falls.
+it('finds the right place everywhere in a long text', () => {
+  const fillers = ['e\u0301lan ﬃ ', 'mem-\n   brane ', 'cy\u00ad\ncle', 'x   \n\n\t ', '🧬', 'Michaelis-\nMenten ', '\u200b⁻ '];
+  let text = '  \n ';
+  for (let i = 0; i < 9000; i++) text += `${fillers[i % 7]}${fillers[(i * i) % 7]} q${i}q `;
+  const one = doc('1', 'a', text);
+  expect(prepare(one).checkpoints.length).toBeGreaterThan(20);
+  const whole = plain(text);
+  for (let i = 0; i < 9000; i += 7) {
+    const [{ snippet }] = find([one], `Q${i}Q`, 1);
+    expect(marked(snippet!, `q${i}q`)).toEqual([`q${i}q`]);
+    expect(whole).toContain(plain(snippet!.replaceAll('…', '')));
+  }
+});
+
+it('does not slow down on a hyphen before many line breaks', () => {
+  const start = performance.now();
+  for (const space of ['\v', '\u2028', '\u2029', ' ', '\n']) plain(`a-${space.repeat(200_000)}!`);
+  expect(performance.now() - start).toBeLessThan(2000);
 });

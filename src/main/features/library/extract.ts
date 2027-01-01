@@ -78,9 +78,10 @@ async function readPowerPoint(path: string): Promise<string> {
 function unzip(file: Uint8Array, wanted: RegExp): [string, Uint8Array][] {
   let unpacked = 0;
   const parts = unzipSync(file, {
-    filter: ({ name, originalSize }) => {
+    filter: ({ name, originalSize, size }) => {
       if (!wanted.test(name)) return false;
-      unpacked += originalSize;
+      // A part that is stored as it is comes out in its own size, whatever is stated.
+      unpacked += Math.max(originalSize, size);
       if (unpacked > MAX_UNPACKED) throw new Error('Too large to unpack');
       return true;
     },
@@ -99,25 +100,61 @@ function textOfParts(parts: [string, Uint8Array][]): string {
   return text;
 }
 
-// A quoted value may hold a '>'.
-const TAG_REST = String.raw`[^"'>]*(?:(?:"[^"]*"|'[^']*')[^"'>]*)*>`;
-const XML_PIECE = new RegExp(String.raw`<!--[\s\S]*?-->|<!\[CDATA\[([\s\S]*?)\]\]>|<(\/?)(?:[\w.-]+:)?([\w.-]+)${TAG_REST}|<[^>]*>|([^<]+)`, 'g');
+/**
+ * Where a tag ends, just after its '>', or -1 if it never does. A quoted value may hold a '>'. A quote opens a value
+ * only after '=': anywhere else, as in `title=it's`, it is a character like any other.
+ */
+function tagEnd(text: string, from: number): number {
+  const next = />|=\s*(["'])/g;
+  next.lastIndex = from;
+  for (let found = next.exec(text); found; found = next.exec(text)) {
+    if (found[1] === undefined) return next.lastIndex;
+    const close = text.indexOf(found[1], next.lastIndex);
+    if (close < 0) return -1;
+    next.lastIndex = close + 1;
+  }
+  return -1;
+}
+
 const IN_PLACE_OF: Record<string, string> = { tab: '\t', ptab: '\t', br: '\n', cr: '\n', noBreakHyphen: '-', softHyphen: '\u00ad' };
 
 /** What is shown in a part of a Word or PowerPoint file. Both keep it in `t` elements, in paragraphs called `p`. */
 function textOfXml(xml: string): string {
+  const element = /<(\/?)(?:[\w.-]+:)?([\w.-]+)/y;
   let text = '';
   let shown = false;
   let fallback = 0; // a second copy of a text box, for old versions of Office
-  for (const [piece, cdata, close, name, characters] of xml.matchAll(XML_PIECE)) {
-    if (name === undefined) {
-      if (shown && fallback === 0) text += cdata ?? decodeEntities(characters ?? '');
-    } else if (name === 'Fallback') {
-      if (!piece.endsWith('/>')) fallback += close ? -1 : 1;
+  let at = 0;
+  const upTo = (place: number) => {
+    if (place < 0) throw new Error('Part of the file is damaged');
+    return place;
+  };
+  const show = (characters: string) => {
+    if (shown && fallback === 0) text += characters;
+  };
+  for (let open = xml.indexOf('<'); open >= 0; open = xml.indexOf('<', at)) {
+    show(decodeEntities(xml.slice(at, open)));
+    if (xml.startsWith('<!--', open)) {
+      at = upTo(xml.indexOf('-->', open + 4)) + 3;
+      continue;
+    }
+    if (xml.startsWith('<![CDATA[', open)) {
+      const end = upTo(xml.indexOf(']]>', open));
+      show(xml.slice(open + 9, end));
+      at = end + 3;
+      continue;
+    }
+    at = upTo(tagEnd(xml, open));
+    element.lastIndex = open;
+    const [, close, name] = element.exec(xml) ?? [];
+    if (name === undefined) continue; // <?xml … ?>
+    const empty = xml[at - 2] === '/';
+    if (name === 'Fallback') {
+      if (!empty) fallback += close ? -1 : 1;
     } else if (fallback > 0) {
       continue;
     } else if (name === 't') {
-      shown = !close && !piece.endsWith('/>');
+      shown = !close && !empty;
     } else if (name === 'p') {
       text += '\n';
     } else if (!close && Object.hasOwn(IN_PLACE_OF, name)) {
@@ -133,18 +170,53 @@ async function readPlainText(path: string): Promise<string> {
   return decode(bytes.subarray(0, MAX_TEXT * 4), bytes.length > MAX_TEXT * 4);
 }
 
-// What is left out with all that is in it, and every tag. A tag with an odd quote in it ends at the first '>'.
-const HTML_TAG = new RegExp(
-  String.raw`<!--[\s\S]*?(?:-->|$)|<(script|style)\b[\s\S]*?(?:<\/\1\s*>|$)|<\/?([a-z][a-z0-9]*)(?:${TAG_REST}|[^>]*>)|<[!?][^>]*>`,
-  'gi',
-);
 /** Tags that can stand inside a word. Every other one keeps words apart. */
 const INSIDE_WORDS =
   /^(a|abbr|b|big|bdi|bdo|cite|code|del|dfn|em|font|i|ins|kbd|mark|q|s|samp|small|span|strike|strong|sub|sup|tt|u|var|wbr)$/i;
 
 async function readHtml(path: string): Promise<string> {
-  const html = decode(await readFile(path));
-  return decodeEntities(html.replace(HTML_TAG, (_, _hidden, tag?: string) => (tag && INSIDE_WORDS.test(tag) ? '' : '\n')));
+  return decodeEntities(textOfHtml(decode(await readFile(path))));
+}
+
+/** Without tags, comments, scripts and styles. However badly a page is made, each part of it is looked at only a few times. */
+function textOfHtml(html: string): string {
+  const tag = /<(?:(\/?)([a-z][\w:-]*)|[!?])/iy;
+  let text = '';
+  let at = 0;
+  let quotesFail = false; // a quoted value was never closed, so from there on a tag ends at the first '>'
+  for (let open = html.indexOf('<'); open >= 0; open = html.indexOf('<', at)) {
+    text += html.slice(at, open);
+    if (html.startsWith('<!--', open)) {
+      const end = html.indexOf('-->', open + 4);
+      if (end < 0) return text;
+      at = end + 3;
+      continue;
+    }
+    tag.lastIndex = open;
+    const found = tag.exec(html);
+    if (!found) {
+      text += '<'; // as in "a < b"
+      at = open + 1;
+      continue;
+    }
+    let end = quotesFail ? -1 : tagEnd(html, tag.lastIndex);
+    if (end < 0) {
+      quotesFail = true;
+      end = html.indexOf('>', tag.lastIndex) + 1;
+      if (end === 0) return text + html.slice(open); // no more tags at all
+    }
+    at = end;
+    const [, close, name = ''] = found;
+    if (!INSIDE_WORDS.test(name)) text += '\n';
+    if (!close && /^(script|style)$/i.test(name)) {
+      const closing = new RegExp(`</${name}`, 'gi');
+      closing.lastIndex = at;
+      if (!closing.test(html)) return text;
+      at = html.indexOf('>', closing.lastIndex) + 1;
+      if (at === 0) return text;
+    }
+  }
+  return text + html.slice(at);
 }
 
 /** UTF-8, or UTF-16 if it says so at the start, or else what Windows used before. */

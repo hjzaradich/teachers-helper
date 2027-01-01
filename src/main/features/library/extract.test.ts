@@ -51,6 +51,8 @@ it('reads a web page', async () => {
   );
   const odd = await make('odd.HTM', "<p title=it's>One</p>a < b &amp;lt; &nope; &#0;<script>never closed <p>x</p>");
   expect(await read(odd)).toBe('one a < b &lt; &nope; &#0;');
+  const stray = await make('stray.html', `<p title=it's>One</p><p title = "a > b" class='c>d'>Two</p><p title=it's>mem<!-- -->brane</p><p title="never closed>Three</p>`);
+  expect(await read(stray)).toBe('one two membrane three');
 });
 
 it('reads a text box in Word once', async () => {
@@ -99,7 +101,20 @@ it('refuses a part over 100 MB without unpacking it, and one that states too sma
   const small = zipSync({ 'word/document.xml': xml(100) });
   expect(await read(await make('fine.docx', small))).toMatch(/^cell wall/);
   await expect(extractText(await make('lies.docx', stating(small, 500)))).rejects.toThrow('Part of the file is missing');
+  // A part that is stored as it is ignores the stated size.
+  const stored = zipSync({ 'word/document.xml': xml(11_000_000) }, { level: 0 });
+  await expect(extractText(await make('stored.docx', stating(stored, 5)))).rejects.toThrow('Too large to unpack');
   // A large part that is not needed is no reason to refuse.
   const picture = zipSync({ 'word/media/a.bmp': new Uint8Array(101 * 1024 * 1024), 'word/document.xml': xml(1) });
   expect(await read(await make('picture.docx', picture))).toBe('cell wall');
+}, 20_000); // packs and unpacks some 300 MB
+
+it('does not slow down on files that are badly made', async () => {
+  const start = performance.now();
+  for (const piece of ['<a ', '<a "', '<a x="', '<a x=">', '<!', '<!--', '</script ', '<script>', '<']) {
+    await extractText(await make('bad.html', piece.repeat(200_000)));
+    const part = zipSync({ 'word/document.xml': strToU8(`<w:p>${piece.repeat(200_000)}</w:p>`) });
+    await extractText(await make('bad.docx', part)).catch(() => {});
+  }
+  expect(performance.now() - start).toBeLessThan(5000);
 });

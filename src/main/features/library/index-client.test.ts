@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events';
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { appendFileSync, closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, renameSync, rmSync, statSync, truncateSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { UtilityProcess } from 'electron';
@@ -10,6 +10,7 @@ import { serve, type FromWorker, type ToWorker } from './index-worker';
 /** Stands in for the process, with the real worker in it. `onAsk` can keep a message from the worker. */
 class FakeProcess extends EventEmitter {
   readonly asked: ToWorker[] = [];
+  readonly said: FromWorker[] = [];
   ended = false;
   private readonly port = new EventEmitter();
 
@@ -21,6 +22,7 @@ class FakeProcess extends EventEmitter {
     });
   }
   say(message: FromWorker) {
+    this.said.push(message);
     if (!this.ended) this.emit('message', message);
   }
   postMessage(message: ToWorker) {
@@ -340,4 +342,92 @@ it('ends the process with stop, and starts no other', async () => {
 it('starts no process for an empty library', () => {
   open().update([]);
   expect(started).toHaveLength(0);
+});
+
+it.each(['ends', 'hangs'])('keeps the text of a file if the process %s while loading it', async (how) => {
+  const files = [put('a.txt', 'osmosis'), put('b.txt', 'osmosis')];
+  open().update(files);
+  await allRead(index!);
+  let once = false;
+  open((message, self) => {
+    if (message.do !== 'load' || message.file.key !== 'b.txt' || once) return;
+    once = true;
+    if (how === 'ends') setImmediate(() => self.exit());
+    return 'hold';
+  }, 100).update(files);
+  await allRead(index!);
+  expect(started).toHaveLength(2);
+  expect(await keys(index!, 'osmosis')).toEqual(['a.txt', 'b.txt']);
+  open().update(files);
+  await allRead(index!);
+  expect(reads()).toEqual([]);
+  expect(await keys(index!, 'osmosis')).toEqual(['a.txt', 'b.txt']);
+});
+
+it('stops starting a process that ends at every load, and spoils nothing', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  const files = ['a.txt', 'b.txt', 'c.txt', 'd.txt'].map((name) => put(name, 'osmosis'));
+  open().update(files);
+  await allRead(index!);
+  open((message, self) => {
+    if (message.do === 'load') setImmediate(() => self.exit());
+    return message.do === 'load' ? 'hold' : undefined;
+  }).update(files);
+  await allRead(index!);
+  expect(started).toHaveLength(3);
+  open().update(files);
+  await allRead(index!);
+  expect(reads()).toEqual([]);
+  expect(await keys(index!, 'osmosis')).toHaveLength(4);
+});
+
+it('starts a process again each time if the one before lasted a minute', async () => {
+  const file = put('a.txt', 'osmosis');
+  let now = Date.now();
+  vi.spyOn(Date, 'now').mockImplementation(() => now);
+  open().update([file]);
+  for (let i = 0; i < 5; i++) {
+    await allRead(index!);
+    now += 60_000;
+    started[i].exit();
+  }
+  expect(started).toHaveLength(6);
+  await allRead(index!);
+  expect(await keys(index!, 'osmosis')).toEqual(['a.txt']);
+});
+
+it('tries a file again that took too long because it had to be downloaded', async () => {
+  const file = put('a.txt', 'osmosis');
+  const slow = (message: ToWorker, self: FakeProcess) => {
+    if (message.do !== 'read') return;
+    setImmediate(() => self.say({ is: 'reading', key: message.file.key, away: true }));
+    return 'hold' as const;
+  };
+  open(slow, 50).update([file]);
+  await allRead(index!);
+  expect(await keys(index!, 'a.txt')).toEqual(['a.txt']);
+  index!.update([file]);
+  expect(index!.remaining()).toBe(0);
+  const now = Date.now();
+  vi.spyOn(Date, 'now').mockReturnValue(now + 61_000);
+  index!.update([file]);
+  expect(index!.remaining()).toBe(1);
+
+  open().update([file]);
+  await allRead(index!);
+  expect(reads()).toEqual(['a.txt']);
+  expect(await keys(index!, 'osmosis')).toEqual(['a.txt']);
+});
+
+it('sees before reading whether a file is on the disk', async () => {
+  // A file with a size but nothing in it takes no room, like one that is still in iCloud.
+  closeSync(openSync(join(root, 'away.txt'), 'w'));
+  truncateSync(join(root, 'away.txt'), 100_000);
+  open().update([asListed('away.txt'), put('here.txt', 'osmosis'), put('empty.txt', '')]);
+  await allRead(index!);
+  expect(started[0].said.filter((m) => m.is === 'reading')).toEqual([
+    { is: 'reading', key: 'away.txt', away: true },
+    { is: 'reading', key: 'here.txt', away: false },
+    { is: 'reading', key: 'empty.txt', away: false },
+  ]);
 });

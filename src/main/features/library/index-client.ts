@@ -27,7 +27,10 @@ const RETRY_MS = 60_000;
 const MAX_ENDS = 3;
 const MINUTE = 60_000;
 
-/** `new`: what was kept earlier has not been looked at. `gaveUp`: it ended the process, or took too long. */
+/** Raise this when more or other text is read from files, so that all are read again. */
+const FORMAT = 1;
+
+/** `new`: what was kept earlier has not been looked at. `gaveUp`: reading it ended the process, or took too long. */
 type State = 'new' | 'unread' | 'done' | 'unreachable' | 'gaveUp';
 
 interface Entry {
@@ -51,7 +54,7 @@ export class LibraryIndex {
   private readonly entries = new Map<string, Entry>();
   private worker: Worker | null = null;
   /** The file that the process has been asked for. */
-  private current: FileToRead | null = null;
+  private current: { file: FileToRead; reading: boolean; away: boolean } | null = null;
   private clock: NodeJS.Timeout | undefined;
   private ends = 0;
   private stopped = false;
@@ -74,7 +77,7 @@ export class LibraryIndex {
       const before = this.entries.get(key);
       if (before?.doc.name !== name) set.push({ key, name });
       // The type decides how a file is read, so a new one counts as a change.
-      const file = { key, path, bytes, stamp: `${bytes} ${modifiedMs} ${extname(path).toLowerCase()}` };
+      const file = { key, path, bytes, stamp: `${FORMAT} ${bytes} ${modifiedMs} ${extname(path).toLowerCase()}` };
       if (before?.file.stamp !== file.stamp) {
         this.entries.set(key, { doc: { key, name, text: '' }, file, state: 'new', triedAt: 0 });
       } else {
@@ -138,9 +141,10 @@ export class LibraryIndex {
     if (!entry) return;
     if (!this.worker) return this.start();
     if (!this.worker.ready) return;
-    this.current = entry.file;
+    const reading = entry.state === 'unread';
+    this.current = { file: entry.file, reading, away: false };
     this.startClock();
-    this.send({ do: entry.state === 'new' ? 'load' : 'read', file: entry.file });
+    this.send({ do: reading ? 'read' : 'load', file: entry.file });
   }
 
   private start(): void {
@@ -174,6 +178,9 @@ export class LibraryIndex {
         for (const { state, file } of this.entries.values()) if (state === 'gaveUp') this.send({ do: 'giveUp', file });
         this.next();
         break;
+      case 'reading':
+        if (this.current?.file.key === message.key) this.current.away = message.away;
+        break;
       case 'file':
         this.fileDone(message);
         break;
@@ -184,7 +191,7 @@ export class LibraryIndex {
   }
 
   private fileDone({ key, result, saveError }: Extract<FromWorker, { is: 'file' }>): void {
-    const asked = this.current;
+    const asked = this.current?.file;
     if (asked?.key !== key) return;
     this.stopClock();
     this.current = null;
@@ -202,13 +209,17 @@ export class LibraryIndex {
   }
 
   /** The process has ended by itself, could not be started, or was ended because it took too long. */
-  private ended(): void {
+  private ended(tookTooLong = false): void {
     const asked = this.current;
     const worker = this.release();
-    if (asked) {
-      const entry = this.entries.get(asked.key);
-      if (entry?.file.stamp === asked.stamp) entry.state = 'gaveUp';
-    } else {
+    const entry = asked && this.entries.get(asked.file.key);
+    if (entry && entry.file.stamp === asked.file.stamp) {
+      // Loading what was kept says nothing about the file, so then it is read anew. A slow download does not either.
+      if (!asked.reading) entry.state = 'unread';
+      else entry.state = tookTooLong && asked.away ? 'unreachable' : 'gaveUp';
+      entry.triedAt = Date.now();
+    }
+    if (!asked?.reading) {
       const lasted = worker?.ready && Date.now() - worker.startedAt >= MINUTE;
       this.ends = lasted ? 1 : this.ends + 1;
     }
@@ -234,7 +245,7 @@ export class LibraryIndex {
     this.clock = setInterval(() => {
       if (--left > 0) return;
       this.worker?.child.kill();
-      this.ended();
+      this.ended(true);
     }, (this.options.timeoutMs ?? TIMEOUT_MS) / steps);
   }
 

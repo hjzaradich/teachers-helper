@@ -1,7 +1,7 @@
 // A process of its own, so that a file that is hard to read never holds up the app. It keeps the text of every
 // file and searches it. It logs nothing, and no error leaves it, because an error could quote a file.
 import { createHash } from 'node:crypto';
-import { mkdir, readdir, readFile, rm } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { find, prepare, type Doc } from '../../../shared/library/match';
 import { writeFileAtomic } from '../../vault/atomic-write';
@@ -37,6 +37,8 @@ export type ToWorker =
 
 export type FromWorker =
   | { is: 'ready' }
+  /** Before a file is read. `away`: it is listed, but still has to be downloaded from iCloud. */
+  | { is: 'reading'; key: string; away: boolean }
   /**
    * The answer to `load` and `read`. `unread`: nothing was kept. `done`: also for a file found by name only.
    * `unreachable`: the disk did not give the file, which says nothing about what is in it.
@@ -103,6 +105,8 @@ export function serve(port: Port): void {
   const read = async ({ key, path, stamp }: FileToRead) => {
     let text: string | null = null;
     try {
+      const { size, blocks } = await stat(path);
+      port.postMessage({ is: 'reading', key, away: size > 0 && blocks === 0 });
       text = await extractText(path);
     } catch (error) {
       // Only an error from the disk names the call that failed.

@@ -12,7 +12,8 @@ const LEAD = 40;
 
 // A hyphen at the end of a line, with the break and the spaces after it. A soft hyphen is only ever there for a
 // break, so it goes wherever it is. Before a capital or a digit, as in Michaelis-Menten, the hyphen belongs to the word.
-const LINE_BREAK = String.raw`[^\S\r\n]*(?:\r\n|[\r\n\v\u2028])[^\S\r\n]*`;
+const SPACES = String.raw`[^\S\r\n\v\u2028\u2029]*`;
+const LINE_BREAK = String.raw`${SPACES}(?:\r\n|[\r\n\v\u2028\u2029])${SPACES}`;
 const HYPHEN = String.raw`(?<=[\p{L}\p{M}])([-\u2010])${LINE_BREAK}(?=(\p{Ll})|[\p{Lu}\p{N}])|\u00ad(?:${LINE_BREAK})?`;
 const hyphenHere = new RegExp(HYPHEN, 'uy');
 const everyHyphen = new RegExp(HYPHEN, 'gu');
@@ -34,27 +35,44 @@ function fromEach(to: string, characters: string): Record<string, string> {
 // The same few hundred characters come again and again.
 const folded = new Map<string, string>();
 
+const same = (text: string): string => [...text].map((c) => SAME[c] ?? c).join('');
+
 function foldCharacter(character: string): string {
   let to = folded.get(character);
   if (to === undefined) {
-    to =
-      SAME[character] ??
-      character.normalize('NFKD').toLowerCase().replace(/\p{M}/gu, '').replace(/[\s\p{Cc}]/gu, ' ');
+    // Once more afterwards: a raised minus sign becomes an ordinary minus sign first.
+    to = same(same(character).normalize('NFKD').toLowerCase().replace(/\p{M}/gu, '').replace(/[\s\p{Cc}]/gu, ' '));
     folded.set(character, to);
   }
   return to;
 }
 
-/**
- * The plain form of a text. `places`, if given, is filled with where in `text` each character of it came from.
- * Stops soon after `enough` characters.
- */
-function fold(text: string, places?: number[], enough = Infinity): string {
+/** A place from which folding can start: how far it is in the plain text, and in the original. */
+interface Checkpoint {
+  plain: number;
+  original: number;
+}
+const START: Checkpoint = { plain: 0, original: 0 };
+const CHECKPOINT_EVERY = 4096;
+
+interface FoldOptions {
+  /** Filled with where in the original each character of the result came from. */
+  places?: number[];
+  /** Filled with a place to start from, about every 4,096 characters. */
+  checkpoints?: Checkpoint[];
+  from?: Checkpoint;
+  /** Stops soon after this place in the plain text. */
+  to?: number;
+}
+
+/** The plain form of a text, or of the part that starts at `from`. */
+function fold(text: string, { places, checkpoints, from = START, to = Infinity }: FoldOptions = {}): string {
   let done = '';
   let codes: number[] = [];
-  let length = 0;
+  let length = from.plain;
+  let nextCheckpoint = CHECKPOINT_EVERY;
   let spaceAt = -1; // a space that is written once something follows it
-  const add = (code: number, from: number) => {
+  const add = (code: number, at: number) => {
     if (spaceAt >= 0) {
       if (length > 0) {
         codes.push(32);
@@ -64,11 +82,16 @@ function fold(text: string, places?: number[], enough = Infinity): string {
       spaceAt = -1;
     }
     codes.push(code);
-    places?.push(from);
+    places?.push(at);
     length++;
   };
 
-  for (let i = 0; i < text.length && length <= enough; ) {
+  for (let i = from.original; i < text.length && length <= to; ) {
+    // Not within a run of spaces. A split word is always passed in one step, so this is never within one.
+    if (checkpoints && length >= nextCheckpoint && spaceAt < 0) {
+      checkpoints.push({ plain: length, original: i });
+      nextCheckpoint = length + CHECKPOINT_EVERY;
+    }
     if (codes.length >= 4096) {
       done += String.fromCharCode(...codes);
       codes = [];
@@ -91,9 +114,9 @@ function fold(text: string, places?: number[], enough = Infinity): string {
       i++;
     } else {
       const character = String.fromCodePoint(text.codePointAt(i)!);
-      const to = foldCharacter(character);
-      for (let j = 0; j < to.length; j++) {
-        if (to[j] !== ' ') add(to.charCodeAt(j), i);
+      const folds = foldCharacter(character);
+      for (let j = 0; j < folds.length; j++) {
+        if (folds[j] !== ' ') add(folds.charCodeAt(j), i);
         else if (spaceAt < 0) spaceAt = i;
       }
       i += character.length;
@@ -109,17 +132,26 @@ function fold(text: string, places?: number[], enough = Infinity): string {
 export const plain = (text: string): string => fold(text);
 
 // Kept as long as the document itself is, so that only the first search after a change has to work it out.
-const prepared = new WeakMap<Doc, { of: Doc; name: string; text: string }>();
+const prepared = new WeakMap<Doc, Prepared>();
+
+interface Prepared {
+  of: Doc;
+  name: string;
+  text: string;
+  checkpoints: Checkpoint[];
+}
 
 /** Does ahead of time the slow part of `find` for one document. */
-export function prepare(doc: Doc): { name: string; text: string } {
+export function prepare(doc: Doc): Readonly<Prepared> {
   const before = prepared.get(doc);
   if (before && before.of.name === doc.name && before.of.text === doc.text) return before;
-  const now = {
-    of: { ...doc },
-    name: plain(doc.name),
-    text: before && before.of.text === doc.text ? before.text : plain(doc.text),
-  };
+  let now: Prepared;
+  if (before && before.of.text === doc.text) {
+    now = { ...before, of: { ...doc }, name: plain(doc.name) };
+  } else {
+    const checkpoints: Checkpoint[] = [];
+    now = { of: { ...doc }, name: plain(doc.name), text: fold(doc.text, { checkpoints }), checkpoints };
+  }
   prepared.set(doc, now);
   return now;
 }
@@ -146,32 +178,35 @@ export function find(docs: Doc[], query: string, limit: number): { key: string; 
   return ranks
     .flat()
     .slice(0, Math.max(0, limit))
-    .map(({ doc, at, length }) => ({ key: doc.key, snippet: at < 0 ? null : snippet(doc.text, at, length) }));
+    .map(({ doc, at, length }) => ({ key: doc.key, snippet: at < 0 ? null : snippet(doc, at, length) }));
 }
 
 /** The longest first: it says more than "the". */
 const wordsOf = (phrase: string): string[] => [...new Set(phrase.split(' '))].sort((a, b) => b.length - a.length);
 
 /** The original text around a match, which is given by its place in the plain text. */
-function snippet(text: string, at: number, length: number): string {
+function snippet(doc: Doc, at: number, length: number): string {
+  const { text } = doc;
+  const { text: plainText, checkpoints } = prepare(doc);
   let from = Math.max(0, at - LEAD);
   let to = Math.max(from + SNIPPET, at + Math.min(length, SNIPPET));
-  const places: number[] = [];
-  const upTo = fold(text, places, to);
   // Cut between words, unless that would cut into the match.
   if (from > 0) {
-    const space = upTo.indexOf(' ', from);
+    const space = plainText.indexOf(' ', from);
     if (space >= 0 && space < at) from = space + 1;
   }
-  const more = upTo.length > to;
+  const more = plainText.length > to;
   if (more) {
-    const space = upTo.lastIndexOf(' ', to);
+    const space = plainText.lastIndexOf(' ', to);
     if (space >= at + length) to = space;
   } else {
-    to = upTo.length;
+    to = plainText.length;
   }
+  const nearest = checkpoints.findLast(({ plain }) => plain <= from) ?? START;
+  const places: number[] = [];
+  fold(text, { places, from: nearest, to });
   const original = text
-    .slice(places[from], endOf(text, places[to - 1]))
+    .slice(places[from - nearest.plain], endOf(text, places[to - 1 - nearest.plain]))
     .replace(everyHyphen, (_, hyphen, lowerCase) => hyphenLeft(hyphen, lowerCase))
     .replace(/[\s\p{Cc}]+/gu, ' ')
     .trim();
@@ -191,7 +226,7 @@ export function marks(snippet: string, query: string): { start: number; end: num
   const phrase = plain(query);
   if (phrase === '') return [];
   const places: number[] = [];
-  const text = fold(snippet, places);
+  const text = fold(snippet, { places });
   const found = (text.includes(phrase) ? [phrase] : wordsOf(phrase))
     .flatMap((wanted) => {
       const all: { start: number; end: number }[] = [];
