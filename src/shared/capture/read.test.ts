@@ -1,0 +1,116 @@
+import { describe, expect, it } from 'vitest';
+import { type CaptureStudent, readCapture } from './read';
+
+const s = (name: string, preferredName = '', className = 'Period 1'): CaptureStudent => ({
+  id: `${name}/${className}`,
+  name,
+  preferredName,
+  className,
+});
+const students = [s('Jordan Kim'), s('Jordan Kaur'), s('Ana Ruiz'), s('Maximilian Ott', 'Max'), s("Sam O'Neil"), s('Zoë Hart-Lee')];
+const tags = ['Lab skills', 'Participation', 'Praise', 'Concern'].map((name) => ({ name }));
+
+const read = (line: string, who = students) => readCapture(line, who, tags);
+const options = (line: string, who = students) => {
+  const reading = read(line, who).who;
+  return reading.kind === 'choose' ? reading.options.map((student) => student.name) : reading;
+};
+const one = (name: string) => ({ kind: 'one', student: { name } });
+
+describe('readCapture', () => {
+  it.each([
+    ['ana praise explained osmosis to her table', 'Ana Ruiz', 'Praise', 'Explained osmosis to her table'],
+    ['Jordan Kim. Praise. Explained osmosis.', 'Jordan Kim', 'Praise', 'Explained osmosis.'],
+    ['ana a bit late', 'Ana Ruiz', null, 'A bit late'],
+    ['max lab skills: wore goggles', 'Maximilian Ott', 'Lab skills', 'Wore goggles'],
+    ['max lab wore goggles', 'Maximilian Ott', 'Lab skills', 'Wore goggles'],
+    ['oneil concern off task', "Sam O'Neil", 'Concern', 'Off task'],
+    ['ZOE HART LEE participation', 'Zoë Hart-Lee', 'Participation', ''],
+    ['Ruiz, Ana: praise - helped', 'Ana Ruiz', 'Praise', 'Helped'],
+    ['maximilian ott praise, "great" question', 'Maximilian Ott', 'Praise', '"great" question'],
+    ['o’neil praise', "Sam O'Neil", 'Praise', ''],
+    ['hartlee praise  two  spaces', 'Zoë Hart-Lee', 'Praise', 'Two  spaces'],
+    ['ana lab: goggles', 'Ana Ruiz', 'Lab skills', 'Goggles'],
+    ['ana, 2nd late lab', 'Ana Ruiz', null, '2nd late lab'],
+    ['ana praise -2 points', 'Ana Ruiz', 'Praise', '-2 points'],
+    ['ana', 'Ana Ruiz', null, ''],
+    ['• ana … praise … helped', 'Ana Ruiz', 'Praise', 'Helped'],
+  ])('%s', (line, name, tag, text) =>
+    expect(read(line)).toMatchObject({ who: one(name), tag: tag && { name: tag }, text, contact: false }),
+  );
+
+  it('asks when it could be either', () => {
+    expect(options('jordan praise good question')).toEqual(['Jordan Kaur', 'Jordan Kim']);
+    expect(options('jordan k praise good')).toEqual(['Jordan Kaur', 'Jordan Kim']);
+    expect(read('jordan ki praise good')).toMatchObject({ who: one('Jordan Kim'), text: 'Good' });
+    expect(options('jorden praise good')).toEqual(['Jordan Kaur', 'Jordan Kim']);
+    expect(read('jorden praise good').text).toBe('Good');
+    expect(read('Jordan K., praise good')).toMatchObject({ tag: { name: 'Praise' }, text: 'Good' });
+  });
+
+  it('takes part of a last name only when the first words fit more than one', () => {
+    expect(read('ana r praise')).toMatchObject({ who: one('Ana Ruiz'), tag: null, text: 'R praise' });
+    const one_jordan = [s('Jordan Adams'), s('Ana Ruiz')];
+    expect(read('jordan a bit late', one_jordan)).toMatchObject({ who: one('Jordan Adams'), text: 'A bit late' });
+  });
+
+  it('does not take a tag for part of a last name', () => {
+    const who = [s('Jordan Labelle'), s('Jordan Kim')];
+    expect(options('jordan lab wore goggles', who)).toEqual(['Jordan Kim', 'Jordan Labelle']);
+  });
+
+  it('gives at most three, the first by name', () => {
+    const who = ['Sam Young', 'Sam Diaz', 'Sam Wu', 'Sam Bell'].map((name) => s(name));
+    expect(options('sam praise', who)).toEqual(['Sam Bell', 'Sam Diaz', 'Sam Wu']);
+    expect(options('samm praise', who)).toEqual(['Sam Bell', 'Sam Diaz', 'Sam Wu']);
+  });
+
+  it('asks between two with the very same name', () => {
+    expect(options('ana ruiz praise', [s('Ana Ruiz'), s('Ana Ruiz', '', 'Period 2')])).toEqual(['Ana Ruiz', 'Ana Ruiz']);
+  });
+
+  it('knows middle names, surnames of several words and Jr.', () => {
+    const who = [s('Ana Lucía Ruiz'), s('Maria de la Cruz'), s('Sam Lee Jr.')];
+    for (const line of ['ana lucia ruiz praise', 'ana ruiz praise', 'ruiz ana praise']) {
+      expect(read(line, who), line).toMatchObject({ who: one('Ana Lucía Ruiz'), tag: { name: 'Praise' } });
+    }
+    expect(read('de la cruz praise', who)).toMatchObject({ who: one('Maria de la Cruz'), tag: { name: 'Praise' } });
+    expect(read('sam lee jr. praise', who)).toMatchObject({ who: one('Sam Lee Jr.'), tag: { name: 'Praise' } });
+  });
+
+  it('only asks about a near miss, even with one student near', () => {
+    for (const line of ['maxx praise', 'maxi praise', 'maxmilian praise', 'maximillian praise', 'maxiimlian praise', 'maxinilian praise']) {
+      expect(options(line), line).toEqual(['Maximilian Ott']);
+    }
+    // Only the first word is taken, so what follows stays.
+    expect(read('jorden k praise good')).toMatchObject({ who: { kind: 'choose' }, tag: null, text: 'K praise good' });
+  });
+
+  it('does not guess from a short word or a far one', () => {
+    for (const line of ['anx praise', 'jrodna praise', 'rui praise']) {
+      expect(read(line).who, line).toEqual({ kind: 'none' });
+    }
+  });
+
+  it('does not see a student in an ordinary sentence', () => {
+    for (const line of ['an idea for Friday', 'Order yeast', 'ask office about roster', '', '  - ', 'praise for ana']) {
+      expect(read(line)).toEqual({ who: { kind: 'none' }, tag: null, contact: false, text: line });
+    }
+  });
+
+  it('knows a family contact', () => {
+    expect(read('ana contact emailed about the lab makeup')).toMatchObject({
+      contact: true,
+      tag: null,
+      text: 'Emailed about the lab makeup',
+    });
+    expect(read('ana contact: phoned')).toMatchObject({ contact: true, text: 'Phoned' });
+  });
+
+  it('takes a first word only when it fits one tag', () => {
+    const lab = [{ name: 'Lab skills' }, { name: 'Lab safety' }];
+    expect(readCapture('ana lab goggles', students, lab)).toMatchObject({ tag: null, text: 'Lab goggles' });
+    expect(readCapture('ana lab safety goggles', students, lab)).toMatchObject({ tag: lab[1], text: 'Goggles' });
+    expect(readCapture('ana lab goggles', students, [...lab, { name: 'Lab' }])).toMatchObject({ tag: { name: 'Lab' } });
+  });
+});
