@@ -461,7 +461,7 @@ export class Vault extends EventEmitter<VaultEvents> {
   private copyOf({ recoveryCheck }: KeyFile): KeyFile | undefined {
     try {
       const copy = parseKeyFile(readFileSync(this.paths.keysCopyFile, 'utf8'));
-      return recoveryCheck !== undefined && copy.recoveryCheck === recoveryCheck ? copy : undefined;
+      return recoveryCheck !== undefined && copy.recoveryCheck === recoveryCheck && isWhole(copy) ? copy : undefined;
     } catch {
       return undefined;
     }

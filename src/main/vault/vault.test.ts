@@ -740,6 +740,14 @@ describe('The copy of the keys file', () => {
     expect(await v.unlock('new passcode')).toEqual({ ok: true }); expectSame();
   });
 
+  it('that is cut short does not turn a mistyped code into damaged data', async () => {
+    await v.lock();
+    const copy = JSON.parse(readFileSync(paths.keysCopyFile, 'utf8')) as KeyFile;
+    copy.recovery.wrapped = copy.recovery.wrapped.slice(0, 20);
+    writeFileSync(paths.keysCopyFile, JSON.stringify(copy));
+    expect(await v.unlockWithRecovery(generateRecoveryCode(), 'new passcode')).toEqual(WRONG);
+  });
+
   it('never brings an old recovery code back', async () => {
     quietly();
     const old = readFileSync(paths.keysCopyFile);

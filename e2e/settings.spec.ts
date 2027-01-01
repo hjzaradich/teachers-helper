@@ -205,7 +205,9 @@ test('a recovery code that stopped working is reported until there is a new one'
     writeFileSync(join(userDataDir, name), JSON.stringify(keys));
   }
   await unlock(page, 'correct horse');
-  const warning = page.getByText('Your recovery code no longer works');
+  const warning = page.getByText('Your recovery code may no longer work');
+  await expect(warning).toBeVisible();
+  await page.reload();
   await expect(warning).toBeVisible();
   await openSettings(page); await startNewCode(page, 'correct horse');
   await page.getByLabel('I have printed or written down this code').check();
