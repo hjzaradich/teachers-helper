@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { link, mkdir, readFile, rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
+import { isLongEnough, MIN_PASSCODE_LENGTH } from '../../shared/passcode';
 import type { UnlockResult, VaultState } from '../../shared/types';
 import { decryptBytes, encryptBytes } from '../crypto/envelope';
 import { IntegrityError, WrongSecretError } from '../crypto/errors';
@@ -25,7 +26,6 @@ import { Persistence } from './persistence';
 import { Snapshots, type Clock, type SnapshotInfo } from './snapshots';
 
 const LABEL = 'vault';
-const MIN_PASSCODE_LENGTH = 6;
 
 export class VaultLockedError extends Error {
   override name = 'VaultLockedError';
@@ -406,8 +406,7 @@ export class Vault extends EventEmitter<VaultEvents> {
 }
 
 function assertPasscode(passcode: string): void {
-  // Counted in characters, so that one emoji does not count twice.
-  if ([...passcode.normalize('NFC')].length < MIN_PASSCODE_LENGTH) {
+  if (!isLongEnough(passcode)) {
     throw new Error(`The passcode needs at least ${MIN_PASSCODE_LENGTH} characters`);
   }
 }

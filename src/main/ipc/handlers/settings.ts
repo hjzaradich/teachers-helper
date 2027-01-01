@@ -1,0 +1,46 @@
+import { BrowserWindow, dialog, type OpenDialogOptions, type WebContents } from 'electron';
+import { constants } from 'node:fs';
+import { access, mkdir } from 'node:fs/promises';
+import { z } from 'zod';
+import { settingsPatchSchema, type SettingsStore } from '../../settings';
+import { testHooks } from '../../test-hooks';
+import { handle, PlainError } from '../register';
+
+export function registerSettingsHandlers(settings: SettingsStore): void {
+  handle('settings:get', z.void(), () => settings.get());
+  handle('settings:update', settingsPatchSchema, async (patch) => {
+    for (const dir of [patch.libraryDir, patch.backupDir, patch.handoffDir]) {
+      if (dir !== undefined) await makeUsable(dir);
+    }
+    return settings.update(patch);
+  });
+  handle(
+    'dialog:pickFolder',
+    z.strictObject({ title: z.string(), defaultPath: z.string().optional() }),
+    ({ title, defaultPath }, event) => pickFolder(event.sender, title, defaultPath),
+  );
+}
+
+/** Creates the folder if it is missing, and checks that files can be put in it. */
+async function makeUsable(dir: string): Promise<void> {
+  try {
+    await mkdir(dir, { recursive: true });
+    await access(dir, constants.W_OK);
+  } catch (error) {
+    console.error('A folder cannot be used', error);
+    throw new PlainError(`That folder cannot be used. Choose another one in place of ${dir}`);
+  }
+}
+
+async function pickFolder(page: WebContents, title: string, defaultPath?: string): Promise<string | null> {
+  if (testHooks) return testHooks.nextFolderPick;
+  const options: OpenDialogOptions = {
+    title,
+    message: title, // a Mac shows this and not the title
+    defaultPath,
+    properties: ['openDirectory', 'createDirectory'],
+  };
+  const win = BrowserWindow.fromWebContents(page);
+  const { canceled, filePaths } = await (win ? dialog.showOpenDialog(win, options) : dialog.showOpenDialog(options));
+  return canceled ? null : (filePaths[0] ?? null);
+}

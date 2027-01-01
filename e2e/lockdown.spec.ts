@@ -106,3 +106,21 @@ test('a page cannot send WebRTC packets', async ({ launchApp }) => {
     server.close();
   }
 });
+
+test('the page reaches the main process only through invoke and on, for known channels', async ({ launchApp }) => {
+  const { page } = await launchApp();
+  const seen = await page.evaluate(async () => {
+    const { th } = window as any;
+    const refused = (step: () => unknown) => Promise.resolve().then(step).then(() => 'accepted', (error) => error.message);
+    return {
+      keys: Object.keys(th).sort(),
+      status: await th.invoke('vault:status'),
+      refusals: [
+        await refused(() => th.invoke('vault:nope')),
+        await refused(() => th.invoke('toString')),
+        await refused(() => th.on('vault:nope', () => {})),
+      ],
+    };
+  });
+  expect(seen).toEqual({ keys: ['invoke', 'on'], status: { state: 'none' }, refusals: Array(3).fill('Unknown channel') });
+});

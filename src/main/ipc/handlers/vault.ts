@@ -1,0 +1,49 @@
+import type { WebContents } from 'electron';
+import { z } from 'zod';
+import { generateRecoveryCode } from '../../crypto/recovery-code';
+import { testHooks } from '../../test-hooks';
+import type { Vault } from '../../vault/vault';
+import { broadcast, handle, PlainError } from '../register';
+
+export function registerVaultHandlers(vault: Vault): void {
+  handle('vault:status', z.void(), () => ({ state: vault.state() }));
+  handle('vault:newRecoveryCode', z.void(), () => ({ recoveryCode: generateRecoveryCode() }));
+  handle(
+    'vault:create',
+    z.strictObject({ passcode: z.string(), recoveryCode: z.string() }),
+    async ({ passcode, recoveryCode }) => {
+      try {
+        await vault.create(passcode, recoveryCode);
+      } catch (error) {
+        console.error('Setup failed', error);
+        throw new PlainError(
+          'Your data file could not be created. Check that this computer has free space, then try again.',
+        );
+      }
+    },
+  );
+  handle('vault:unlock', z.strictObject({ passcode: z.string() }), ({ passcode }) => vault.unlock(passcode));
+  handle(
+    'vault:unlockWithRecovery',
+    z.strictObject({ recoveryCode: z.string(), newPasscode: z.string() }),
+    ({ recoveryCode, newPasscode }) => vault.unlockWithRecovery(recoveryCode, newPasscode),
+  );
+  handle('vault:lock', z.void(), () => vault.lock());
+  handle('print:window', z.void(), (_req, event) => printPage(event.sender));
+
+  vault.on('state', (state) => broadcast('vault:state', { state }));
+}
+
+async function printPage(page: WebContents): Promise<void> {
+  if (testHooks) {
+    testHooks.printCalls += 1;
+    return;
+  }
+  const problem = await new Promise<string | null>((done) =>
+    page.print({}, (printed, reason) => done(printed ? null : reason)),
+  );
+  // Closing the print window without printing is not a failure.
+  if (problem === null || /cancel/i.test(problem)) return;
+  console.error('Printing failed:', problem);
+  throw new PlainError('Printing did not work. You can write it down instead.');
+}

@@ -17,9 +17,14 @@ export function restrictChromiumNetworking(): void {
   });
 }
 
+/** Where pages come from during development. Null in a packaged app. */
+export function devServerUrl(): URL | null {
+  const url = process.env.ELECTRON_RENDERER_URL;
+  return !app.isPackaged && url ? new URL(url) : null;
+}
+
 export function installNetworkBlock(session: Session): void {
-  const devServer =
-    !app.isPackaged && process.env.ELECTRON_RENDERER_URL ? new URL(process.env.ELECTRON_RENDERER_URL) : null;
+  const devServer = devServerUrl();
 
   session.webRequest.onBeforeRequest((details, callback) => {
     const url = new URL(details.url);

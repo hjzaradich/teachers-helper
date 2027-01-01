@@ -2,7 +2,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { test as base, _electron, type ElectronApplication, type Page } from '@playwright/test';
+import { expect, test as base, _electron, type ElectronApplication, type Page } from '@playwright/test';
 
 type Ctx = { app: ElectronApplication; page: Page };
 type LaunchOptions = { env?: Record<string, string>; args?: string[] };
@@ -102,4 +102,26 @@ export const test = base.extend<Fixtures>({
   },
 });
 
-export { expect } from '@playwright/test';
+// The two helpers below also run on the packaged app, which has no test hooks.
+
+/** Goes through first run and ends on Today. */
+export async function completeFirstRun({ page }: Ctx, passcode: string): Promise<{ recoveryCode: string }> {
+  await page.getByLabel('Passcode', { exact: true }).fill(passcode);
+  await page.getByLabel('Type it again').fill(passcode);
+  await page.getByRole('button', { name: 'Continue' }).click();
+  const recoveryCode = await page.getByTestId('recovery-code').innerText();
+  await page.getByLabel('I have printed or written down this code').check();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByRole('button', { name: 'Finish' }).click();
+  await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible();
+  return { recoveryCode };
+}
+
+/** Unlocks with the passcode and ends on Today. */
+export async function unlock(page: Page, passcode: string): Promise<void> {
+  await page.getByLabel('Passcode', { exact: true }).fill(passcode);
+  await page.getByRole('button', { name: 'Unlock' }).click();
+  await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible();
+}
+
+export { expect };

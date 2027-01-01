@@ -1,0 +1,55 @@
+import type { Settings, UnlockResult, VaultStatus } from './types';
+
+/** What a window can ask of the main process: channel → [request, response]. */
+export interface IpcInvoke {
+  'vault:status': [void, VaultStatus];
+  /** Makes up a code. Nothing is stored until vault:create. */
+  'vault:newRecoveryCode': [void, { recoveryCode: string }];
+  'vault:create': [{ passcode: string; recoveryCode: string }, void];
+  'vault:unlock': [{ passcode: string }, UnlockResult];
+  'vault:unlockWithRecovery': [{ recoveryCode: string; newPasscode: string }, UnlockResult];
+  'vault:lock': [void, void];
+  'settings:get': [void, Settings];
+  'settings:update': [Partial<Settings>, Settings];
+  'dialog:pickFolder': [{ title: string; defaultPath?: string }, string | null];
+  'print:window': [void, void];
+}
+
+/** What the main process tells every window. */
+export interface IpcEvents {
+  'vault:state': VaultStatus;
+  'data:changed': { tables: string[] };
+  'save:error': { message: string };
+  'save:ok': null;
+}
+
+// The preload refuses any channel not listed here. The types make a missing one a compile error.
+export const INVOKE_CHANNELS: Record<keyof IpcInvoke, true> = {
+  'vault:status': true,
+  'vault:newRecoveryCode': true,
+  'vault:create': true,
+  'vault:unlock': true,
+  'vault:unlockWithRecovery': true,
+  'vault:lock': true,
+  'settings:get': true,
+  'settings:update': true,
+  'dialog:pickFolder': true,
+  'print:window': true,
+};
+
+export const EVENT_CHANNELS: Record<keyof IpcEvents, true> = {
+  'vault:state': true,
+  'data:changed': true,
+  'save:error': true,
+  'save:ok': true,
+};
+
+/** How an answer travels. An error is only a sentence for the person, never a stack trace. */
+export type IpcReply<T> = { ok: true; value: T } | { ok: false; message: string };
+
+/** window.th, made by the preload. */
+export interface ThBridge {
+  invoke<K extends keyof IpcInvoke>(channel: K, req: IpcInvoke[K][0]): Promise<IpcInvoke[K][1]>;
+  /** Returns a function that stops listening. */
+  on<K extends keyof IpcEvents>(channel: K, cb: (payload: IpcEvents[K]) => void): () => void;
+}

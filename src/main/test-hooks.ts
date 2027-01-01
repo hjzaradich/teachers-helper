@@ -1,4 +1,5 @@
 import { app } from 'electron';
+import { latestVersion, MIGRATIONS, type Migration } from './vault/migrations';
 
 // What end-to-end tests can read and set, as globalThis.__thTest.
 type TestHooks = {
@@ -25,3 +26,9 @@ if (testHooks) Object.assign(globalThis, { __thTest: testHooks });
 
 /** The idle time a test has set, or null to use the real one. */
 export const idleSecondsOverride = (): number | null => idleSeconds;
+
+/** With TH_TEST_EXTRA_MIGRATION=1, one migration more than this version has, to make data from a "newer" one. */
+export function testMigrations(): Migration[] | undefined {
+  if (!testHooks || process.env.TH_TEST_EXTRA_MIGRATION !== '1') return undefined;
+  return [...MIGRATIONS, { version: latestVersion() + 1, name: 'test', up() {} }];
+}
