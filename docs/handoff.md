@@ -7,7 +7,7 @@
 | 0. An app that installs | `docs/superpowers/plans/2027-01-01-m0-installable-shell.md` | `m0-installable-shell` | Finished 2027-01-01, on `main`. Not published on its own: see "Handed to the teacher" |
 | 1. Day-one tools | `docs/superpowers/plans/2027-01-01-m1-day-one-tools.md` | `m1-day-one-tools` | In progress since 2027-01-01: shared start done, three tracks run side by side |
 | 2. Students, on a practice class | Not written yet | | Waits for Milestone 1 |
-| 3. Claude hand-off | Not written yet | | Waits for Milestone 2 |
+| 3. Claude hand-off | `docs/superpowers/plans/2027-01-01-m3-claude-handoff.md` | `m3-claude-handoff`, not made yet | Planned. Much of it can be built before Milestone 2 is finished: see "Order" in the plan |
 
 Last change: 2027-01-01. Milestone 0 is finished. What was decided and put off is under "Milestone 0: decisions and deferred items" at the end of this file.
 
@@ -132,6 +132,7 @@ Milestone 1, task 13. It finds out whether the teacher's Claude account can do t
 - After a change to the lab shape or the job's instructions, run `npx vitest run src/main/handoff -u` and make the kit again.
 - Checked on 2027-01-01 with Claude playing the teacher's session, never in a real teacher account: with the skill and a folder, and in a normal chat with neither the skill nor files. Both gave results the app's format accepts.
 - Anthropic's help pages say on that date that Claude for Teachers includes Cowork, and that a teacher account is a Team plan, where code execution is on by default. Cowork runs in the cloud and reaches her folder through the Claude Mac app, so that app has to be open.
+- The teacher tried it on 2027-01-01 on her own Mac: she could add the skill, the shared folder worked, and the result file came back in about 10 minutes. It passes the checker and the app's own schema. It works on a Pro plan. So the folder is the main route, and a normal chat the second. The result file itself is not in the repository.
 - Left for Milestone 3: what the app does when the result file of a batch it has already imported changes, and attaching the skill to each release.
 
 ## The other Claude drafts
@@ -225,7 +226,6 @@ The plan:
 
 ## Questions still open for the teacher
 
-- Whether her Claude for Teachers account has Cowork and file creation turned on. The trial kit in Milestone 1 finds out.
 - The school questions behind the "In a week" list in the spec's appendix.
 
 ## Milestone 0: decisions and deferred items

@@ -16,7 +16,7 @@ const rubricLevelSchema = z.strictObject({
 const rubricCriterionSchema = z.strictObject({
   name: line(200),
   /** Multiplies the points of the chosen level. */
-  weight: z.number().positive().max(100),
+  weight: z.number().positive().max(10),
   /** Number keys choose a level while she scores, so there are few. Sort by points before use. */
   levels: z.array(rubricLevelSchema).min(2).max(6),
   /** The words of the directions this criterion rests on, or empty if Claude added it. For the review only. */
