@@ -87,7 +87,7 @@ function start() {
     // A snapshot is taken as well, so a backup that fails or hangs does not stop the upgrade.
     beforeMigrate: async () => void (await atMost(BACKUP_LIMIT_MS, backUp('pre-migration'))),
   });
-  const { backUp, finishBackups, holdQuit } = keepBackups(vault, backups);
+  const { backUp, backupDirChosen, finishBackups, holdQuit } = keepBackups(vault, backups);
 
   const open = () => {
     // Locked for a quit: the window still shows what was open, and is about to go.
@@ -102,7 +102,7 @@ function start() {
 
   configureIpc({ isUnlocked: () => vault.state() === 'unlocked' });
   registerVaultHandlers(vault, lock);
-  registerSettingsHandlers(settings);
+  registerSettingsHandlers(settings, backupDirChosen);
   registerTaskHandlers(vault);
   registerExportHandlers(vault, holdQuit);
   registerBackupHandlers({
@@ -161,7 +161,7 @@ function tellSaveStatus() {
 
 const tellBackupFailed = () => broadcast('backup:error', { message: NO_BACKUP });
 
-/** Makes the daily backup by itself. The others are made by calling what it returns. */
+/** Makes the daily backup, and one in a newly chosen folder. The others are made by calling what it returns. */
 function keepBackups(vault: Vault, backups: Backups) {
   let changedSinceBackup = false;
   let daily: Promise<void> = Promise.resolve();
@@ -180,15 +180,27 @@ function keepBackups(vault: Vault, backups: Backups) {
     return result;
   };
 
-  vault.on('changed', () => (changedSinceBackup = true));
-  vault.on('state', (state) => {
-    if (state !== 'unlocked') return;
+  // One after another, and a quit waits for them.
+  const backUpIfNeeded = (needed: () => boolean | Promise<boolean>) => {
     daily = daily
       .then(async () => {
-        if (await backups.dueToday()) await backUp('daily');
+        if (await needed()) await backUp('daily');
       })
       .catch((error) => console.error('The daily backup failed', error));
+  };
+
+  vault.on('changed', () => (changedSinceBackup = true));
+  vault.on('state', (state) => {
+    if (state === 'unlocked') backUpIfNeeded(() => backups.dueToday());
   });
+
+  const backupDirChosen = () => {
+    // In first run there is nothing to copy yet. The first unlock makes that backup.
+    if (vault.state() !== 'unlocked') return;
+    broadcast('backup:changed', null); // the list is of another folder now
+    // After a failure too, so that the warning goes only once a backup has worked.
+    backUpIfNeeded(async () => (await backups.dueToday()) || backups.status().lastError !== null);
+  };
 
   /** For a quit, after the lock: ends what is running, then backs up what has changed. */
   const finishBackups = async () => {
@@ -201,7 +213,7 @@ function keepBackups(vault: Vault, backups: Backups) {
     held = Promise.allSettled([held, work]);
     return work;
   };
-  return { backUp, finishBackups, holdQuit };
+  return { backUp, backupDirChosen, finishBackups, holdQuit };
 }
 
 /** Every lock goes through here. False if something could not be saved: the vault then stays unlocked. */

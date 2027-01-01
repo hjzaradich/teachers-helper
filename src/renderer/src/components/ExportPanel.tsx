@@ -52,7 +52,7 @@ export function ExportPanel() {
       <h2 id={headingId}>Export everything</h2>
       <p>Saves a copy of everything in the app as ordinary files, which other programs can open.</p>
       <p>This export is not encrypted. Anyone who can open the folder can read it.</p>
-      <form className="export-form" onSubmit={exportEverything}>
+      <form className="narrow-form" onSubmit={exportEverything}>
         <Field
           label="Passcode"
           ref={field}
