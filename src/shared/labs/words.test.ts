@@ -24,6 +24,7 @@ it('writes class periods, costs and lead times', () => {
 it('writes a day out, with the year only if it is another one', () => {
   expect(longDate('2027-01-14', '2027-12-31')).toBe('Thursday, January 14');
   expect(longDate('2028-01-14', '2027-12-31')).toBe('Friday, January 14, 2028');
+  expect(longDate('2027-01-14')).toBe('Thursday, January 14, 2027');
 });
 
 it('gives every lab a label of its own, also with equal titles', () => {

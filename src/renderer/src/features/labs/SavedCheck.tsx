@@ -4,6 +4,8 @@ import { useAction } from '../../hooks/useAction';
 
 interface SavedCheckProps {
   label: string;
+  /** The id of a text that explains it. */
+  describedBy?: string;
   /** As it is stored. */
   checked: boolean;
   /** The answer `checked` was read from, to notice when it has been read again. */
@@ -12,7 +14,7 @@ interface SavedCheckProps {
 }
 
 /** A box that is saved as soon as she ticks it. */
-export function SavedCheck({ label, checked, answer, save }: SavedCheckProps) {
+export function SavedCheck({ label, describedBy, checked, answer, save }: SavedCheckProps) {
   // What she just chose, shown until the stored value is the same.
   const [chosen, setChosen] = useState<boolean | null>(null);
   const { error, run } = useAction();
@@ -32,7 +34,12 @@ export function SavedCheck({ label, checked, answer, save }: SavedCheckProps) {
   return (
     <>
       <label className="check">
-        <input type="checkbox" checked={chosen ?? checked} onChange={(event) => void choose(event.target.checked)} />
+        <input
+          type="checkbox"
+          aria-describedby={describedBy}
+          checked={chosen ?? checked}
+          onChange={(event) => void choose(event.target.checked)}
+        />
         {label}
       </label>
       <ErrorText text={error} />

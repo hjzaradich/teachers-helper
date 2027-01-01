@@ -13,7 +13,7 @@ const amounts = (page: Page) => page.getByRole('table', { name: 'Materials for a
 const equipment = (page: Page) => page.getByRole('table', { name: 'Equipment, used again by each section' });
 const row = (page: Page, name: string) => amounts(page).getByRole('row').filter({ has: page.getByRole('rowheader', { name, exact: true }) });
 const runs = (page: Page) => page.getByRole('list', { name: 'Planned runs' }).getByRole('listitem');
-const notice = (page: Page) => page.getByRole('region', { name: 'Planned runs' }).getByRole('status');
+const notice = (page: Page) => page.getByRole('region', { name: 'Planned runs' }).getByRole('status').first(); // each run has one too
 const invoke = (page: Page, channel: string, payload?: unknown): Promise<any> =>
   page.evaluate(([c, p]) => (window as any).th.invoke(c, p), [channel, payload] as const);
 const prepDates = async (page: Page): Promise<string[]> =>

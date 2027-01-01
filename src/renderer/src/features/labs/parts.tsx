@@ -1,4 +1,5 @@
 import { useId, type ReactNode } from 'react';
+import { SDS_NOTE } from '../../../../shared/labs/words';
 
 export function Part({ title, empty, children }: { title: string; empty?: boolean; children: ReactNode }) {
   const id = useId();
@@ -32,7 +33,7 @@ export function Table({ caption, columns, children }: { caption?: string; column
 export function MaterialNote({ sds, note }: { sds: boolean; note: string }) {
   return (
     <>
-      {sds && <strong>Read its Safety Data Sheet. </strong>}
+      {sds && <strong>{SDS_NOTE} </strong>}
       {note}
     </>
   );

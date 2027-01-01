@@ -18,6 +18,7 @@ import { ErrorText } from '../../components/ErrorText';
 import { useAction } from '../../hooks/useAction';
 import { DateField, ProblemContext, TextField } from './fields';
 import { MaterialNote, Table } from './parts';
+import { isPrintable, PrintButtons } from './print';
 import { Question } from './Question';
 
 const LABELS: Record<keyof RunSize, string> = {
@@ -72,6 +73,7 @@ export function PlannedRuns({ lab }: { lab: Lab }) {
               run={run}
               label={labels.get(run.id) ?? ''}
               content={lab.content}
+              printable={isPrintable(lab)}
               onChanged={finish}
             />
           ))}
@@ -203,16 +205,18 @@ interface PlannedRunProps {
   /** Its day, and more if there is another run on that day. */
   label: string;
   content: LabContent;
+  printable: boolean;
   onChanged(notice: string): void;
 }
 
-function PlannedRun({ run: planned, label, content, onChanged }: PlannedRunProps) {
+function PlannedRun({ run: planned, label, content, printable, onChanged }: PlannedRunProps) {
   const [showing, setShowing] = useState(false);
   const [doing, setDoing] = useState<'move' | 'delete' | null>(null);
   const { error, run } = useAction();
   const moveButton = useRef<HTMLButtonElement>(null);
   const deleteButton = useRef<HTMLButtonElement>(null);
   const amountsId = useId();
+  const notYetId = useId();
   const { sections, groupsPerSection, sparePercent } = planned;
 
   const stop = () => {
@@ -257,6 +261,17 @@ function PlannedRun({ run: planned, label, content, onChanged }: PlannedRunProps
           </button>
         </div>
       </div>
+      <PrintButtons
+        what="prep sheet"
+        about={` for ${label}`}
+        ask={(to) => ({ runId: planned.id, what: 'prep-sheet', to })}
+        notYet={printable ? undefined : notYetId}
+      />
+      {!printable && (
+        <p className="help" id={notYetId}>
+          To print it, first finish the steps under “Before you print”.
+        </p>
+      )}
       {doing === 'move' && (
         <MoveRun
           run={planned}

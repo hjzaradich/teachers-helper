@@ -103,7 +103,7 @@ test('she verifies a starter lab by saying that she has read it', async ({ launc
 });
 
 test('a change to a hazard starts the safety check over and says so, and a new title does not', async ({ launchApp }) => {
-  const ctx = await launchApp(); await completeFirstRun(ctx, 'correct horse'); const { app, page } = ctx;
+  const ctx = await launchApp(); await completeFirstRun(ctx, 'correct horse'); const { page } = ctx;
   const { id } = (await invoke(page, 'labs:list')).find((lab: any) => lab.title === ENZYMES);
   await editLab(page, ENZYMES);
   await page.getByLabel('Title', { exact: true }).fill('Another title');
@@ -119,12 +119,13 @@ test('a change to a hazard starts the safety check over and says so, and a new t
   await expect(page.getByText('Saved.')).toBeVisible();
   await expect(page.getByText(STARTS_OVER)).toHaveCount(0);
 
-  // What saving answers once a step is confirmed.
-  await answerWith(app, 'labs:save', { id, safetyReset: true });
+  await page.getByRole('checkbox', { name: 'Assess the risks' }).check();
+  await expect.poll(async () => (await invoke(page, 'labs:get', { id })).safety.risks).not.toBeNull();
   await button(page, 'Edit').click();
   await precaution.fill('Wear goggles and gloves.');
   await button(page, 'Save').click();
   await expect(page.getByText(STARTS_OVER)).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: 'Assess the risks' })).not.toBeChecked();
   // It belongs to that save, so it is gone when she comes back to the page.
   await goTo(page, 'Settings');
   await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible();
@@ -156,7 +157,8 @@ test('a lab of her own can be saved half written, and is verified from the start
   await button(page, 'Save').click();
   await expect(page.getByRole('heading', { name: 'Pond water', level: 1 })).toBeVisible();
   await expect(page.getByText(DRAFT)).toHaveCount(0);
-  await expect(page.getByRole('checkbox')).toHaveCount(0);
+  await expect(page.getByRole('checkbox', { name: 'I have read this lab and it suits my class' })).toBeChecked();
+  await expect(page.getByRole('checkbox', { checked: false })).toHaveCount(4);
   await openLabs(page);
   await expect(row(page, 'Pond water')).not.toContainText(DRAFT);
 });

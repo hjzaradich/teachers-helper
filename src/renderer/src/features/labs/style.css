@@ -215,6 +215,43 @@
   font-weight: 500;
 }
 
+/* Before she prints */
+
+.lab .lab-steps {
+  padding: 0;
+  list-style: none;
+}
+
+.lab-steps .check {
+  margin: 0;
+  font-weight: 500;
+}
+
+/* Lined up with the words beside the box. */
+.lab-steps .lab-step-text {
+  margin-left: 22px;
+}
+
+.lab-steps [role='alert'] {
+  margin: var(--space-1) 0;
+}
+
+.lab-print {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-2) var(--space-4);
+  margin-top: var(--space-3);
+}
+
+.lab-print .field {
+  margin-bottom: 0;
+}
+
+.lab-run + .lab-print-buttons {
+  margin: var(--space-2) 0;
+}
+
 /* The days a lab is planned for */
 
 .lab h2:focus {
@@ -315,7 +352,8 @@
 
 .lab-editor textarea,
 .lab-editor select,
-.lab-finder select {
+.lab-finder select,
+.lab-print select {
   padding: var(--space-2);
   border: 1px solid var(--control-line);
   border-radius: var(--radius);

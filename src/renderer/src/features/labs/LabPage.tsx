@@ -7,30 +7,24 @@ import {
   costText,
   daysBeforeText,
   DRAFT_NOTE,
+  LEVELS,
   PER_TEXT,
   periodsText,
-  SAFETY_STEPS,
 } from '../../../../shared/labs/words';
 import { invoke } from '../../api';
 import { ErrorText } from '../../components/ErrorText';
 import { useAction } from '../../hooks/useAction';
 import { useQuery } from '../../hooks/useQuery';
+import { BeforeYouPrint } from './BeforeYouPrint';
 import { MaterialNote, Part, Table } from './parts';
 import { PlannedRuns } from './PlanRun';
 import { Question } from './Question';
-import { SavedCheck } from './SavedCheck';
 import { useUnits } from './useUnits';
 
 /** What the editor hands over when it has saved. */
 export interface JustSaved {
   safetyStartsOver: boolean;
 }
-
-const LEVELS: { level: InquiryLevel; label: string }[] = [
-  { level: 'full', label: 'Full procedure' },
-  { level: 'questionOnly', label: 'Question only' },
-  { level: 'studentDesigned', label: 'Student-designed' },
-];
 
 export function LabPage() {
   const { id = '' } = useParams();
@@ -49,7 +43,6 @@ function LabView({ lab }: { lab: Lab }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const savedId = useId();
   const justSaved = useJustSaved();
-  const safetyDone = Object.values(lab.safety).filter(Boolean).length;
   useEffect(() => {
     if (justSaved) heading.current?.focus();
   }, [justSaved]);
@@ -65,12 +58,6 @@ function LabView({ lab }: { lab: Lab }) {
         </p>
       )}
       {!lab.verified && <p className="lab-draft">{DRAFT_NOTE}</p>}
-      {safetyDone < SAFETY_STEPS.length && (
-        <p className="help">
-          Safety check {safetyDone} of {SAFETY_STEPS.length}
-        </p>
-      )}
-      {lab.source !== 'own' && <ReadIt lab={lab} />}
       <EditOrDelete id={id} title={content.title} />
 
       {content.drivingQuestion && <p className="lab-driving-question">{content.drivingQuestion}</p>}
@@ -82,6 +69,7 @@ function LabView({ lab }: { lab: Lab }) {
         <Fact name="Students per group">{content.studentsPerGroup}</Fact>
         <Fact name="Cost per group">{costText(content.costPerGroup)}</Fact>
       </dl>
+      <BeforeYouPrint lab={lab} />
       <PlannedRuns lab={lab} />
       <Content content={content} />
     </>
@@ -97,17 +85,6 @@ function useJustSaved(): JustSaved | null {
     if (justSaved) void navigate(pathname, { replace: true, state: null });
   }, [justSaved, pathname, navigate]);
   return justSaved;
-}
-
-function ReadIt({ lab }: { lab: Lab }) {
-  return (
-    <SavedCheck
-      label="I have read this lab and it suits my class"
-      checked={lab.verified}
-      answer={lab}
-      save={(verified) => invoke('labs:setVerified', { id: lab.id, verified })}
-    />
-  );
 }
 
 function EditOrDelete({ id, title }: { id: string; title: string }) {

@@ -2,11 +2,13 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { LabContent, StarterLab } from '../../../shared/content-formats';
 import { blankLab } from '../../../shared/lab-record';
 import { SAFETY_STEPS } from '../../../shared/labs/words';
+import type { SafetyStep } from '../../../shared/types';
 import { starterLabs } from '../../content';
 import { addTask, listTasks } from '../../repos/tasks';
 import { Db } from '../../vault/db';
 import { migrate } from '../../vault/migrations';
 import { deleteLab, getLab, listLabs, saveLab, seedLabs, setLabVerified, unseeded } from './labs';
+import { confirmSafety } from './safety';
 
 const now = new Date('2027-01-08T15:00:00Z');
 const later = new Date('2027-01-09T15:00:00Z');
@@ -22,10 +24,8 @@ beforeEach(async () => {
 
 const addLab = (into: Db, content: LabContent = enzymes.lab) =>
   saveLab(into, { id: null, content, unitId: null }, now).id;
-function confirm(into: Db, id: string, steps: readonly string[]) {
-  for (const step of steps) {
-    into.run('INSERT INTO lab_safety(lab_id, step, confirmed_at) VALUES(?, ?, ?)', [id, step, now.toISOString()]);
-  }
+function confirm(into: Db, id: string, steps: readonly SafetyStep[]) {
+  for (const step of steps) confirmSafety(into, id, step, true, now);
 }
 const confirmAll = (into: Db, id: string) => confirm(into, id, SAFETY_STEPS);
 function addUnit() {
@@ -203,7 +203,8 @@ describe('listLabs and getLab', () => {
 
   it('counts the four steps of the check and nothing else', () => {
     const id = addLab(db);
-    confirm(db, id, ['sds', 'risks', 'an older step']);
+    confirm(db, id, ['sds', 'risks']);
+    db.run("INSERT INTO lab_safety(lab_id, step, confirmed_at) VALUES(?, 'an older step', '')", [id]);
     expect(listLabs(db)[0]!.safetyDone).toBe(2);
     expect(getLab(db, id).safety).toEqual({
       sds: now.toISOString(),

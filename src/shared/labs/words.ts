@@ -1,6 +1,6 @@
 // What the lab kit says in the same way on screen and on paper.
 import type { LabContent } from '../content-formats';
-import type { LabRun, LabSummary } from '../contract/labs';
+import type { InquiryLevel, LabRun, LabSummary } from '../contract/labs';
 import type { SafetyStep } from '../types';
 
 export const DRAFT_NOTE = 'Draft, not yet verified by you.';
@@ -8,6 +8,13 @@ export const DRAFT_NOTE = 'Draft, not yet verified by you.';
 // Written as a record so that a step left out is a compile error.
 const STEPS: Record<SafetyStep, true> = { sds: true, risks: true, actions: true, 'trial-run': true };
 export const SAFETY_STEPS = Object.keys(STEPS) as SafetyStep[];
+
+/** The three versions of a lab, with what each is called. */
+export const LEVELS: { level: InquiryLevel; label: string }[] = [
+  { level: 'full', label: 'Full procedure' },
+  { level: 'questionOnly', label: 'Question only' },
+  { level: 'studentDesigned', label: 'Student-designed' },
+];
 
 type Material = LabContent['materials'][number];
 
@@ -53,13 +60,13 @@ export const groupsText = (groups: number): string => `${groups} ${groups === 1 
 export const writtenPrepSteps = ({ prepSteps }: LabContent): LabContent['prepSteps'] =>
   prepSteps.filter(({ text }) => text.trim() !== '');
 
-/** "Thursday, January 14", with the year if it is not the year of `today`. */
-export function longDate(date: string, today: string): string {
+/** "Thursday, January 14", with the year if it is not the year of `today`, and always without `today`. */
+export function longDate(date: string, today?: string): string {
   return new Date(`${date}T00:00:00Z`).toLocaleDateString('en-US', {
     weekday: 'long',
     month: 'long',
     day: 'numeric',
-    year: date.slice(0, 4) === today.slice(0, 4) ? undefined : 'numeric',
+    year: date.slice(0, 4) === today?.slice(0, 4) ? undefined : 'numeric',
     timeZone: 'UTC', // the date has no time, so no time zone may move it
   });
 }
@@ -82,6 +89,8 @@ export function runLabels(
     }),
   );
 }
+
+export const SDS_NOTE = 'Read its Safety Data Sheet.';
 
 /** What the search box calls each lab, by id. Equal titles get a number, because equal labels count as one there. */
 export function labLabels(labs: Pick<LabSummary, 'id' | 'title'>[]): Map<string, string> {

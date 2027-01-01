@@ -1,11 +1,13 @@
 import { randomUUID } from 'node:crypto';
-import type { LabRun } from '../../../shared/contract/labs';
+import type { Lab, LabRun } from '../../../shared/contract/labs';
 import { addDays, isRealDate } from '../../../shared/dates';
 import { writtenPrepSteps } from '../../../shared/labs/words';
 import { PlainError } from '../../plain-error';
 import { addTask } from '../../repos/tasks';
 import type { Db } from '../../vault/db';
 import { getLab } from './labs';
+
+const GONE = 'That planned run is no longer there.';
 
 /** Makes a task of each prep step too. Must run inside a transaction. */
 export function planRun(db: Db, input: Omit<LabRun, 'id'>, today: string, now: Date): LabRun {
@@ -55,6 +57,15 @@ export function deleteRun(db: Db, runId: string): void {
   db.run('DELETE FROM lab_run WHERE id = ?', [runId]);
 }
 
+/** A planned run with its lab. */
+export function getRun(db: Db, runId: string): { lab: Lab; run: LabRun } {
+  const row = db.get<{ lab_id: string }>('SELECT lab_id FROM lab_run WHERE id = ?', [runId]);
+  const lab = row && getLab(db, row.lab_id);
+  const run = lab?.runs.find(({ id }) => id === runId);
+  if (!lab || !run) throw new PlainError(GONE);
+  return { lab, run };
+}
+
 /** Dates are compared as texts, which puts them in order. */
 function prepDate(date: string, daysBefore: number, today: string): string {
   const due = addDays(date, -daysBefore);
@@ -68,6 +79,6 @@ function checkDate(date: string, today: string): void {
 
 function assertExists(db: Db, runId: string): void {
   if (!db.get('SELECT 1 FROM lab_run WHERE id = ?', [runId])) {
-    throw new PlainError('That planned run is no longer there.');
+    throw new PlainError(GONE);
   }
 }
