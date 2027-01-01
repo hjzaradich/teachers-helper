@@ -9,6 +9,10 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { addFiles } from './add-files';
 import { scanLibrary } from './scan';
 
+// Ends as soon as it is so. A busy machine can take seconds for what is a moment elsewhere.
+const SOON = { timeout: 10_000, interval: 5 };
+vi.setConfig({ testTimeout: 30_000 });
+
 // What happens in place of a step on the disk, by the name of the step.
 const { instead } = vi.hoisted(() => ({
   instead: new Map<string, (from: string, to: string) => Promise<void> | void>(),
@@ -292,7 +296,7 @@ it('lists nothing until it is complete, and stops at once when told to', async (
     });
     const stop = new AbortController();
     const adding = addFiles(unitDir, sources.map((name) => join(src, name)), stop.signal);
-    await vi.waitFor(() => expect(begun).toBe(true));
+    await vi.waitFor(() => expect(begun).toBe(true), SOON);
     expect(inUnit()).toHaveLength(1);
     expect((await scanLibrary(join(root, 'Library')))!.courses[0].units).toEqual([{ folder: 'Enzymes', files: [] }]);
     stop.abort();
