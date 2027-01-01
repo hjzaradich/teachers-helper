@@ -1,12 +1,16 @@
-import { useEffect, useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { addDays } from '../../../../shared/dates';
 import type { Task } from '../../../../shared/types';
 import { invoke } from '../../api';
 import { ErrorText } from '../../components/ErrorText';
 import { useAction } from '../../hooks/useAction';
+import { Question } from '../labs/Question';
 
 interface TaskRowProps {
   task: Task;
-  /** In Lab prep, the weekday and the lab come first. */
+  /** The day the list is for, as YYYY-MM-DD. */
+  today: string;
+  /** In Lab prep, the day and the lab come first. */
   prep?: boolean;
   /** The editor, while it is open. */
   editor: ReactNode;
@@ -14,7 +18,7 @@ interface TaskRowProps {
 }
 
 /** One task. `data-task` and `data-control` let focus follow it from one list to another. */
-export function TaskRow({ task, prep, editor, onToggleEditor }: TaskRowProps) {
+export function TaskRow({ task, today, prep, editor, onToggleEditor }: TaskRowProps) {
   // What she just chose, shown until the list says the same.
   const [chosen, setChosen] = useState<boolean | null>(null);
   const { error, run } = useAction();
@@ -36,7 +40,13 @@ export function TaskRow({ task, prep, editor, onToggleEditor }: TaskRowProps) {
     });
 
   const toggleStar = () => run(() => invoke('tasks:setStarred', { id: task.id, starred: !task.starred }));
+  const [asking, setAsking] = useState(false);
+  const deleteButton = useRef<HTMLButtonElement>(null);
   const remove = () => run(() => invoke('tasks:delete', { id: task.id }));
+  const answer = () => {
+    setAsking(false);
+    deleteButton.current?.focus();
+  };
 
   return (
     <li data-task={task.id}>
@@ -50,8 +60,8 @@ export function TaskRow({ task, prep, editor, onToggleEditor }: TaskRowProps) {
           onChange={(event) => void setDone(event.target.checked)}
         />
         {prep && (
-          <span className="weekday" id={dueId} title={task.dueDate ? `Due ${shortDate(task.dueDate)}` : undefined}>
-            {task.dueDate && weekday(task.dueDate)}
+          <span className="weekday" id={dueId} title={task.dueDate ? `Due ${shortDate(task.dueDate, today)}` : undefined}>
+            {task.dueDate && prepDay(task.dueDate, today)}
           </span>
         )}
         <button type="button" className="task-title" data-control="title" aria-expanded={!!editor} onClick={onToggleEditor}>
@@ -59,7 +69,7 @@ export function TaskRow({ task, prep, editor, onToggleEditor }: TaskRowProps) {
         </button>
         {!prep && task.dueDate && (
           <span className="due" id={dueId}>
-            Due {shortDate(task.dueDate)}
+            Due {shortDate(task.dueDate, today)}
           </span>
         )}
         {!task.done && (
@@ -74,10 +84,28 @@ export function TaskRow({ task, prep, editor, onToggleEditor }: TaskRowProps) {
             <span aria-hidden="true">{task.starred ? '★' : '☆'}</span>
           </button>
         )}
-        <button type="button" data-control="delete" aria-label={`Delete ${task.title}`} onClick={() => void remove()}>
+        <button
+          type="button"
+          ref={deleteButton}
+          data-control="delete"
+          aria-label={`Delete ${task.title}`}
+          onClick={() => (task.notes.trim() === '' ? void remove() : setAsking(true))}
+        >
           Delete
         </button>
       </div>
+      {asking && (
+        <Question
+          text={`Delete “${task.title}”? Its notes go too. You cannot get them back.`}
+          yes="Delete task"
+          no="Keep it"
+          onYes={() => {
+            answer();
+            void remove();
+          }}
+          onNo={answer}
+        />
+      )}
       <ErrorText text={error} />
       {editor}
     </li>
@@ -89,10 +117,13 @@ const format = (date: string, options: Intl.DateTimeFormatOptions) =>
   new Date(`${date}T00:00:00Z`).toLocaleDateString('en-US', { ...options, timeZone: 'UTC' });
 
 /** "Jan 9", with the year if it is not this one. */
-function shortDate(date: string): string {
-  const thisYear = date.startsWith(`${new Date().getFullYear()}-`);
+function shortDate(date: string, today: string): string {
+  const thisYear = date.slice(0, 4) === today.slice(0, 4);
   return format(date, { month: 'short', day: 'numeric', year: thisYear ? undefined : 'numeric' });
 }
 
-/** "Thu" */
-const weekday = (date: string) => format(date, { weekday: 'short' });
+/** "Thu" from today to six days ahead, where it can only mean one day. Otherwise the date. */
+function prepDay(date: string, today: string): string {
+  if (date < today) return `Overdue, ${shortDate(date, today)}`;
+  return date <= addDays(today, 6) ? format(date, { weekday: 'short' }) : shortDate(date, today);
+}

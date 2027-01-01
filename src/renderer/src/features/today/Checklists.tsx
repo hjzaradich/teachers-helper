@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent, type RefObject } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent, type RefObject } from 'react';
 import { Link } from 'react-router';
 import type { Checklist, ChecklistTemplate } from '../../../../shared/contract/today';
 import type { RepeatRule } from '../../../../shared/content-formats';
@@ -7,6 +7,8 @@ import { ErrorText } from '../../components/ErrorText';
 import { Field } from '../../components/Field';
 import { useAction } from '../../hooks/useAction';
 import { useQuery } from '../../hooks/useQuery';
+import { Question } from '../labs/Question';
+import { AskBeforeLeaving } from './AskBeforeLeaving';
 import './style.css';
 
 // 'day' is announced when the date changes, which can change when one is said to start.
@@ -17,6 +19,13 @@ export function Checklists() {
   const [adding, setAdding] = useState(false);
   const newButton = useRef<HTMLButtonElement>(null);
   const backToNew = useFocusLater(newButton);
+  // The editors with something typed in them. More than one can be open.
+  const [unsaved, setUnsaved] = useState<string[]>([]);
+  const noteUnsaved = useCallback(
+    (editor: string, isUnsaved: boolean) =>
+      setUnsaved((all) => [...all.filter((other) => other !== editor), ...(isUnsaved ? [editor] : [])]),
+    [],
+  );
 
   return (
     <main className="screen checklists">
@@ -29,6 +38,7 @@ export function Checklists() {
       </button>
       {adding && (
         <TemplateEditor
+          onUnsaved={noteUnsaved}
           onClose={() => {
             setAdding(false);
             backToNew();
@@ -41,9 +51,11 @@ export function Checklists() {
           key={template.id}
           template={template}
           current={data.open.find((list) => list.templateId === template.id)}
+          onUnsaved={noteUnsaved}
           onDeleted={backToNew}
         />
       ))}
+      <AskBeforeLeaving unsaved={unsaved.length > 0} />
     </main>
   );
 }
@@ -59,18 +71,24 @@ function useFocusLater(target: RefObject<HTMLElement | null>): () => void {
   return () => setWanted(true);
 }
 
+/** Tells the screen which editors have something typed and not saved. */
+type NoteUnsaved = (editor: string, unsaved: boolean) => void;
+
 interface TemplateSectionProps {
   template: ChecklistTemplate;
   current: Checklist | undefined;
+  onUnsaved: NoteUnsaved;
   onDeleted(): void;
 }
 
-function TemplateSection({ template, current, onDeleted }: TemplateSectionProps) {
-  const { id, title, repeat, draft, active, waiting } = template;
-  const [mode, setMode] = useState<'view' | 'edit' | 'delete'>('view');
+function TemplateSection({ template, current, onUnsaved, onDeleted }: TemplateSectionProps) {
+  const { id, title, repeat, draft, active, waiting, again } = template;
+  const [editing, setEditing] = useState(false);
+  const [asking, setAsking] = useState<'start' | 'delete' | null>(null);
   const { error, run } = useAction();
   const headingId = useId();
   const editButton = useRef<HTMLButtonElement>(null);
+  const startButton = useRef<HTMLButtonElement>(null);
   const deleteButton = useRef<HTMLButtonElement>(null);
   const backToEdit = useFocusLater(editButton);
   const backToDelete = useFocusLater(deleteButton);
@@ -89,6 +107,12 @@ function TemplateSection({ template, current, onDeleted }: TemplateSectionProps)
       }
     });
 
+  const startNow = () => run(() => invoke('checklists:startNow', { templateId: id }));
+  const answerStart = () => {
+    setAsking(null);
+    startButton.current?.focus();
+  };
+
   return (
     <section className="today-section checklist" aria-labelledby={headingId}>
       <h2 id={headingId}>{title}</h2>
@@ -106,18 +130,35 @@ function TemplateSection({ template, current, onDeleted }: TemplateSectionProps)
         </label>
       )}
       {waiting && <Waiting {...waiting} />}
+      {again && <Again {...again} />}
       <div className="controls">
-        <button type="button" onClick={() => void run(() => invoke('checklists:startNow', { templateId: id }))}>
+        <button
+          type="button"
+          ref={startButton}
+          onClick={() => (current?.items.some((item) => item.done) ? setAsking('start') : void startNow())}
+        >
           Start now
         </button>
-        <button type="button" ref={editButton} aria-expanded={mode === 'edit'} onClick={() => setMode('edit')}>
+        <button type="button" ref={editButton} aria-expanded={editing} onClick={() => setEditing(true)}>
           Edit
         </button>
-        <button type="button" ref={deleteButton} onClick={() => setMode('delete')}>
+        <button type="button" ref={deleteButton} onClick={() => setAsking('delete')}>
           Delete
         </button>
       </div>
-      {mode === 'delete' && (
+      {asking === 'start' && current && (
+        <Question
+          text={`Start a new one? The one in use, with ${progress(current)}, moves to Earlier.`}
+          yes="Start a new one"
+          no="Keep it"
+          onYes={() => {
+            answerStart();
+            void startNow();
+          }}
+          onNo={answerStart}
+        />
+      )}
+      {asking === 'delete' && (
         <div className="confirm">
           <p>Delete this checklist? The one in use and the earlier ones will no longer be shown.</p>
           <div className="controls">
@@ -125,7 +166,7 @@ function TemplateSection({ template, current, onDeleted }: TemplateSectionProps)
               type="button"
               autoFocus
               onClick={() => {
-                setMode('view');
+                setAsking(null);
                 backToDelete();
               }}
             >
@@ -146,11 +187,12 @@ function TemplateSection({ template, current, onDeleted }: TemplateSectionProps)
         </div>
       )}
       <ErrorText text={error} />
-      {mode === 'edit' && (
+      {editing && (
         <TemplateEditor
           template={template}
+          onUnsaved={onUnsaved}
           onClose={() => {
-            setMode('view');
+            setEditing(false);
             backToEdit();
           }}
         />
@@ -184,6 +226,16 @@ function Waiting({ next, passed }: { next: string | null; passed: boolean }) {
     </p>
   ) : (
     <p className="waiting">To start by itself, this needs your school dates. Add them in {settings}.</p>
+  );
+}
+
+function Again({ next, atNextUnlock }: { next: string | null; atNextUnlock: boolean }) {
+  if (atNextUnlock) return <p className="waiting">Starts again the next time you unlock the app.</p>;
+  if (next) return <p className="waiting">Starts again on {longDate(next)}.</p>;
+  return (
+    <p className="waiting">
+      To start again by itself, this needs your next school dates. Add them in <Link to="/settings">Settings</Link>.
+    </p>
   );
 }
 
@@ -334,8 +386,14 @@ function describe(rule: RepeatRule): string {
   return KINDS.find(({ kind }) => kind === rule.kind)!.label;
 }
 
+interface TemplateEditorProps {
+  template?: ChecklistTemplate;
+  onUnsaved: NoteUnsaved;
+  onClose(): void;
+}
+
 /** The new checklist, or the template that is being changed. */
-function TemplateEditor({ template, onClose }: { template?: ChecklistTemplate; onClose(): void }) {
+function TemplateEditor({ template, onUnsaved, onClose }: TemplateEditorProps) {
   const repeat = template?.repeat ?? { kind: 'weekly', weekday: 1 };
   const [title, setTitle] = useState(template?.title ?? '');
   const [kind, setKind] = useState(repeat.kind);
@@ -352,6 +410,15 @@ function TemplateEditor({ template, onClose }: { template?: ChecklistTemplate; o
     if (kind === 'monthly') return { kind, day: Number(day) };
     return { kind };
   };
+
+  const editor = template?.id ?? 'new';
+  const content = JSON.stringify([title, rule(), items]);
+  const [opened] = useState(content);
+  const changed = content !== opened;
+  useEffect(() => {
+    onUnsaved(editor, changed);
+    return () => onUnsaved(editor, false);
+  }, [editor, changed, onUnsaved]);
 
   const save = (event: FormEvent) => {
     event.preventDefault();

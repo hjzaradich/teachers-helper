@@ -5,6 +5,7 @@ import type { Task } from '../../../shared/types';
 import { invoke } from '../api';
 import { ErrorText } from '../components/ErrorText';
 import { Field } from '../components/Field';
+import { AskBeforeLeaving } from '../features/today/AskBeforeLeaving';
 import { KeepFocus } from '../features/today/KeepFocus';
 import { draftOf, isChanged, TaskEditor, type Draft } from '../features/today/TaskEditor';
 import { TaskRow } from '../features/today/TaskRow';
@@ -26,7 +27,9 @@ export function Today() {
       <p className="date">{today}</p>
       {view?.backup && (
         <p className="backup-warning">
-          <Link to="/settings">The last backup is more than three days old.</Link>
+          <Link to="/settings">
+            {view.backup.lastOkAt ? 'The last backup is more than three days old.' : 'There is no backup yet that worked.'}
+          </Link>
         </p>
       )}
       <NewTask field={newTask} />
@@ -93,7 +96,7 @@ function Lists({ view, newTask }: { view: TodayView; newTask: RefObject<HTMLInpu
   const [opening, setOpening] = useState<string | null>(null);
   const [showDone, setShowDone] = useState(false);
   const focused = useCallback(() => setOpening(null), []);
-  const { topThree, due, prep, later, done, checklists, school } = view;
+  const { today, topThree, due, prep, later, done, checklists, school } = view;
 
   const setDraft = (id: string, draft: Draft | null) =>
     setDrafts((all) => {
@@ -111,6 +114,7 @@ function Lists({ view, newTask }: { view: TodayView; newTask: RefObject<HTMLInpu
           <TaskRow
             key={task.id}
             task={task}
+            today={today}
             prep={isPrep}
             onToggleEditor={() => {
               // What she has typed is only thrown away by Cancel or Escape.
@@ -136,7 +140,10 @@ function Lists({ view, newTask }: { view: TodayView; newTask: RefObject<HTMLInpu
     </ul>
   );
 
-  const none = [topThree, due, prep, later, done].every((tasks) => tasks.length === 0);
+  const shown = [topThree, due, prep, later, done].flat();
+  const none = shown.length === 0;
+  // Not of a task that is gone.
+  const unsaved = shown.some(({ id }) => drafts[id] && isChanged(drafts[id]));
 
   return (
     <KeepFocus done={done.map((task) => task.id)} otherwise={newTask}>
@@ -159,6 +166,7 @@ function Lists({ view, newTask }: { view: TodayView; newTask: RefObject<HTMLInpu
             {showDone && rows(done)}
           </section>
         )}
+        <AskBeforeLeaving unsaved={unsaved} />
       </>
     </KeepFocus>
   );

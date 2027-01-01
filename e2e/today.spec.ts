@@ -1,5 +1,5 @@
 import type { ElectronApplication, Page } from '@playwright/test';
-import { addTask, completeFirstRun, expect, failWith, setNow, test, unlock } from './fixtures';
+import { addTask, completeFirstRun, expect, failWith, goTo, setNow, test, unlock } from './fixtures';
 
 const SORRY = 'Something went wrong. Please try again.';
 
@@ -103,7 +103,7 @@ test('an older answer never replaces a newer one, and the list is read only when
       if (call === 1) await new Promise((done) => setTimeout(done, 600));
       const title = call === 1 ? 'older' : 'newer';
       const task = { id: title, title, dueDate: null, done: false, doneAt: null, createdAt: '', notes: '', starred: false, source: 'own', link: null };
-      const empty = { topThree: [], due: [], prep: [], done: [], checklists: [], school: { answered: 0, total: 0 }, backup: null };
+      const empty = { today: '2027-01-08', topThree: [], due: [], prep: [], done: [], checklists: [], school: { answered: 0, total: 0 }, backup: null };
       return { ok: true, value: { ...empty, later: [task] } };
     });
   });
@@ -188,6 +188,8 @@ test('a task can be linked to a unit or a lab, and the link is not lost without 
   const ctx = await launchApp();
   const { app, page } = ctx;
   await completeFirstRun(ctx, 'correct horse');
+  await failWith(app, 'library:get', SORRY);
+  await failWith(app, 'labs:list', SORRY);
   await addTask(page, 'Order yeast');
 
   // Neither list can be had yet. The editor still works, with nothing to link to.
@@ -200,6 +202,8 @@ test('a task can be linked to a unit or a lab, and the link is not lost without 
   await app.evaluate(({ ipcMain }) => {
     const unit = { id: 'u1', courseId: 'c1', name: 'Enzymes', missing: false, materials: [] };
     const courses = [{ id: 'c1', name: 'Biology', units: [unit] }];
+    ipcMain.removeHandler('library:get');
+    ipcMain.removeHandler('labs:list');
     ipcMain.handle('library:get', () => ({ ok: true, value: { available: true, courses, looseFiles: 0 } }));
     ipcMain.handle('labs:list', () => ({ ok: true, value: [{ id: 'l1', title: 'Gel run' }] }));
   });
@@ -264,7 +268,7 @@ test('saving a linked task while the lists are missing leaves the link alone', a
       id: 't1', title: 'Order yeast', dueDate: null, done: false, doneAt: null, createdAt: '', notes: '', starred: false,
       source: 'own', link: { kind: 'lab', id: 'l1', title: 'Gel run' },
     };
-    const value = { topThree: [], due: [], prep: [], later: [task], done: [], checklists: [], school: { answered: 0, total: 0 }, backup: null };
+    const value = { today: '2027-01-08', topThree: [], due: [], prep: [], later: [task], done: [], checklists: [], school: { answered: 0, total: 0 }, backup: null };
     ipcMain.removeHandler('today:get');
     ipcMain.handle('today:get', () => ({ ok: true, value }));
     ipcMain.removeHandler('tasks:update');
@@ -298,6 +302,7 @@ test('the other lists, checklists, school setup and the backup warning are shown
       source: 'own', link: null, ...more,
     });
     const value = {
+      today: '2027-01-08',
       topThree: [],
       due: [task('Grade the quiz', {})],
       prep: [task('Mix 3% peroxide', { source: 'lab-prep', link: { kind: 'lab', id: 'l1', title: 'Enzymes' } })],
@@ -305,7 +310,7 @@ test('the other lists, checklists, school setup and the backup warning are shown
       done: [],
       checklists: [{ id: 'w', title: 'Weekly', done: 3, total: 7 }],
       school: { answered: 5, total: 14 },
-      backup: { lastOkAt: null },
+      backup: { lastOkAt: '2027-01-02T08:00:00Z' },
     };
     ipcMain.removeHandler('today:get');
     ipcMain.handle('today:get', () => ({ ok: true, value }));
@@ -325,4 +330,123 @@ test('the other lists, checklists, school setup and the backup warning are shown
   await page.goBack();
   await warning.click();
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
+});
+
+test('a first backup that has never worked is not called an old one', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  const { app, page } = ctx;
+  await completeFirstRun(ctx, 'correct horse');
+  await app.evaluate(({ ipcMain, BrowserWindow }) => {
+    const value = {
+      today: '2027-01-08', topThree: [], due: [], prep: [], later: [], done: [], checklists: [],
+      school: { answered: 0, total: 0 }, backup: { lastOkAt: null },
+    };
+    ipcMain.removeHandler('today:get');
+    ipcMain.handle('today:get', () => ({ ok: true, value }));
+    BrowserWindow.getAllWindows()[0].webContents.send('data:changed', { tables: ['task'] });
+  });
+  await expect(page.getByRole('link', { name: 'There is no backup yet that worked.' })).toBeVisible();
+  await expect(page.getByText('more than three days old')).toHaveCount(0);
+});
+
+test('a prep task shows its weekday only in the week ahead, and moves on at midnight', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  const { app, page } = ctx;
+  await setNow(app, '2027-01-08T23:58'); // a Friday
+  await completeFirstRun(ctx, 'correct horse');
+  // Lab prep comes with a planned lab, so the days are put in by hand, and the day is the app's own.
+  await app.evaluate(({ ipcMain }) => {
+    const handlers = (ipcMain as any)._invokeHandlers as Map<string, (...args: unknown[]) => unknown>;
+    const today = handlers.get('today:get')!;
+    const prep = ['2027-01-07', '2027-01-08', '2027-01-14', '2027-01-15'].map((dueDate) => ({
+      id: dueDate, title: `Prep ${dueDate}`, dueDate, done: false, doneAt: null, createdAt: '', notes: '',
+      starred: false, source: 'lab-prep', link: null,
+    }));
+    handlers.set('today:get', async (...args) => {
+      const answer = (await today(...args)) as { value: object };
+      return { ...answer, value: { ...answer.value, prep } };
+    });
+  });
+  await announceChange(app);
+  const days = section(page, 'Lab prep').getByRole('listitem');
+  await expect(days).toContainText(['Overdue, Jan 7', 'Fri', 'Thu', 'Jan 15']);
+  await expect(page.getByRole('checkbox', { name: 'Prep 2027-01-07' })).toHaveAccessibleDescription('Overdue, Jan 7');
+  await setNow(app, '2027-01-09T00:01');
+  await expect(days).toContainText(['Overdue, Jan 7', 'Overdue, Jan 8', 'Thu', 'Fri']);
+});
+
+test('deleting a task that has notes asks once', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  const { page } = ctx;
+  await completeFirstRun(ctx, 'correct horse');
+  expect(await addWith(page, { title: 'Order yeast', notes: 'Two packets' })).toBe('added');
+  const remove = button(page, 'Delete Order yeast');
+  const question = page.getByRole('alertdialog');
+  await remove.click();
+  await expect(question).toContainText('notes');
+  await expect(button(page, 'Keep it')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(question).toHaveCount(0);
+  await expect(remove).toBeFocused();
+  await remove.press('Enter');
+  await button(page, 'Delete task').click();
+  await expect(page.getByRole('checkbox')).toHaveCount(0);
+  await expect(page.getByLabel('New task')).toBeFocused();
+});
+
+test('leaving Today with a task not saved asks first, and a lock does not wait', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  const { page } = ctx;
+  await completeFirstRun(ctx, 'correct horse');
+  await addTask(page, 'Order yeast');
+  await addTask(page, 'Label the beakers');
+  const question = page.getByRole('alertdialog', { name: 'You have changes that are not saved.' });
+  const notes = page.getByLabel('Notes');
+  const settings = page.getByRole('heading', { name: 'Settings', level: 1 });
+
+  await button(page, 'Order yeast').click(); // open, with nothing typed
+  await goTo(page, 'Settings');
+  await expect(settings).toBeVisible();
+  await goTo(page, 'Today');
+
+  await button(page, 'Order yeast').click();
+  await notes.fill('Two packets');
+  const ways = [
+    () => goTo(page, 'Settings'),
+    () => page.evaluate(() => history.back()),
+    async () => {
+      await page.getByRole('button', { name: /^Search/ }).click();
+      await page.keyboard.type('Settings');
+      await page.keyboard.press('Enter');
+    },
+  ];
+  for (const leave of ways) {
+    await notes.focus();
+    await leave();
+    await expect(button(page, 'Keep editing')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(question).toHaveCount(0);
+    await expect(notes).toBeFocused();
+    await expect(notes).toHaveValue('Two packets');
+  }
+
+  // Saved while it asks, there is nothing left to ask about.
+  await goTo(page, 'Settings');
+  await button(page, 'Save').click();
+  await expect(question).toHaveCount(0);
+  await expect(button(page, 'Order yeast')).toBeFocused();
+
+  await button(page, 'Label the beakers').click();
+  await notes.fill('In pencil');
+  await goTo(page, 'Settings');
+  await expect(question).toBeVisible();
+  await page.getByRole('button', { name: 'Lock', exact: true }).click();
+  await unlock(page, 'correct horse');
+  await expect(question).toHaveCount(0);
+  await button(page, 'Label the beakers').click();
+  await expect(notes).toHaveValue('');
+  await notes.fill('In ink');
+  await goTo(page, 'Settings');
+  await button(page, 'Leave without saving').click();
+  await expect(settings).toBeVisible();
 });

@@ -4,6 +4,7 @@ import { ErrorText } from '../../components/ErrorText';
 import { Field } from '../../components/Field';
 import { useAction } from '../../hooks/useAction';
 import { useQuery } from '../../hooks/useQuery';
+import { AskBeforeLeaving } from './AskBeforeLeaving';
 import './style.css';
 
 /** As typed: an empty text for a day that is not filled in. */
@@ -12,6 +13,9 @@ interface Typed {
   lastDay: string;
   gradingPeriods: string[];
 }
+
+/** The grading periods as they are saved: in order, without the ones that are not filled in. */
+const filledIn = (gradingPeriods: string[]) => gradingPeriods.filter((date) => date !== '').sort();
 
 /** The School dates section of Settings. */
 export function SchoolDatesPanel() {
@@ -25,9 +29,15 @@ export function SchoolDatesPanel() {
   const periods = useRef<HTMLUListElement>(null);
   const [added, setAdded] = useState(false);
 
-  const dates: Typed | undefined =
-    typed ??
-    (data && { firstDay: data.firstDay ?? '', lastDay: data.lastDay ?? '', gradingPeriods: data.gradingPeriods });
+  const stored: Typed | undefined = data && {
+    firstDay: data.firstDay ?? '',
+    lastDay: data.lastDay ?? '',
+    gradingPeriods: data.gradingPeriods,
+  };
+  const dates = typed ?? stored;
+  const content = (d?: Typed) => JSON.stringify(d && [d.firstDay, d.lastDay, filledIn(d.gradingPeriods)]);
+  // Just after saving, what is stored has yet to be read again.
+  const unsaved = typed !== null && !saved && content(typed) !== content(stored);
 
   useEffect(() => {
     if (!added) return;
@@ -45,7 +55,7 @@ export function SchoolDatesPanel() {
     if (!dates) return;
     void run(async () => {
       setSaved(false);
-      const gradingPeriods = dates.gradingPeriods.filter((date) => date !== '').sort();
+      const gradingPeriods = filledIn(dates.gradingPeriods);
       await invoke('schoolDates:set', {
         firstDay: dates.firstDay || null,
         lastDay: dates.lastDay || null,
@@ -116,6 +126,7 @@ export function SchoolDatesPanel() {
             </span>
             <button type="submit">Save school dates</button>
           </div>
+          <AskBeforeLeaving unsaved={unsaved} />
         </form>
       )}
       <ErrorText text={loadError} />

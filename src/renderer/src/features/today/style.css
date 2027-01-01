@@ -39,8 +39,27 @@
 
 .task .weekday {
   flex: none;
-  width: 2.5em;
+  min-width: 2.5em;
   color: var(--ink-quiet);
+  white-space: nowrap;
+}
+
+/* In sight wherever the screen is scrolled to. */
+.ask-leaving {
+  position: sticky;
+  bottom: 0;
+  margin-top: var(--space-4);
+  padding: var(--space-2) 0;
+  background: var(--background);
+}
+
+.ask-leaving [role='alertdialog'] {
+  margin: 0;
+}
+
+/* Under the row of the task that is to be deleted. */
+.task + [role='alertdialog'] {
+  margin-top: var(--space-2);
 }
 
 .task .star {
