@@ -78,3 +78,8 @@ Spec: docs/superpowers/specs/2027-01-01-teachers-helper-design.md (read). Branch
 - Task B3: fix round 2/5 (2 addressed, 0 open; commit 0860e38)
 - Task B3: complete (commits ff51813..0860e38, review clean)
 - Task B5: fix round 1/5 done in e0eb778.
+- Task B5: fix round 1/5 (7 addressed, 1 open — the search keeps asking without end if the first look at the disk never ends, or if every search fails)
+- Milestone branch merged in at 00175bc: lint, types, 971 unit tests and 50 end-to-end tests passed.
+- Whole-track review of 00175bc: nothing Critical, five Important. One fix wave, which also takes the open point of B5 and the quick minors.
+- R21 Ruling: macOS 13 hides files that iCloud has offloaded (`.name.icloud`), so they leave the list there. Not fixed: macOS 14 and later keep the real name. Asked of the joining session: say in `docs/install.md` that macOS 14 or later is needed for a library in iCloud — costs the kinds she set on a macOS 13 Mac if wrong.
+- Whole-track review, minors deferred: a file moved to another unit in Finder gets its kind guessed anew; `registerLibrary` is long; units of an old library are forgotten one by one. All other deferred items above were looked at again and may stay.
