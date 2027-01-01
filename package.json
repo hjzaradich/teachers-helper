@@ -11,7 +11,10 @@
     "typecheck": "tsc -p tsconfig.node.json && tsc -p tsconfig.web.json && tsc -p tsconfig.e2e.json",
     "lint": "eslint .",
     "test": "vitest run --passWithNoTests",
-    "e2e": "npm run build && playwright test -c e2e/playwright.config.ts"
+    "e2e": "npm run build && playwright test -c e2e/playwright.config.ts",
+    "dist:dir": "npm run build && electron-builder --dir --publish never",
+    "dist:mac": "npm run build && electron-builder --mac --publish never",
+    "e2e:packaged": "playwright test -c e2e/playwright.packaged.config.ts"
   },
   "dependencies": {
     "sql.js": "^1.17.0",

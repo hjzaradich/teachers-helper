@@ -18,6 +18,7 @@ type Fixtures = {
 
 // How to start the app on this test's folders, and what has been started.
 type AppProcess = {
+  executablePath: string | undefined; // unset to run the build output
   args: string[];
   env: (extra?: Record<string, string>) => Record<string, string>;
   running: ElectronApplication[];
@@ -29,14 +30,17 @@ const projectRoot = path.resolve(__dirname, '..');
 // Chromium refuses to sandbox a root process.
 const sandboxArgs = process.getuid?.() === 0 ? ['--no-sandbox'] : [];
 
+// A packaged app to test, in place of the build output.
+const packagedApp = process.env.TH_APP_PATH ? path.resolve(process.env.TH_APP_PATH) : undefined;
+
 async function useTempDir(prefix: string, use: (dir: string) => Promise<void>) {
   const dir = await mkdtemp(path.join(tmpdir(), prefix));
   await use(dir);
   await rm(dir, { recursive: true, force: true });
 }
 
-async function launch({ args, env, running }: AppProcess, opts: LaunchOptions = {}): Promise<Ctx> {
-  const app = await _electron.launch({ args, env: env(opts.env) });
+async function launch({ executablePath, args, env, running }: AppProcess, opts: LaunchOptions = {}): Promise<Ctx> {
+  const app = await _electron.launch({ executablePath, args, env: env(opts.env) });
   running.push(app);
   return { app, page: await app.firstWindow() };
 }
@@ -52,7 +56,8 @@ export const test = base.extend<Fixtures>({
 
   appProcess: async ({ userDataDir, documentsDir }, use) => {
     const appProcess: AppProcess = {
-      args: [...sandboxArgs, projectRoot],
+      executablePath: packagedApp,
+      args: packagedApp ? sandboxArgs : [...sandboxArgs, projectRoot],
       env: (extra) => ({
         ...(process.env as Record<string, string>),
         TH_USER_DATA_DIR: userDataDir,
@@ -82,7 +87,7 @@ export const test = base.extend<Fixtures>({
   launchSecondCopy: async ({ appProcess }, use) => {
     // In Node, the electron package exports the path of the program.
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const electronPath = require('electron') as string;
+    const electronPath = appProcess.executablePath ?? (require('electron') as string);
     await use(
       () =>
         new Promise<number>((resolve, reject) => {

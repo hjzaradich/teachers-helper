@@ -1,0 +1,98 @@
+# Installing Teacher's Helper
+
+These steps put Teacher's Helper on your Mac. They take a few minutes.
+
+## What you need
+
+A Mac with macOS 13 (Ventura) or later.
+
+To check:
+
+1. Click the Apple menu at the top left of your screen.
+2. Choose **About This Mac**.
+3. Look for the macOS name and version number. It must be 13 or higher.
+
+## Where to get it
+
+Open the Releases page:
+
+<https://github.com/hjzaradich/teachers-helper/releases>
+
+The newest version is at the top. Its files are listed under **Assets**. You may need to click **Assets** to see them.
+
+## Which file to download
+
+1. Click the Apple menu and choose **About This Mac**.
+2. If you see **Chip: Apple**, download the file that ends in `arm64.dmg`.
+3. If you see **Processor: Intel**, download the file that ends in `x64.dmg`.
+
+## Install
+
+1. Open your **Downloads** folder.
+2. Double-click the `.dmg` file you downloaded.
+3. A window opens. Drag **Teacher's Helper** onto the **Applications** folder.
+4. Close the window.
+
+## First open
+
+Your Mac will warn you the first time. This is expected. It happens because the app is not registered with Apple.
+
+1. Open your **Applications** folder.
+2. Double-click **Teacher's Helper**.
+3. A warning appears. Close it. Do not move the app to the Trash.
+4. Click the Apple menu and choose **System Settings**.
+5. Click **Privacy & Security**.
+6. Scroll down to **Security**.
+7. Next to the message about Teacher's Helper, click **Open Anyway**.
+8. If your Mac asks, confirm and type your Mac password.
+
+The **Open Anyway** button only stays for about an hour. If you do not see it, double-click the app again, then go back to step 4.
+
+You only need to do this once for each version you install.
+
+## If that does not work
+
+Try this:
+
+1. Open **Terminal**. It is in **Applications**, inside **Utilities**.
+2. Copy the line below, paste it into Terminal, and press Return.
+
+```
+xattr -cr "/Applications/Teacher's Helper.app"
+```
+
+3. Nothing may appear. That is normal.
+4. Open Teacher's Helper again.
+
+If it still does not open, ask the person who helps you with this app to put a copy on a USB stick. Then drag the app from the stick into your **Applications** folder.
+
+## The Documents question
+
+Your Mac may ask if Teacher's Helper can use your **Documents** folder. Choose **Allow**. The app keeps its backup copies there.
+
+## Installing a newer version
+
+1. Quit the app. Click its icon in the menu bar at the top of the screen and choose **Quit**. If there is no icon there, click the app, then press the **Command** and **Q** keys together.
+2. Download the newer file, as above.
+3. Open it and drag **Teacher's Helper** onto **Applications**.
+4. Choose **Replace**.
+5. Open the app. Follow **First open** again if your Mac warns you.
+
+Your data is not touched.
+
+## Where your data lives
+
+Your data stays on your Mac. It is not inside the app, so replacing the app keeps it.
+
+- The main data file is in your Library folder, at `Library/Application Support/Teacher's Helper`.
+- Backup copies and other files are in **Documents**, in the folder **Teacher's Helper**.
+
+Early test versions (numbers that start with 0.0) may show an almost empty window and may not create these folders yet.
+
+## Removing the app
+
+1. Quit the app.
+2. Open **Applications**.
+3. Drag **Teacher's Helper** to the Trash.
+
+Your data stays on your Mac. If you also want to erase your data, delete the two folders named above. This cannot be undone. To find the first one, open Finder, click the **Go** menu, choose **Go to Folder**, and type `~/Library/Application Support`.
