@@ -77,7 +77,12 @@ export class Persistence {
       throw error;
     }
     this.writing = false;
-    await logFailure('The step after a save failed', () => this.options.onSaved?.());
+    // Not awaited: an onSaved that waits for flush() would wait for itself.
+    try {
+      this.options.onSaved?.();
+    } catch (error) {
+      console.error('The step after a save failed', error);
+    }
     return encrypted;
   }
 

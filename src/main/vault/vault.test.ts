@@ -1,0 +1,391 @@
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { decryptBytes, encryptBytes } from '../crypto/envelope';
+import { IntegrityError } from '../crypto/errors';
+import { unlockWithPasscode, type KdfParams, type KeyFile } from '../crypto/keyfile';
+import { generateRecoveryCode } from '../crypto/recovery-code';
+import { resolvePaths, type Paths } from '../paths';
+import { Db } from './db';
+import { MIGRATIONS, type Migration } from './migrations';
+import { Vault, VaultLockedError } from './vault';
+
+const FAST: KdfParams = { name: 'scrypt', N: 1024, r: 8, p: 1 };
+const CORRUPT = { ok: false, reason: 'corrupt' };
+const WRONG = { ok: false, reason: 'wrong-passcode' };
+const next: Migration = { version: 2, name: 'next', up: (db) => db.run('CREATE TABLE t2(x)') };
+const code = generateRecoveryCode();
+let root: string;
+let paths: Paths;
+let v: Vault;
+
+const addTask = (vault: Vault, title: string) =>
+  vault.write((db) => db.run("INSERT INTO task(id,title,created_at) VALUES(?,?,'2027-01-04')", [title, title]), ['task']);
+const titles = (vault: Vault) =>
+  vault.read((db) => db.all<{ title: string }>('SELECT title FROM task ORDER BY title')).map((t) => t.title);
+const readKeys = () => JSON.parse(readFileSync(paths.keysFile, 'utf8')) as KeyFile;
+const truncateVault = () => writeFileSync(paths.vaultFile, readFileSync(paths.vaultFile).subarray(0, 10));
+const damagedFiles = () => readdirSync(paths.userData).filter((name) => name.startsWith('vault.damaged-'));
+/** Replaces the data file with these bytes, correctly encrypted. */
+const replaceContents = (change: (plain: Buffer) => Uint8Array) => {
+  const key = unlockWithPasscode(readKeys(), 'correct horse');
+  const plain = decryptBytes(key, readFileSync(paths.vaultFile), 'vault');
+  writeFileSync(paths.vaultFile, encryptBytes(key, change(plain), 'vault'));
+};
+
+beforeEach(() => {
+  root = mkdtempSync(join(tmpdir(), 'th-vault-'));
+  paths = resolvePaths(join(root, 'user'), join(root, 'documents'));
+  v = new Vault(paths, { kdf: FAST });
+});
+afterEach(async () => {
+  await v.flush().catch(() => {});
+  vi.restoreAllMocks();
+  rmSync(root, { recursive: true, force: true });
+});
+
+describe('Vault', () => {
+  it('creates, locks and unlocks', async () => {
+    expect(v.state()).toBe('none');
+    await v.create('correct horse', code); expect(v.state()).toBe('unlocked');
+    await v.lock(); expect(v.state()).toBe('locked');
+    expect(() => v.read((db) => db.all('SELECT 1'))).toThrow(VaultLockedError);
+    expect(await v.unlock('wrong horse')).toEqual({ ok: false, reason: 'wrong-passcode' });
+    expect(await v.unlock('correct horse')).toEqual({ ok: true });
+  });
+
+  it('rejects a short passcode', async () => { await expect(v.create('abc12', code)).rejects.toThrow(); expect(v.state()).toBe('none'); });
+
+  it('never overwrites an existing vault', async () => {
+    await v.create('correct horse', code); await v.lock();
+    const before = readFileSync(paths.vaultFile);
+    await expect(new Vault(paths, { kdf: FAST }).create('another pass', generateRecoveryCode())).rejects.toThrow();
+    expect(readFileSync(paths.vaultFile).equals(before)).toBe(true);
+  });
+
+  it('keeps data across a restart and never writes it in the clear', async () => {
+    await v.create('correct horse', code);
+    v.write((db) => db.run("INSERT INTO task(id,title,created_at) VALUES('1','Ask office about roster export','2027-01-04')"), ['task']);
+    await v.flush();
+    const raw = readFileSync(paths.vaultFile);
+    expect(raw.subarray(0, 4).toString()).toBe('THV1');
+    expect(raw.includes('roster export')).toBe(false); expect(raw.includes('SQLite format 3')).toBe(false);
+    const again = new Vault(paths, { kdf: FAST }); expect(again.state()).toBe('locked');
+    await again.unlock('correct horse');
+    expect(again.read((db) => db.get<{ title: string }>('SELECT title FROM task'))!.title).toBe('Ask office about roster export');
+  });
+
+  it('the recovery code sets a new passcode', async () => {
+    await v.create('correct horse', code); await v.lock();
+    expect(await v.unlockWithRecovery(code.toLowerCase(), 'new passcode')).toEqual({ ok: true });
+    await v.lock();
+    expect((await v.unlock('correct horse')).ok).toBe(false); expect((await v.unlock('new passcode')).ok).toBe(true);
+  });
+
+  it('changes the passcode only with the current one', async () => {
+    await v.create('correct horse', code);
+    expect(await v.changePasscode('nope', 'another one')).toBe(false);
+    expect(await v.changePasscode('correct horse', 'another one')).toBe(true);
+    expect(v.verifyPasscode('another one')).toBe(true);
+  });
+
+  it('reports a damaged file and recovers from a snapshot', async () => {
+    await v.create('correct horse', code);
+    v.write((db) => db.run("INSERT INTO task(id,title,created_at) VALUES('1','kept','2027-01-04')"), ['task']);
+    await v.lock();
+    writeFileSync(paths.vaultFile, readFileSync(paths.vaultFile).subarray(0, 10));
+    expect(await v.unlock('correct horse')).toEqual({ ok: false, reason: 'corrupt' });
+    const options = await v.recoverOptions(); expect(options.length).toBeGreaterThanOrEqual(1);
+    expect(await v.recoverFrom(options[0].id, 'correct horse')).toEqual({ ok: true });
+    expect(v.read((db) => db.get<{ title: string }>('SELECT title FROM task'))!.title).toBe('kept');
+  });
+
+  it('stays unlocked when the last save cannot be written', async () => {
+    await v.create('correct horse', code);
+    v.write((db) => db.run("INSERT INTO task(id,title,created_at) VALUES('1','unsaved','2027-01-04')"), ['task']);
+    mkdirSync(paths.vaultFile + '.tmp');                       // makes the write fail
+    await expect(v.lock()).rejects.toThrow(); expect(v.state()).toBe('unlocked');
+    rmdirSync(paths.vaultFile + '.tmp');
+    await v.lock(); expect(v.state()).toBe('locked');
+  });
+
+  it('refuses a file from a newer version and leaves it untouched', async () => {
+    const newer = new Vault(paths, { kdf: FAST, migrations: [...MIGRATIONS, { version: 2, name: 'future', up: () => {} }] });
+    await newer.create('correct horse', code); await newer.lock();
+    const before = readFileSync(paths.vaultFile);
+    expect(await new Vault(paths, { kdf: FAST }).unlock('correct horse')).toEqual({ ok: false, reason: 'newer-version' });
+    expect(readFileSync(paths.vaultFile).equals(before)).toBe(true);
+  });
+
+  it('snapshots and calls beforeMigrate before upgrading an older file', async () => {
+    await v.create('correct horse', code); await v.lock();
+    const calls: string[] = [];
+    const upgraded = new Vault(paths, { kdf: FAST, migrations: [...MIGRATIONS, { version: 2, name: 'next', up: (db) => db.run('CREATE TABLE t2(x)') }],
+      beforeMigrate: async () => { calls.push('backup'); } });
+    const snapshotsBefore = readdirSync(paths.snapshotsDir).length;
+    expect(await upgraded.unlock('correct horse')).toEqual({ ok: true });
+    expect(calls).toEqual(['backup']); expect(readdirSync(paths.snapshotsDir).length).toBeGreaterThan(snapshotsBefore);
+  });
+});
+
+describe('Vault setup', () => {
+  it('rejects a malformed recovery code and writes nothing', async () => {
+    await expect(v.create('correct horse', 'ABCD-1234')).rejects.toThrow();
+    expect(existsSync(paths.keysFile)).toBe(false); expect(existsSync(paths.vaultFile)).toBe(false);
+  });
+
+  it('can be tried again after the data file could not be written', async () => {
+    mkdirSync(paths.vaultFile + '.tmp', { recursive: true });
+    await expect(v.create('correct horse', code)).rejects.toThrow();
+    expect(v.state()).toBe('none'); expect(existsSync(paths.keysFile)).toBe(false);
+    expect(() => v.read(() => 1)).toThrow(VaultLockedError);
+    rmdirSync(paths.vaultFile + '.tmp');
+    await v.create('correct horse', code); expect(v.state()).toBe('unlocked');
+  });
+
+  it('leaves a file that is already there alone, even on its own', async () => {
+    mkdirSync(paths.userData);
+    for (const file of [paths.vaultFile, paths.keysFile]) {
+      writeFileSync(file, 'precious');
+      await expect(v.create('correct horse', code)).rejects.toThrow();
+      expect(readdirSync(paths.userData)).toHaveLength(1); expect(readFileSync(file, 'utf8')).toBe('precious');
+      rmSync(file);
+    }
+  });
+
+  it('two setups at once make one vault', async () => {
+    const results = await Promise.allSettled([v.create('correct horse', code), v.create('another pass', code)]);
+    expect(results.map((r) => r.status)).toEqual(['fulfilled', 'rejected']);
+    expect(v.state()).toBe('unlocked'); expect(v.verifyPasscode('correct horse')).toBe(true);
+  });
+
+  it('unlock rejects when there is no vault', async () => {
+    await expect(v.unlock('correct horse')).rejects.toThrow('no vault');
+  });
+});
+
+describe('Vault events and writes', () => {
+  it('announces state, changes, saves and failed saves', async () => {
+    const seen: unknown[] = [];
+    v.on('state', (s) => seen.push(s)); v.on('changed', (t) => seen.push(t));
+    v.on('saved', () => seen.push('saved')); v.on('save-error', (e) => seen.push(e instanceof Error));
+    await v.create('correct horse', code);
+    addTask(v, 'a');
+    mkdirSync(paths.vaultFile + '.tmp'); await expect(v.flush()).rejects.toThrow(); rmdirSync(paths.vaultFile + '.tmp');
+    await v.lock(); await v.unlock('correct horse');
+    expect(seen).toEqual(['unlocked', ['task'], true, 'saved', 'locked', 'unlocked']);
+  });
+
+  it('a write that throws changes nothing and announces nothing', async () => {
+    await v.create('correct horse', code);
+    const changed = vi.fn(); v.on('changed', changed);
+    expect(() => v.write((db) => { db.run("INSERT INTO task(id,title,created_at) VALUES('1','x','')"); throw new Error('no'); }, ['task'])).toThrow('no');
+    expect(titles(v)).toEqual([]); expect(changed).not.toHaveBeenCalled();
+  });
+
+  it('a listener that throws does not break the vault', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    v.on('state', () => { throw new Error('listener'); });
+    await v.create('correct horse', code); await v.lock();
+    expect(v.state()).toBe('locked'); expect(log).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('Vault lock', () => {
+  it('saves a change that arrives while it is locking', async () => {
+    await v.create('correct horse', code); addTask(v, 'before');
+    v.once('saved', () => addTask(v, 'during'));
+    await v.lock();
+    expect(v.state()).toBe('locked'); expect(() => addTask(v, 'after')).toThrow(VaultLockedError);
+    await v.unlock('correct horse'); expect(titles(v)).toEqual(['before', 'during']);
+    truncateVault(); const again = new Vault(paths, { kdf: FAST });
+    await again.recoverFrom((await again.recoverOptions())[0].id, 'correct horse');
+    expect(titles(again)).toEqual(['before', 'during']);           // the last snapshot has it too
+  });
+
+  it('overlapping locks share one, and locking a locked vault does nothing', async () => {
+    await v.lock(); expect(v.state()).toBe('none');
+    await v.create('correct horse', code); addTask(v, 'a');
+    const states: string[] = []; v.on('state', (s) => states.push(s));
+    await Promise.all([v.lock(), v.lock()]); await v.lock();
+    expect(states).toEqual(['locked']); expect(await v.recoverOptions()).toHaveLength(1);
+  });
+
+  it('a lock asked for after an unlock still locks', async () => {
+    await v.create('correct horse', code);
+    await Promise.all([v.lock(), v.unlock('correct horse'), v.lock()]);
+    expect(v.state()).toBe('locked');
+  });
+});
+
+describe('Vault unlock', () => {
+  beforeEach(async () => { await v.create('correct horse', code); addTask(v, 'kept'); await v.lock(); });
+
+  it('two unlocks at once open one database', async () => {
+    const open = vi.spyOn(Db, 'open');
+    expect(await Promise.all([v.unlock('correct horse'), v.unlock('correct horse'), v.unlock('wrong horse')]))
+      .toEqual([{ ok: true }, { ok: true }, WRONG]);
+    expect(open).toHaveBeenCalledTimes(1);
+    addTask(v, 'new'); await v.lock(); await v.unlock('correct horse');
+    expect(titles(v)).toEqual(['kept', 'new']);
+  });
+
+  it('clears half-written files left by a crash', async () => {
+    const stale = [paths.vaultFile + '.tmp', paths.keysFile + '.tmp', join(paths.snapshotsDir, 'vault-20270104T120000000Z.thdb.tmp')];
+    for (const file of stale) writeFileSync(file, 'half');
+    expect(await v.unlock('correct horse')).toEqual({ ok: true }); expect(titles(v)).toEqual(['kept']);
+    expect(stale.filter((file) => existsSync(file))).toEqual([]);
+  });
+
+  const withKdf = (kdf: object) => (k: KeyFile) => JSON.stringify({ ...k, kdf: { ...k.kdf, ...kdf } });
+  it.each<[string, (k: KeyFile) => string]>([
+    ['not JSON', () => '{"version":1,'],
+    ['empty', () => ''],
+    ['null', () => 'null'],
+    ['no passcode part', (k) => JSON.stringify({ ...k, passcode: undefined })],
+    ['no salt', (k) => JSON.stringify({ ...k, passcode: { wrapped: k.passcode.wrapped } })],
+    ['a short wrapped key', (k) => JSON.stringify({ ...k, passcode: { ...k.passcode, wrapped: 'AAAA' } })],
+    ['another version', (k) => JSON.stringify({ ...k, version: 2 })],
+    ['another kdf', withKdf({ name: 'md5' })],
+    ['N that is not a power of two', withKdf({ N: 1000 })],
+    ['a huge N', withKdf({ N: 2 ** 40 })],
+    ['a huge r', withKdf({ r: 2 ** 20 })],
+    ['a huge p', withKdf({ p: 2 ** 20 })],
+    ['a negative r', withKdf({ r: -8 })],
+    ['N as text', withKdf({ N: '1024' })],
+  ])('a keys file with %s is corrupt, not a wrong passcode', async (_name, damage) => {
+    writeFileSync(paths.keysFile, damage(readKeys()));
+    const before = readFileSync(paths.keysFile);
+    expect(await v.unlock('correct horse')).toEqual(CORRUPT);
+    expect(await v.recoverFrom((await v.recoverOptions())[0].id, 'correct horse')).toEqual(CORRUPT);
+    expect(() => v.verifyPasscode('correct horse')).toThrow(IntegrityError);
+    await expect(v.changePasscode('correct horse', 'another one')).rejects.toThrow(IntegrityError);
+    expect(readFileSync(paths.keysFile).equals(before)).toBe(true); expect(damagedFiles()).toEqual([]);
+  });
+
+  it('one missing file is corrupt', async () => {
+    const keys = readFileSync(paths.keysFile);
+    rmSync(paths.keysFile); expect(await v.unlock('correct horse')).toEqual(CORRUPT);
+    writeFileSync(paths.keysFile, keys);
+    rmSync(paths.vaultFile); expect(await v.unlock('correct horse')).toEqual(CORRUPT);
+  });
+
+  it('keeps unknown fields in the keys file', async () => {
+    writeFileSync(paths.keysFile, JSON.stringify({ ...readKeys(), hint: 'later' }));
+    expect(await v.changePasscode('correct horse', 'another one')).toBe(true);
+    expect(readKeys()).toMatchObject({ hint: 'later' }); expect((await v.unlock('another one')).ok).toBe(true);
+  });
+
+  it.each([
+    ['no bytes', () => Buffer.alloc(0)],
+    ['something else', () => Buffer.from('not a database at all, only text '.repeat(40))],
+  ])('a data file that decrypts to %s is corrupt', async (_name, contents) => {
+    replaceContents(contents);
+    expect(await v.unlock('correct horse')).toEqual(CORRUPT); expect(v.state()).toBe('locked');
+  });
+
+  it('a short new passcode is refused everywhere, and the old one still works', async () => {
+    await expect(v.unlockWithRecovery(code, 'abc12')).rejects.toThrow();
+    await expect(v.changePasscode('correct horse', 'abc12')).rejects.toThrow();
+    await expect(v.changePasscode('correct horse', '\u{1F9EC}'.repeat(5))).rejects.toThrow();
+    expect(v.verifyPasscode('correct horse')).toBe(true); expect(v.state()).toBe('locked');
+  });
+});
+
+describe('Vault upgrade', () => {
+  const migrations = [...MIGRATIONS, next];
+  beforeEach(async () => { await v.create('correct horse', code); addTask(v, 'kept'); await v.lock(); });
+
+  it('saves the upgraded data, and snapshots the file as it was', async () => {
+    const before = readFileSync(paths.vaultFile);
+    const beforeMigrate = vi.fn(async () => { expect(readFileSync(paths.vaultFile).equals(before)).toBe(true); });
+    const first = new Vault(paths, { kdf: FAST, migrations, beforeMigrate });
+    await first.unlock('correct horse');
+    expect(readFileSync((await first.recoverOptions())[0].path).equals(before)).toBe(true);
+    const second = new Vault(paths, { kdf: FAST, migrations, beforeMigrate });
+    await second.unlock('correct horse');
+    expect(second.read((db) => db.userVersion())).toBe(2); expect(titles(second)).toEqual(['kept']);
+    expect(beforeMigrate).toHaveBeenCalledTimes(1);
+  });
+
+  // An IntegrityError from these steps says nothing about the data file.
+  const fail = () => { throw new IntegrityError('backup failed'); };
+  it.each([
+    ['beforeMigrate', { migrations, beforeMigrate: async () => fail() }],
+    ['the migration', { migrations: [...MIGRATIONS, { ...next, up: fail }] }],
+  ])('rejects and changes nothing when %s throws', async (_name, opts) => {
+    const files = [paths.vaultFile, paths.keysFile];
+    const before = files.map((f) => readFileSync(f, 'base64'));
+    const failing = new Vault(paths, { kdf: FAST, ...opts });
+    await expect(failing.unlock('correct horse')).rejects.toThrow('backup failed');
+    await expect(failing.unlockWithRecovery(code, 'new passcode')).rejects.toThrow('backup failed');
+    expect(failing.state()).toBe('locked'); expect(files.map((f) => readFileSync(f, 'base64'))).toEqual(before);
+    expect(await v.unlock('correct horse')).toEqual({ ok: true });
+  });
+
+  it('opens even if the upgraded data cannot be saved yet, and says so', async () => {
+    const upgraded = new Vault(paths, { kdf: FAST, migrations, beforeMigrate: async () => mkdirSync(paths.vaultFile + '.tmp') });
+    const failed = vi.fn(); upgraded.on('save-error', failed);
+    expect(await upgraded.unlock('correct horse')).toEqual({ ok: true });
+    expect(failed).toHaveBeenCalledTimes(1); expect(titles(upgraded)).toEqual(['kept']);
+    rmdirSync(paths.vaultFile + '.tmp'); await upgraded.lock();
+    expect((await v.unlock('correct horse'))).toEqual({ ok: false, reason: 'newer-version' });
+  });
+});
+
+describe('Vault recovery', () => {
+  beforeEach(async () => { await v.create('correct horse', code); addTask(v, 'kept'); await v.lock(); });
+
+  it('a recovery code that is wrong or malformed changes nothing', async () => {
+    for (const wrong of [generateRecoveryCode(), 'hello', '']) {
+      expect(await v.unlockWithRecovery(wrong, 'new passcode')).toEqual(WRONG);
+    }
+    expect(v.verifyPasscode('correct horse')).toBe(true); expect(v.state()).toBe('locked');
+  });
+
+  it('saves the new passcode for a damaged file, so a snapshot can be restored with it', async () => {
+    truncateVault();
+    expect(await v.unlockWithRecovery(code, 'new passcode')).toEqual(CORRUPT);
+    expect(await v.recoverFrom((await v.recoverOptions())[0].id, 'new passcode')).toEqual({ ok: true });
+    expect(titles(v)).toEqual(['kept']);
+  });
+
+  it('changes nothing on disk for a file from a newer version', async () => {
+    const newer = new Vault(paths, { kdf: FAST, migrations: [...MIGRATIONS, next] });
+    await newer.unlock('correct horse'); await newer.lock();
+    const files = [paths.vaultFile, paths.keysFile];
+    const before = files.map((f) => readFileSync(f, 'base64'));
+    const refused = { ok: false, reason: 'newer-version' };
+    expect(await v.unlockWithRecovery(code, 'new passcode')).toEqual(refused);
+    expect(await v.recoverFrom((await v.recoverOptions())[0].id, 'correct horse')).toEqual(refused);
+    expect(files.map((f) => readFileSync(f, 'base64'))).toEqual(before); expect(damagedFiles()).toEqual([]);
+  });
+
+  it('keeps every damaged file, even at the same moment', async () => {
+    const clock = { now: () => new Date('2027-01-04T12:00:00Z') };
+    for (const contents of ['first', 'second']) {
+      writeFileSync(paths.vaultFile, contents);
+      const vault = new Vault(paths, { kdf: FAST, clock });
+      expect(await vault.recoverFrom((await vault.recoverOptions())[0].id, 'correct horse')).toEqual({ ok: true });
+    }
+    expect(damagedFiles()).toEqual(['vault.damaged-20270104T120000000Z.thdb', 'vault.damaged-20270104T120000001Z.thdb']);
+    expect(damagedFiles().map((f) => readFileSync(join(paths.userData, f), 'utf8'))).toEqual(['first', 'second']);
+  });
+
+  it('leaves the damaged file in place when the snapshot is bad too, or the passcode is wrong', async () => {
+    truncateVault(); const before = readFileSync(paths.vaultFile);
+    const [snapshot] = await v.recoverOptions();
+    expect(await v.recoverFrom(snapshot.id, 'wrong horse')).toEqual(WRONG);
+    writeFileSync(snapshot.path, 'bad');
+    expect(await v.recoverFrom(snapshot.id, 'correct horse')).toEqual(CORRUPT);
+    await expect(v.recoverFrom('../vault.keys.json', 'correct horse')).rejects.toThrow();
+    expect(readFileSync(paths.vaultFile).equals(before)).toBe(true); expect(damagedFiles()).toEqual([]);
+  });
+
+  it('will not replace the data file while it is open', async () => {
+    await v.unlock('correct horse');
+    await expect(v.recoverFrom((await v.recoverOptions())[0].id, 'correct horse')).rejects.toThrow();
+    expect(v.state()).toBe('unlocked'); expect(damagedFiles()).toEqual([]);
+  });
+});

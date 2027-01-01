@@ -1,4 +1,5 @@
 import { randomBytes, scryptSync } from 'node:crypto';
+import { z } from 'zod';
 import { assertEnvelope, decryptBytes, encryptBytes } from './envelope';
 import { IntegrityError, WrongSecretError } from './errors';
 import { normalizeRecoveryCode } from './recovery-code';
@@ -27,14 +28,41 @@ export interface KeyFile {
 const LABEL = 'datakey';
 const DATA_KEY_BYTES = 32;
 const SALT_BYTES = 16;
+const MAX_KDF_MEMORY = 256 * 1024 * 1024;
 // The envelope adds 32 bytes (magic, iv, tag) to the data key.
 const WRAPPED_BYTES = 32 + DATA_KEY_BYTES;
+
+const wrappedKeySchema = z.looseObject({ salt: z.string(), wrapped: z.string() });
+
+// The limits keep a damaged file from freezing the app or asking for more memory than deriveKey allows.
+const keyFileSchema = z.looseObject({
+  version: z.literal(1),
+  kdf: z
+    .looseObject({
+      name: z.literal('scrypt'),
+      N: z.int().min(1024).max(2 ** 20),
+      r: z.int().min(1).max(32),
+      p: z.int().min(1).max(4),
+    })
+    .refine(({ N, r, p }) => Number.isInteger(Math.log2(N)) && 128 * r * (N + p + 2) <= MAX_KDF_MEMORY),
+  passcode: wrappedKeySchema,
+  recovery: wrappedKeySchema,
+});
+
+/** Throws IntegrityError unless the text is a keys file this app could have written. Unknown fields are kept. */
+export function parseKeyFile(text: string): KeyFile {
+  try {
+    return keyFileSchema.parse(JSON.parse(text));
+  } catch (error) {
+    throw new IntegrityError('The keys file is damaged', { cause: error });
+  }
+}
 
 // NFC only: the same accented passcode can be typed in two forms. Nothing is trimmed.
 const normalizePasscode = (passcode: string): string => passcode.normalize('NFC');
 
 function deriveKey(secret: string, salt: Buffer, { N, r, p }: KdfParams): Buffer {
-  return scryptSync(secret, salt, 32, { N, r, p, maxmem: 256 * 1024 * 1024 });
+  return scryptSync(secret, salt, 32, { N, r, p, maxmem: MAX_KDF_MEMORY });
 }
 
 function wrap(dataKey: Buffer, secret: string, kdf: KdfParams): WrappedKey {

@@ -151,6 +151,14 @@ describe('Persistence', () => {
     expect(errors).toEqual([]); expect(vi.getTimerCount()).toBe(0); expect(log).toHaveBeenCalledTimes(4);
   });
 
+  it('an onSaved that itself waits for a flush does not stall later saves', async () => {
+    const finished: Promise<void>[] = [];
+    p = new Persistence({ vaultPath, snapshots: snaps, encrypt: (bytes) => Buffer.from(bytes), onError: (e) => errors.push(e),
+      onSaved: () => { const done = p.flush(); finished.push(done); return done; } });
+    p.markDirty(getBytes); await p.flush(); await finished[0];
+    p.markDirty(() => Buffer.from('v2')); await p.flush(); expect(onDisk()).toBe('v2');
+  });
+
   it('its timers do not keep a finished process alive', async () => {
     const timers = vi.spyOn(globalThis, 'setTimeout');
     failNextEncrypt(); p.markDirty(getBytes); await vi.advanceTimersByTimeAsync(200);

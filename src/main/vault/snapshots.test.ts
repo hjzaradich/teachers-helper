@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -60,5 +60,13 @@ describe('Snapshots', () => {
     await snaps.prune();
     expect((await snaps.list()).map((s) => s.id)).toEqual(['vault-20270104T120000000Z.thdb']);
     for (const name of others) expect(readFileSync(join(dir, name), 'utf8')).toBe('x');
+  });
+
+  it('clears half-written snapshots and nothing else', async () => {
+    await snaps.cleanStaleTemps();   // no folder yet
+    clock.set('2027-01-04T12:00:00Z'); await snaps.maybeTake(bytes);
+    for (const name of ['vault-20270104T110000000Z.thdb.tmp', 'notes.tmp']) writeFileSync(join(dir, name), 'x');
+    await snaps.cleanStaleTemps();
+    expect(readdirSync(dir).sort()).toEqual(['notes.tmp', 'vault-20270104T120000000Z.thdb']);
   });
 });

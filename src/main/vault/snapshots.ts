@@ -47,14 +47,7 @@ export class Snapshots {
 
   /** Newest first. */
   async list(): Promise<SnapshotInfo[]> {
-    let names: string[];
-    try {
-      names = await readdir(this.dir);
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
-      throw error;
-    }
-    return names
+    return (await this.fileNames())
       .flatMap((id) => {
         const takenAt = parseTime(id);
         return takenAt ? [{ id, path: join(this.dir, id), takenAt }] : [];
@@ -76,6 +69,22 @@ export class Snapshots {
     }
     for (const snapshot of all) {
       if (!keep.has(snapshot)) await rm(snapshot.path, { force: true });
+    }
+  }
+
+  /** Deletes half-written snapshots that a crash can leave behind. */
+  async cleanStaleTemps(): Promise<void> {
+    for (const name of await this.fileNames()) {
+      if (name.endsWith('.thdb.tmp')) await rm(join(this.dir, name), { force: true });
+    }
+  }
+
+  private async fileNames(): Promise<string[]> {
+    try {
+      return await readdir(this.dir);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
+      throw error;
     }
   }
 

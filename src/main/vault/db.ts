@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import initSqlJs, { type Database, type SqlJsStatic } from 'sql.js';
+import { IntegrityError } from '../crypto/errors';
 
 export type SqlValue = string | number | null | Uint8Array;
 
@@ -27,10 +28,11 @@ export class Db {
     return new Db(new SQL.Database());
   }
 
+  /** Throws IntegrityError if the bytes are not a database. */
   static async open(bytes: Uint8Array): Promise<Db> {
     const SQL = await loadSqlJs();
     // SQLite would take no bytes at all for a new, empty database.
-    if (bytes.length === 0) throw new Error('file is not a database');
+    if (bytes.length === 0) throw new IntegrityError('file is not a database');
     // sql.js writes into the array it is given, so give it a copy.
     const database = new SQL.Database(new Uint8Array(bytes));
     try {
@@ -39,7 +41,7 @@ export class Db {
       return new Db(database);
     } catch (error) {
       database.close();
-      throw error;
+      throw new IntegrityError('file is not a database', { cause: error });
     }
   }
 
