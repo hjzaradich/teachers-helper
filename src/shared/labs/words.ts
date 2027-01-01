@@ -1,6 +1,6 @@
 // What the lab kit says in the same way on screen and on paper.
 import type { LabContent } from '../content-formats';
-import type { LabSummary } from '../contract/labs';
+import type { LabRun, LabSummary } from '../contract/labs';
 import type { SafetyStep } from '../types';
 
 export const DRAFT_NOTE = 'Draft, not yet verified by you.';
@@ -42,6 +42,13 @@ export function daysBeforeText(days: number): string {
   return days === 1 ? '1 day before' : `${days} days before`;
 }
 
+/** Goes wherever amounts are shown that were worked out for a run. */
+export const ROUNDED_NOTE = 'Amounts are rounded up a little. Things you count are rounded up to whole ones.';
+
+export const sectionsText = (sections: number): string => `${sections} ${sections === 1 ? 'section' : 'sections'}`;
+
+export const groupsText = (groups: number): string => `${groups} ${groups === 1 ? 'group' : 'groups'} in each`;
+
 /** The steps that become tasks when a run is planned. One that is still empty does not. */
 export const writtenPrepSteps = ({ prepSteps }: LabContent): LabContent['prepSteps'] =>
   prepSteps.filter(({ text }) => text.trim() !== '');
@@ -55,6 +62,25 @@ export function longDate(date: string, today: string): string {
     year: date.slice(0, 4) === today.slice(0, 4) ? undefined : 'numeric',
     timeZone: 'UTC', // the date has no time, so no time zone may move it
   });
+}
+
+/** What to call each run of one lab, by id: its day, and what tells it from the others on that day. */
+export function runLabels(
+  runs: Pick<LabRun, 'id' | 'date' | 'sections' | 'groupsPerSection'>[],
+  today: string,
+): Map<string, string> {
+  return new Map(
+    runs.map((run) => {
+      const day = longDate(run.date, today);
+      const sameDay = runs.filter(({ date }) => date === run.date);
+      if (sameDay.length === 1) return [run.id, day];
+      const size = `${sectionsText(run.sections)}, ${groupsText(run.groupsPerSection)}`;
+      const equal = sameDay.filter(
+        ({ sections, groupsPerSection }) => sections === run.sections && groupsPerSection === run.groupsPerSection,
+      );
+      return [run.id, `${day} (${size}${equal.length > 1 ? `, run ${equal.indexOf(run) + 1}` : ''})`];
+    }),
+  );
 }
 
 /** What the search box calls each lab, by id. Equal titles get a number, because equal labels count as one there. */

@@ -270,6 +270,10 @@
   border-color: var(--error);
 }
 
+.lab-amounts > .help {
+  margin: var(--space-3) 0;
+}
+
 /* The long notes beside them would break an amount in two. */
 .lab-amounts [scope='col'],
 .lab-amounts td:nth-child(2) {

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { amountText, costText, daysBeforeText, labLabels, longDate, periodsText } from './words';
+import { amountText, costText, daysBeforeText, labLabels, longDate, periodsText, runLabels } from './words';
 
 it('writes amounts the way they are read', () => {
   const text = (amount: number, unit: Parameters<typeof amountText>[0]['unit']) => amountText({ amount, unit });
@@ -38,5 +38,24 @@ it('gives every lab a label of its own, also with equal titles', () => {
     ['b', 'Open lab: Osmosis (2)'],
     ['c', 'Open lab: osmosis (3)'],
     ['d', 'Open lab: Osmosis (4)'],
+  ]);
+});
+
+it('tells runs on one day apart, by their size and then by a number', () => {
+  const size = { sections: 1, groupsPerSection: 8 };
+  const labels = runLabels(
+    [
+      { id: 'a', date: '2027-01-14', ...size },
+      { id: 'b', date: '2027-01-15', ...size },
+      { id: 'c', date: '2027-01-15', sections: 5, groupsPerSection: 1 },
+      { id: 'd', date: '2027-01-15', ...size },
+    ],
+    '2027-01-08',
+  );
+  expect([...labels]).toEqual([
+    ['a', 'Thursday, January 14'],
+    ['b', 'Friday, January 15 (1 section, 8 groups in each, run 1)'],
+    ['c', 'Friday, January 15 (5 sections, 1 group in each)'],
+    ['d', 'Friday, January 15 (1 section, 8 groups in each, run 2)'],
   ]);
 });
