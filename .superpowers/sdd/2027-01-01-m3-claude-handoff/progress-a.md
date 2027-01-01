@@ -28,3 +28,7 @@ Branch: `claude/project-thread-j8gchd`, from `claude/project-thread-s839ru` (295
 
 ## Progress
 
+- Task A1: built (3004b55..fba57b6), in review. What later tasks use: `ask/forms.ts`, `useAskForm`, `AskForm`, `AskField`.
+- Task A1: reviewed, approved, no important finding. Ruling RA8: five of its minors are fixed before A2 all the same, since A2 and A3 build on the frame.
+- For the joining session: `handoff:send` takes ids only, so a change within the milliseconds after the last look is not seen; a fingerprint in the contract would close it. `TeachingFiles` could have an `open(materialId)`, which would make `ask-open.ts` nearly empty. The sentence about `Help Improve our AI models` belongs to no task's screen yet.
+- Task A1: fix round 1/5 built (fba57b6..eb01bad); scoped re-review runs beside A2.
