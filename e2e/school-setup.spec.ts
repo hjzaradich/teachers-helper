@@ -1,5 +1,5 @@
-import type { Page } from '@playwright/test';
-import { completeFirstRun, expect, goTo, test, unlock } from './fixtures';
+import type { ElectronApplication, Page } from '@playwright/test';
+import { completeFirstRun, expect, goTo, lastPdfText, test, unlock } from './fixtures';
 
 const PASSCODE = 'correct horse';
 const GRADEBOOK = /^Which gradebook/;
@@ -13,7 +13,10 @@ const saved = (page: Page, key: string) =>
   );
 const lockButton = (page: Page) => page.getByRole('button', { name: 'Lock', exact: true });
 
-async function start(launchApp: () => Promise<{ app: any; page: Page }>) {
+const printed = (app: ElectronApplication): Promise<string[]> =>
+  app.evaluate(() => (globalThis as any).__thTest.pdfs.map((pdf: { to: string }) => pdf.to));
+
+async function start(launchApp: () => Promise<{ app: ElectronApplication; page: Page }>) {
   const ctx = await launchApp();
   await completeFirstRun(ctx, PASSCODE);
   await goTo(ctx.page, 'School setup');
@@ -88,4 +91,22 @@ test('a lock that takes no focus from the field loses nothing that was typed', a
   await goTo(page, 'School setup');
   await expect(field(page, GRADEBOOK)).toHaveValue('Typed as the menu locked');
   await expect.poll(() => saved(page, 'gradebook')).toBe('Typed as the menu locked');
+});
+
+test('the summary for whoever approves apps is one page, and can be printed or saved', async ({ launchApp }) => {
+  const { app, page } = await start(launchApp);
+  await expect(page.getByRole('heading', { name: 'For whoever approves apps at your school' })).toBeVisible();
+  const version = await app.evaluate(({ app }) => app.getVersion());
+
+  await page.getByRole('button', { name: 'Save as PDF' }).click();
+  await expect.poll(() => printed(app)).toEqual(['file']);
+  const text = (await lastPdfText(app)).replace(/\s+/g, ' ');
+  for (const phrase of ['AES-256-GCM', 'no network connections', 'no student records', `Version ${version}`]) {
+    expect(text).toContain(phrase);
+  }
+  expect(text).toContain('Page 1 of 1');
+  await expect(page.getByRole('button', { name: 'Save as PDF' })).toBeFocused();
+
+  await page.getByRole('button', { name: 'Print', exact: true }).press('Enter');
+  await expect.poll(() => printed(app)).toEqual(['file', 'printer']);
 });

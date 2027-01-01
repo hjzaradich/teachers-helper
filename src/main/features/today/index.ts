@@ -1,3 +1,4 @@
+import { app } from 'electron';
 import { z } from 'zod';
 import { repeatRuleSchema, SCHOOL_QUESTION_KEYS } from '../../../shared/content-formats';
 import { localDate } from '../../../shared/dates';
@@ -16,6 +17,7 @@ import {
   startNow,
   startOfDay,
 } from './checklists';
+import { dataSummary } from './data-summary';
 import { getSchoolAnswers, setSchoolAnswer } from './school';
 import { getSchoolDates, setSchoolDates } from './school-dates';
 import { todayView } from './today';
@@ -28,7 +30,7 @@ const textSchema = z.string().max(100_000);
 const dateSchema = z.string().max(10).nullable();
 
 // Called once, at start-up.
-export function registerToday({ vault, clock, backups, onDay }: FeatureContext): void {
+export function registerToday({ vault, clock, backups, printer, onDay }: FeatureContext): void {
   handle(
     'today:get',
     z.void(),
@@ -50,6 +52,13 @@ export function registerToday({ vault, clock, backups, onDay }: FeatureContext):
   });
   registerChecklists(vault, clock);
   registerSchool(vault, clock);
+  // It holds nothing from the vault, so there is nothing to read before the print window.
+  handle(
+    'dataSummary:print',
+    z.strictObject({ to: z.enum(['printer', 'file']) }),
+    ({ to }) => printer.output(dataSummary({ version: app.getVersion(), date: localDate(clock.now()) }), to),
+    UNLOCKED,
+  );
 }
 
 function registerSchool(vault: FeatureContext['vault'], clock: FeatureContext['clock']): void {

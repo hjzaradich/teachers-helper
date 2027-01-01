@@ -3,6 +3,7 @@ import type { IpcInvoke } from '../../../../shared/ipc-contract';
 import { invoke, messageOf } from '../../api';
 import { ErrorText } from '../../components/ErrorText';
 import { useQuery } from '../../hooks/useQuery';
+import { DataSummary } from './DataSummary';
 import './style.css';
 
 type Answered = IpcInvoke['school:get'][1][number];
@@ -34,6 +35,7 @@ export function SchoolSetup() {
           </ol>
         </>
       )}
+      <DataSummary />
     </main>
   );
 }
