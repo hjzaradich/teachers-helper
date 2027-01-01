@@ -1,4 +1,4 @@
-/** For tests only: the same numbers on every run (mulberry32). */
+/** For unit tests and the end-to-end test hooks only: the same numbers on every run (mulberry32). */
 export function seededRandom(seed: number): () => number {
   let state = seed;
   return () => {

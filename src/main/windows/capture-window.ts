@@ -1,10 +1,10 @@
 // The small window of quick capture. Only its opening is here: Task Q2 makes it the box that the
 // shortcut brings up.
-import { BrowserWindow, shell } from 'electron';
+import { BrowserWindow } from 'electron';
 import path from 'node:path';
 import { APP_ORIGIN } from '../security/app-protocol';
 import { installNavigationGuard } from '../security/navigation-guard';
-import { testHooks } from '../test-hooks';
+import { openExternal } from './main-window';
 
 let captureWindow: BrowserWindow | null = null;
 
@@ -33,10 +33,6 @@ export function openCaptureWindow(): void {
   });
   captureWindow = win;
   win.on('closed', () => (captureWindow = null));
-  installNavigationGuard(win, (url) => {
-    // Tests record the address instead of starting a browser.
-    if (testHooks) testHooks.openExternalCalls.push(url);
-    else shell.openExternal(url).catch((error) => console.error('Could not open a link', error));
-  });
+  installNavigationGuard(win, openExternal);
   void win.loadURL(`${APP_ORIGIN}capture.html`);
 }

@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { invoke } from '../api';
 import { ActionLink } from '../components/ActionLink';
+import { showBanner } from '../components/Banners';
 import { ErrorText } from '../components/ErrorText';
 import { Field } from '../components/Field';
 import { FolderTable, type Folders } from '../components/FolderTable';
@@ -57,8 +58,12 @@ export function FirstRun() {
           onDone={async (practice) => {
             await invoke('settings:update', folders);
             await invoke('vault:create', { passcode, recoveryCode }); // App then shows Today
-            // Today is up by now. If this fails, Classes offers the practice class again.
-            if (practice) await invoke('practice:load', undefined);
+            // Today is up by now and this step is gone, so a failure is said at the top of the screen.
+            if (practice) {
+              await invoke('practice:load', undefined).catch(() =>
+                showBanner('practice', 'The practice class could not be loaded.'),
+              );
+            }
           }}
         />
       )}

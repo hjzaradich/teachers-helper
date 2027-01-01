@@ -30,6 +30,11 @@ on('backup:changed', async () => {
 // What a restore left to say is out of date once the data is open.
 on('vault:state', ({ state }) => {
   if (state === 'unlocked') clearBanner('restore');
+  // At the next lock, not at an unlock: what was lost to a lock is said after that lock, and must stay.
+  if (state === 'locked') {
+    clearBanner('practice');
+    clearBanner('autosave');
+  }
 });
 
 function subscribe(listener: () => void) {

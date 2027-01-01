@@ -3,17 +3,23 @@ import { autoSaver, SAVE_MS } from './auto-save';
 
 let saved: string[];
 let errors: (string | null)[];
+let lost: string[];
 let refuse: string | null;
 const save = vi.fn(async (text: string) => {
   if (refuse) throw new Error(refuse);
   saved.push(text);
 });
-const make = () => autoSaver((message) => errors.push(message));
+const make = () =>
+  autoSaver(
+    (message) => errors.push(message),
+    (message) => lost.push(message),
+  );
 
 beforeEach(() => {
   vi.useFakeTimers();
   saved = [];
   errors = [];
+  lost = [];
   refuse = null;
   save.mockClear();
 });
@@ -97,5 +103,68 @@ describe('autoSaver', () => {
     await wait();
     expect(saved).toEqual(['new']);
     expect(errors).not.toContain('Too late.');
+  });
+
+  it('sends what is unsaved for one target before taking text for another', async () => {
+    const other = vi.fn(async () => {});
+    const saver = make();
+    saver.change('for A', save, 'A');
+    saver.change('for B', other, 'B');
+    expect(saved).toEqual(['for A']);
+    await wait();
+    expect(other.mock.calls).toEqual([['for B']]);
+  });
+
+  it('takes a new save function for the same target as the same field', async () => {
+    const saver = make();
+    const first = vi.fn(async () => {});
+    saver.change('a', first, 'A');
+    saver.change('ab', save, 'A');
+    await wait();
+    expect(first).not.toHaveBeenCalled();
+    expect(saved).toEqual(['ab']);
+  });
+
+  it('reports a save as lost if it fails once the field is gone', async () => {
+    const saver = make();
+    refuse = 'Too long.';
+    saver.change('a', save);
+    saver.leave();
+    await wait();
+    expect([lost, errors]).toEqual([['Too long.'], []]);
+  });
+
+  it('reports a save as lost if it was sent before the field went and fails after', async () => {
+    const saver = make();
+    refuse = 'Too long.';
+    saver.change('a', save);
+    saver.flush();
+    saver.leave();
+    await wait();
+    expect(lost).toEqual(['Too long.']);
+  });
+
+  it('reports a save for another target as lost, whatever was sent since', async () => {
+    const saver = make();
+    saver.enter('A');
+    refuse = 'Too long.';
+    saver.change('a', save, 'A');
+    saver.leave();
+    saver.enter('B');
+    refuse = null;
+    saver.change('b', save, 'B');
+    saver.flush();
+    await wait();
+    expect([lost, errors, saved]).toEqual([['Too long.'], [null], ['b']]);
+  });
+
+  it('shows the error in the field again after it comes back, as React does once at the start', async () => {
+    const saver = make();
+    saver.leave();
+    saver.enter('');
+    refuse = 'Too long.';
+    saver.change('a', save);
+    await wait();
+    expect([lost, errors]).toEqual([[], ['Too long.']]);
   });
 });

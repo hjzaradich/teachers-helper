@@ -1,5 +1,5 @@
 import type { ElectronApplication, Page } from '@playwright/test';
-import { completeFirstRun, expect, loadPractice, openCapture, test } from './fixtures';
+import { completeFirstRun, expect, failWith, loadPractice, openCapture, test } from './fixtures';
 
 const invoke = <T>(page: Page, channel: string): Promise<T> =>
   page.evaluate((name) => (window as any).th.invoke(name), channel);
@@ -16,6 +16,13 @@ test('first run loads the practice class if the box stays ticked', async ({ laun
   expect(list.map((c) => c.name).sort()).toEqual(PERIODS);
   expect(list.every((c) => c.practice && c.students > 0)).toBe(true);
   expect(await loaded(ctx.page)).toEqual({ loaded: true });
+});
+
+test('a practice class that cannot be loaded at first run is said so', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  await failWith(ctx.app, 'practice:load', 'Something went wrong. Please try again.');
+  await completeFirstRun(ctx, 'correct horse', { practice: true });
+  await expect(ctx.page.getByRole('status')).toHaveText('The practice class could not be loaded.');
 });
 
 test('without the box there is none, and it can be loaded, removed and loaded again', async ({ launchApp }) => {
