@@ -68,3 +68,10 @@ Each task against itself: arithmetic in A1, A2, B1, C3 worked by hand, agrees. T
 - J2: `main` has no green Mac run yet: the one at 59e14ee was cancelled for lack of a free Mac, though the same code passed at 61bcbd2. `v0.2.0` may be published only after a green Mac run on `main`.
 - Join 1: Track C, tasks C1 to C3 (16c7545). 545 unit and 119 end-to-end tests pass. The Mac run at 476b1b6, before the join, is green.
 - Join: the four other Claude draft types for Milestone 3 (05a79a0). No screen uses them. Unit tests only, since nothing on a screen changed.
+- Asked for by Track A: `isRealDate` refuses years outside 2000 to 2100, since a date field takes "27" as the year 0027 and calls it valid. `yearHint` adds what to do about it. Ruling: the range — she plans this year and the next — costs one line if wrong.
+- J1: `src/main/features/labs/runs.ts` refuses such a year through `isRealDate`, but without the hint: add `yearHint` there, and to the school dates.
+- J1: from `progress-c.md`: unit picker, unit name and unit filter with Track B's `library:get`; a prep task due weeks ahead must be findable on Today as the plan page says.
+- J1: Checklists in the search box; consider a task's unit or lab on every row; the shared `folderName`.
+- J2, for the Mac checklist, from Track A: is the data-handling summary one page; does the notification appear in an unsigned build, and does a click open the app; does locking take a notification that names a task away; if the permission question swallowed the first reminder, try the next day.
+- The Mac run at ec31221 (Join 1) is green.
+- When Milestone 1 is on `main`, tell the threads "Build the students milestone" and "Prepare the other Claude drafts" (early Milestone 3 pieces, `claude/project-thread-s839ru`, kept out of this milestone; `v0.2.0` ships without the Claude skill).
