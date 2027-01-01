@@ -70,3 +70,7 @@ Branch: `claude/project-thread-63wskd`, from `m1-day-one-tools` at 0dff59e. Befo
 - Track review: unsaved lab edits are lost at a lock, a quit or when the window closes. Ruling: to be solved by keeping the unfinished edit in the encrypted data file, not by delaying the lock; it needs a table, so the joining session is asked for it — costs her the unsaved edit until then.
 - minor (deferred): a blank hazard, step or equipment row resets the safety check; `Before you print` stands above the lab's text; Escape closes the Move form but not the Plan form; the unit's name is not on a lab's exported page; past runs will want hiding within a school year.
 - For the joining session: masking tape is `per: section` in the starter labs, so five sections ask for 6 rolls; `per: run` is probably meant.
+- Fix wave: complete (commits e340ef3, 5204d5b; scoped re-review clean: all 14 points addressed, none open)
+- Task C5: complete (commits 367ce40..5204d5b)
+- minor (deferred): one damaged lab stops the Labs list and the equipment list, though no longer the export; moving a run too close puts tasks on today without saying so; an indent on the very first line of a text is not kept.
+- Track C is ready to join.
