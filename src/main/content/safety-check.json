@@ -1,0 +1,22 @@
+[
+  {
+    "key": "sds",
+    "title": "Review the Safety Data Sheets",
+    "detail": "Identify the hazards: physical, chemical and biological. Read the Safety Data Sheet for every chemical in this lab, household products included. Look at section 2 (hazards), section 4 (first aid), section 8 (protective equipment) and section 10 (what it must not be mixed with). Use the sheet from the maker of the product you have."
+  },
+  {
+    "key": "risks",
+    "title": "Assess the risks",
+    "detail": "For each hazard, decide what harm it could do, how likely that is and how serious it would be. Think about your own room, the size of this class, allergies, and students who need something different. If the risk is too high, do not run the lab. Choose a safer one."
+  },
+  {
+    "key": "actions",
+    "title": "Choose safety actions",
+    "detail": "Choose what will control each risk, in this order: remove the hazard or swap in something safer, use equipment such as a fume hood or eyewash, set rules for how the work is done, then choose goggles, aprons and gloves. Write these into the instructions, go over them with students, and plan how you will watch that they are followed."
+  },
+  {
+    "key": "trial-run",
+    "title": "Do a trial run",
+    "detail": "Do the whole lab yourself before any student does, with the same materials, amounts and equipment, through to clean-up and disposal. Note anything that surprised you and change the lab to fix it."
+  }
+]

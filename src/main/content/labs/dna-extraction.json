@@ -1,0 +1,292 @@
+{
+  "key": "dna-extraction",
+  "lab": {
+    "title": "DNA from strawberries",
+    "topic": "DNA",
+    "drivingQuestion": "What does DNA look like?",
+    "summary": "Students break open strawberry cells with soap and salt, filter the mixture, and use cold alcohol to make the DNA clump together where they can see it.",
+    "periods": {
+      "min": 1,
+      "max": 1
+    },
+    "studentsPerGroup": 2,
+    "costPerGroup": 1,
+    "equipment": [
+      {
+        "name": "Chemical splash goggles",
+        "perGroup": 2,
+        "note": "Chemical-resistant, indirectly vented, marked Z87 and D3. One for each student and adult in the room."
+      },
+      {
+        "name": "Lab apron",
+        "perGroup": 2,
+        "note": ""
+      },
+      {
+        "name": "Test tube (16 × 150 mm)",
+        "perGroup": 1,
+        "note": ""
+      },
+      {
+        "name": "Test tube rack",
+        "perGroup": 1,
+        "note": ""
+      },
+      {
+        "name": "10 mL graduated cylinder",
+        "perGroup": 1,
+        "note": ""
+      },
+      {
+        "name": "Funnel",
+        "perGroup": 1,
+        "note": "Small. A filter held over the cup also works."
+      },
+      {
+        "name": "Ice bucket",
+        "perGroup": 0.25,
+        "note": "Holds the capped tubes of alcohol."
+      },
+      {
+        "name": "Digital balance",
+        "perGroup": 0.0625,
+        "note": "For the teacher, to weigh salt. One for the room."
+      }
+    ],
+    "materials": [
+      {
+        "name": "Strawberry, without leaves",
+        "amount": 1,
+        "unit": "each",
+        "per": "group",
+        "sds": false,
+        "note": "Fresh, or frozen and fully thawed. Ripe ones work best."
+      },
+      {
+        "name": "Isopropyl alcohol, 91%, ice cold",
+        "amount": 10,
+        "unit": "mL",
+        "per": "group",
+        "sds": true,
+        "note": "5 mL is used and 5 mL is spare. 95% ethanol also works. 70% alcohol works less well."
+      },
+      {
+        "name": "Dish soap",
+        "amount": 1.2,
+        "unit": "mL",
+        "per": "group",
+        "sds": true,
+        "note": "Goes into the extraction liquid. See the teacher notes for the recipe."
+      },
+      {
+        "name": "Table salt",
+        "amount": 0.75,
+        "unit": "g",
+        "per": "group",
+        "sds": false,
+        "note": "Goes into the extraction liquid."
+      },
+      {
+        "name": "Zip-top freezer bag, quart size",
+        "amount": 1,
+        "unit": "each",
+        "per": "group",
+        "sds": false,
+        "note": "Freezer bags split less often."
+      },
+      {
+        "name": "Coffee filter",
+        "amount": 1,
+        "unit": "each",
+        "per": "group",
+        "sds": false,
+        "note": ""
+      },
+      {
+        "name": "Clear plastic cup",
+        "amount": 1,
+        "unit": "each",
+        "per": "group",
+        "sds": false,
+        "note": ""
+      },
+      {
+        "name": "Wooden coffee stirrer",
+        "amount": 1,
+        "unit": "each",
+        "per": "group",
+        "sds": false,
+        "note": ""
+      },
+      {
+        "name": "Disposable nitrile gloves, pair",
+        "amount": 2,
+        "unit": "each",
+        "per": "group",
+        "sds": false,
+        "note": "Not latex."
+      },
+      {
+        "name": "Ice",
+        "amount": 1,
+        "unit": "cup",
+        "per": "group",
+        "sds": false,
+        "note": ""
+      },
+      {
+        "name": "Paper towels",
+        "amount": 4,
+        "unit": "each",
+        "per": "group",
+        "sds": false,
+        "note": ""
+      }
+    ],
+    "procedures": {
+      "full": {
+        "intro": "Every living thing has DNA in its cells, but it is normally far too thin to see. In this lab you will get DNA out of millions of strawberry cells at once, so that it clumps together and becomes visible. Each step has a job. As you work, ask what it does to the cell. Before you start, write down what you think DNA will look like.",
+        "steps": [
+          "Put on goggles, an apron and gloves. Check that there are no flames or hot plates in the room.",
+          "Pull any leaves off the strawberry. Put the strawberry in the bag, press out the air, and seal it.",
+          "Gently crush the strawberry with your fingers for 2 minutes, until there are no lumps. Do not pound it, or the bag may split.",
+          "Open the bag and add 15 mL of extraction liquid. Press out the air, seal it again, and mix gently for 1 minute. Try not to make bubbles.",
+          "Put the coffee filter in the funnel over the cup. Pour in the strawberry mixture and let it drip for about 5 minutes. Do not squeeze the filter hard, because it tears.",
+          "Measure 5 mL of the strawberry liquid from the cup into the test tube.",
+          "Collect a capped tube of ice-cold alcohol from your teacher. Tilt the test tube and slowly pour 5 mL of alcohol down its side, so that it floats on top as a clear layer. Do not shake or stir.",
+          "Put the tube in the rack and leave it still for 3 to 5 minutes. Watch the line where the two layers meet. Write down and draw what you see.",
+          "Dip the coffee stirrer in to where the layers meet and turn it slowly in one direction. Lift it out and look at what sticks to it.",
+          "Pour everything from the test tube into the waste container your teacher has labeled for alcohol. Put the bag, filter, stirrer and gloves in the trash.",
+          "Rinse the glassware, wipe the bench, and wash your hands with soap."
+        ]
+      },
+      "questionOnly": {
+        "intro": "DNA is inside the nucleus of a cell, behind two sets of membranes, and it is wound around proteins. Plan a procedure that answers this question: how can you get DNA out of strawberry cells so that you can see it?\n\nYou may use a strawberry, a zip-top bag, extraction liquid (water, dish soap and salt), a coffee filter, a cup, a test tube and 5 mL of ice-cold alcohol. Soap breaks up fatty membranes. Salt helps DNA come away from proteins and clump. DNA does not dissolve in cold alcohol.\n\nPut the steps in an order that makes sense and write down what each step does to the cell. Gloves and goggles stay on, and there must be no flames or hot plates in the room. Your teacher must approve your plan before you start.",
+        "steps": []
+      },
+      "studentDesigned": {
+        "intro": "You can see DNA from a strawberry by breaking open its cells with soap and salt, filtering, and adding ice-cold alcohol. Choose your own question about this process and design the whole investigation. You might compare ripe and unripe fruit, different fruits or vegetables, different amounts of soap or salt, or extraction liquid at different temperatures up to 40 °C.\n\nThink hard about how you will measure the result, because \"more DNA\" has to become something you can count, weigh or compare fairly. Limits for every plan: no more than 10 mL of alcohol for your group, no flames or hot plates in the room, no blenders or knives unless your teacher runs them, and only plant foods your teacher has checked for allergies. Your teacher must approve your question, your procedure and your safety plan before you start.",
+        "steps": []
+      }
+    },
+    "dataTables": [
+      {
+        "title": "What each step did",
+        "columns": [
+          "Step",
+          "What I saw",
+          "What I think it did to the cells"
+        ],
+        "rows": [
+          [
+            "Crushing the strawberry",
+            "",
+            ""
+          ],
+          [
+            "Adding soap and salt",
+            "",
+            ""
+          ],
+          [
+            "Filtering",
+            "",
+            ""
+          ],
+          [
+            "Adding cold alcohol",
+            "",
+            ""
+          ]
+        ]
+      }
+    ],
+    "analysisQuestions": [
+      {
+        "question": "Describe what you pulled out of the tube. How did it compare with what you expected?",
+        "answer": "A white or cloudy, stringy, slimy clump, often with bubbles caught in it. Most students expect to see a double helix."
+      },
+      {
+        "question": "What was the job of each of these: crushing, soap, salt, cold alcohol?",
+        "answer": "Crushing breaks up tissue and cell walls. Soap breaks up the fatty cell and nuclear membranes. Salt helps DNA separate from proteins and clump together. DNA does not dissolve in cold alcohol, so it comes out of the liquid where the layers meet."
+      },
+      {
+        "question": "Why can you see this DNA without a microscope, but not the double helix?",
+        "answer": "You are seeing huge numbers of DNA molecules from millions of cells tangled together. One double helix is about 2 billionths of a meter wide, far too thin to see even with a school light microscope."
+      },
+      {
+        "question": "Garden strawberries have eight copies of each chromosome. Why does that make them a good choice for this lab?",
+        "answer": "Each cell holds more DNA than a cell with two copies, so there is more to collect. Ripe strawberries are also soft and easy to crush."
+      },
+      {
+        "question": "Is the clump pure DNA? How could you find out what else is in it?",
+        "answer": "No. It also holds RNA, some protein and other material from the cell. Scientists can add enzymes that break down proteins or RNA, or measure how the sample absorbs ultraviolet light."
+      },
+      {
+        "question": "Would you expect to find DNA if you did this with a banana? With table sugar? Explain.",
+        "answer": "Banana yes, because it is made of cells. Table sugar no, because it is a purified substance without cells."
+      },
+      {
+        "question": "Name one real use for getting DNA out of cells.",
+        "answer": "Examples: medical tests, identifying people or remains, finding out how species are related, checking food, making medicines."
+      }
+    ],
+    "teacherNotes": "Extraction liquid\n- For 500 mL, which is enough for about 33 groups: 460 mL of water, 40 mL of dish soap and 25 g of table salt. Stir slowly so that it does not foam. Each group uses 15 mL.\n- It can be made the day before. Keep it covered and labeled.\n\nAlcohol: the main safety point in this lab\n- Isopropyl alcohol and ethanol catch fire easily, and 91% isopropyl alcohol gives off vapor that can light at room temperature. No flames, hot plates or other sources of sparks anywhere in the room, and keep the air moving.\n- Do not chill it in an ordinary refrigerator or freezer. Their switches and motors can spark and light the vapor. Measure 10 mL into each capped tube and stand the tubes upright in a bucket of ice for at least 30 minutes.\n- Keep the main bottle closed and in the flammables cabinet, not out in the room. Hand out the small tubes only when groups reach that step.\n\nAllergies\n- Some people react to strawberry on their skin. Ask in the private way your school uses. Kiwi and banana are common swaps, but people with a latex allergy can react to both, so check first. Thawed frozen peas are another choice.\n\nTips\n- Frozen strawberries must be fully thawed. They are often easier to crush.\n- The most common failure is mixing the layers. Show how to pour down the side of a tilted tube.\n- If no DNA shows after 5 minutes, check that the alcohol is at least 91% and really cold, and that the strawberry was fully crushed.\n- If you have no test tubes, use narrow clear plastic tubes, not wide cups, which need far more alcohol.\n- Students will ask to take it home. The clump is wet with alcohol, so the answer is no.\n\nCommon wrong ideas to listen for\n- \"I can see the double helix.\"\n- \"Only animals have DNA\" or \"the food we eat has no DNA in it.\"\n- \"This is pure DNA.\"\n\nDisposal\n- Collect everything that holds alcohol in one labeled, closed container kept away from heat, and dispose of it by your school's rules for flammable waste. Do not pour it down the sink unless your school's rules allow it. The rest goes in the trash.",
+    "hazards": [
+      {
+        "hazard": "The alcohol catches fire easily, and so does its vapor.",
+        "precaution": "No flames, hot plates or sparks in the room. Keep the tube capped until you need it, and use only the amount given."
+      },
+      {
+        "hazard": "Alcohol stings and can seriously irritate eyes. Breathing a lot of its vapor can make you dizzy.",
+        "precaution": "Wear splash goggles the whole time. Keep your face away from the tube. If alcohol gets in an eye, tell the teacher and rinse at the eyewash for at least 15 minutes. Tell the teacher if you feel dizzy or sick."
+      },
+      {
+        "hazard": "Rubbing alcohol is poisonous to drink, and nothing in this lab is food any more.",
+        "precaution": "Do not eat the strawberries or taste anything, and do not take anything home."
+      },
+      {
+        "hazard": "Strawberries cause an allergic reaction in some people.",
+        "precaution": "Wear gloves. If you have a food or latex allergy, tell the teacher privately before the lab."
+      },
+      {
+        "hazard": "Soap can irritate eyes and makes spills slippery.",
+        "precaution": "Keep goggles on, and wipe up spills at once."
+      },
+      {
+        "hazard": "Glass test tubes can break.",
+        "precaution": "Keep the tube in the rack. Tell the teacher about any broken glass and do not pick it up."
+      }
+    ],
+    "prepSteps": [
+      {
+        "text": "Ask about food and latex allergies in the private way your school uses, and choose the fruit.",
+        "daysBefore": 7
+      },
+      {
+        "text": "Read the Safety Data Sheets for isopropyl alcohol 91% and dish soap. Find out how your school disposes of flammable waste.",
+        "daysBefore": 7
+      },
+      {
+        "text": "Do a trial run with the same brand of soap and alcohol.",
+        "daysBefore": 3
+      },
+      {
+        "text": "Buy strawberries, or thaw frozen ones overnight in a refrigerator. Get ice.",
+        "daysBefore": 1
+      },
+      {
+        "text": "Make the extraction liquid: 460 mL water, 40 mL dish soap and 25 g salt for every 33 groups.",
+        "daysBefore": 1
+      },
+      {
+        "text": "At least 30 minutes before class, measure 10 mL of alcohol into a capped tube for each group and stand the tubes in ice. Do not use a refrigerator or freezer.",
+        "daysBefore": 0
+      },
+      {
+        "text": "Turn off and remove all flames and hot plates. Set out a labeled waste container for alcohol.",
+        "daysBefore": 0
+      }
+    ]
+  }
+}
