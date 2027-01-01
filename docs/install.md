@@ -20,6 +20,8 @@ Open the Releases page:
 
 The newest version is at the top. Its files are listed under **Assets**. You may need to click **Assets** to see them.
 
+Ignore the two files called **Source code**. If there is no `.dmg` file yet, wait half an hour and reload the page.
+
 ## Which file to download
 
 1. Click the Apple menu and choose **About This Mac**.
@@ -39,12 +41,12 @@ Your Mac will warn you the first time. This is expected. It happens because the 
 
 1. Open your **Applications** folder.
 2. Double-click **Teacher's Helper**.
-3. A warning appears. Close it. Do not move the app to the Trash.
+3. A warning appears. Click **Done** (older versions of macOS say **Cancel**). Do not click **Move to Trash**.
 4. Click the Apple menu and choose **System Settings**.
 5. Click **Privacy & Security**.
 6. Scroll down to **Security**.
 7. Next to the message about Teacher's Helper, click **Open Anyway**.
-8. If your Mac asks, confirm and type your Mac password.
+8. A second warning may appear. Click **Open Anyway** again, then type the password you use to log in to your Mac.
 
 The **Open Anyway** button only stays for about an hour. If you do not see it, double-click the app again, then go back to step 4.
 
@@ -57,9 +59,9 @@ Try this:
 1. Open **Terminal**. It is in **Applications**, inside **Utilities**.
 2. Copy the line below, paste it into Terminal, and press Return.
 
-```
-xattr -cr "/Applications/Teacher's Helper.app"
-```
+   ```
+   xattr -cr "/Applications/Teacher's Helper.app"
+   ```
 
 3. Nothing may appear. That is normal.
 4. Open Teacher's Helper again.

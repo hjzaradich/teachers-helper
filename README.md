@@ -6,11 +6,11 @@ Everything stays in one encrypted file on her Mac. The app makes no network conn
 
 ## Status
 
-The design and the build plans are written. Building starts with Milestone 0, an app that installs and keeps a small task list safely. See `docs/handoff.md` for where things stand.
+The design and the build plans are written. Milestone 0, an app that installs and keeps a small task list safely, is being built. See `docs/handoff.md` for where things stand.
 
 ## Install
 
-Builds appear on this repository's Releases page. The install steps arrive with the first build, in `docs/install.md`.
+Builds appear on this repository's Releases page. To install one, follow [the install steps](docs/install.md).
 
 ## Working on it
 
