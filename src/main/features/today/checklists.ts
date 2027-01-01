@@ -58,7 +58,7 @@ export function history(db: Db, templateId: string): Checklist[] {
 
 /**
  * Hers are saved turned off, like a starter. An edit changes the next one started, and ends the draft.
- * A new repeat that makes one due, while it is on, starts it at once.
+ * A new repeat counts from today, and leaves one that is in use until its next date.
  */
 export function saveTemplate(
   db: Db,
@@ -86,8 +86,16 @@ export function saveTemplate(
     db.run('DELETE FROM checklist_template_item WHERE template_id = ?', [id]);
   }
   addTemplateItems(db, id, items);
-  if (before !== null && before !== repeat) startDueChecklists(db, localDate(now), now, id);
+  if (before !== null && before !== repeat) countFromToday(db, id, input.repeat, localDate(now), now);
   return id;
+}
+
+/** For a new repeat of one that is on. With none in use, it is as if it had just been turned on. */
+function countFromToday(db: Db, id: string, rule: RepeatRule, today: string, now: Date): void {
+  if (templateRow(db, id).active_since === null) return;
+  db.run('UPDATE checklist_template SET active_since = ? WHERE id = ?', [today, id]);
+  const inUse = db.get('SELECT 1 FROM checklist WHERE template_id = ? AND closed_at IS NULL', [id]);
+  if (!inUse) startOnTurningOn(db, id, rule, today, now);
 }
 
 /** The checklist in use is closed with it, because nothing else could ever close it. */
@@ -106,7 +114,10 @@ export function setActive(db: Db, id: string, active: boolean, today: string, no
   if (rule.kind === 'manual') throw new PlainError('That checklist does not repeat. Use Start now.');
   if (active === (row.active_since !== null)) return;
   db.run('UPDATE checklist_template SET active_since = ? WHERE id = ?', [active ? today : null, id]);
-  if (!active) return;
+  if (active) startOnTurningOn(db, id, rule, today, now);
+}
+
+function startOnTurningOn(db: Db, id: string, rule: RepeatRule, today: string, now: Date): void {
   if (rule.kind !== 'weekly' && rule.kind !== 'monthly') {
     startDueChecklists(db, today, now, id);
     return;

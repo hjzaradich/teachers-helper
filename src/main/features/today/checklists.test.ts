@@ -194,13 +194,36 @@ it.each<['grading-period' | 'year-start' | 'year-end', Partial<SchoolDates>, str
   expect(waitingOf(id, today)).toBeNull();
 });
 
-it('starts at once what a changed repeat makes due, dated as an unlock would date it', () => {
+it('starts one as if just turned on, when the repeat changes and none is in use', () => {
   const id = saveAs({ kind: 'year-end' });
   activate(id, '2027-01-06');
   saveTemplate(db, { ...weekly, id, items: ['one', 'two'] }, new Date(2027, 0, 12, 9));
-  expect(startedOn()).toEqual(['2027-01-11']);
+  expect(startedOn()).toEqual(['2027-01-12']);
   expect(waitingOf(id, '2027-01-12')).toBeNull();
   expect(startDueChecklists(db, '2027-01-12', now)).toBe(0);
+});
+
+const activeSince = (id: string) =>
+  db.get<{ active_since: string | null }>('SELECT active_since FROM checklist_template WHERE id = ?', [id])!.active_since;
+
+it('leaves the one in use open when the repeat changes, until the next date of the new one', () => {
+  activate(weeklyOnMonday, '2027-01-04'); tickFirstItem();
+  const before = open();
+  // On a Wednesday, to Tuesdays: yesterday's Tuesday does not count.
+  const tuesday = { kind: 'weekly', weekday: 2 } as const;
+  saveTemplate(db, { id: weeklyOnMonday, title: 'Tuesdays', repeat: tuesday, items: ['three'] }, new Date(2027, 0, 6, 9));
+  expect(open()).toEqual(before);
+  expect(startDueChecklists(db, '2027-01-06', now)).toBe(0);
+  expect(startDueChecklists(db, '2027-01-11', now)).toBe(0);
+  expect(open()).toEqual(before);
+  expect(startDueChecklists(db, '2027-01-12', now)).toBe(1);
+  expect(startedOn()).toEqual(['2027-01-12']);
+});
+
+it('does not move the day it was turned on when only the words change', () => {
+  activate(weeklyOnMonday, '2027-01-04');
+  saveTemplate(db, { ...weekly, id: weeklyOnMonday, title: 'Renamed', items: ['three'] }, new Date(2027, 0, 6, 9));
+  expect(activeSince(weeklyOnMonday)).toBe('2027-01-04');
 });
 
 it('leaves the one in use alone when an edit makes nothing due', () => {
