@@ -18,13 +18,13 @@ Branch: `claude/project-thread-j8gchd`, from `claude/project-thread-s839ru` (295
 
 ### Rulings
 
-- RA1: the minutes per kind are in `ask/times.ts`, and Track B uses them from there — one list, as the plan asks — costs a move if the joining session wants it elsewhere.
+- RA1: the minutes per kind are `KIND_MINUTES` in `features/handoff/words.ts`, written by Track B; this branch has the same lines — one list, as the plan asks — costs nothing when joined.
 - RA2: the steps after sending name `Bring in an answer`; the control itself is Track B's.
 - RA3: what Claude gets is a page of its own at `/claude-drafts/ask/send` (`?job=` for one), through `AskScreen`, which has that route already — no change to a shared file — costs nothing.
 - RA4: this track's styles are in `ask/ask.css`, named `ask-…`.
 - RA5: no permission is opened for the clipboard. Copying uses what the browser allows on a click without one.
 - RA6: what she typed in a form is kept in the window's memory, also through a lock, and is gone when the app quits — the plan asks for leaving and coming back only — costs a few retyped lines after a quit.
-- RA7: only the lab, outline and rubric have been timed in the cloud, so the minutes are estimates: lab 10, outline 5, slides 5, questions 3, rubric 3.
+- RA7: the minutes are estimates: only the lab has been timed in the teacher's account.
 
 ## Progress
 

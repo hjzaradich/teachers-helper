@@ -8,3 +8,12 @@ export const KIND_WORDS: Record<JobTypeName, string> = {
   'slide-deck': 'slides',
   'question-set': 'questions',
 };
+
+/** About how many minutes Claude takes for one. */
+export const KIND_MINUTES: Record<JobTypeName, number> = {
+  'lab-draft': 10,
+  'rubric-draft': 5,
+  'lesson-outline': 5,
+  'slide-deck': 5,
+  'question-set': 5,
+};
