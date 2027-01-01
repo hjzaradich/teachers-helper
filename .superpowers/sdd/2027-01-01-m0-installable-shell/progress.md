@@ -136,3 +136,8 @@ Briefs, reports and review packages sit beside this file and are not versioned.
 - CI: GitHub had no free Mac machine for the run at d47682f either. Repeated at 3700028.
 - Milestone: on 2027-01-01 the project owner approved merging finished work and making technical decisions without asking. CLAUDE.md and docs/handoff.md say so.
 - CI: green on GitHub's Mac at 3700028 (tasks 1 to 12): https://github.com/hjzaradich/teachers-helper/actions/runs/53185759041
+- Task 13: fix round 1/5 (1 Important and 3 minors addressed, 0 open — the passcode check could reopen a vault that was locking; commit 9b8733f, diff read by the managing session)
+- Task 13: complete (commits aa0d757..9b8733f, review clean)
+- Task 13: Ruling: new channel `export:checkPasscode`, so a wrong passcode is told before the folder window opens — costs nothing if wrong.
+- Task 13: minor (deferred to the roster import): CSV values that start with `=`, `+`, `-` or `@` are read as formulas by spreadsheet apps.
+- Task 14: Ruling: choosing a new backup folder makes a backup there at once if that folder has none from today — the old folder may be the one that failed — costs one extra backup.
