@@ -44,3 +44,8 @@ Each task against itself: arithmetic in A1, A2, B1, C3 worked by hand, agrees. T
 - Task F2: review of 401703b..0448e99 found one Important, plan-mandated: nothing records when a task was finished, which A1 needs.
 - Task F2: Ruling: `done_at` is added to migration 2 itself, not as version 3 — no data file has been opened with version 2 yet, since the milestone branch does not exist — costs nothing if wrong.
 - Task F2: Ruling: the four minors go into the same round, because the tracks cannot edit those files — costs one short round.
+- Task F2: fix round 1/5 (5 addressed, 0 open; commits f8564fd..a688e44)
+- Task F2: complete (commits 401703b..a688e44, review clean)
+- Task F2: Ruling: `createHashRouter` in place of `<HashRouter>`, so that C1 can ask before changes are lost — costs nothing if wrong.
+- Tracks: search box labels must be unique, so name the course, "unit" or "lab". A task finished under version 1 has no finish time: sort those last. Nothing announces a new library folder: compare it at `library:get` and on window focus. New handlers must pass `requiresUnlocked: true`. `setNow` stops the clock.
+- Task F2: minor (carried to F3): a stray duplicate comment above `App()`; the rest of the suite plus the packaged app run in F3.
