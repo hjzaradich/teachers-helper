@@ -13,6 +13,7 @@ import {
   isWhole,
   parseKeyFile,
   rewrapPasscode,
+  rewrapRecoveryCode,
   unlockWithPasscode,
   unlockWithRecoveryCode,
   type KdfParams,
@@ -107,9 +108,7 @@ export class Vault extends EventEmitter<VaultEvents> {
   create(passcode: string, recoveryCode: string): Promise<void> {
     return this.inTurn(async () => {
       assertPasscode(passcode);
-      if (!RECOVERY_CODE_PATTERN.test(normalizeRecoveryCode(recoveryCode))) {
-        throw new Error('The recovery code is not complete');
-      }
+      assertRecoveryCode(recoveryCode);
       const { vaultFile, keysFile, keysCopyFile, userData } = this.paths;
       if (this.state() !== 'none') throw new Error('There is already a vault here');
       await mkdir(userData, { recursive: true });
@@ -184,13 +183,15 @@ export class Vault extends EventEmitter<VaultEvents> {
   changePasscode(current: string, next: string): Promise<boolean> {
     return this.inTurn(async () => {
       assertPasscode(next);
-      const keyFile = this.readKeyFile();
-      const key = keyOrNothing(keyFile, current);
-      if (!key) return false;
-      const updated = rewrapPasscode(keyFile, key, next);
-      await this.replaceKeyFile(keyFile, updated);
-      if (this.session) this.session.keyFile = updated;
-      return true;
+      return this.rewrapNow(current, (keyFile, key) => rewrapPasscode(keyFile, key, next));
+    });
+  }
+
+  /** The old code then only opens backups made before this. Returns and throws as changePasscode does. */
+  changeRecoveryCode(passcode: string, recoveryCode: string): Promise<boolean> {
+    return this.inTurn(async () => {
+      assertRecoveryCode(recoveryCode);
+      return this.rewrapNow(passcode, (keyFile, key) => rewrapRecoveryCode(keyFile, key, recoveryCode));
     });
   }
 
@@ -301,6 +302,18 @@ export class Vault extends EventEmitter<VaultEvents> {
     if (!loaded.ok) return loaded;
     await this.upgradeAndOpen(key, keyFile, loaded.value);
     return { ok: true };
+  }
+
+  /** Saves the keys file that `rewrap` makes, or returns false for a wrong passcode. */
+  private async rewrapNow(passcode: string, rewrap: (keyFile: KeyFile, key: Buffer) => KeyFile): Promise<boolean> {
+    const keyFile = this.readKeyFile();
+    const key = keyOrNothing(keyFile, passcode);
+    if (!key) return false;
+    const updated = rewrap(keyFile, key);
+    await this.replaceKeyFile(keyFile, updated);
+    // A lock puts back what the session holds, which must not be the old keys.
+    if (this.session) this.session.keyFile = updated;
+    return true;
   }
 
   private async lockNow(): Promise<void> {
@@ -515,6 +528,12 @@ export class Vault extends EventEmitter<VaultEvents> {
 function assertPasscode(passcode: string): void {
   if (!isLongEnough(passcode)) {
     throw new Error(`The passcode needs at least ${MIN_PASSCODE_LENGTH} characters`);
+  }
+}
+
+function assertRecoveryCode(recoveryCode: string): void {
+  if (!RECOVERY_CODE_PATTERN.test(normalizeRecoveryCode(recoveryCode))) {
+    throw new Error('The recovery code is not complete');
   }
 }
 
