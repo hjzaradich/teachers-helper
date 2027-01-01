@@ -32,3 +32,5 @@ Branch: `claude/project-thread-j8gchd`, from `claude/project-thread-s839ru` (295
 - Task A1: reviewed, approved, no important finding. Ruling RA8: five of its minors are fixed before A2 all the same, since A2 and A3 build on the frame.
 - For the joining session: `handoff:send` takes ids only, so a change within the milliseconds after the last look is not seen; a fingerprint in the contract would close it. `TeachingFiles` could have an `open(materialId)`, which would make `ask-open.ts` nearly empty. The sentence about `Help Improve our AI models` belongs to no task's screen yet.
 - Task A1: fix round 1/5 built (fba57b6..eb01bad); scoped re-review runs beside A2.
+- Task A1: complete (3004b55..eb01bad; fix round 1, clean). Minors (deferred to A3 or the last review): moving to another unit during an add says "typed since" although nothing was; a unit name she changed is put back when she comes from an outline of the same unit; the guard against a double click has no test with a real double click.
+- Task A2: built (49258da..2e205ba), in review.
