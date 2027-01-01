@@ -62,3 +62,11 @@ Branch: `claude/project-thread-63wskd`, from `m1-day-one-tools` at 0dff59e. Befo
 - Task C4: minor (for the track's review): equipment with a count but no name or note is left out of the prep sheet and the teacher notes, while a material prints as `No name yet`.
 - Task C4: starter labs are added only once, so a data file made before the notes changed keeps the old ones (the Windows test copy).
 - Task C5: Ruling: a line of hers that starts with `- ` is exported as a list item, not as `\-` — she and the starter labs write lists that way, and it reads better both as text and in a viewer — costs nothing if wrong.
+- Task C5: review of 367ce40..3163ba3: two Important (titles with `ẞ` and `ss` can make the export fail; one unreadable lab stops the whole export).
+- Track review at a43d1c7: ready to join, with fixes. No way past the print gate, nothing Critical. Important: after prep steps are edited, Today and the prep sheet disagree without a word.
+- Ruling: one fix wave answers both reviews (`track-c-fix-brief.md`): all Important findings and the minors that make screen, paper and export agree — costs one round.
+- Ruling: changed prep steps do not touch tasks that were already made; she is told to plan the run again — making them anew would overwrite tasks she changed — costs a later change if she finds it a nuisance.
+- Ruling: the lab pages in the export start with a UTF-8 mark and their names stop at 100 bytes — so that they open right by double-click — costs nothing if wrong.
+- Track review: unsaved lab edits are lost at a lock, a quit or when the window closes. Ruling: to be solved by keeping the unfinished edit in the encrypted data file, not by delaying the lock; it needs a table, so the joining session is asked for it — costs her the unsaved edit until then.
+- minor (deferred): a blank hazard, step or equipment row resets the safety check; `Before you print` stands above the lab's text; Escape closes the Move form but not the Plan form; the unit's name is not on a lab's exported page; past runs will want hiding within a school year.
+- For the joining session: masking tape is `per: section` in the starter labs, so five sections ask for 6 rolls; `per: run` is probably meant.
