@@ -35,6 +35,13 @@ const titles = (vault: Vault) =>
   vault.read((db) => db.all<{ title: string }>('SELECT title FROM task ORDER BY title')).map((t) => t.title);
 const readKeys = () => JSON.parse(readFileSync(paths.keysFile, 'utf8')) as KeyFile;
 const truncateVault = () => writeFileSync(paths.vaultFile, readFileSync(paths.vaultFile).subarray(0, 10));
+/** Alters one character of the key that the recovery code opens. The file still looks whole. */
+const damageRecovery = (path: string) => {
+  const keys = JSON.parse(readFileSync(path, 'utf8')) as KeyFile;
+  const { wrapped } = keys.recovery;
+  keys.recovery.wrapped = `${wrapped.slice(0, 40)}${wrapped[40] === 'A' ? 'B' : 'A'}${wrapped.slice(41)}`;
+  writeFileSync(path, JSON.stringify(keys, null, 2));
+};
 const damagedFiles = () => readdirSync(paths.userData).filter((name) => name.startsWith('vault.damaged-'));
 /** Replaces the data file with these bytes, correctly encrypted. */
 const replaceContents = (change: (plain: Buffer) => Uint8Array) => {
@@ -696,6 +703,40 @@ describe('The copy of the keys file', () => {
     await expect(v.changePasscode('correct horse', 'newer passcode')).rejects.toThrow();
     expect(readFileSync(paths.keysCopyFile, 'utf8')).toBe(old);
     rmdirSync(inTheWay); await v.lock(); expect(both()).toEqual([old, old]);
+  });
+
+  it('saves the recovery code when the first file is damaged in a way that the passcode does not show', async () => {
+    await v.lock();
+    damageRecovery(paths.keysFile);
+    expect(await v.unlockWithRecovery(code, 'new passcode')).toEqual(WRONG);
+    expect(await v.unlock('correct horse')).toEqual({ ok: true });
+    await v.lock();
+    expect(readFileSync(paths.keysCopyFile, 'utf8')).toBe(readFileSync(paths.keysFile, 'utf8'));
+    expect(await v.unlockWithRecovery(code, 'new passcode')).toEqual({ ok: true });
+  });
+
+  it('does not stop the passcode from working when both files have that damage, and a new code ends it', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await v.lock();
+    damageRecovery(paths.keysFile); damageRecovery(paths.keysCopyFile);
+    expect(await v.unlock('correct horse')).toEqual({ ok: true });
+    expect(log).toHaveBeenCalledWith('The recovery code no longer opens the data');
+    const newCode = generateRecoveryCode();
+    expect(await v.changeRecoveryCode('correct horse', newCode)).toBe(true); await v.lock();
+    log.mockClear();
+    expect(await v.unlock('correct horse')).toEqual({ ok: true }); await v.lock();
+    expect(log).not.toHaveBeenCalled();
+    expect(await v.unlockWithRecovery(newCode, 'new passcode')).toEqual({ ok: true });
+  });
+
+  it('is not used for that damage if it opens with another passcode', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const old = readFileSync(paths.keysCopyFile);
+    await v.changePasscode('correct horse', 'another one'); await v.lock();
+    writeFileSync(paths.keysCopyFile, old); damageRecovery(paths.keysFile);
+    expect(await v.unlock('another one')).toEqual({ ok: true }); await v.lock();
+    expect(await v.unlock('correct horse')).toEqual(WRONG);
+    expect(await v.unlock('another one')).toEqual({ ok: true });
   });
 
   it('left by an earlier setup is set aside, not used', async () => {

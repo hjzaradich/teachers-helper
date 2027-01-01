@@ -12,6 +12,7 @@ import {
   DEFAULT_KDF,
   isWhole,
   parseKeyFile,
+  recoveryIsIntact,
   rewrapPasscode,
   rewrapRecoveryCode,
   unlockWithPasscode,
@@ -304,7 +305,7 @@ export class Vault extends EventEmitter<VaultEvents> {
     const { keyFile, key } = unwrapped.value;
     const loaded = await this.load(key);
     if (!loaded.ok) return loaded;
-    await this.upgradeAndOpen(key, keyFile, loaded.value);
+    await this.upgradeAndOpen(key, this.withRecovery(keyFile, key, passcode), loaded.value);
     return { ok: true };
   }
 
@@ -450,6 +451,22 @@ export class Vault extends EventEmitter<VaultEvents> {
       }
     }
     throw new KeysUnusableError('Neither keys file can be used', { cause: problem });
+  }
+
+  /**
+   * The same keys file, or the copy if only that one still opens with the recovery code. The passcode
+   * must open it too, so an outdated copy is never brought back.
+   */
+  private withRecovery(keyFile: KeyFile, key: Buffer, passcode: string): KeyFile {
+    if (recoveryIsIntact(keyFile, key)) return keyFile;
+    try {
+      const copy = parseKeyFile(readFileSync(this.paths.keysCopyFile, 'utf8'));
+      if (unlockWithPasscode(copy, passcode).equals(key) && recoveryIsIntact(copy, key)) return copy;
+    } catch {
+      // No better than the first.
+    }
+    console.error('The recovery code no longer opens the data');
+    return keyFile;
   }
 
   private anyKeysFile(): boolean {
