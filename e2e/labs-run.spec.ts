@@ -77,6 +77,11 @@ test('she plans the enzyme lab, sees the amounts as she types, and gets dated pr
 test('she moves a run, then deletes it after being asked, and its tasks follow', async ({ launchApp }) => {
   const ctx = await launchApp(); await completeFirstRun(ctx, 'correct horse'); const { page } = ctx;
   await openEnzymes(page);
+  await button(page, 'Plan a run').click();
+  await page.getByLabel('Groups in each section').focus();
+  await page.keyboard.press('Escape');
+  await expect(page.getByLabel('Groups in each section')).toHaveCount(0);
+  await expect(button(page, 'Plan a run')).toBeFocused();
   await plan(page, inDays(10));
   await plan(page, inDays(30));
   await expect(runs(page)).toHaveCount(2);
@@ -90,7 +95,7 @@ test('she moves a run, then deletes it after being asked, and its tasks follow',
   await move.press('Enter');
   await page.getByLabel('New date').fill(inDays(40));
   await button(page, 'Save new date').click();
-  await expect(notice(page)).toHaveText(`Moved to ${written(inDays(40))}. Prep that is not done moved with it.`);
+  await expect(notice(page)).toHaveText(`Moved to ${written(inDays(40))}. Prep tasks that are not done moved with it.`);
   await expect(page.getByRole('heading', { name: 'Planned runs' })).toBeFocused();
   await expect(runs(page).first()).toContainText(written(inDays(30)));
   await expect(runs(page).last()).toContainText(written(inDays(40)));

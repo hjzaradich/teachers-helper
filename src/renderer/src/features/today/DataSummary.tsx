@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 import { invoke } from '../../api';
 import { ErrorText } from '../../components/ErrorText';
 import { useAction } from '../../hooks/useAction';
+import { savedText } from '../../saved-text';
 
 /** The page about how the app handles data, to hand to whoever approves apps at the school. */
 export function DataSummary() {
@@ -30,7 +31,7 @@ export function DataSummary() {
       </div>
       <ErrorText text={error} />
       {/* The empty element stays, so that a screen reader announces what is put in it. */}
-      <div role="status">{savedAs && <p>Saved as {savedAs}</p>}</div>
+      <div role="status">{savedAs && <p>{savedText(savedAs)}</p>}</div>
     </section>
   );
 }

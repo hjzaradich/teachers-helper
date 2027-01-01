@@ -20,6 +20,7 @@ import { invoke } from '../../api';
 import { ErrorText } from '../../components/ErrorText';
 import { Question } from '../../components/Question';
 import { useAction } from '../../hooks/useAction';
+import { onEscape } from '../../on-escape';
 import { DateField, ProblemContext, TextField } from './fields';
 import { MaterialNote, Table } from './parts';
 import { isPrintable, PrintButtons } from './print';
@@ -148,7 +149,7 @@ function Planner({ lab, onPlanned, onCancel }: PlannerProps) {
 
   return (
     <ProblemContext value={problem}>
-      <form className="lab-planner" aria-label="Plan a run" noValidate ref={form} onSubmit={save}>
+      <form className="lab-planner" aria-label="Plan a run" noValidate ref={form} onSubmit={save} onKeyDown={onEscape(onCancel)}>
         <div className="lab-line">
           <DateField
             path="date"
@@ -320,7 +321,7 @@ function MoveRun({ run: planned, onMoved, onCancel }: { run: LabRun; onMoved(not
       setProblem(date ? null : NO_DATE);
       if (!date) return;
       await invoke('labs:moveRun', { runId: planned.id, date });
-      onMoved(`Moved to ${written(date)}. Prep that is not done moved with it.`);
+      onMoved(`Moved to ${written(date)}. Prep tasks that are not done moved with it.`);
     });
   };
 
@@ -332,7 +333,7 @@ function MoveRun({ run: planned, onMoved, onCancel }: { run: LabRun; onMoved(not
         noValidate
         ref={form}
         onSubmit={save}
-        onKeyDown={(event) => event.key === 'Escape' && onCancel()}
+        onKeyDown={onEscape(onCancel)}
       >
         <DateField
           path="date"

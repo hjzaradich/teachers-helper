@@ -42,6 +42,7 @@ export function LabPage() {
   return (
     <main className="screen lab">
       {lab.data && <LabView key={id} lab={lab.data} />}
+      {lab.error && !lab.data && <h1>Lab</h1>}
       <ErrorText text={lab.error} />
     </main>
   );
@@ -75,7 +76,7 @@ function LabView({ lab }: { lab: Lab }) {
         </p>
       )}
       <UnfinishedEdit id={id} />
-      {!lab.verified && <p className="lab-draft">{DRAFT_NOTE}</p>}
+      {!lab.verified && <p className="draft">{DRAFT_NOTE}</p>}
       <EditOrDelete id={id} title={content.title} />
 
       {content.drivingQuestion && <p className="lab-driving-question">{content.drivingQuestion}</p>}
@@ -133,7 +134,7 @@ function EditOrDelete({ id, title }: { id: string; title: string }) {
       </div>
       {asking && (
         <Question
-          text={`Delete “${title}”? Its planned dates and their prep tasks go too. You cannot get them back.`}
+          text={`Delete “${title}”? Its planned runs and their prep tasks go too. You cannot get them back.`}
           yes="Delete lab"
           no="Keep it"
           onYes={() => void remove()}

@@ -11,11 +11,11 @@ export function Equipment() {
   const equipment = useQuery('labs:equipment', undefined, ['lab', 'owned_equipment']);
   return (
     <main className="screen">
-      <p className="lab-back">
+      <p className="back">
         <Link to="/teaching/labs">Back to labs</Link>
       </p>
       <h1>Equipment</h1>
-      <p className="help">Tick what you have. The names come from your labs.</p>
+      <p className="help">Check off what you have. The names come from your labs.</p>
       <ErrorText text={equipment.error} />
       {equipment.data && <Boxes items={equipment.data} />}
     </main>
@@ -32,7 +32,7 @@ function Boxes({ items }: { items: LabsInvoke['labs:equipment'][1] }) {
     return invoke('labs:setOwned', { name, owned });
   };
 
-  if (names.length === 0) return <p>Nothing to tick yet. What you list as equipment in a lab shows up here.</p>;
+  if (names.length === 0) return <p>Nothing to check off yet. What you list as equipment in a lab shows up here.</p>;
   return (
     <ul className="lab-equipment">
       {names.map((name) => (

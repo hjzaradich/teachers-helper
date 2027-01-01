@@ -79,7 +79,7 @@ export function registerVaultHandlers(vault: Vault, lock: () => Promise<void>): 
       return await vault.recoverFrom(id, passcode);
     } catch (error) {
       console.error('A snapshot could not be restored', error);
-      throw new PlainError('That copy could not be restored. Please try again, or choose another one.');
+      throw new PlainError('That copy could not be restored. Try again, or choose another one.');
     }
   });
   handle('print:window', z.void(), (_req, event) => printPage(event.sender));

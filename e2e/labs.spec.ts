@@ -322,7 +322,7 @@ test('deleting a lab asks first and takes it off the list', async ({ launchApp }
   await openLab(page, ENZYMES);
   await button(page, 'Delete').click();
   const question = page.getByRole('alertdialog');
-  await expect(question).toContainText('planned dates and their prep tasks');
+  await expect(question).toContainText('planned runs and their prep tasks');
   await expect(button(page, 'Keep it')).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(question).toHaveCount(0);
@@ -444,8 +444,9 @@ test('no heading of a table breaks inside a word', async ({ launchApp }) => {
 
 test('a lab that is not there says so', async ({ launchApp }) => {
   const ctx = await launchApp(); await completeFirstRun(ctx, 'correct horse'); const { page } = ctx;
-  for (const address of ['/teaching/labs/none', '/teaching/labs/none/edit']) {
+  for (const [address, title] of [['/teaching/labs/none', 'Lab'], ['/teaching/labs/none/edit', 'Edit lab']]) {
     await page.evaluate((to) => { window.location.hash = to; }, address);
     await expect(page.getByRole('alert')).toHaveText('That lab is no longer there.');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
   }
 });

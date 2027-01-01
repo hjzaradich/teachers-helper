@@ -1,7 +1,7 @@
 import type { ElectronApplication, Page } from '@playwright/test';
 import { addTask, completeFirstRun, expect, failWith, goTo, setNow, test, unlock } from './fixtures';
 
-const SORRY = 'Something went wrong. Please try again.';
+const SORRY = 'Something went wrong. Try again.';
 
 const section = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
@@ -205,10 +205,10 @@ test('a task can be linked to a unit or a lab, and the link is not lost without 
     ipcMain.removeHandler('library:get');
     ipcMain.removeHandler('labs:list');
     ipcMain.handle('library:get', () => ({ ok: true, value: { available: true, courses, looseFiles: 0 } }));
-    ipcMain.handle('labs:list', () => ({ ok: true, value: [{ id: 'l1', title: 'Gel run' }] }));
+    ipcMain.handle('labs:list', () => ({ ok: true, value: [{ id: 'l1', title: 'Gel run' }, { id: 'l2', title: 'Gel run' }] }));
   });
   await button(page, 'Order yeast').click();
-  await expect(link.getByRole('option')).toHaveText(['None', 'Biology: Enzymes', 'Gel run']);
+  await expect(link.getByRole('option')).toHaveText(['None', 'Biology: Enzymes', 'Gel run', 'Gel run (2)']);
   await link.selectOption({ label: 'Gel run' });
   await expect(link).toHaveValue('lab:l1');
 

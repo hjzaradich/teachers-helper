@@ -334,6 +334,20 @@ kbd {
   color: var(--ink-quiet);
 }
 
+/* The way back, above the title of a screen inside an area. */
+.screen .back {
+  margin-bottom: var(--space-2);
+}
+
+/* Says that a starter is hers to check. */
+.draft {
+  width: fit-content;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius);
+  background: var(--notice);
+  color: var(--on-notice);
+}
+
 /* One subject on the Settings screen. */
 .panel {
   margin-top: var(--space-5);
@@ -369,6 +383,10 @@ kbd {
 /* As wide as in first run. */
 .panel .code-page {
   max-width: 456px;
+}
+
+.narrow-form [role='status'] + .help {
+  margin-top: var(--space-3);
 }
 
 .changed {

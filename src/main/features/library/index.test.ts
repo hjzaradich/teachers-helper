@@ -15,6 +15,10 @@ import { registerLibrary } from '.';
 import { FakeProcess } from './fake-index-process';
 import { saveCourse, saveUnit } from './library';
 
+// Ends as soon as it is so. A busy machine can take seconds for what is a moment elsewhere.
+const SOON = { timeout: 10_000, interval: 5 };
+vi.setConfig({ testTimeout: 30_000 });
+
 type Listener = (event: unknown, payload: unknown) => Promise<{ ok: boolean; value?: unknown; message?: string }>;
 const { listeners, appEvents, shown, opened, previewed, quits, system, workers } = vi.hoisted(() => ({
   listeners: new Map<string, Listener>(),
@@ -209,7 +213,7 @@ it('removes a course with no folder once its last unit is forgotten', async () =
   const id = (await get()).courses[0].units[0].id;
   rmSync(join(dir, 'Biology'), { recursive: true });
   expect(await ask('library:forgetUnit', { id })).toMatchObject({ ok: true });
-  await vi.waitFor(async () => expect((await get()).courses).toEqual([]));
+  await vi.waitFor(async () => expect((await get()).courses).toEqual([]), SOON);
 });
 
 it('shows the folder of a unit, spelled as the disk has it', async () => {
@@ -241,10 +245,10 @@ it('looks again at a new day, when a window gets focus, and after another folder
   await get();
   put('Biology/Enzymes/notes.pdf');
   onDay('2027-01-04');
-  await vi.waitFor(async () => expect((await get()).courses).toHaveLength(1));
+  await vi.waitFor(async () => expect((await get()).courses).toHaveLength(1), SOON);
   put('Art/Color/a.pdf');
   appEvents.get('browser-window-focus')!();
-  await vi.waitFor(async () => expect((await get()).courses).toHaveLength(2));
+  await vi.waitFor(async () => expect((await get()).courses).toHaveLength(2), SOON);
   dir = join(root, 'Other');
   put('Chemistry/Atoms/atoms.pdf');
   expect((await get()).courses.map((c) => [c.name, c.units[0].missing])).toEqual([
@@ -273,7 +277,7 @@ it('adds files, and lists them without waiting for the watch', async () => {
     ok: true,
     value: { added: 1, refused: ['gone.pdf'] },
   });
-  await vi.waitFor(async () => expect(await namesNow()).toEqual(['notes.pdf', 'Quiz.pdf']), { timeout: 5000 });
+  await vi.waitFor(async () => expect(await namesNow()).toEqual(['notes.pdf', 'Quiz.pdf']), SOON);
 });
 
 it('adds nothing to a unit that is gone or missing, or while the library is', async () => {
@@ -304,7 +308,7 @@ it('lets a second copy wait, and writes nothing to the vault after a lock', asyn
   };
   const first = ask('library:addFiles', { unitId, paths: [source('a.pdf')] });
   const second = ask('library:addFiles', { unitId, paths: [source('b.pdf')] });
-  await vi.waitFor(() => expect(copies).toBe(1));
+  await vi.waitFor(() => expect(copies).toBe(1), SOON);
   await vault.lock();
   changed = [];
   go();
@@ -315,7 +319,7 @@ it('lets a second copy wait, and writes nothing to the vault after a lock', asyn
   expect(changed).toEqual([]);
   await vault.unlock('correct horse');
   onDay('2027-01-04');
-  await vi.waitFor(async () => expect(await namesNow()).toHaveLength(3));
+  await vi.waitFor(async () => expect(await namesNow()).toHaveLength(3), SOON);
 });
 
 it('looks again where the unit is when its turn comes', async () => {
@@ -328,7 +332,8 @@ it('looks again where the unit is when its turn comes', async () => {
     return held;
   };
   void ask('library:addFiles', { unitId, paths: [source('a.pdf')] });
-  await vi.waitFor(() => expect(begun).toBe(true)); // or else the second one could get the first turn
+  // Only then the second one, or it could be the first to get its turn.
+  await vi.waitFor(() => expect(begun).toBe(true), SOON);
   const second = ask('library:addFiles', { unitId, paths: [source('b.pdf')] });
   await new Promise((resolve) => setTimeout(resolve, 50)); // the second one has been let in
   renameSync(unitDir, join(root, 'away'));
@@ -346,11 +351,11 @@ it('takes half a copy away before a quit', async () => {
     return new Promise(() => {});
   };
   void ask('library:addFiles', { unitId, paths: [source('a.pdf')] });
-  await vi.waitFor(() => expect(begun).toBe(true));
+  await vi.waitFor(() => expect(begun).toBe(true), SOON);
   const event = { preventDefault: vi.fn() };
   appEvents.get('will-quit')!(event);
   expect(event.preventDefault).toHaveBeenCalledTimes(1);
-  await vi.waitFor(() => expect(quits).toEqual(['quit']));
+  await vi.waitFor(() => expect(quits).toEqual(['quit']), SOON);
   expect(readdirSync(unitDir)).toEqual(['notes.pdf']);
   appEvents.get('will-quit')!(event);
   expect(event.preventDefault).toHaveBeenCalledTimes(1);
@@ -363,7 +368,7 @@ it('changes a kind, which a rescan keeps, also while the folder is gone', async 
   expect(changed).toEqual([['material']]);
   put('Biology/Enzymes/other.pdf');
   await ask('library:rescan');
-  await vi.waitFor(async () => expect(await namesNow()).toHaveLength(2));
+  await vi.waitFor(async () => expect(await namesNow()).toHaveLength(2), SOON);
   const kindNow = async () => (await get()).courses[0].units[0].materials.find((m) => m.id === materialId)?.kind;
   expect(await kindNow()).toBe('quiz');
   renameSync(dir, `${dir} away`);
@@ -431,7 +436,7 @@ it('looks into one file at a time, so that files that do not come leave room to 
     return new Promise<void>((resolve) => (come = resolve));
   };
   const first = ask('library:open', { materialId });
-  await vi.waitFor(() => expect(looks).toBe(1));
+  await vi.waitFor(() => expect(looks).toBe(1), SOON);
   const started = Date.now();
   const notYet = { ok: false, message: expect.stringMatching(/downloaded/) };
   for (let i = 0; i < 4; i++) expect(await ask('library:open', { materialId })).toEqual(notYet);
@@ -442,7 +447,7 @@ it('looks into one file at a time, so that files that do not come leave room to 
 
   come();
   system.reading = null;
-  await vi.waitFor(async () => expect(await ask('library:open', { materialId })).toMatchObject({ ok: true }));
+  await vi.waitFor(async () => expect(await ask('library:open', { materialId })).toMatchObject({ ok: true }), SOON);
   expect(opened).toHaveLength(1);
 });
 
@@ -464,7 +469,7 @@ const write = (path: string, text: string) => {
   put(path);
   writeFileSync(join(dir, path), text);
 };
-const allRead = () => vi.waitFor(async () => expect((await search('x')).stillReading).toBe(0));
+const allRead = () => vi.waitFor(async () => expect((await search('x')).stillReading).toBe(0), SOON);
 
 it('starts nothing for an empty library, and finds files by what is in them, however the disk spells them', async () => {
   await get();
@@ -472,7 +477,7 @@ it('starts nothing for an empty library, and finds files by what is in them, how
   expect(workers).toHaveLength(0);
   write('Biology/Ge\u0301ne\u0301tique/Re\u0301sume\u0301.txt', 'Osmosis moves water');
   await ask('library:rescan');
-  await vi.waitFor(async () => expect((await get()).courses).toHaveLength(1));
+  await vi.waitFor(async () => expect((await get()).courses).toHaveLength(1), SOON);
   await allRead();
   const unit = (await get()).courses[0].units[0];
   expect(await search('moves water')).toEqual({
@@ -526,7 +531,7 @@ it('gives at most 50 files, and says that there are more', async () => {
   expect(await search('sheet')).toMatchObject({ hits: { length: 50 }, more: false });
   put('Biology/Enzymes/sheet 51.png');
   await ask('library:rescan');
-  await vi.waitFor(async () => expect(await search('sheet')).toMatchObject({ hits: { length: 50 }, more: true }));
+  await vi.waitFor(async () => expect(await search('sheet')).toMatchObject({ hits: { length: 50 }, more: true }), SOON);
   expect(await ask('library:search', { text: 'x'.repeat(201) })).toMatchObject({ ok: false });
 });
 
@@ -550,7 +555,7 @@ it('says when the process is too busy to search, and when it does not run any mo
   expect(await search('osmosis')).toMatchObject({ hits: [{ name: 'a.txt' }], incomplete: false });
   system.dies = true;
   workers.at(-1)!.exit();
-  await vi.waitFor(async () => expect((await search('a.txt')).readerDown).toBe(true));
+  await vi.waitFor(async () => expect((await search('a.txt')).readerDown).toBe(true), SOON);
   expect(await search('a.txt')).toEqual({ ...CALM, hits: [expect.objectContaining({ name: 'a.txt' })], readerDown: true });
 });
 
@@ -566,7 +571,7 @@ it('counts files that could not be read yet apart from those still to be read', 
     }
   }, ['unit', 'material']);
   await ask('library:rescan');
-  await vi.waitFor(async () => expect(await search('never')).toMatchObject({ hits: [{ name: 'never.txt' }], stillReading: 0, notRead: 1 }));
+  await vi.waitFor(async () => expect(await search('never')).toMatchObject({ hits: [{ name: 'never.txt' }], stillReading: 0, notRead: 1 }), SOON);
 });
 
 it('still finds what it read after another library folder was chosen and then the first one again', async () => {

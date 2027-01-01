@@ -111,6 +111,14 @@ test('the search box opens the export with the passcode field ready', async ({ l
     await page.getByRole('heading', { name: 'Settings' }).evaluate((heading) => heading.scrollIntoView());
     await page.getByRole('heading', { name: 'Settings' }).click();
   }
+
+  // Coming back to Settings later does not ask for the export again.
+  await page.getByRole('link', { name: 'Today' }).click();
+  await expect(page.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible();
+  await page.evaluate(() => history.back());
+  await expect(page.getByRole('button', { name: 'Restore…' })).toHaveCount(14);
+  await expect(passcodeField(page)).not.toBeFocused();
+  await expect(page.getByRole('button', { name: 'Choose folder and export' })).not.toBeInViewport();
 });
 
 test('a typed passcode is gone after a lock', async ({ launchApp }) => {

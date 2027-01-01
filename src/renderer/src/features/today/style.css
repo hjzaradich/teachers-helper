@@ -74,7 +74,7 @@
 
 /* Under the row of the task that is to be deleted. */
 .task + [role='alertdialog'] {
-  margin-top: var(--space-2);
+  margin-block: var(--space-2);
 }
 
 .task .star {
@@ -140,6 +140,10 @@
 
 /* Checklists and school dates */
 
+.checklists h1 {
+  margin-bottom: var(--space-3);
+}
+
 .checklists h2,
 .checklists .started {
   overflow-wrap: anywhere;
@@ -162,14 +166,6 @@
   margin-bottom: var(--space-2);
 }
 
-.checklist .draft {
-  display: inline-block;
-  padding: 0 var(--space-2);
-  border-radius: var(--radius);
-  background: var(--notice);
-  color: var(--on-notice);
-}
-
 .checklist .repeats,
 .checklist .started {
   color: var(--ink-quiet);
@@ -184,10 +180,6 @@
   flex-wrap: wrap;
   gap: var(--space-2);
   margin-bottom: var(--space-3);
-}
-
-.confirm p {
-  margin-bottom: var(--space-2);
 }
 
 .items,
@@ -257,9 +249,8 @@
   resize: vertical;
 }
 
-.make-task .controls,
-.make-task .field {
-  margin-bottom: var(--space-2);
+.make-task .actions {
+  margin-top: var(--space-3);
 }
 
 .school-dates ul {
@@ -280,7 +271,12 @@
   margin-bottom: 0;
 }
 
+.school-dates li button {
+  padding-block: var(--space-2); /* as high as the field beside it */
+}
+
 .school-dates .actions {
+  justify-content: flex-start; /* as the other buttons in Settings */
   align-items: baseline;
 }
 
@@ -289,6 +285,10 @@
 }
 
 /* School setup */
+
+.school-setup .help + p {
+  margin-top: var(--space-3);
+}
 
 .school-setup {
   overflow-wrap: anywhere;

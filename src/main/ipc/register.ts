@@ -72,7 +72,7 @@ export function handle<K extends keyof IpcInvoke>(
     } catch (error) {
       if (error instanceof PlainError) return { ok: false, message: error.message };
       console.error(`${channel} failed`, error);
-      return { ok: false, message: 'Something went wrong. Please try again.' };
+      return { ok: false, message: 'Something went wrong. Try again.' };
     }
   });
 }

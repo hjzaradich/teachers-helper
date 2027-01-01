@@ -1,7 +1,7 @@
 {
   "name": "teachers-helper",
   "productName": "Teacher's Helper",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A Mac app for rubric grading, student notes and lesson preparation",
   "private": true,
   "main": "out/main/index.js",

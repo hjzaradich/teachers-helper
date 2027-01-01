@@ -135,7 +135,7 @@ export function Finder({ labs, equipment, filters, onChange }: FinderProps) {
 function foundText(found: number, all: number, nothingTicked: boolean): string {
   if (found > 0) return `${found} of ${all} labs`;
   return nothingTicked
-    ? 'You have not ticked any equipment yet. Choose Equipment to do that.'
+    ? 'You have not checked off any equipment yet. Choose Equipment to do that.'
     : 'No lab fits these filters.';
 }
 
@@ -159,8 +159,8 @@ function LabItem({ lab, missing }: { lab: LabSummary; missing: string[] }) {
       </h2>
       {lab.drivingQuestion && <p>{lab.drivingQuestion}</p>}
       <p className="lab-quiet">{facts.join(' · ')}</p>
-      {missing.length > 0 && <p className="lab-quiet">Not ticked in your equipment: {missing.join(' · ')}</p>}
-      {!lab.verified && <p className="lab-draft">{DRAFT_NOTE}</p>}
+      {missing.length > 0 && <p className="lab-quiet">Equipment you have not checked off: {missing.join(' · ')}</p>}
+      {!lab.verified && <p className="draft">{DRAFT_NOTE}</p>}
       {lab.safetyDone < SAFETY_STEPS.length && (
         <p className="lab-quiet">
           Safety check {lab.safetyDone} of {SAFETY_STEPS.length}

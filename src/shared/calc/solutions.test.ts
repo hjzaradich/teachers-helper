@@ -68,15 +68,15 @@ describe('refuses what cannot be made', () => {
   it('groups and sections that are not whole numbers of 1 or more', () => {
     for (const value of [0, -2, 1.5]) {
       expect(() => totalMl({ ...batch, groups: value })).toThrow('groups in each section must be a whole number');
-      expect(() => totalMl({ ...batch, sections: value })).toThrow('sections must be a whole number');
+      expect(() => totalMl({ ...batch, sections: value })).toThrow('The number of class sections must be a whole number');
     }
     expect(() => totalMl({ ...batch, groups: NaN })).toThrow('with a number.');
   });
 
   it('a negative spare, but not none', () => {
     expect(totalMl({ ...batch, sparePercent: 0 })).toBe(2000);
-    expect(() => totalMl({ ...batch, sparePercent: -1 })).toThrow('The spare percentage cannot be less than 0.');
-    expect(() => totalMl({ ...batch, sparePercent: NaN })).toThrow('with a number.');
+    expect(() => totalMl({ ...batch, sparePercent: -1 })).toThrow('The spare, in percent, cannot be less than 0.');
+    expect(() => totalMl({ ...batch, sparePercent: NaN })).toThrow('Fill in the spare, in percent, with a number.');
   });
 
   it('numbers too large to add up', () => {

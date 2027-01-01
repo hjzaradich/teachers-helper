@@ -8,6 +8,10 @@ import { FakeProcess } from './fake-index-process';
 import { LibraryIndex, type IndexedFile } from './index-client';
 import type { ToWorker } from './index-worker';
 
+// Ends as soon as it is so. A busy machine can take seconds for what is a moment elsewhere.
+const SOON = { timeout: 10_000, interval: 5 };
+vi.setConfig({ testTimeout: 30_000 });
+
 let root: string;
 let cache: string;
 let started: FakeProcess[];
@@ -49,7 +53,7 @@ function asListed(name: string, key = name): IndexedFile {
   const { size, mtimeMs } = statSync(join(root, name));
   return { key, path: join(root, name), name, bytes: size, modifiedMs: Math.trunc(mtimeMs) };
 }
-const allRead = (i: LibraryIndex) => vi.waitFor(() => expect(i.remaining()).toBe(0), { timeout: 3000, interval: 5 });
+const allRead = (i: LibraryIndex) => vi.waitFor(() => expect(i.remaining()).toBe(0), SOON);
 const keys = async (i: LibraryIndex, query: string) => (await i.search(query, 99)).hits.map(({ key }) => key);
 const reads = () => started.flatMap((p) => p.read());
 const kept = () => readdirSync(cache);
@@ -59,9 +63,13 @@ it('goes on after a file that hangs or ends the process', async () => {
   const onAsk = (message: ToWorker, self: FakeProcess) => {
     if (message.do !== 'read') return;
     if (message.file.key.startsWith('1')) return 'hold' as const;
-    if (message.file.key.startsWith('2')) return void setImmediate(() => self.exit());
+    if (!message.file.key.startsWith('2')) return;
+    // Ends once it has noted the first file. Unlike a real process, this one would go on writing after its end,
+    // at the same time and to the same place as the next one.
+    void vi.waitFor(() => expect(kept().filter((name) => name.endsWith('.json'))).toHaveLength(1), SOON).then(() => self.exit());
+    return 'hold' as const;
   };
-  const first = open(onAsk, 50);
+  const first = open(onAsk, 500); // long enough for the files that do not hang, also on a busy machine
   first.update(files);
   expect(first.remaining()).toBe(3);
   await allRead(first);
@@ -69,7 +77,7 @@ it('goes on after a file that hangs or ends the process', async () => {
   expect(started[0].ended).toBe(true);
   expect((await first.search('osmosis', 9)).hits).toEqual([{ key: '3 fine.txt', snippet: 'osmosis' }]);
   expect(await keys(first, 'hangs')).toEqual(['1 hangs.txt']);
-  await vi.waitFor(() => expect(kept()).toHaveLength(3));
+  await vi.waitFor(() => expect(kept()).toHaveLength(3), SOON);
 
   // After a restart of the app it does not try them again, until one changes.
   const second = open();
@@ -131,16 +139,16 @@ it('forgets a file that is gone, also one removed while it is being read or whil
   }).update(files);
   await allRead(index!);
   expect(await keys(index!, 'osmosis')).toEqual(['a.txt', 'c.txt']);
-  await vi.waitFor(() => expect(kept()).toHaveLength(2));
+  await vi.waitFor(() => expect(kept()).toHaveLength(2), SOON);
   index!.update([files[0]]);
   expect(await keys(index!, 'osmosis')).toEqual(['a.txt']);
-  await vi.waitFor(() => expect(kept()).toHaveLength(1));
+  await vi.waitFor(() => expect(kept()).toHaveLength(1), SOON);
 
   writeFileSync(join(cache, `${kept()[0]}.tmp`), 'half');
   writeFileSync(join(cache, 'not ours.txt'), '');
   open().update([files[1]]);
   await allRead(index!);
-  await vi.waitFor(() => expect(kept()).toHaveLength(2));
+  await vi.waitFor(() => expect(kept()).toHaveLength(2), SOON);
   expect(kept()).toContain('not ours.txt');
 });
 
@@ -263,7 +271,7 @@ it('loads what was kept before it reads anything new', async () => {
   await allRead(index!);
   // The new one comes first in the list, and hangs.
   open((message) => (message.do === 'read' ? 'hold' : undefined)).update([put('new.txt', 'osmosis'), old]);
-  await vi.waitFor(() => expect(index!.remaining()).toBe(1));
+  await vi.waitFor(() => expect(index!.remaining()).toBe(1), SOON);
   expect(await keys(index!, 'osmosis')).toEqual(['old.txt']);
 });
 
@@ -345,7 +353,7 @@ it('says that an answer is incomplete until all text is back after a restart', a
   holding = true;
   started[0].exit();
   expect(await index!.search('osmosis', 9)).toEqual({ hits: [], incomplete: true });
-  await vi.waitFor(() => expect(index!.remaining()).toBe(1));
+  await vi.waitFor(() => expect(index!.remaining()).toBe(1), SOON);
   expect(await index!.search('osmosis', 9)).toMatchObject({ hits: [{ key: 'a.txt' }], incomplete: true });
   holding = false;
   started[1].exit();
@@ -369,7 +377,7 @@ it('counts the files that were never read because the disk did not give them, an
 
 it('ends the process with stop, and starts no other', async () => {
   open((message) => (message.do === 'read' ? 'hold' : undefined)).update([put('a.txt', 'osmosis')]);
-  await vi.waitFor(() => expect(reads()).toEqual(['a.txt']));
+  await vi.waitFor(() => expect(reads()).toEqual(['a.txt']), SOON);
   index!.stop();
   expect(started[0].ended).toBe(true);
   expect(index!.remaining()).toBe(0);
@@ -442,7 +450,7 @@ it('tries a file again that took too long because it had to be downloaded', asyn
     setImmediate(() => self.say({ is: 'reading', key: message.file.key, away: true }));
     return 'hold' as const;
   };
-  open(slow, 50).update([file]);
+  open(slow, 500).update([file]);
   await allRead(index!);
   expect(await keys(index!, 'a.txt')).toEqual(['a.txt']);
   index!.update([file]);
@@ -475,7 +483,8 @@ it('reads what it never tried before it tries slow downloads again, and tries th
   // Real steps of the worker, but a clock that is turned by hand.
   vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'] });
   const settle = async (until: () => boolean) => {
-    for (let i = 0; i < 5000 && !until(); i++) await new Promise((resolve) => setImmediate(resolve));
+    const giveUpAt = performance.now() + 20_000; // not turned by hand
+    while (!until() && performance.now() < giveUpAt) await new Promise((resolve) => setImmediate(resolve));
     expect(until()).toBe(true);
   };
   const tries: { key: string; minute: number }[] = [];
@@ -487,12 +496,14 @@ it('reads what it never tried before it tries slow downloads again, and tries th
     setImmediate(() => self.say({ is: 'reading', key: message.file.key, away: true }));
     return 'hold' as const;
   };
+  const isReady = (p?: FakeProcess) => !!p && p.said.some((m) => m.is === 'ready');
   const isAway = (p?: FakeProcess) => !!p && p.said.some((m) => m.is === 'reading' && m.key.startsWith('away'));
   /** An update every minute, also while files are being tried. */
   const run = async (files: IndexedFile[], minutes: number) => {
     for (let half = 0; half < minutes * 2; half++) {
       if (half % 2 === 0) index!.update(files);
-      await settle(() => index!.remaining() === 0 || isAway(started.at(-1)));
+      // A process that is still starting must not see the clock turned, or it counts as one that hangs.
+      await settle(() => isReady(started.at(-1)) && (index!.remaining() === 0 || isAway(started.at(-1))));
       await vi.advanceTimersByTimeAsync(30_000);
     }
   };

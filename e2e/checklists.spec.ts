@@ -81,6 +81,11 @@ test('her own checklist is written, changed and deleted', async ({ launchApp }) 
   await page.keyboard.press('Enter');
   await expect(renamed.getByRole('button', { name: 'Delete' })).toBeFocused();
   await renamed.getByRole('button', { name: 'Delete' }).click();
+  await expect(page.getByRole('alertdialog')).toContainText('Delete “Museum trip”?');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
+  await expect(renamed.getByRole('button', { name: 'Delete' })).toBeFocused();
+  await renamed.getByRole('button', { name: 'Delete' }).click();
   await renamed.getByRole('button', { name: 'Delete checklist' }).click();
   await expect(renamed).toHaveCount(0);
   await expect(newButton).toBeFocused();
@@ -108,7 +113,7 @@ test('school dates are typed in Settings, and what waited for them starts', asyn
   await panel.getByRole('button', { name: 'Save school dates' }).click();
   await expect(panel.getByRole('alert')).toHaveText('The last day of school cannot be before the first day.');
   await panel.getByLabel('Last day of school').fill('2027-01-18');
-  await panel.getByRole('button', { name: 'Add a grading period' }).click();
+  await panel.getByRole('button', { name: 'Add grading period' }).click();
   await expect(panel.getByLabel('Grading period 1 starts')).toBeFocused();
   await panel.getByLabel('Grading period 1 starts').fill('2027-01-25');
   await panel.getByRole('button', { name: 'Save school dates' }).click();
@@ -122,7 +127,7 @@ test('school dates are typed in Settings, and what waited for them starts', asyn
   await expect(panel.getByLabel('Last day of school')).toHaveValue('2027-01-18');
   await expect(panel.getByLabel('Grading period 1 starts')).toHaveValue('2027-01-25');
   await panel.getByRole('button', { name: 'Remove grading period 1' }).click();
-  await expect(panel.getByRole('button', { name: 'Add a grading period' })).toBeFocused();
+  await expect(panel.getByRole('button', { name: 'Add grading period' })).toBeFocused();
 });
 
 test('Start now asks once when the checklist in use has ticks', async ({ launchApp }) => {
@@ -200,7 +205,7 @@ test('leaving with a checklist or school dates not saved asks first', async ({ l
 
   const panel = region(page, 'School dates');
   const firstDay = panel.getByLabel('First day of school');
-  await panel.getByRole('button', { name: 'Add a grading period' }).click(); // an empty one is nothing yet
+  await panel.getByRole('button', { name: 'Add grading period' }).click(); // an empty one is nothing yet
   await goTo(page, 'Today');
   await expect(heading('Today')).toBeVisible();
   await goTo(page, 'Settings');
@@ -262,5 +267,13 @@ test('the search box opens the checklists, and each one', async ({ launchApp }) 
   // Also with the screen open already.
   await search('start of the week');
   await page.getByRole('option', { name: `Checklist: ${STARTER}`, exact: true }).click();
-  await expect(page.getByRole('heading', { name: STARTER, level: 2 })).toBeFocused();
+  const starter = page.getByRole('heading', { name: STARTER, level: 2 });
+  await expect(starter).toBeFocused();
+
+  // Coming back to the screen later does not ask for the checklist again.
+  await goTo(page, 'Today');
+  await expect(page.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible();
+  await page.evaluate(() => history.back());
+  await expect(starter).toBeVisible();
+  await expect(starter).not.toBeFocused();
 });

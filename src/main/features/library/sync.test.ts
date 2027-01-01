@@ -483,7 +483,7 @@ it('keeps every folder name its own, and comes to rest, whatever moves', () => {
     for (let again = 0; again < 4; again++) syncLibrary(db, found);
     expect(planSync(db, found), `round ${round}`).toEqual([]);
   }
-});
+}, 30_000); // a few seconds of work, and more on a busy machine
 
 it('leaves the id with the name when most files are moved out into a new folder', () => {
   const all = Array.from({ length: 50 }, (_, i) => file(`${i}.pdf`, 100 + i, 100 + i));

@@ -68,6 +68,6 @@ describe('handle', () => {
     handle('vault:unlock', schema, async () => {
       throw new Error('EIO: /some/path');
     });
-    expect(await send({ passcode: secret })).toEqual({ ok: false, message: 'Something went wrong. Please try again.' });
+    expect(await send({ passcode: secret })).toEqual({ ok: false, message: 'Something went wrong. Try again.' });
   });
 });
