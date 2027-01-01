@@ -95,7 +95,7 @@ export function changeJob(db: Db, id: string, { ask, job, files }: NewJob): void
   if (findJob(db, id).state !== 'outbox') throw new PlainError('This request was sent already, so it cannot be changed.');
   if (job.id !== id) throw new Error('A job keeps its id');
   assertUnit(db, ask.unitId);
-  db.run('UPDATE handoff_job SET type = ?, title = ?, unit_id = ?, ask = ?, job = ?, files = ? WHERE id = ?', [
+  db.run("UPDATE handoff_job SET type = ?, title = ?, unit_id = ?, ask = ?, job = ?, files = ?, reason = '' WHERE id = ?", [
     ask.type,
     job.title,
     ask.unitId,
@@ -113,6 +113,10 @@ export function removeJob(db: Db, id: string, now: Date): void {
   if (state === 'outbox') db.run('DELETE FROM handoff_job WHERE id = ?', [id]);
   else markJob(db, id, 'closed', now);
 }
+
+/** Says at a job in the outbox why it could not be sent. Changes nothing for any other. */
+export const holdJob = (db: Db, id: string, reason: string): void =>
+  db.run("UPDATE handoff_job SET reason = ? WHERE id = ? AND state = 'outbox'", [reason, id]);
 
 /**
  * For a job that was sent. `reason` says why it failed. Changes nothing and gives false for one in the
@@ -155,13 +159,18 @@ export function handoffLists(db: Db): Pick<HandoffView, 'outbox' | 'sent' | 'fai
     .map((row) => ({ batchId: row.batch_id, info: jobInfo(row) }));
   const inState = (state: JobInfo['state']) => jobs.filter(({ info }) => info.state === state);
   const sent = db
-    .all<{ id: string; sent_at: string; read_sha: string | null }>('SELECT * FROM handoff_batch ORDER BY sent_at, rowid')
+    .all<{ id: string; sent_at: string; answered: number }>(
+      // An answer that she brought in by hand leaves no read_sha.
+      `SELECT id, sent_at, read_sha IS NOT NULL OR EXISTS(SELECT 1 FROM handoff_job
+         WHERE batch_id = batch.id AND state IN ('answered', 'failed')) AS answered
+       FROM handoff_batch AS batch ORDER BY sent_at, rowid`,
+    )
     .map(
       (batch): BatchInfo => ({
         id: batch.id,
         sentAt: batch.sent_at,
         jobs: inState('sent').filter(({ batchId }) => batchId === batch.id).map(({ info }) => info),
-        partlyAnswered: batch.read_sha !== null,
+        partlyAnswered: batch.answered === 1,
       }),
     )
     .filter((batch) => batch.jobs.length > 0);
@@ -189,6 +198,8 @@ function findJob(db: Db, id: string): JobRow {
 
 export interface StoredBatch {
   id: string;
+  /** The hand-off folder it was sent to. She may have chosen another one since. */
+  dir: string;
   /** When it was in the hand-off folder, or null if that is not known to have worked. */
   writtenAt: string | null;
   /** The SHA-256 of the last result that was taken in. */
@@ -200,14 +211,14 @@ export interface StoredBatch {
   finished: boolean;
 }
 
-/** Marks these jobs as sent together, and gives the id of their batch. */
-export function makeBatch(db: Db, jobIds: string[], now: Date): string {
+/** Marks these jobs as sent together to this hand-off folder, and gives the id of their batch. */
+export function makeBatch(db: Db, jobIds: string[], dir: string, now: Date): string {
   const ids = [...new Set(jobIds)];
   if (ids.length === 0) throw new PlainError('There is nothing to send.');
   if (ids.length > MAX_JOBS) throw new PlainError(`Send at most ${MAX_JOBS} requests at a time.`);
   if (ids.some((id) => findJob(db, id).state !== 'outbox')) throw new PlainError('This request was sent already.');
   const batchId = newBatchId(now);
-  db.run('INSERT INTO handoff_batch(id, sent_at) VALUES(?, ?)', [batchId, now.toISOString()]);
+  db.run('INSERT INTO handoff_batch(id, dir, sent_at) VALUES(?, ?, ?)', [batchId, dir, now.toISOString()]);
   for (const id of ids) {
     db.run("UPDATE handoff_job SET batch_id = ?, state = 'sent', reason = '' WHERE id = ?", [batchId, id]);
   }
@@ -228,6 +239,12 @@ export function batchJobs(db: Db, batchId: string): HandoffJob[] | null {
     .map(({ job }) => JSON.parse(job) as HandoffJob);
 }
 
+/** The names of all files that went with a batch. */
+export const batchFiles = (db: Db, batchId: string): string[] =>
+  db
+    .all<{ files: string }>('SELECT files FROM handoff_job WHERE batch_id = ?', [batchId])
+    .flatMap(({ files }) => (JSON.parse(files) as JobFile[]).map(({ name }) => name));
+
 /** The jobs of `batch` that keep it from being finished. */
 const OPEN_JOBS = `SELECT 1 FROM handoff_job AS job WHERE job.batch_id = batch.id AND (job.state IN ('sent', 'failed')
   OR EXISTS(SELECT 1 FROM claude_draft WHERE job_id = job.id AND state = 'waiting'))`;
@@ -235,7 +252,7 @@ const OPEN_JOBS = `SELECT 1 FROM handoff_job AS job WHERE job.batch_id = batch.i
 /** All that are kept, the oldest first. */
 export function listBatches(db: Db): StoredBatch[] {
   return db
-    .all<{ id: string; written_at: string | null; read_sha: string | null; cleared_at: string | null; waiting: number; open: number }>(
+    .all<{ id: string; dir: string; written_at: string | null; read_sha: string | null; cleared_at: string | null; waiting: number; open: number }>(
       `SELECT batch.*,
          EXISTS(SELECT 1 FROM handoff_job WHERE batch_id = batch.id AND state = 'sent') AS waiting,
          EXISTS(${OPEN_JOBS}) AS open
@@ -243,6 +260,7 @@ export function listBatches(db: Db): StoredBatch[] {
     )
     .map((row) => ({
       id: row.id,
+      dir: row.dir,
       writtenAt: row.written_at,
       readSha: row.read_sha,
       clearedAt: row.cleared_at,
@@ -285,10 +303,10 @@ export function putBack(db: Db, batchId: string, reason: string): boolean {
 }
 
 /**
- * Deletes each finished batch, with its jobs and drafts, if the last of them was decided or closed before
- * this. One that is not cleared from the folder stays, because clearing needs what is kept here.
+ * The finished batches whose last job was decided or closed before this. One that is not cleared from the
+ * folder is not among them, because clearing needs what is kept here.
  */
-export function deleteOldBatches(db: Db, before: Date): void {
+export function oldBatches(db: Db, before: Date): string[] {
   const old = db.all<{ id: string }>(
     `SELECT batch.id FROM handoff_batch AS batch
       WHERE batch.cleared_at IS NOT NULL AND NOT EXISTS(${OPEN_JOBS})
@@ -298,7 +316,12 @@ export function deleteOldBatches(db: Db, before: Date): void {
                      WHERE job.batch_id = batch.id), '')) < ?`,
     [before.toISOString()],
   );
-  for (const { id } of old) {
+  return old.map(({ id }) => id);
+}
+
+/** Deletes the `oldBatches`, with their jobs and drafts. */
+export function deleteOldBatches(db: Db, before: Date): void {
+  for (const id of oldBatches(db, before)) {
     db.run('DELETE FROM claude_draft WHERE job_id IN (SELECT id FROM handoff_job WHERE batch_id = ?)', [id]);
     db.run('DELETE FROM handoff_job WHERE batch_id = ?', [id]);
     db.run('DELETE FROM handoff_batch WHERE id = ?', [id]);
@@ -358,9 +381,10 @@ export function getDraft(db: Db, id: string): Omit<Draft, 'lookAt'> {
   };
 }
 
+// By the order they came in, because the clock may have been set back.
 const newestOther = (db: Db, { id, job_id }: DraftRow): string | null =>
   db.get<{ id: string }>(
-    'SELECT id FROM claude_draft WHERE job_id = ? AND id <> ? ORDER BY received_at DESC, rowid DESC LIMIT 1',
+    'SELECT id FROM claude_draft WHERE job_id = ? AND id <> ? ORDER BY rowid DESC LIMIT 1',
     [job_id, id],
   )?.id ?? null;
 
@@ -375,7 +399,7 @@ export function jobOfDraft(db: Db, draftId: string): HandoffJob {
 }
 
 const rowsOfJob = (db: Db, jobId: string): DraftRow[] =>
-  db.all<DraftRow>(`${SELECT_DRAFTS} WHERE draft.job_id = ? ORDER BY draft.received_at, draft.rowid`, [jobId]);
+  db.all<DraftRow>(`${SELECT_DRAFTS} WHERE draft.job_id = ? ORDER BY draft.rowid`, [jobId]);
 
 /** Every draft of a job, also replaced ones, the oldest first. */
 export const draftsOfJob = (db: Db, jobId: string): { id: string; state: Draft['state']; edited: boolean }[] =>
@@ -454,6 +478,9 @@ function findNewest(db: Db, id: string): DraftRow {
   if (row.state === 'replaced') throw new PlainError('Claude has sent a newer version of this draft.');
   return row;
 }
+
+/** Throws a PlainError that says why if she can no longer decide about it. */
+export const assertWaiting = (db: Db, id: string): void => void findWaiting(db, id);
 
 function findWaiting(db: Db, id: string): DraftRow {
   const row = findNewest(db, id);

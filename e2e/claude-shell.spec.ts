@@ -28,7 +28,7 @@ function receiveLab(db: Db): string {
   };
   const job = labDraftJob(newJobId(), 'Foam lab', input);
   addJob(db, { ask: { type: 'lab-draft', unitId: null, input }, job, files: [] }, now);
-  makeBatch(db, [job.id], now);
+  makeBatch(db, [job.id], '/hand-off', now);
   markJob(db, job.id, 'answered', now);
   return addDraft(db, { jobId: job.id, content: sampleLab(), note: '' }, now);
 }
@@ -52,7 +52,6 @@ test('each screen of the hand-off has its place, one heading with focus, and say
     ['/claude-drafts/ask/lab-draft', 'Ask Claude for a lab', 'Claude drafts'],
     ['/claude-drafts/ask/rubric-draft?unit=u1', 'Ask Claude for a rubric', 'Claude drafts'],
     ['/claude-drafts/ask/slide-deck?outline=o1', 'Ask Claude for slides', 'Claude drafts'],
-    ['/claude-drafts/d1', 'Draft from Claude', 'Claude drafts'],
     ['/teaching/outlines/o1', 'Lesson outline', 'Teaching'],
     ['/teaching/questions/q1', 'Question set', 'Teaching'],
   ] as const;
@@ -65,6 +64,9 @@ test('each screen of the hand-off has its place, one heading with focus, and say
     await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: area, exact: true })).toHaveAttribute('aria-current', 'page');
     await expect(page.getByRole('alert')).toHaveCount(0);
   }
+  await open(page, '/claude-drafts/d1');
+  await expect(page.getByRole('heading', { level: 1, name: 'Draft from Claude' })).toBeFocused();
+  await expect(page.getByRole('alert')).toHaveText('That draft is no longer there.');
   for (const nowhere of ['/claude-drafts/ask', '/claude-drafts/ask/poem', '/claude-drafts/d1/more']) {
     await open(page, nowhere);
     await expect(page).toHaveURL(/#\/claude-drafts$/);

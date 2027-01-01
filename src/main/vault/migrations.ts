@@ -75,7 +75,7 @@ export const MIGRATIONS: Migration[] = [
     up(db) {
       // A draft from Claude is a claude_draft, because draft holds unfinished edits.
       db.run(`
-        CREATE TABLE handoff_batch(id TEXT PRIMARY KEY, sent_at TEXT NOT NULL, written_at TEXT, read_sha TEXT, cleared_at TEXT);
+        CREATE TABLE handoff_batch(id TEXT PRIMARY KEY, dir TEXT NOT NULL, sent_at TEXT NOT NULL, written_at TEXT, read_sha TEXT, cleared_at TEXT);
         CREATE TABLE handoff_job(id TEXT PRIMARY KEY, batch_id TEXT REFERENCES handoff_batch(id) ON DELETE SET NULL, type TEXT NOT NULL, title TEXT NOT NULL,
           unit_id TEXT REFERENCES unit(id) ON DELETE SET NULL, ask TEXT NOT NULL, job TEXT NOT NULL, files TEXT NOT NULL DEFAULT '[]',
           state TEXT NOT NULL CHECK(state IN ('outbox','sent','answered','failed','closed')), reason TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, closed_at TEXT);

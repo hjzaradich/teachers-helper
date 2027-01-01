@@ -18,8 +18,8 @@ type Listener = (event: unknown, payload: unknown) => Promise<unknown>;
 const { listeners } = vi.hoisted(() => ({ listeners: new Map<string, Listener>() }));
 
 vi.mock('electron', () => ({
-  app: { isPackaged: true },
-  BrowserWindow: {},
+  app: { isPackaged: true, on: () => {} },
+  BrowserWindow: { getAllWindows: () => [] },
   ipcMain: { handle: (channel: string, listener: Listener) => listeners.set(channel, listener) },
 }));
 
@@ -53,6 +53,8 @@ beforeEach(async () => {
   configureIpc({ isUnlocked: () => vault.state() === 'unlocked' });
   const context: Partial<FeatureContext> = {
     vault,
+    clock: { now: () => now },
+    onDay: () => {},
     settings: { get: () => ({ handoffDir }) } as unknown as FeatureContext['settings'],
   };
   registerHandoff(context as FeatureContext, {} as HandoffParts);
@@ -78,7 +80,6 @@ const questions = { unit: 'Cells', topic: '', hooks: 3, checkIns: 8, notes: '' }
 const slides = { type: 'slide-deck', unitId: null, outlineId: 'o', day: null, maxSlides: null, notes: '' };
 
 it.each([
-  ['a lab', { type: 'lab-draft', unitId: 'u', input: lab }],
   ['an outline', { type: 'lesson-outline', unitId: null, input: outline, materialIds: ['m'] }],
   ['questions', { type: 'question-set', unitId: null, input: questions }],
   ['slides', slides],
@@ -101,23 +102,29 @@ it.each([
 });
 
 it.each<[string, unknown]>([
-  ['handoff:askAgain', { jobId: 'j' }],
-  ['handoff:removeJob', { jobId: 'j' }],
   ['handoff:preview', { jobIds: ['j'] }],
   ['handoff:openFile', { jobId: 'j', name: 'a.pdf' }],
   ['handoff:topicLabels', undefined],
-  ['handoff:send', { jobIds: ['j'] }],
   ['handoff:showFolder', undefined],
   ['handoff:showRequest', { batchId: '2027-01-06-k3f9x2ab' }],
   ['handoff:importFile', undefined],
-  ['handoff:importText', { text: '{}' }],
-  ['drafts:save', { id: 'd', content: { title: '' }, leftOut: ['hooks.2'] }],
-  ['drafts:setUnit', { id: 'd', unitId: null }],
-  ['drafts:approve', { id: 'd' }],
-  ['drafts:discard', { id: 'd' }],
-  ['drafts:bringBack', { id: 'd' }],
 ])('says that %s is not ready, and refuses what does not fit it', async (channel, payload) => {
   expect(await ask(channel, payload)).toEqual(NOT_READY);
+  expect(await ask(channel, { more: 1 })).toEqual(REFUSED);
+});
+
+it.each<[string, unknown, string]>([
+  ['handoff:askAgain', { jobId: 'j' }, 'That request is no longer there.'],
+  ['handoff:removeJob', { jobId: 'j' }, 'That request is no longer there.'],
+  ['handoff:send', { jobIds: ['j'] }, 'That request is no longer there.'],
+  ['handoff:importText', { text: '{}' }, 'This is not an answer from Claude that the app can use. Ask Claude to make it again.'],
+  ['drafts:save', { id: 'd', content: { title: '' }, leftOut: ['hooks.2'] }, 'That draft is no longer there.'],
+  ['drafts:setUnit', { id: 'd', unitId: null }, 'That draft is no longer there.'],
+  ['drafts:approve', { id: 'd' }, 'That draft is no longer there.'],
+  ['drafts:discard', { id: 'd' }, 'That draft is no longer there.'],
+  ['drafts:bringBack', { id: 'd' }, 'That draft is no longer there.'],
+])('says so when %s is about something that is not there, and refuses what does not fit it', async (channel, payload, message) => {
+  expect(await ask(channel, payload)).toEqual({ ok: false, message });
   expect(await ask(channel, { more: 1 })).toEqual(REFUSED);
 });
 
@@ -137,7 +144,7 @@ it('shows the outbox, and whether the hand-off folder is there', async () => {
 it('reads a draft with what deserves a second look, also after an edit that does not fit', async () => {
   const jobId = addRubricJob();
   const id = vault.write((db) => {
-    makeBatch(db, [jobId], now);
+    makeBatch(db, [jobId], handoffDir, now);
     markJob(db, jobId, 'answered', now);
     return addDraft(db, { jobId, content: answer, note: 'Check it.' }, now);
   }, []);

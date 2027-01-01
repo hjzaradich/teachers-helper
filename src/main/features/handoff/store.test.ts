@@ -19,6 +19,7 @@ import {
   getJob,
   handoffLists,
   hasReceived,
+  holdJob,
   listBatches,
   listDrafts,
   makeBatch,
@@ -59,7 +60,7 @@ function add(title = 'Foam lab', unitId: string | null = 'u'): string {
 /** One job that is sent. */
 function sent(title?: string, unitId?: string | null): { job: string; batch: string } {
   const job = add(title, unitId);
-  return { job, batch: makeBatch(db, [job], now) };
+  return { job, batch: makeBatch(db, [job], '/hand-off', now) };
 }
 const receive = (jobId: string, title = 'Foam and temperature', at = now, replaces?: string) =>
   addDraft(db, { jobId, content: { ...sampleLab(), title }, note: 'Look at step 2.', replaces }, at);
@@ -73,7 +74,7 @@ describe('jobs', () => {
       sent: [],
       failed: [],
     });
-    const batch = makeBatch(db, [id], later);
+    const batch = makeBatch(db, [id], '/hand-off', later);
     const waiting = handoffLists(db);
     expect(waiting.outbox).toEqual([]);
     expect(waiting.sent).toMatchObject([{ id: batch, sentAt: later.toISOString(), partlyAnswered: false, jobs: [{ id, state: 'sent', sentAt: later.toISOString() }] }]);
@@ -92,8 +93,16 @@ describe('jobs', () => {
     const change = { ask: ask(null), job: labDraftJob(id, 'Other lab', input), files: [{ name: 'a.pdf', materialId: 'm' }] };
     changeJob(db, id, change);
     expect(getJob(db, id)).toMatchObject({ title: 'Other lab', unitId: null, ...change });
-    makeBatch(db, [id], now);
+    makeBatch(db, [id], '/hand-off', now);
     expect(() => changeJob(db, id, change)).toThrow(PlainError);
+  });
+
+  it('say why they stay in the outbox, until they are changed', () => {
+    const [id, other] = [add(), sent().job];
+    for (const one of [id, other]) holdJob(db, one, 'The file is gone.');
+    expect([getJob(db, id).reason, getJob(db, other).reason]).toEqual(['The file is gone.', '']);
+    changeJob(db, id, { ask: ask(), job: labDraftJob(id, 'Foam lab', input), files: [] });
+    expect(getJob(db, id).reason).toBe('');
   });
 
   it('of a unit that is gone are refused in words', () => {
@@ -146,7 +155,7 @@ describe('jobs', () => {
 describe('batches', () => {
   it('have an id, and jobs, that a request takes', () => {
     const jobs = [add('One'), add('Two')];
-    const batchId = makeBatch(db, jobs, now);
+    const batchId = makeBatch(db, jobs, '/hand-off', now);
     expect(batchId).toMatch(/^2027-01-06-[a-z0-9]{8}$/);
     const request = {
       format: 'teachers-helper/request', version: 1, forClaude: forClaude(batchId), batchId,
@@ -158,16 +167,16 @@ describe('batches', () => {
   it('take only jobs in the outbox, and leave nothing behind otherwise', () => {
     const { job } = sent();
     const other = add();
-    expect(() => db.transaction(() => makeBatch(db, [other, job], now))).toThrow(PlainError);
-    expect(() => makeBatch(db, [], now)).toThrow(PlainError);
-    expect(() => makeBatch(db, Array.from({ length: 51 }, () => add()), now)).toThrow('50');
+    expect(() => db.transaction(() => makeBatch(db, [other, job], '/hand-off', now))).toThrow(PlainError);
+    expect(() => makeBatch(db, [], '/hand-off', now)).toThrow(PlainError);
+    expect(() => makeBatch(db, Array.from({ length: 51 }, () => add()), '/hand-off', now)).toThrow('50');
     expect(listBatches(db)).toHaveLength(1);
     expect(getJob(db, other).state).toBe('outbox');
   });
 
   it('remember when they were written, read and cleared', () => {
     const { batch } = sent();
-    expect(listBatches(db)).toEqual([{ id: batch, writtenAt: null, readSha: null, clearedAt: null, waiting: true, finished: false }]);
+    expect(listBatches(db)).toEqual([{ id: batch, dir: '/hand-off', writtenAt: null, readSha: null, clearedAt: null, waiting: true, finished: false }]);
     markWritten(db, batch, now);
     markRead(db, batch, 'abc', now);
     markCleared(db, batch, later);
@@ -176,9 +185,17 @@ describe('batches', () => {
 
   it('say that they are partly answered once a result was read and a job still waits', () => {
     const [one, two] = [add('One'), add('Two')];
-    const batch = makeBatch(db, [one, two], now);
+    const batch = makeBatch(db, [one, two], '/hand-off', now);
     markRead(db, batch, 'abc', now);
     markJob(db, one, 'answered', now);
+    expect(handoffLists(db).sent).toMatchObject([{ partlyAnswered: true, jobs: [{ id: two }] }]);
+  });
+
+  it('say so as well when she brought the answer in by hand', () => {
+    const [one, two] = [add('One'), add('Two')];
+    makeBatch(db, [one, two], '/hand-off', now);
+    expect(handoffLists(db).sent).toMatchObject([{ partlyAnswered: false }]);
+    markJob(db, one, 'failed', now, 'No.');
     expect(handoffLists(db).sent).toMatchObject([{ partlyAnswered: true, jobs: [{ id: two }] }]);
   });
 
@@ -187,13 +204,13 @@ describe('batches', () => {
     expect(putBack(db, batch, 'The disk is full.')).toBe(true);
     expect(listBatches(db)).toEqual([]);
     expect(handoffLists(db).outbox).toMatchObject([{ id: job, reason: 'The disk is full.', sentAt: null }]);
-    makeBatch(db, [job], now);
+    makeBatch(db, [job], '/hand-off', now);
     expect(getJob(db, job).reason).toBe('');
   });
 
   it('do not bring back a job she has given up on', () => {
     const [one, two] = [add('One'), add('Two')];
-    const batch = makeBatch(db, [one, two], now);
+    const batch = makeBatch(db, [one, two], '/hand-off', now);
     removeJob(db, one, now);
     putBack(db, batch, 'The disk is full.');
     expect(ids(handoffLists(db).outbox)).toEqual([two]);
@@ -214,7 +231,7 @@ describe('batches', () => {
     ['a result was read', (_, batch) => markRead(db, batch, 'abc', now)],
   ])('never go back once an answer shows that they were sent: %s', (_, answer) => {
     const [one, two] = [add('One'), add('Two')];
-    const batch = makeBatch(db, [one, two], now);
+    const batch = makeBatch(db, [one, two], '/hand-off', now);
     answer(one, batch);
     const before = db.all('SELECT * FROM handoff_job');
     expect(putBack(db, batch, 'x')).toBe(false);
@@ -235,7 +252,7 @@ describe('batches', () => {
 
   it('are finished when each job is closed, or answered with no draft waiting', () => {
     const [one, two] = [add('One'), add('Two')];
-    makeBatch(db, [one, two], now);
+    makeBatch(db, [one, two], '/hand-off', now);
     const state = () => listBatches(db).map(({ waiting, finished }) => ({ waiting, finished }));
     markJob(db, one, 'answered', now);
     const draft = receive(one);
@@ -328,6 +345,15 @@ describe('drafts', () => {
     expect(() => bringBackDraft(db, first)).toThrow(newer);
     expect(() => receive(job, 'Fourth', later, first)).toThrow(newer);
     expect(draftsOfJob(db, job).map(({ state }) => state)).toEqual(['replaced', 'replaced', 'waiting']);
+  });
+
+  it('lead to the one that came last, also when the clock was set back', () => {
+    const { job } = sent();
+    const first = receive(job, 'First', later);
+    const second = receive(job, 'Second', later, first);
+    const third = receive(job, 'Third', now, second);
+    expect(getDraft(db, first).newerId).toBe(third);
+    expect(ids(draftsOfJob(db, job))).toEqual([first, second, third]);
   });
 
   it('take over the unit of the one they replace, which she may have changed', () => {

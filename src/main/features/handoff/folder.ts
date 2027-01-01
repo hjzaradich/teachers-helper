@@ -229,6 +229,10 @@ export class HandoffFolder {
   /** Nothing is passed on after this, until `watch` is called again. */
   stop(): void {
     this.watch([]);
+    // The data that took these in may be another by the next `watch`, such as after a restore.
+    this.taken.clear();
+    this.finished.clear();
+    this.told.clear();
   }
 
   private letGo(): void {
@@ -359,6 +363,15 @@ export class HandoffFolder {
     watcher.on('error', stop);
     this.watcher = { key, stop };
     return true;
+  }
+
+  /** Whether the request of a batch is there. `away` means that the hand-off folder is not. Throws if nobody can say. */
+  async has(batchId: string): Promise<boolean | 'away'> {
+    if (!isBatchId(batchId)) throw new Error('Not a batch id');
+    const dir = this.options.dir();
+    if (!(await isChosenFolder(dir))) return 'away';
+    const requests = join(dir, 'requests');
+    return (await isRealFolder(requests)) && (await entryAt(join(requests, batchId))) !== null;
   }
 
   /**

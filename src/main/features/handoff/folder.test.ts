@@ -582,6 +582,16 @@ describe('looking for results', () => {
     expect(count('Timeout')).toBe(timers);
   });
 
+  it('offers a result again after stop, because other data may be open by then', async () => {
+    put('b', 'one');
+    folder.watch(waiting('b'));
+    await folder.lookNow();
+    folder.stop();
+    folder.watch(waiting('b'));
+    await folder.lookNow();
+    expect(texts()).toEqual(['one', 'one']);
+  });
+
   it('can watch again after stop, and then waits in full for a file to settle', async () => {
     folder = make({ settleMs: 1500 });
     appendFileSync(resultOf('b'), 'half');
@@ -593,6 +603,23 @@ describe('looking for results', () => {
     appendFileSync(resultOf('b'), ' and half');
     await until(() => got.length === 1);
     expect(texts()).toEqual(['half and half']);
+  });
+});
+
+describe('has', () => {
+  it('knows a request that is there, one that is not, and a folder that is away', async () => {
+    expect(await folder.has('b')).toBe(false);
+    await folder.send(request, []);
+    expect([await folder.has('b'), await folder.has('c')]).toEqual([true, false]);
+    renameSync(dir, join(base, 'away'));
+    expect(await folder.has('b')).toBe('away');
+  });
+
+  it('does not take a request it cannot reach for one that is not there', async () => {
+    await folder.send(request, []);
+    await refuse('lstat', join(requests, 'b'), 'EACCES');
+    await expect(folder.has('b')).rejects.toThrow();
+    await expect(folder.has('../b')).rejects.toThrow();
   });
 });
 

@@ -1,0 +1,199 @@
+// What she does with a draft, through the channels.
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Ask, Draft } from '../../../shared/contract/handoff';
+import { generateRecoveryCode } from '../../crypto/recovery-code';
+import { sampleLab, sampleResult } from '../../handoff/fixtures';
+import { labDraftJob } from '../../handoff/lab-draft';
+import { sampleAnswer, sampleRequests } from '../../handoff/samples';
+import { configureIpc } from '../../ipc/register';
+import { resolvePaths } from '../../paths';
+import { PlainError } from '../../plain-error';
+import { Vault } from '../../vault/vault';
+import type { FeatureContext } from '../context';
+import { addClaudeLab, getLab, listLabs } from '../labs/labs';
+import { makeApprove, type Approver } from './approve';
+import { addDraft, addJob, decideDraft, getDraft, listBatches, makeBatch, markJob, newJobId, saveDraft } from './store';
+import { registerHandoff, type HandoffParts } from '.';
+
+type Listener = (event: unknown, payload: unknown) => Promise<unknown>;
+const { listeners } = vi.hoisted(() => ({ listeners: new Map<string, Listener>() }));
+vi.mock('electron', () => ({
+  app: { isPackaged: true, on: () => {} },
+  BrowserWindow: { getAllWindows: () => [] },
+  ipcMain: { handle: (channel: string, listener: Listener) => listeners.set(channel, listener) },
+}));
+
+const now = new Date(2027, 0, 6, 9);
+const NEWER = 'Claude has sent a newer version of this draft.';
+const input = {
+  unit: 'Enzymes', idea: 'Foam', classMinutes: 50, periods: 1, groupsPerSection: 8, studentsPerGroup: 4,
+  equipment: [], budgetPerGroup: null, notes: '',
+};
+
+let root: string;
+let vault: Vault;
+let changed: string[][];
+const ask = (channel: string, payload?: unknown) =>
+  listeners.get(channel)!({ senderFrame: { url: 'app://bundle/index.html' } }, payload);
+const read = async (id: string) => ((await ask('drafts:get', { id })) as { value: Draft }).value;
+
+beforeEach(async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  root = mkdtempSync(join(tmpdir(), 'th-drafts-'));
+  const handoffDir = join(root, 'hand-off');
+  mkdirSync(handoffDir);
+  vault = new Vault(resolvePaths(join(root, 'user'), join(root, 'documents')), { kdf: { name: 'scrypt', N: 1024, r: 8, p: 1 } });
+  configureIpc({ isUnlocked: () => vault.state() === 'unlocked' });
+  const context: Partial<FeatureContext> = {
+    vault, clock: { now: () => now }, onDay: () => {},
+    settings: { get: () => ({ handoffDir }) } as unknown as FeatureContext['settings'],
+  };
+  registerHandoff(context as FeatureContext, { addClaudeLab } as HandoffParts);
+  await vault.create('correct horse', generateRecoveryCode());
+  changed = [];
+  vault.on('changed', (tables) => changed.push(tables));
+});
+afterEach(async () => {
+  await vault.lock();
+  vi.restoreAllMocks();
+  rmSync(root, { recursive: true, force: true });
+});
+
+const write = <T>(fn: Parameters<typeof vault.write<T>>[0]) => vault.write(fn, []);
+function sent(): string {
+  const form: Ask = { type: 'lab-draft', unitId: null, input };
+  return write((db) => {
+    const id = addJob(db, { ask: form, job: labDraftJob(newJobId(), 'Foam lab', input), files: [] }, now);
+    makeBatch(db, [id], join(root, 'hand-off'), now);
+    markJob(db, id, 'answered', now);
+    return id;
+  });
+}
+const receive = (jobId = sent(), title = 'Foam and temperature', replaces?: string) =>
+  write((db) => addDraft(db, { jobId, content: { ...sampleLab(), title }, note: '', replaces }, now));
+const labs = () => vault.read(listLabs);
+
+it('approves a lab into the lab kit, as one that nobody has checked', async () => {
+  const id = receive();
+  const answer = (await ask('drafts:approve', { id })) as { ok: true; value: { becameId: string } };
+  expect(answer).toEqual({ ok: true, value: { becameId: labs()[0]!.id } });
+  expect(vault.read((db) => getLab(db, answer.value.becameId))).toMatchObject({ source: 'claude', verified: false, content: sampleLab() });
+  expect(await read(id)).toMatchObject({ state: 'approved', becameId: answer.value.becameId });
+  expect(changed.flat()).toEqual(expect.arrayContaining(['lab', 'claude_draft']));
+  await vi.waitFor(() => expect(vault.read(listBatches)[0]!.clearedAt).not.toBeNull());
+});
+
+it('approves once, however often she presses', async () => {
+  const id = receive();
+  const all = await Promise.all([1, 2, 3].map(() => ask('drafts:approve', { id })));
+  expect(all.filter((one) => (one as { ok: boolean }).ok)).toHaveLength(1);
+  expect(all[1]).toEqual({ ok: false, message: 'You have approved this draft already.' });
+  expect(labs()).toHaveLength(1);
+});
+
+it('reads a replaced draft, and neither saves, approves nor discards it', async () => {
+  const jobId = sent();
+  const first = receive(jobId);
+  const second = receive(jobId, 'Second', first);
+  expect(await read(first)).toMatchObject({ state: 'replaced', newerId: second, content: sampleLab() });
+  for (const [channel, more] of [['approve', {}], ['discard', {}], ['bringBack', {}], ['setUnit', { unitId: null }], ['save', { content: {}, leftOut: [] }]] as const) {
+    expect(await ask(`drafts:${channel}`, { id: first, ...more }), channel).toEqual({ ok: false, message: NEWER });
+  }
+  expect(labs()).toEqual([]);
+});
+
+it('keeps an edit that leaves the draft unfit, and does not approve it', async () => {
+  const id = receive();
+  expect(await ask('drafts:save', { id, content: { ...sampleLab(), title: '' }, leftOut: [] })).toEqual({ ok: true, value: { lookAt: [] } });
+  expect(await read(id)).toMatchObject({ content: { title: '' }, edited: true, title: 'Foam and temperature' });
+  expect(await ask('drafts:approve', { id })).toEqual({ ok: false, message: expect.stringContaining('missing') as string });
+  expect(await read(id)).toMatchObject({ state: 'waiting' });
+  expect(labs()).toEqual([]);
+});
+
+it('does not approve a discarded draft until it is brought back', async () => {
+  const id = receive();
+  expect(await ask('drafts:discard', { id })).toMatchObject({ ok: true });
+  expect(await ask('drafts:approve', { id })).toMatchObject({ ok: false, message: expect.stringContaining('Bring it back') as string });
+  expect(await ask('drafts:bringBack', { id })).toMatchObject({ ok: true });
+  expect(await ask('drafts:approve', { id })).toMatchObject({ ok: true });
+});
+
+it('takes a pasted answer', async () => {
+  const jobId = sent();
+  const batchId = vault.read(listBatches)[0]!.id;
+  const text = JSON.stringify(sampleResult(batchId, jobId));
+  expect(await ask('handoff:importText', { text: `Here it is:\n\`\`\`json\n${text}\n\`\`\`` })).toEqual({ ok: true, value: { added: 1, message: null } });
+  expect(await ask('handoff:importText', { text })).toEqual({ ok: true, value: { added: 0, message: 'You have this answer already.' } });
+  expect(await ask('handoff:importText', { text: 'Hello' })).toMatchObject({ ok: false, message: expect.stringContaining('not an answer') as string });
+});
+
+it.each(['rubric-draft', 'lesson-outline', 'slide-deck', 'question-set'] as const)('says that approving a %s is not ready, and keeps it', async (type) => {
+  const job = sampleRequests()[type]!.jobs[0]!;
+  const [done] = sampleAnswer(type)!.jobs;
+  const id = write((db) => {
+    addJob(db, { ask: { type, unitId: null } as Ask, job, files: [] }, now);
+    makeBatch(db, [job.id], root, now);
+    markJob(db, job.id, 'answered', now);
+    return addDraft(db, { jobId: job.id, content: done!.status === 'done' ? done!.output : null, note: '' }, now);
+  });
+  expect(await ask('drafts:approve', { id })).toEqual({ ok: false, message: 'This is not ready yet.' });
+  expect(await read(id)).toMatchObject({ state: 'waiting' });
+});
+
+describe('a kind that writes a file first', () => {
+  let prepared: unknown[];
+  let during: () => void;
+  const approver: Approver = {
+    tables: ['lab'],
+    prepare: async ({ content }) => {
+      prepared.push(content);
+      await Promise.resolve();
+      during();
+      return 'the file';
+    },
+    approve: ({ prepared: file }) => file as string,
+  };
+  const approve = () => makeApprove({ vault, clock: { now: () => now } }, { 'lab-draft': approver } as Parameters<typeof makeApprove>[1], () => {});
+  beforeEach(() => {
+    prepared = [];
+    during = () => {};
+  });
+
+  it('writes one file for two presses', async () => {
+    const id = receive();
+    const approveDraft = approve();
+    const both = await Promise.allSettled([approveDraft(id), approveDraft(id)]);
+    expect(both).toMatchObject([{ status: 'fulfilled', value: { becameId: 'the file' } }, { status: 'rejected' }]);
+    expect(prepared).toHaveLength(1);
+  });
+
+  it('looks again before it approves', async () => {
+    const jobId = sent();
+    const id = receive(jobId);
+    during = () => void receive(jobId, 'Second', id);
+    await expect(approve()(id)).rejects.toThrow(NEWER);
+    expect(vault.read((db) => getDraft(db, id)).state).toBe('replaced');
+  });
+
+  it('does not write for one that is decided already, or that changed meanwhile', async () => {
+    const id = receive();
+    during = () => write((db) => saveDraft(db, id, { content: { ...sampleLab(), title: 'Later' }, leftOut: [] }));
+    await expect(approve()(id)).rejects.toThrow('changed');
+    write((db) => decideDraft(db, id, { state: 'discarded' }, now));
+    await expect(approve()(id)).rejects.toThrow(PlainError);
+    expect(prepared).toHaveLength(1);
+  });
+
+  it('can be tried again after a failure, and when the app was locked meanwhile', async () => {
+    const id = receive();
+    const approveDraft = approve();
+    during = () => { throw new PlainError('The folder is gone.'); };
+    await expect(approveDraft(id)).rejects.toThrow('The folder is gone.');
+    during = () => {};
+    await expect(approveDraft(id)).resolves.toEqual({ becameId: 'the file' });
+  });
+});
