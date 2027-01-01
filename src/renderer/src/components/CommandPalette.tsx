@@ -1,7 +1,7 @@
 import { Command } from 'cmdk';
-import { useEffect, useRef, type MouseEvent } from 'react';
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { useNavigate } from 'react-router';
-import { ROUTES, usePaletteCommands, type PaletteCommand } from '../routes';
+import { listedCommands, ROUTES, usePaletteCommands, type PaletteCommand } from '../routes';
 
 const onMac = navigator.platform.startsWith('Mac');
 
@@ -19,6 +19,7 @@ export function CommandPalette({ onLock, onClose }: { onLock(): void; onClose():
   const field = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
   const added = usePaletteCommands();
+  const [typed, setTyped] = useState('');
 
   useEffect(() => {
     if (!dialog.current?.open) dialog.current?.showModal();
@@ -43,10 +44,10 @@ export function CommandPalette({ onLock, onClose }: { onLock(): void; onClose():
   return (
     <dialog className="palette" aria-label="Search" ref={dialog} onClose={onClose} onClick={closeIfOutside}>
       <Command label="Search" vimBindings={false}>
-        <Command.Input ref={field} placeholder="Go to a screen or run a command" />
+        <Command.Input ref={field} value={typed} onValueChange={setTyped} placeholder="Go to a screen or run a command" />
         <Command.List label="Results">
           <Command.Empty>Nothing matches that.</Command.Empty>
-          {commands.map((command) => (
+          {listedCommands(commands, typed).map((command) => (
             <Command.Item key={command.id} value={command.label} onSelect={() => choose(command)}>
               {command.label}
             </Command.Item>

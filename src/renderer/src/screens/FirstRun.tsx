@@ -54,9 +54,11 @@ export function FirstRun() {
         <FoldersStep
           folders={folders}
           onChange={setFolders}
-          onDone={async () => {
+          onDone={async (practice) => {
             await invoke('settings:update', folders);
             await invoke('vault:create', { passcode, recoveryCode }); // App then shows Today
+            // Today is up by now. If this fails, Classes offers the practice class again.
+            if (practice) await invoke('practice:load', undefined);
           }}
         />
       )}
@@ -123,15 +125,16 @@ function PasscodeStep({ onDone }: { onDone(passcode: string): Promise<void> }) {
 interface FoldersStepProps {
   folders: Folders;
   onChange(folders: Folders): void;
-  onDone(): Promise<void>;
+  onDone(practice: boolean): Promise<void>;
 }
 
 function FoldersStep({ folders, onChange, onDone }: FoldersStepProps) {
   const { error, run } = useAction();
+  const [practice, setPractice] = useState(true);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    void run(onDone);
+    void run(() => onDone(practice));
   };
 
   return (
@@ -140,6 +143,10 @@ function FoldersStep({ folders, onChange, onDone }: FoldersStepProps) {
         Where things are kept
       </h1>
       <FolderTable folders={folders} run={run} onPicked={(key, dir) => onChange({ ...folders, [key]: dir })} />
+      <label className="check">
+        <input type="checkbox" checked={practice} onChange={(event) => setPractice(event.target.checked)} />
+        Load a practice class of made-up students
+      </label>
       <ErrorText text={error} />
       <div className="actions">
         <button className="primary">Finish</button>

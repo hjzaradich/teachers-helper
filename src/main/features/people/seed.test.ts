@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { starterComments, starterRubrics } from '../../content';
 import { Db } from '../../vault/db';
 import { migrate } from '../../vault/migrations';
-import { copyRubric, newStudentCode, seedStarters } from './seed';
+import { copyRubric, isUnseeded, newStudentCode, seedStarters } from './seed';
 
 const now = new Date('2027-01-08T15:00:00Z');
 let db: Db;
@@ -32,6 +32,14 @@ describe('seedStarters', () => {
     expect(seedStarters(db, now)).toBe(false);
     expect(count('SELECT count(*) n FROM comment')).toBe(starterComments.length);
     expect(count('SELECT count(*) n FROM tag')).toBe(4);
+  });
+
+  it('has something to add only until it has run', () => {
+    expect(isUnseeded(db)).toBe(true);
+    seedStarters(db, now);
+    expect(isUnseeded(db)).toBe(false);
+    db.run("DELETE FROM starter_seed WHERE key = 'tag:Praise'");
+    expect(isUnseeded(db)).toBe(true);
   });
 
   it('does not bring back a comment she deleted', () => {

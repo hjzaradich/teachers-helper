@@ -1,13 +1,28 @@
+import { CAPTURE_CHANNELS, type CaptureInvoke } from './contract/capture';
+import { CLASS_VIEW_CHANNELS, type ClassViewInvoke } from './contract/class-view';
+import { CONFERENCE_CHANNELS, type ConferenceInvoke } from './contract/conference';
+import { GRADING_CHANNELS, type GradingInvoke } from './contract/grading';
 import { LABS_CHANNELS, type LabsInvoke } from './contract/labs';
 import { LIBRARY_CHANNELS, type LibraryInvoke } from './contract/library';
+import { PEOPLE_CHANNELS, type PeopleInvoke } from './contract/people';
+import { SAMPLES_CHANNELS, type SamplesInvoke } from './contract/samples';
 import { TODAY_CHANNELS, type TodayInvoke } from './contract/today';
 import type { BackupInfo, BackupStatus, Settings, Task, TaskLink, UnlockResult, VaultStatus } from './types';
 
 /**
  * What a window can ask of the main process: channel → [request, response].
- * The channels of the day-one tools are in `contract/`.
+ * The channels of the day-one and student tools are in `contract/`.
  */
-export interface IpcInvoke extends TodayInvoke, LibraryInvoke, LabsInvoke {
+export interface IpcInvoke
+  extends TodayInvoke,
+    LibraryInvoke,
+    LabsInvoke,
+    PeopleInvoke,
+    CaptureInvoke,
+    ClassViewInvoke,
+    GradingInvoke,
+    SamplesInvoke,
+    ConferenceInvoke {
   'vault:status': [void, VaultStatus];
   /** Makes up a code. Nothing is stored until vault:create or vault:changeRecoveryCode. */
   'vault:newRecoveryCode': [void, { recoveryCode: string }];
@@ -100,6 +115,12 @@ export const INVOKE_CHANNELS: Record<keyof IpcInvoke, true> = {
   ...TODAY_CHANNELS,
   ...LIBRARY_CHANNELS,
   ...LABS_CHANNELS,
+  ...PEOPLE_CHANNELS,
+  ...CAPTURE_CHANNELS,
+  ...CLASS_VIEW_CHANNELS,
+  ...GRADING_CHANNELS,
+  ...SAMPLES_CHANNELS,
+  ...CONFERENCE_CHANNELS,
 };
 
 export const EVENT_CHANNELS: Record<keyof IpcEvents, true> = {

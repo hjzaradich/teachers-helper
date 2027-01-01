@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { draftSheet, type SheetEvidence, type Tone } from './draft';
+import type { Tone } from '../people/types';
+import { draftSheet, type SheetEvidence } from './draft';
 
 type Note = SheetEvidence['notes'][number];
 type Comment = SheetEvidence['comments'][number];

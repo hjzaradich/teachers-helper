@@ -71,6 +71,7 @@ export const MIGRATIONS: Migration[] = [
       // A score names its level together with the criterion, so that a level of another criterion is refused.
       // comment.unit is a plain word, not a link to a unit folder.
       // A task about a student goes with them, because its title can hold their name.
+      // sample.key opens the sample's files, which are outside this database, and nobody else's.
       // app_value holds 'school-ok', 'unnoticed-days' and 'group-roles'.
       db.run(`
         CREATE TABLE class(id TEXT PRIMARY KEY, name TEXT NOT NULL, position INTEGER NOT NULL, seat_rows INTEGER NOT NULL DEFAULT 6, seat_cols INTEGER NOT NULL DEFAULT 6,
@@ -105,7 +106,7 @@ export const MIGRATIONS: Migration[] = [
           criterion_id TEXT REFERENCES criterion(id) ON DELETE SET NULL, comment_id TEXT REFERENCES comment(id) ON DELETE SET NULL, kind TEXT, topic TEXT, text TEXT NOT NULL, at TEXT NOT NULL);
         CREATE INDEX comment_use_student ON comment_use(student_id, assignment_id);
         CREATE TABLE sample(id TEXT PRIMARY KEY, student_id TEXT NOT NULL REFERENCES student(id) ON DELETE CASCADE, assignment_id TEXT REFERENCES assignment(id) ON DELETE SET NULL,
-          title TEXT NOT NULL, type TEXT NOT NULL, bytes INTEGER NOT NULL, day TEXT NOT NULL, at TEXT NOT NULL);
+          title TEXT NOT NULL, type TEXT NOT NULL, bytes INTEGER NOT NULL, day TEXT NOT NULL, at TEXT NOT NULL, key BLOB NOT NULL);
         CREATE TABLE conference_sheet(student_id TEXT PRIMARY KEY REFERENCES student(id) ON DELETE CASCADE, content TEXT NOT NULL, approved_at TEXT, updated_at TEXT NOT NULL);
         CREATE TABLE keep_apart(class_id TEXT NOT NULL REFERENCES class(id) ON DELETE CASCADE, student_a TEXT NOT NULL REFERENCES student(id) ON DELETE CASCADE,
           student_b TEXT NOT NULL REFERENCES student(id) ON DELETE CASCADE, PRIMARY KEY(class_id, student_a, student_b), CHECK(student_a < student_b));

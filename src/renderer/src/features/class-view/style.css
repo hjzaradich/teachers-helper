@@ -1,0 +1,6 @@
+/* Loaded after base.css, so a rule here wins over an equal one there. */
+
+.class-view-button {
+  width: 100%;
+  margin-top: var(--space-4);
+}

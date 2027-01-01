@@ -1,11 +1,19 @@
 import { app, Menu, powerMonitor, session, type BrowserWindow } from 'electron';
 import path from 'node:path';
 import { atMost } from './at-most';
+import { classViewState } from './class-view-state';
 import { keepBackups } from './backup-schedule';
 import { DayWatch } from './day';
+import { registerCapture } from './features/capture';
+import { registerClassView } from './features/class-view';
+import { registerConference } from './features/conference';
 import type { FeatureContext } from './features/context';
+import { registerGrading } from './features/grading';
 import { registerLabs } from './features/labs';
 import { registerLibrary } from './features/library';
+import { memoryAttachments } from './features/memory-attachments';
+import { registerPeople } from './features/people';
+import { registerSamples } from './features/samples';
 import { registerToday } from './features/today';
 import { registerBackupHandlers } from './ipc/handlers/backup';
 import { registerExportHandlers } from './ipc/handlers/export';
@@ -21,10 +29,19 @@ import { registerAppScheme, serveAppBundle } from './security/app-protocol';
 import { AutoLock } from './security/auto-lock';
 import { installNetworkBlock, restrictChromiumNetworking } from './security/network-block';
 import { SettingsStore } from './settings';
-import { idleSecondsOverride, nowOverride, onPrintSample, onSetNow, testHooks, testMigrations } from './test-hooks';
+import {
+  idleSecondsOverride,
+  nowOverride,
+  onCapture,
+  onPrintSample,
+  onSetNow,
+  testHooks,
+  testMigrations,
+} from './test-hooks';
 import { BACKUP_LIMIT_MS, Backups } from './vault/backup';
 import { Vault } from './vault/vault';
 import { buildAppMenu } from './windows/app-menu';
+import { openCaptureWindow, theCaptureWindow } from './windows/capture-window';
 import { bringForward, createMainWindow, hideWindow } from './windows/main-window';
 import { createTray } from './windows/tray';
 
@@ -110,6 +127,19 @@ function start() {
     if (!(await safeQuit.lockVault())) open();
   };
 
+  const classView = classViewState();
+  const lockHolds: (() => boolean)[] = [];
+  // What New note and the capture shortcut do.
+  const newNote = () => {
+    // Not during first run, on the projector, or when the app is about to go.
+    if (vault.state() === 'none' || classView.isOn() || safeQuit.isQuitting()) return;
+    void ready.then(openCaptureWindow);
+  };
+  onCapture({
+    shortcut: newNote,
+    picture: async () => (await theCaptureWindow()!.webContents.capturePage()).toPNG().toString('base64'),
+  });
+
   const isUnlocked = () => vault.state() === 'unlocked';
   const days = new DayWatch({ now: clock.now, isUnlocked });
   onSetNow(() => days.look());
@@ -141,18 +171,29 @@ function start() {
     onDay: (fn) => days.onDay(fn),
     mainWindow: () => mainWindow,
     openMainWindow: open,
+    attachments: memoryAttachments(), // until Task F4 brings the encrypted files
+    classView,
+    holdLock: (fn) => void lockHolds.push(fn),
   };
   registerToday(features);
   registerLibrary(features);
   registerLabs(features);
+  registerPeople(features);
+  registerCapture(features);
+  registerClassView(features);
+  registerGrading(features);
+  registerSamples(features);
+  registerConference(features);
   tellWindows(vault, days, saveStatus, safeQuit);
   days.start();
   app.on('will-quit', () => days.stop());
   app.on('before-quit', (event) => safeQuit.beforeQuit(event));
   void ready.then(() => {
-    lockWhenAway(vault, settings, safeQuit);
+    lockWhenAway(vault, settings, safeQuit, () => lockHolds.some((holds) => holds()));
     Menu.setApplicationMenu(Menu.buildFromTemplate(buildAppMenu({ lock, quit })));
-    vault.on('state', createTray(trayIconFile(), vault.state(), { open, lock, quit }));
+    const showInTray = createTray(trayIconFile(), vault.state(), { open, newNote, lock, quit, isClassView: classView.isOn });
+    vault.on('state', showInTray);
+    classView.onChange(() => showInTray(vault.state()));
   });
   app.on('second-instance', open);
   app.on('activate', open); // a click on the Dock icon
@@ -189,11 +230,12 @@ function tellSaveStatus(warning: string | null) {
 const tellBackupFailed = () => broadcast('backup:error', { message: NO_BACKUP });
 
 // Locks on idle, sleep and screen lock. Must wait until the app is ready.
-function lockWhenAway(vault: Vault, settings: SettingsStore, safeQuit: SafeQuit) {
+function lockWhenAway(vault: Vault, settings: SettingsStore, safeQuit: SafeQuit, isHeld: () => boolean) {
   const autoLock = new AutoLock({
     getIdleSeconds: () => idleSecondsOverride() ?? powerMonitor.getSystemIdleTime(),
     getMinutes: () => settings.get().autoLockMinutes,
     isUnlocked: () => vault.state() === 'unlocked',
+    isHeld,
     // Not the `lock` that brings the window forward on a failure: that would show data while she is away.
     // A failure leaves the vault unlocked, so a later poll tries again.
     lock: () => void safeQuit.lockVault(),

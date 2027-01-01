@@ -205,7 +205,7 @@ function seedOneOfEverything(db: Db, student: string): void {
     INSERT INTO score(assignment_id, student_id, status, updated_at) VALUES('a', '${student}', 'scored', '');
     INSERT INTO criterion_score(student_id, criterion_id, level_id) VALUES('${student}', 'cr', 'lv');
     INSERT INTO comment_use(id, student_id, assignment_id, criterion_id, comment_id, text, at) VALUES('u-${student}', '${student}', 'a', 'cr', 'cm', 'Clear steps.', '');
-    INSERT INTO sample(id, student_id, assignment_id, title, type, bytes, day, at) VALUES('s-${student}', '${student}', 'a', 'Poster', 'image/jpeg', 1, '2027-01-04', '');
+    INSERT INTO sample(id, student_id, assignment_id, title, type, bytes, day, at, key) VALUES('s-${student}', '${student}', 'a', 'Poster', 'image/jpeg', 1, '2027-01-04', '', x'00');
     INSERT INTO conference_sheet(student_id, content, updated_at) VALUES('${student}', '{}', '');
     INSERT INTO keep_apart(class_id, student_a, student_b) VALUES('c', 'student-0', '${student}');
     INSERT INTO keep_apart(class_id, student_a, student_b) VALUES('c', '${student}', 'student-9');

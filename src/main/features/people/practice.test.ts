@@ -5,8 +5,8 @@ import { addTask } from '../../repos/tasks';
 import { PlainError } from '../../plain-error';
 import { Db } from '../../vault/db';
 import { migrate } from '../../vault/migrations';
-import { hasPractice, loadPractice, planSamples, removePractice } from './practice';
-import { seedStarters } from './seed';
+import { hasPractice, isPracticeClass, loadPractice, planSamples, removePractice } from './practice';
+import { copyRubric, seedStarters } from './seed';
 
 const now = new Date('2027-01-08T15:00:00Z');
 const today = '2027-01-08';
@@ -17,8 +17,11 @@ beforeEach(async () => {
   db.transaction(() => seedStarters(db, now));
 });
 
+// Stands in for the change to JPEG, which needs Electron. One byte longer, so that the sizes differ.
+const toJpeg = (png: Buffer) => Buffer.concat([png, Buffer.from([0])]);
+const plan = (content: PracticeClass[] = practiceClasses) => planSamples(content, toJpeg);
 const load = (day = today, content: PracticeClass[] = practiceClasses) =>
-  db.transaction(() => loadPractice(db, content, planSamples(content), day, now));
+  db.transaction(() => loadPractice(db, content, plan(content), day, now));
 const remove = () => db.transaction(() => removePractice(db));
 const count = (sql: string, params?: string[]) => db.get<{ n: number }>(sql, params)!.n;
 /** Every row of every table. */
@@ -54,14 +57,14 @@ function addRealClassWithNotes() {
     INSERT INTO score(assignment_id, student_id, status, updated_at) VALUES('a', 's1', 'scored', '');
     INSERT INTO criterion_score(student_id, criterion_id, level_id) VALUES('s1', 'cr', 'l');
     INSERT INTO comment(id, kind, topic, text, created_at) VALUES('saved', 'praise', 'Bench', 'Neat, {name}.', '');
-    INSERT INTO sample(id, student_id, assignment_id, title, type, bytes, day, at) VALUES('sm', 's1', 'a', 'Graph', 'image/jpeg', 1, '2027-01-05', '');
+    INSERT INTO sample(id, student_id, assignment_id, title, type, bytes, day, at, key) VALUES('sm', 's1', 'a', 'Graph', 'image/jpeg', 1, '2027-01-05', '', x'00');
   `);
   addTask(db, { title: 'Call back', link: { kind: 'student', id: 's1' } }, now);
 }
 
 describe('planSamples', () => {
   it('gives every sample of every student an id of its own', () => {
-    const planned = planSamples(practiceClasses);
+    const planned = plan();
     expect(planned).toHaveLength(students.flatMap((s) => s.samples).length);
     expect(new Set(planned.map((p) => p.id)).size).toBe(planned.length);
     const priya = planned.filter((p) => p.student === 'priya-raman');
@@ -95,7 +98,7 @@ describe('loadPractice', () => {
   });
 
   it('loads all of it', () => {
-    const samples = planSamples(practiceClasses);
+    const samples = plan();
     db.transaction(() => loadPractice(db, practiceClasses, samples, today, now));
     expect(count('SELECT count(*) n FROM class WHERE practice = 1')).toBe(practiceClasses.length);
     expect(count('SELECT count(*) n FROM student WHERE practice = 1')).toBe(students.length);
@@ -109,10 +112,46 @@ describe('loadPractice', () => {
     expect(count('SELECT count(*) n FROM score WHERE late = 1')).toBe(entries.filter((e) => e.late).length);
     expect(db.all<{ id: string }>('SELECT id FROM sample ORDER BY id').map((r) => r.id)).toEqual(samples.map((s) => s.id).sort());
     const first = samples[0]!;
-    expect(db.get('SELECT bytes, type FROM sample WHERE id = ?', [first.id])).toEqual({
-      bytes: readSample(first.file).length,
-      type: 'image/jpeg',
-    });
+    const row = db.get<{ bytes: number; type: string; key: Uint8Array }>('SELECT bytes, type, key FROM sample WHERE id = ?', [first.id])!;
+    expect([row.bytes, row.type]).toEqual([readSample(first.file).length + 1, 'image/jpeg']);
+    // The key that the file is written with.
+    expect(Buffer.from(row.key)).toEqual(first.key);
+  });
+
+  it('takes no noticeably long time', () => {
+    const start = performance.now();
+    load();
+    // About 0.1 s here. Loose, so that a busy machine does not fail it.
+    expect(performance.now() - start).toBeLessThan(5000);
+  });
+
+  const notesTagged = (name: string) =>
+    count('SELECT count(*) n FROM note JOIN tag ON tag.id = note.tag_id WHERE tag.name = ?', [name]);
+  const written = (tag: string) => students.flatMap((s) => s.notes).filter((n) => n.tag === tag).length;
+  const allNotes = students.flatMap((s) => s.notes).length;
+
+  it('gives a note whose tag she renamed the tag of the same tone', () => {
+    db.run("UPDATE tag SET name = 'Worry' WHERE name = 'Concern'");
+    db.run("UPDATE tag SET name = 'Kudos' WHERE name = 'Praise'");
+    load();
+    expect(notesTagged('Worry')).toBe(written('Concern'));
+    expect(notesTagged('Kudos')).toBe(written('Praise'));
+    expect(count('SELECT count(*) n FROM note WHERE tag_id IS NULL')).toBe(0);
+  });
+
+  it('leaves out Concern notes when no corrective tag is left, and no other note', () => {
+    db.run("DELETE FROM tag WHERE name IN ('Concern', 'Praise')");
+    load();
+    expect(written('Concern')).toBeGreaterThan(0);
+    expect(count('SELECT count(*) n FROM note')).toBe(allNotes - written('Concern'));
+    expect(count('SELECT count(*) n FROM note WHERE tag_id IS NULL')).toBe(written('Praise'));
+  });
+
+  it('does not trust a tag of the same name whose tone she changed', () => {
+    db.run("UPDATE tag SET tone = 'positive' WHERE name = 'Concern'");
+    load();
+    expect(count('SELECT count(*) n FROM note')).toBe(allNotes - written('Concern'));
+    expect(notesTagged('Concern')).toBe(0);
   });
 
   it('is refused while the practice class is loaded', () => {
@@ -261,7 +300,7 @@ describe('loadPractice', () => {
 describe('removePractice', () => {
   it('names the sample files to delete', () => {
     addRealClassWithNotes();
-    const samples = planSamples(practiceClasses);
+    const samples = plan();
     db.transaction(() => loadPractice(db, practiceClasses, samples, today, now));
     expect(remove().sampleIds.sort()).toEqual(samples.map((s) => s.id).sort());
     expect(remove().sampleIds).toEqual([]);
@@ -275,6 +314,44 @@ describe('removePractice', () => {
     remove();
     expect(count("SELECT count(*) n FROM comment WHERE id = 'new'")).toBe(1);
     expect(count('SELECT count(*) n FROM task')).toBe(0);
+  });
+});
+
+describe('what she makes for practice students while practising', () => {
+  it('goes with the practice class', () => {
+    addRealClassWithNotes();
+    const before = dump();
+    load();
+    const cls = db.get<{ id: string }>('SELECT id FROM class WHERE practice ORDER BY position')!.id;
+    const [a, b] = db.all<{ id: string }>('SELECT student_id id FROM enrolment WHERE class_id = ? LIMIT 2', [cls]).map((r) => r.id);
+    const practice = isPracticeClass(db, cls) ? 1 : 0;
+    const tag = db.get<{ id: string }>("SELECT id FROM tag WHERE name = 'Praise'")!.id;
+    db.run("INSERT INTO note(id, student_id, tag_id, text, source, day, at) VALUES('mine', ?, ?, 'Helped.', 'page', ?, '')", [a!, tag, today]);
+    db.run("INSERT INTO note_draft(student_id, tag_id, text) VALUES(?, ?, 'Half a')", [a!, tag]);
+    db.run("INSERT INTO conference_sheet(student_id, content, updated_at) VALUES(?, '{}', '')", [a!]);
+    db.run("INSERT INTO group_member(class_id, student_id, group_no) VALUES(?, ?, 1)", [cls, a!]);
+    db.run('INSERT INTO picked(class_id, student_id, position) VALUES(?, ?, 0)', [cls, b!]);
+    db.run("INSERT INTO assignment(id, title, day, practice, created_at) VALUES('hand', 'Quiz', ?, ?, '')", [today, practice]);
+    db.run("INSERT INTO assignment_class(assignment_id, class_id) VALUES('hand', ?)", [cls]);
+    db.transaction(() => copyRubric(db, db.get<{ id: string }>('SELECT id FROM rubric WHERE starter_key IS NOT NULL')!.id, 'hand', now));
+    db.run("INSERT INTO score(assignment_id, student_id, status, updated_at) VALUES('hand', ?, 'missing', '')", [a!]);
+    db.run(
+      `INSERT INTO sample(id, student_id, assignment_id, title, type, bytes, day, at, key)
+       VALUES('added', ?, 'hand', 'Photo', 'image/jpeg', 1, ?, '', x'00')`,
+      [a!, today],
+    );
+    expect(remove().sampleIds).toContain('added');
+    expect(dump()).toEqual(before);
+  });
+});
+
+describe('isPracticeClass', () => {
+  it('tells a practice class from hers', () => {
+    addRealClassWithNotes();
+    load();
+    expect(isPracticeClass(db, 'real')).toBe(false);
+    expect(isPracticeClass(db, db.get<{ id: string }>('SELECT id FROM class WHERE practice')!.id)).toBe(true);
+    expect(isPracticeClass(db, 'gone')).toBe(false);
   });
 });
 

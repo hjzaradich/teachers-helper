@@ -1,11 +1,13 @@
 // Puts the made-up practice classes into the data and takes them out again.
 // Loading and removing must run inside a transaction.
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
+import { sortNameOf } from '../../../shared/people/names';
+import type { Tone } from '../../../shared/people/types';
 import { starterComments, starterRubrics } from '../../content';
 import { practiceTime, readSample, type PracticeClass } from '../../content/practice';
 import { PlainError } from '../../plain-error';
 import type { Db } from '../../vault/db';
-import { insertRubric, newStudentCode, type InsertedCriterion } from './seed';
+import { insertRubric, newStudentCode, STARTER_TAGS, type InsertedCriterion } from './seed';
 
 type PracticeStudent = PracticeClass['students'][number];
 type PracticeAssignment = PracticeClass['assignments'][number];
@@ -17,6 +19,10 @@ export interface PlannedSample {
   index: number;
   id: string;
   file: string;
+  /** The picture as it is kept, a JPEG. */
+  bytes: Buffer;
+  /** What its file is encrypted with. Every sample has its own, which is kept in its row. */
+  key: Buffer;
 }
 
 interface Assignment {
@@ -26,11 +32,25 @@ interface Assignment {
   criteria: InsertedCriterion[];
 }
 
-/** Gives each sample its id, so that its file can be written first. */
-export function planSamples(content: PracticeClass[]): PlannedSample[] {
+/** What to write for each sample before its row. `toJpeg` is passed in, because it needs Electron. */
+export function planSamples(content: PracticeClass[], toJpeg: (png: Buffer) => Buffer): PlannedSample[] {
   return content.flatMap((c) =>
-    c.students.flatMap((s) => s.samples.map(({ file }, index) => ({ student: s.key, index, id: randomUUID(), file }))),
+    c.students.flatMap((s) =>
+      s.samples.map(({ file }, index) => ({
+        student: s.key,
+        index,
+        id: randomUUID(),
+        file,
+        bytes: toJpeg(readSample(file)),
+        key: randomBytes(32),
+      })),
+    ),
   );
+}
+
+/** Whoever is added to a practice class, and whatever is given to one, is marked as practice too. */
+export function isPracticeClass(db: Db, classId: string): boolean {
+  return !!db.get('SELECT 1 FROM class WHERE id = ? AND practice', [classId]);
 }
 
 export function hasPractice(db: Db): boolean {
@@ -49,8 +69,8 @@ export function loadPractice(
 ): void {
   if (hasPractice(db)) throw new PlainError('The practice class is already loaded.');
   const time = now.toISOString();
-  const sampleIds = new Map(samples.map((s) => [`${s.student}:${s.index}`, s.id]));
-  const tags = new Map(db.all<{ id: string; name: string }>('SELECT id, name FROM tag').map((t) => [t.name.toLowerCase(), t.id]));
+  const planned = new Map(samples.map((s) => [`${s.student}:${s.index}`, s]));
+  const tags = db.all<{ id: string; name: string; tone: Tone }>('SELECT id, name, tone FROM tag ORDER BY position, rowid');
   // The first of each kind and topic, which is the starter if she has saved others like it since.
   const bankIds = new Map(
     db
@@ -92,15 +112,14 @@ export function loadPractice(
 
     for (const s of c.students) {
       s.samples.forEach((sample, index) => {
-        const id = sampleIds.get(`${s.key}:${index}`);
-        if (!id) throw new Error('A practice sample has no id');
+        const file = planned.get(`${s.key}:${index}`);
+        if (!file) throw new Error('A practice sample was not planned');
         const assignment = sample.assignment ? assignments.get(sample.assignment) : undefined;
         const { day, at } = assignment ?? lastWeek;
-        // The type is one of the two that the app holds. The pictures are PNG, which a window shows all the same.
         db.run(
-          `INSERT INTO sample(id, student_id, assignment_id, title, type, bytes, day, at)
-           VALUES(?, ?, ?, ?, 'image/jpeg', ?, ?, ?)`,
-          [id, studentIds.get(s.key)!, assignment?.id ?? null, sample.title, readSample(sample.file).length, day, at],
+          `INSERT INTO sample(id, student_id, assignment_id, title, type, bytes, day, at, key)
+           VALUES(?, ?, ?, ?, 'image/jpeg', ?, ?, ?, ?)`,
+          [file.id, studentIds.get(s.key)!, assignment?.id ?? null, sample.title, file.bytes.length, day, at, file.key],
         );
       });
     }
@@ -109,12 +128,11 @@ export function loadPractice(
   function addStudent(s: PracticeStudent, classId: string): string {
     const id = randomUUID();
     const words = s.name.split(' ');
-    const sortName = s.sortName ?? `${words.at(-1)}, ${words.slice(0, -1).join(' ')}`;
     db.run(
       `INSERT INTO student(id, code, name, sort_name, preferred_name, pronunciation, practice, created_at)
        VALUES(?, ?, ?, ?, ?, ?, 1, ?)`,
       [
-        id, newStudentCode(db), s.name, sortName, s.preferredName === words[0] ? '' : s.preferredName,
+        id, newStudentCode(db), s.name, s.sortName ?? sortNameOf(s.name), s.preferredName === words[0] ? '' : s.preferredName,
         s.pronunciation ?? '', time,
       ],
     );
@@ -123,9 +141,11 @@ export function loadPractice(
       db.run('INSERT INTO seat(class_id, student_id, row, col) VALUES(?, ?, ?, ?)', [classId, id, s.seat.row, s.seat.column]);
     }
     for (const note of s.notes) {
+      const tagId = tagFor(note.tag);
+      if (tagId === undefined) continue;
       const { day, at } = practiceTime(note.when, today);
       db.run('INSERT INTO note(id, student_id, tag_id, text, source, day, at) VALUES(?, ?, ?, ?, ?, ?, ?)', [
-        randomUUID(), id, tags.get(note.tag.toLowerCase()) ?? null, note.text, note.source, day, at,
+        randomUUID(), id, tagId, note.text, note.source, day, at,
       ]);
     }
     for (const contact of s.contacts) {
@@ -135,6 +155,19 @@ export function loadPractice(
       ]);
     }
     return id;
+  }
+
+  /**
+   * The starter tag of that name, or else, if she has renamed or deleted it, one of the same tone. A
+   * tag of another tone would change what the note says. Undefined: leave the note out, which is for a
+   * Concern note only, because that one must never be taken for anything else.
+   */
+  function tagFor(name: string): string | null | undefined {
+    const { tone } = STARTER_TAGS.find((t) => t.name === name)!;
+    const named = tags.find((t) => t.name.toLowerCase() === name.toLowerCase() && t.tone === tone);
+    const found = named ?? tags.find((t) => t.tone === tone);
+    if (found) return found.id;
+    return tone === 'corrective' ? undefined : null;
   }
 
   function addAssignment(a: PracticeAssignment): Assignment {

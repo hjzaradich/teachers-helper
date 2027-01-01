@@ -310,6 +310,14 @@ kbd {
   color: var(--ink-quiet);
 }
 
+/* On every screen that shows made-up students. */
+.practice-note {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius);
+  background: var(--notice);
+  color: var(--on-notice);
+}
+
 /* One subject on the Settings screen. */
 .panel {
   margin-top: var(--space-5);

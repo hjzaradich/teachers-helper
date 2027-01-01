@@ -1,0 +1,145 @@
+// Classes, students, notes and family contacts. Every channel needs the vault unlocked.
+import type { TypedName } from '../people/names';
+import type { ContactMethod, NoteSource, ScoreStatus, StudentRef, Tag, Tone } from '../people/types';
+import type { Sample } from './samples';
+
+export interface ClassInfo {
+  id: string;
+  name: string;
+  practice: boolean;
+  seatRows: number;
+  seatCols: number;
+  students: number;
+}
+
+export interface RosterStudent extends StudentRef {
+  sortName: string;
+  seat: { row: number; col: number } | null;
+  lastNoteDay: string | null;
+}
+
+export interface Student extends StudentRef {
+  sortName: string;
+  pronunciation: string;
+  classes: { id: string; name: string }[];
+}
+
+export interface Note {
+  id: string;
+  studentId: string;
+  tag: Tag | null;
+  text: string;
+  source: NoteSource;
+  day: string;
+  at: string;
+}
+
+export interface Contact {
+  id: string;
+  studentId: string;
+  method: ContactMethod | null;
+  topic: string;
+  outcome: string;
+  day: string;
+  at: string;
+}
+
+export type TimelineEntry =
+  | { kind: 'note'; note: Note }
+  | { kind: 'contact'; contact: Contact }
+  | { kind: 'sample'; sample: Sample }
+  | {
+      kind: 'score';
+      assignmentId: string;
+      classId: string;
+      title: string;
+      day: string;
+      status: ScoreStatus;
+      late: boolean;
+      percent: number | null;
+      final: boolean;
+      comments: { criterion: string | null; text: string }[];
+    };
+
+export interface NoteFilter {
+  text: string;
+  tagId: string | null;
+  classId: string | null;
+  from: string | null;
+  to: string | null;
+}
+
+export interface PeopleInvoke {
+  'classes:list': [void, ClassInfo[]];
+  'classes:get': [{ id: string }, { info: ClassInfo; students: RosterStudent[] }];
+  'classes:create': [{ name: string; students: TypedName[]; schoolOk: boolean }, { id: string }];
+  'classes:schoolOk': [void, boolean];
+  'classes:rename': [{ id: string; name: string }, void];
+  'classes:delete': [{ id: string }, void];
+  'classes:addStudents': [{ id: string; students: TypedName[] }, void];
+  'classes:removeStudent': [{ id: string; studentId: string }, void];
+  'classes:setGrid': [{ id: string; rows: number; cols: number }, void];
+  'classes:setSeat': [{ id: string; studentId: string; seat: { row: number; col: number } | null }, void];
+  'classes:printCodes': [{ id: string; to: 'printer' | 'file' }, { savedAs: string | null }];
+  'practice:status': [void, { loaded: boolean }];
+  'practice:load': [void, void];
+  'practice:remove': [void, void];
+  'students:list': [void, (StudentRef & { classNames: string[] })[]];
+  'students:get': [{ id: string }, Student];
+  'students:update': [{ id: string; name: string; sortName: string; preferredName: string; pronunciation: string }, void];
+  'students:delete': [{ id: string }, void];
+  'students:timeline': [{ id: string }, TimelineEntry[]];
+  'students:deleteAll': [{ passcode: string; backupsToo: boolean }, { ok: boolean }];
+  'tags:list': [void, Tag[]];
+  'tags:save': [{ id: string | null; name: string; tone: Tone }, { id: string }];
+  'tags:delete': [{ id: string }, void];
+  'notes:add': [{ studentId: string; tagId: string | null; text: string; source: NoteSource }, Note];
+  'notes:update': [{ id: string; tagId: string | null; text: string }, void];
+  'notes:delete': [{ id: string }, void];
+  'notes:getDraft': [{ studentId: string }, { text: string; tagId: string | null } | null];
+  'notes:setDraft': [{ studentId: string; text: string; tagId: string | null }, void];
+  'notes:search': [NoteFilter, { notes: (Note & { studentName: string })[]; more: boolean }];
+  'notes:unnoticed': [{ classId: string }, { days: number; students: { student: StudentRef; lastNoteDay: string | null }[] }];
+  'notes:setUnnoticedDays': [{ days: number }, void];
+  'contacts:save': [
+    { id: string | null; studentId: string; method: ContactMethod | null; topic: string; outcome: string; day: string },
+    { id: string },
+  ];
+  'contacts:delete': [{ id: string }, void];
+}
+
+export const PEOPLE_CHANNELS: Record<keyof PeopleInvoke, true> = {
+  'classes:list': true,
+  'classes:get': true,
+  'classes:create': true,
+  'classes:schoolOk': true,
+  'classes:rename': true,
+  'classes:delete': true,
+  'classes:addStudents': true,
+  'classes:removeStudent': true,
+  'classes:setGrid': true,
+  'classes:setSeat': true,
+  'classes:printCodes': true,
+  'practice:status': true,
+  'practice:load': true,
+  'practice:remove': true,
+  'students:list': true,
+  'students:get': true,
+  'students:update': true,
+  'students:delete': true,
+  'students:timeline': true,
+  'students:deleteAll': true,
+  'tags:list': true,
+  'tags:save': true,
+  'tags:delete': true,
+  'notes:add': true,
+  'notes:update': true,
+  'notes:delete': true,
+  'notes:getDraft': true,
+  'notes:setDraft': true,
+  'notes:search': true,
+  'notes:unnoticed': true,
+  'notes:setUnnoticedDays': true,
+  'contacts:save': true,
+  'contacts:delete': true,
+};

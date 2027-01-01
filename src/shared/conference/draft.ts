@@ -1,6 +1,5 @@
 // A first draft of a conference sheet, made only from what is in the evidence.
-
-export type Tone = 'positive' | 'neutral' | 'corrective';
+import type { Tone } from '../people/types';
 
 /** Only what may be used. The caller leaves out drafts, and `final` is checked again here. */
 export interface SheetEvidence {
