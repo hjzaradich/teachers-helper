@@ -205,8 +205,7 @@ The plan:
 
 Copied from the milestone's ledger when it ended on 2027-01-01. The ledger itself is in the git history of `.superpowers/sdd/`. Checks at the end: 273 unit tests, 81 end-to-end tests, 2 on the packaged app, and a run on GitHub's Mac.
 
-First in Milestone 1, before it builds on them:
-
+Two items were done first in Milestone 1: the split of `src/main/index.ts`, and a way to make a new recovery code.
 
 ### Rulings
 
