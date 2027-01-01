@@ -21,6 +21,13 @@ export interface IpcInvoke {
   'settings:update': [Partial<Settings>, Settings];
   'dialog:pickFolder': [{ title: string; defaultPath?: string }, string | null];
   'print:window': [void, void];
+  /** Writes everything, unencrypted, into a new folder in `targetDir`. */
+  'export:all': [
+    { passcode: string; targetDir: string },
+    { ok: true; path: string; fileCount: number } | { ok: false; reason: 'wrong-passcode' | 'write-failed' },
+  ];
+  /** Shows the newest export of this run in Finder. A window cannot say which folder. */
+  'export:reveal': [void, void];
   'tasks:list': [void, Task[]];
   'tasks:add': [{ title: string; dueDate?: string | null }, Task];
   'tasks:setDone': [{ id: string; done: boolean }, void];
@@ -56,6 +63,8 @@ export const INVOKE_CHANNELS: Record<keyof IpcInvoke, true> = {
   'settings:update': true,
   'dialog:pickFolder': true,
   'print:window': true,
+  'export:all': true,
+  'export:reveal': true,
   'tasks:list': true,
   'tasks:add': true,
   'tasks:setDone': true,

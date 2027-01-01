@@ -1,0 +1,79 @@
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { basename, join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { Db } from './db';
+import { exportAll } from './export-all';
+import { migrate } from './migrations';
+
+const now = new Date(2027, 0, 4, 15, 5);
+const NAME = "Teacher's Helper export 2027-01-04 1505";
+
+let tmp: string;
+let db: Db;
+
+beforeEach(async () => {
+  tmp = mkdtempSync(join(tmpdir(), 'th-export-'));
+  db = await Db.create();
+  migrate(db);
+});
+
+afterEach(() => rmSync(tmp, { recursive: true, force: true }));
+
+describe('exportAll', () => {
+  it('writes every table, a plain database and a readme', async () => {
+    db.run("INSERT INTO task(id,title,created_at) VALUES('1','Order yeast','2027-01-04T08:00:00Z')");
+    const { path, fileCount } = await exportAll(db, tmp, new Date(2027, 0, 4, 15, 5), '0.1.0');
+    expect(basename(path)).toBe("Teacher's Helper export 2027-01-04 1505");
+    expect(fileCount).toBe(3);
+    expect(readFileSync(join(path, 'tables/task.csv'), 'utf8')).toBe('\ufeffid,title,due_date,done,created_at\r\n1,Order yeast,,0,2027-01-04T08:00:00Z\r\n');
+    expect(readFileSync(join(path, 'database.sqlite')).subarray(0, 15).toString()).toBe('SQLite format 3');
+  });
+
+  it('says in the readme what each file is, that it is not encrypted, when and by which version', async () => {
+    const { path } = await exportAll(db, tmp, now, '0.1.0');
+    const readme = readFileSync(join(path, 'README.txt'), 'utf8');
+    for (const part of ['tables/task.csv', 'database.sqlite', 'README.txt', 'not encrypted', '2027-01-04 15:05', '0.1.0']) {
+      expect(readme).toContain(part);
+    }
+  });
+
+  it('writes a header line for a table without rows, and leaves out the tables SQLite keeps for itself', async () => {
+    db.run('CREATE TABLE counted(id INTEGER PRIMARY KEY AUTOINCREMENT, zebra TEXT, apple TEXT)');
+    const { path } = await exportAll(db, tmp, now, '0.1.0');
+    expect(readdirSync(join(path, 'tables')).sort()).toEqual(['counted.csv', 'task.csv']);
+    expect(readFileSync(join(path, 'tables/counted.csv'), 'utf8')).toBe('\ufeffid,zebra,apple\r\n');
+  });
+
+  it('has read everything before it first waits, so a lock cannot interrupt it', async () => {
+    db.run("INSERT INTO task(id,title,created_at) VALUES('1','Order yeast','2027-01-04T08:00:00Z')");
+    const exporting = exportAll(db, tmp, now, '0.1.0');
+    db.close();
+    const { path } = await exporting;
+    expect(readFileSync(join(path, 'tables/task.csv'), 'utf8')).toContain('Order yeast');
+  });
+
+  it('never writes into or over what is already there', async () => {
+    mkdirSync(join(tmp, NAME));
+    writeFileSync(join(tmp, NAME, 'mine.txt'), 'keep');
+    writeFileSync(join(tmp, `${NAME} 2`), 'a file with that name');
+    const { path } = await exportAll(db, tmp, now, '0.1.0');
+    expect(basename(path)).toBe(`${NAME} 3`);
+    expect(readdirSync(join(tmp, NAME))).toEqual(['mine.txt']);
+    expect(readFileSync(join(tmp, `${NAME} 2`), 'utf8')).toBe('a file with that name');
+  });
+
+  it('removes its half-made folder, and only that, when writing fails', async () => {
+    mkdirSync(join(tmp, NAME));
+    // A name that no file can have.
+    db.run('CREATE TABLE "no/such/place"(a)');
+    await expect(exportAll(db, tmp, now, '0.1.0')).rejects.toThrow('ENOENT');
+    expect(readdirSync(tmp)).toEqual([NAME]);
+  });
+
+  it('does not make the chosen folder again if it has gone', async () => {
+    const gone = join(tmp, 'unplugged');
+    await expect(exportAll(db, gone, now, '0.1.0')).rejects.toThrow('ENOENT');
+    expect(existsSync(gone)).toBe(false);
+  });
+});

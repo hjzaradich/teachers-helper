@@ -2,6 +2,7 @@ import { app, Menu, powerMonitor, session, type BrowserWindow } from 'electron';
 import path from 'node:path';
 import { atMost } from './at-most';
 import { registerBackupHandlers } from './ipc/handlers/backup';
+import { registerExportHandlers } from './ipc/handlers/export';
 import { registerSettingsHandlers } from './ipc/handlers/settings';
 import { registerTaskHandlers } from './ipc/handlers/tasks';
 import { registerVaultHandlers } from './ipc/handlers/vault';
@@ -103,6 +104,7 @@ function start() {
   registerVaultHandlers(vault, lock);
   registerSettingsHandlers(settings);
   registerTaskHandlers(vault);
+  registerExportHandlers(vault);
   registerBackupHandlers({
     vault,
     backups,

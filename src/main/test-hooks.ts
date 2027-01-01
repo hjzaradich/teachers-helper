@@ -5,6 +5,7 @@ import { latestVersion, MIGRATIONS, type Migration } from './vault/migrations';
 type TestHooks = {
   openExternalCalls: string[];
   printCalls: number;
+  revealCalls: string[];
   nextFolderPick: string | null;
   /** How long a backup can hold up a quit, in place of the real limit. */
   backupLimitMs: number | null;
@@ -20,6 +21,7 @@ export const testHooks: TestHooks | null =
     ? {
         openExternalCalls: [],
         printCalls: 0,
+        revealCalls: [],
         nextFolderPick: null,
         backupLimitMs: null,
         setIdleSeconds: (n) => (idleSeconds = n),

@@ -105,14 +105,14 @@ Then the session gives the project owner two links to pass on: the release's pag
 ## Finishing a milestone
 
 1. Every task is complete and the whole-branch review is clean, or its findings are ruled on in the ledger. Copy the ledger's rulings and deferred items into this file under a heading for the milestone, because the skill removes its workspace once the review is clean. Commit that removal.
-2. Push the branch. Tell the project owner what was built, every ruling made on their behalf, and anything deferred. Ask for the go-ahead to merge.
-3. On the go-ahead, merge the branch into `main` the way the project owner chooses, push `main`, and wait for its run:
+2. Push the branch. Push it to `mac-test/<name>` too and wait for a green Mac run.
+3. Merge the branch into `main` with a merge commit, push `main`, and wait for its run. The project owner approved merging finished work on 2027-01-01, so there is no need to ask:
 
 ```bash
 scripts/wait-for-ci.sh main
 ```
 
-4. Ask the project owner to publish the release from `main`: `v0.1.0` for Milestone 0, `v0.2.0` for Milestone 1, and so on. Check it as above. For Milestone 0 the files are `Teachers-Helper-0.1.0-arm64.dmg` and `Teachers-Helper-0.1.0-x64.dmg`.
+4. Tell the project owner what was built, what was decided for them, anything deferred, and what to try in the Windows test copy. Ask them to publish the release from `main`: `v0.1.0` for Milestone 0, `v0.2.0` for Milestone 1, and so on. Check it as above. For Milestone 0 the files are `Teachers-Helper-0.1.0-arm64.dmg` and `Teachers-Helper-0.1.0-x64.dmg`.
 5. Give the project owner the release link, the install page and the milestone's Mac checklist to pass on. Record it under "Handed to the teacher".
 6. When the checklist answers come back, write them into the checklist file. They feed the next plan.
 
