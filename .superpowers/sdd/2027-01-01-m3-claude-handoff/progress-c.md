@@ -28,3 +28,5 @@ Branch: `claude/project-thread-7hm1kg`, from `claude/project-thread-s839ru` at 2
 
 ## Tasks
 
+- Shared pieces for PC1 to PC3, agreed with the joining session: 1cbfd5a, made by this track's controller; reviewed with C1.
+- PC5 Ruling: after C1, C2 and C3 are built at the same time, C3 in a worktree of its own — they share only `approve.ts` and `style.css` — costs a small merge.
