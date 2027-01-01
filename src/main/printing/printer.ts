@@ -1,6 +1,7 @@
 import { BrowserWindow, dialog, type SaveDialogOptions, type WebContents, type WebContentsPrintOptions } from 'electron';
 import { access } from 'node:fs/promises';
 import { atMost } from '../at-most';
+import { cleanName, shortened, withoutEnd } from '../file-name';
 import { PlainError } from '../plain-error';
 import { addPrintPage } from '../security/app-protocol';
 import { installNavigationGuard } from '../security/navigation-guard';
@@ -26,8 +27,8 @@ interface PrinterOptions {
 // BACKUP_LIMIT_MS, so this has to stay well under it.
 const PDF_LIMIT_MS = 10_000;
 
-// File systems allow 255 bytes. This leaves room for " (2)".
-const MAX_NAME_BYTES = 240;
+// Without the ending. File systems allow 255 bytes. This leaves room for " (2)".
+const MAX_NAME_BYTES = 236;
 
 /**
  * Turns documents into paper or PDF. Build the document inside `vault.read`, but call these outside
@@ -128,19 +129,6 @@ async function inHiddenWindow<T>(
   }
 }
 
-/** A file name for a document, without what a Mac or Windows refuses in one. */
-export function pdfName(title: string): string {
-  const clean = title
-    // eslint-disable-next-line no-control-regex -- these are what has to go
-    .replace(/[\u0000-\u001f\u007f/\\:*?"<>|]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    // A dot in front hides the file, and Windows drops one at the end.
-    .replace(/^[. ]+|[. ]+$/g, '');
-  let name = '';
-  // By whole characters as she sees them, so that an accent or emoji is not cut in two.
-  for (const { segment } of new Intl.Segmenter().segment(clean)) {
-    if (Buffer.byteLength(`${name}${segment}.pdf`) > MAX_NAME_BYTES) break;
-    name += segment;
-  }
-  return `${name.trim() || 'Document'}.pdf`;
-}
+/** A file name for a document. */
+export const pdfName = (title: string): string =>
+  `${withoutEnd(shortened(cleanName(title, ' '), MAX_NAME_BYTES)) || 'Document'}.pdf`;

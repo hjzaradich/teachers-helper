@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { useBlocker, type BlockerFunction } from 'react-router';
-import { Question } from '../labs/Question';
+import { Question } from '../../components/Question';
 
 /**
  * Asks before another screen takes the place of one with something typed and not saved. Only one can be

@@ -231,3 +231,36 @@ test('leaving with a checklist or school dates not saved asks first', async ({ l
   await goTo(page, 'Settings');
   await expect(firstDay).toHaveValue('2026-08-17');
 });
+
+test('the search box opens the checklists, and each one', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  const { page } = ctx;
+  await completeFirstRun(ctx, 'correct horse');
+  // Equal titles are allowed, and the search box would take equal labels for one.
+  for (const item of ['Permission slips', 'First aid kit']) {
+    await page.evaluate(
+      (i) => (window as any).th.invoke('checklists:saveTemplate', { id: null, title: 'Field trip', repeat: { kind: 'manual' }, items: [i] }),
+      item,
+    );
+  }
+  const search = async (text: string) => {
+    await page.keyboard.press('ControlOrMeta+K');
+    await page.keyboard.type(text);
+  };
+  await search('checklists');
+  await page.getByRole('option', { name: 'Checklists', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Checklists', level: 1 })).toBeVisible();
+
+  await goTo(page, 'Today');
+  await search('field trip');
+  await expect(page.getByRole('option')).toHaveText(['Checklist: Field trip', 'Checklist: Field trip (2)']);
+  await page.getByRole('option').nth(1).click();
+  const trips = page.getByRole('heading', { name: 'Field trip', level: 2 });
+  await expect(trips.nth(1)).toBeFocused();
+  await expect(trips.nth(1)).toBeInViewport();
+
+  // Also with the screen open already.
+  await search('start of the week');
+  await page.getByRole('option', { name: `Checklist: ${STARTER}`, exact: true }).click();
+  await expect(page.getByRole('heading', { name: STARTER, level: 2 })).toBeFocused();
+});

@@ -302,21 +302,19 @@ test('leaving with changes asks first, by link, back button, search box and Canc
   await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible();
 });
 
-test('changes that are not saved never hold up a lock', async ({ launchApp }) => {
+test('changes that are not saved never hold up a lock, and are there after it', async ({ launchApp }) => {
   const ctx = await launchApp(); await completeFirstRun(ctx, 'correct horse'); const { page } = ctx;
+  const { id } = (await invoke(page, 'labs:list')).find((lab: any) => lab.title === ENZYMES);
   await editLab(page, ENZYMES);
   await page.getByLabel('Title', { exact: true }).fill('Changed');
-  await lock(page);
-  await unlock(page, 'correct horse');
-
-  await editLab(page, ENZYMES);
-  await page.getByLabel('Title', { exact: true }).fill('Changed');
+  await expect.poll(async () => (await invoke(page, 'labs:getEdit', { id }))?.draft.title).toBe('Changed');
   await goTo(page, 'Settings');
   await expect(button(page, 'Keep editing')).toBeVisible(); // also while it asks
   await lock(page);
   await unlock(page, 'correct horse');
   await expect(page.getByRole('alertdialog')).toHaveCount(0);
-  await openLab(page, ENZYMES);
+  await editLab(page, ENZYMES);
+  await expect(page.getByLabel('Title', { exact: true })).toHaveValue('Changed');
 });
 
 test('deleting a lab asks first and takes it off the list', async ({ launchApp }) => {

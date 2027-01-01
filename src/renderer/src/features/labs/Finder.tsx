@@ -6,8 +6,8 @@ import { byName, distinctNames, findLabs, sameName } from '../../../../shared/la
 import { costText, DRAFT_NOTE, periodsText, SAFETY_STEPS } from '../../../../shared/labs/words';
 import { ErrorText } from '../../components/ErrorText';
 import { Field } from '../../components/Field';
+import { useUnits } from '../../hooks/useUnits';
 import { SelectField } from './fields';
-import { useUnits } from './useUnits';
 
 /** What she has chosen and typed. An empty text means any. */
 export interface Filters {
@@ -143,7 +143,7 @@ function UnitFilter({ labs, value, onChange }: { labs: LabSummary[]; value: stri
   const units = useUnits();
   const names = new Map<string, string>();
   for (const { unitId, unitName } of labs) {
-    if (unitId !== null) names.set(unitId, units.find(({ id }) => id === unitId)?.label ?? unitName ?? '');
+    if (unitId !== null) names.set(unitId, units?.find(({ id }) => id === unitId)?.label ?? unitName ?? '');
   }
   const options = [...names].map(([id, label]) => ({ value: id, label })).sort((a, b) => byName(a.label, b.label));
   return <SelectField label="Unit" value={value} options={[ANY, ...options]} onChange={onChange} />;

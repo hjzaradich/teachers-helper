@@ -1,18 +1,21 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent, type RefObject } from 'react';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import type { Checklist, ChecklistTemplate } from '../../../../shared/contract/today';
 import type { RepeatRule } from '../../../../shared/content-formats';
 import { invoke } from '../../api';
 import { ErrorText } from '../../components/ErrorText';
 import { Field } from '../../components/Field';
+import { Question } from '../../components/Question';
 import { useAction } from '../../hooks/useAction';
 import { useQuery } from '../../hooks/useQuery';
-import { Question } from '../labs/Question';
 import { AskBeforeLeaving } from './AskBeforeLeaving';
 import './style.css';
 
 // 'day' is announced when the date changes, which can change when one is said to start.
 const TABLES = ['checklist', 'checklist_template', 'school_date', 'day'];
+
+/** Navigating to this screen with this state goes to one checklist. */
+export const showChecklist = (templateId: string) => ({ checklist: templateId });
 
 export function Checklists() {
   const { data, error } = useQuery('checklists:get', undefined, TABLES);
@@ -71,6 +74,19 @@ function useFocusLater(target: RefObject<HTMLElement | null>): () => void {
   return () => setWanted(true);
 }
 
+/** For the heading of a checklist. Also when the screen is open already. */
+function useHeadingOnRequest(templateId: string): RefObject<HTMLHeadingElement | null> {
+  const { state, key } = useLocation();
+  const asked = (state as ReturnType<typeof showChecklist> | null)?.checklist === templateId;
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (!asked) return;
+    heading.current?.focus({ preventScroll: true });
+    heading.current?.scrollIntoView(); // to the top, so that its items are in sight too
+  }, [asked, key]);
+  return heading;
+}
+
 /** Tells the screen which editors have something typed and not saved. */
 type NoteUnsaved = (editor: string, unsaved: boolean) => void;
 
@@ -87,6 +103,7 @@ function TemplateSection({ template, current, onUnsaved, onDeleted }: TemplateSe
   const [asking, setAsking] = useState<'start' | 'delete' | null>(null);
   const { error, run } = useAction();
   const headingId = useId();
+  const heading = useHeadingOnRequest(id);
   const editButton = useRef<HTMLButtonElement>(null);
   const startButton = useRef<HTMLButtonElement>(null);
   const deleteButton = useRef<HTMLButtonElement>(null);
@@ -115,7 +132,9 @@ function TemplateSection({ template, current, onUnsaved, onDeleted }: TemplateSe
 
   return (
     <section className="today-section checklist" aria-labelledby={headingId}>
-      <h2 id={headingId}>{title}</h2>
+      <h2 id={headingId} ref={heading} tabIndex={-1}>
+        {title}
+      </h2>
       {draft && <p className="draft">Draft, not yet verified by you.</p>}
       <p className="repeats">{describe(repeat)}</p>
       {repeat.kind !== 'manual' && (

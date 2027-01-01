@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Lab, LabRun } from '../../../shared/contract/labs';
-import { isRealDate } from '../../../shared/dates';
+import { isRealDate, yearHint } from '../../../shared/dates';
 import { prepDay } from '../../../shared/labs/prep';
 import { writtenPrepSteps } from '../../../shared/labs/words';
 import { PlainError } from '../../plain-error';
@@ -68,7 +68,7 @@ export function getRun(db: Db, runId: string): { lab: Lab; run: LabRun } {
 }
 
 function checkDate(date: string, today: string): void {
-  if (!isRealDate(date)) throw new PlainError('That is not a real date.');
+  if (!isRealDate(date)) throw new PlainError(`That is not a real date.${yearHint(date)}`);
   if (date < today) throw new PlainError('That day has passed. Choose today or a later day.');
 }
 

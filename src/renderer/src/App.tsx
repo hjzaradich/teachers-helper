@@ -17,6 +17,7 @@ import { Classes } from './features/people/Classes';
 import { Palette as PeoplePalette } from './features/people/Palette';
 import { StudentPage } from './features/people/StudentPage';
 import { Checklists } from './features/today/Checklists';
+import { Palette as TodayPalette } from './features/today/Palette';
 import { SchoolSetup } from './features/today/SchoolSetup';
 import { useVaultStatus } from './hooks/useVaultStatus';
 import { ROUTES, useAddPaletteCommands } from './routes';
@@ -178,6 +179,7 @@ function Shell() {
           <Outlet />
         </div>
       </div>
+      <TodayPalette />
       <LibraryPalette />
       <LabsPalette />
       <PeoplePalette />

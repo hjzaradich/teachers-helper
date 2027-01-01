@@ -2,6 +2,7 @@
 import type { LabContent } from '../content-formats';
 import type { InquiryLevel, LabRun, LabSummary } from '../contract/labs';
 import type { SafetyStep } from '../types';
+import { distinctLabels } from '../distinct-labels';
 
 export const isWritten = (text: string): boolean => text.trim() !== '';
 
@@ -149,15 +150,8 @@ export function runLabels(
 
 export const SDS_NOTE = 'Read its Safety Data Sheet.';
 
-/** What the search box calls each lab, by id. Equal titles get a number, because equal labels count as one there. */
+/** What the search box calls each lab, by id. */
 export function labLabels(labs: Pick<LabSummary, 'id' | 'title'>[]): Map<string, string> {
-  const labels = new Map<string, string>();
-  const used = new Set<string>();
-  for (const { id, title } of labs) {
-    let label = `Open lab: ${title}`;
-    for (let n = 2; used.has(label.toLowerCase()); n++) label = `Open lab: ${title} (${n})`;
-    used.add(label.toLowerCase());
-    labels.set(id, label);
-  }
-  return labels;
+  const labels = distinctLabels(labs.map(({ title }) => `Open lab: ${title}`));
+  return new Map(labs.map(({ id }, i) => [id, labels[i]!]));
 }
