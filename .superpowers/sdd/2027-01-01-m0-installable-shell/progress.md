@@ -119,3 +119,11 @@ Briefs, reports and review packages sit beside this file and are not versioned.
 - Task 10: minor (deferred): no test for the query error fix (no screen changes its question yet); the tray makes Chromium print D-Bus lines on Linux.
 - Task 10: for the Mac checklist (Task 15): closing and quitting from full screen, log-out with the window hidden.
 - CI: the `mac-test/m0` run at 205798b was cancelled by GitHub after 15 minutes without a Mac machine; nothing ran. Repeated at 6f891b9.
+- CI: the `mac-test/m0` run at 6f891b9 failed on GitHub's Mac in two window-size tests: that machine's screen is too short for 900x700. 41 others passed, including the network tests from Task 3. Plan fault, corrected to 850x620 in d47682f.
+- Task 11: fix round 1/5 (1 addressed, 0 open — a failed sleep lock is retried at the next poll; commit a2ab06f, diff read by the managing session)
+- Task 11: complete (commits b552f2a..d47682f, review clean)
+- Task 11: for the Mac checklist (Task 15): locking when the screen locks, and after the idle limit.
+- Task 12: Ruling: a restore checks the typed secret against the backup before it changes anything — the plan replaced the data first, so a typo would have swapped it — costs nothing if wrong.
+- Task 12: Ruling: the restore field also takes the recovery code — the panel's own note promises that — costs a small edit if wrong.
+- Task 12: Ruling: if the backup before an upgrade fails, the upgrade goes on, with the failure shown: a snapshot is always taken first — otherwise an unplugged drive would lock her out — costs one missing backup.
+- Task 12: Ruling: a hanging backup folder holds a quit for at most 15 seconds — costs one missing backup.
