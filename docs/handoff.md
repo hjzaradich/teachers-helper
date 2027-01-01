@@ -4,7 +4,7 @@
 
 | Milestone | Plan | Branch | State |
 |---|---|---|---|
-| 0. An app that installs | `docs/superpowers/plans/2027-01-01-m0-installable-shell.md` | `m0-installable-shell` | Finished 2027-01-01, on `main`. Waiting for `v0.1.0` to be published and the Mac checklist to come back |
+| 0. An app that installs | `docs/superpowers/plans/2027-01-01-m0-installable-shell.md` | `m0-installable-shell` | Finished 2027-01-01, on `main`. Not published on its own: see "Handed to the teacher" |
 | 1. Day-one tools | `docs/superpowers/plans/2027-01-01-m1-day-one-tools.md` | `m1-day-one-tools` | In progress since 2027-01-01: shared start done, three tracks run side by side |
 | 2. Students, on a practice class | Not written yet | | Waits for Milestone 1 |
 | 3. Claude hand-off | Not written yet | | Waits for Milestone 2 |
@@ -15,7 +15,6 @@ The task-by-task record of a running milestone is its ledger, `.superpowers/sdd/
 
 ## Waiting on the project owner
 
-- 2027-01-01: publish `v0.1.0` from `main`, not as a pre-release. Steps are under "Publishing a build". Then pass on the release, `docs/install.md` and `docs/mac-checklist-m0.md`.
 - Optional: the branch `mac-test/v0.0.1` can be deleted now that the release exists.
 - 2027-01-01, optional: the branch `mac-test/probe` is left over from a push test before hand-over. It holds nothing of its own and can be deleted from the repository's Branches page. Sessions cannot delete branches.
 
@@ -26,6 +25,7 @@ When a session needs something from the project owner, it goes here with the dat
 Each build passed on goes here: date, version, link, and what came back.
 
 - 2027-01-01, `v0.0.1` (install trial): https://github.com/hjzaradich/teachers-helper/releases/tag/v0.0.1. Installed and opened on the teacher's Mac the same day, showing its window as expected. The signing fallback is not needed.
+- `v0.1.0` was not published. The project owner chose on 2027-01-01 to skip it, because Milestone 0 alone gives the teacher little to use. Her next version after the trial is `v0.2.0`, the first with the day-one tools. The Mac checklist for Milestone 0 was folded into `docs/mac-checklist-m1.md`.
 
 ## Setting up the Project
 
