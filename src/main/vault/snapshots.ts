@@ -1,3 +1,4 @@
+import { readdirSync } from 'node:fs';
 import { mkdir, readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { writeFileAtomic } from './atomic-write';
@@ -53,6 +54,15 @@ export class Snapshots {
         return takenAt ? [{ id, path: join(this.dir, id), takenAt }] : [];
       })
       .sort((a, b) => b.takenAt.getTime() - a.takenAt.getTime());
+  }
+
+  /** True if there is a snapshot, or if the folder cannot be read and there might be. */
+  mayExist(): boolean {
+    try {
+      return readdirSync(this.dir).some((name) => parseTime(name) !== undefined);
+    } catch (error) {
+      return (error as NodeJS.ErrnoException).code !== 'ENOENT';
+    }
   }
 
   /** Keeps the newest ten, plus the newest in each of the last 24 clock hours. */

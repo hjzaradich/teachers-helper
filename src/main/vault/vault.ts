@@ -1,7 +1,8 @@
 import { EventEmitter } from 'node:events';
 import { existsSync, readFileSync } from 'node:fs';
-import { link, mkdir, readFile, rm } from 'node:fs/promises';
+import { link, mkdir, readFile, rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import type { UnlockResult, VaultState } from '../../shared/types';
 import { decryptBytes, encryptBytes } from '../crypto/envelope';
 import { IntegrityError, WrongSecretError } from '../crypto/errors';
@@ -38,6 +39,10 @@ interface VaultOptions {
   clock?: Clock;
   kdf?: KdfParams;
   migrations?: Migration[];
+  /**
+   * Runs before an older data file is upgraded. It must not await lock, unlock, changePasscode or
+   * any other queued step of the same vault: they wait for the unlock that is waiting for it.
+   */
   beforeMigrate?: () => Promise<void>;
 }
 
@@ -51,6 +56,8 @@ interface VaultEvents {
 /** What exists only while the vault is unlocked. */
 interface Session {
   key: Buffer;
+  /** As last saved, to put back if the file is damaged or deleted while unlocked. */
+  keyFile: KeyFile;
   db: Db;
   persistence: Persistence;
 }
@@ -88,7 +95,9 @@ export class Vault extends EventEmitter<VaultEvents> {
 
   state(): VaultState {
     if (this.session) return 'unlocked';
-    return existsSync(this.paths.vaultFile) && existsSync(this.paths.keysFile) ? 'locked' : 'none';
+    if (existsSync(this.paths.vaultFile)) return 'locked';
+    // Without the data file, keys alone are a setup that was interrupted, unless there are snapshots to restore.
+    return existsSync(this.paths.keysFile) && this.snapshots.mayExist() ? 'locked' : 'none';
   }
 
   create(passcode: string, recoveryCode: string): Promise<void> {
@@ -98,10 +107,10 @@ export class Vault extends EventEmitter<VaultEvents> {
         throw new Error('The recovery code is not complete');
       }
       const { vaultFile, keysFile, userData } = this.paths;
-      if (this.session || existsSync(vaultFile) || existsSync(keysFile)) {
-        throw new Error('There is already a vault here');
-      }
+      if (this.state() !== 'none') throw new Error('There is already a vault here');
       await mkdir(userData, { recursive: true });
+      // Left by an interrupted setup. It is kept, in case it is ever wanted.
+      if (existsSync(keysFile)) await rename(keysFile, this.unusedName('vault.keys.interrupted-', '.json'));
       const { keyFile, dataKey } = createKeyFile(passcode, recoveryCode, this.kdf);
       const db = await Db.create();
       try {
@@ -110,14 +119,14 @@ export class Vault extends EventEmitter<VaultEvents> {
         await writeFileAtomic(vaultFile, encryptBytes(dataKey, db.export(), LABEL));
       } catch (error) {
         db.close();
-        // Neither file was there before, so both are ours. One left behind would block another try.
+        // Neither file was there by now, so both are ours. A data file left behind would block another try.
         await bestEffort('Could not undo a failed setup', async () => {
           await rm(vaultFile, { force: true });
           await rm(keysFile, { force: true });
         });
         throw error;
       }
-      this.open(dataKey, db);
+      this.open(dataKey, keyFile, db);
     });
   }
 
@@ -134,18 +143,19 @@ export class Vault extends EventEmitter<VaultEvents> {
       });
       if (!unwrapped.ok) return unwrapped;
       const { keyFile, key } = unwrapped.value;
-      const savePasscode = () => this.writeKeyFile(rewrapPasscode(keyFile, key, newPasscode));
+      const updated = rewrapPasscode(keyFile, key, newPasscode);
       if (this.session) {
-        await savePasscode();
+        await this.writeKeyFile(updated);
+        this.session.keyFile = updated;
         return { ok: true };
       }
       const loaded = await this.load(key);
       if (!loaded.ok) {
         // With the new passcode saved, a snapshot can be restored with it.
-        if (loaded.reason === 'corrupt') await savePasscode();
+        if (loaded.reason === 'corrupt') await this.writeKeyFile(updated);
         return loaded;
       }
-      await this.upgradeAndOpen(key, loaded.value, savePasscode);
+      await this.upgradeAndOpen(key, updated, loaded.value, () => this.writeKeyFile(updated));
       return { ok: true };
     });
   }
@@ -169,7 +179,9 @@ export class Vault extends EventEmitter<VaultEvents> {
       const keyFile = this.readKeyFile();
       const key = keyOrNothing(keyFile, current);
       if (!key) return false;
-      await this.writeKeyFile(rewrapPasscode(keyFile, key, next));
+      const updated = rewrapPasscode(keyFile, key, next);
+      await this.writeKeyFile(updated);
+      if (this.session) this.session.keyFile = updated;
       return true;
     });
   }
@@ -226,18 +238,26 @@ export class Vault extends EventEmitter<VaultEvents> {
   }
 
   private async unlockNow(passcode: string): Promise<UnlockResult> {
-    const key = await attempt(() => unlockWithPasscode(this.readKeyFile(), passcode));
-    if (!key.ok) return key;
+    const unwrapped = await attempt(() => {
+      const keyFile = this.readKeyFile();
+      return { keyFile, key: unlockWithPasscode(keyFile, passcode) };
+    });
+    if (!unwrapped.ok) return unwrapped;
     if (this.session) return { ok: true };
-    const loaded = await this.load(key.value);
+    const { keyFile, key } = unwrapped.value;
+    const loaded = await this.load(key);
     if (!loaded.ok) return loaded;
-    await this.upgradeAndOpen(key.value, loaded.value);
+    await this.upgradeAndOpen(key, keyFile, loaded.value);
     return { ok: true };
   }
 
   private async lockNow(): Promise<void> {
     if (!this.session) return;
-    const { key, db, persistence } = this.session;
+    const { key, keyFile, db, persistence } = this.session;
+    // Dropping the session drops the last good copy of both files, so make sure they can be opened again.
+    await mkdir(this.paths.userData, { recursive: true });
+    if (!this.keyFileIsSaved(keyFile)) await this.writeKeyFile(keyFile);
+    if (!(await this.dataFileOpensWith(key))) persistence.markDirty(() => db.export());
     // A change can arrive during a flush. Nothing may be awaited between the last check and the drop.
     do await persistence.flush({ snapshot: true });
     while (persistence.pending);
@@ -245,6 +265,23 @@ export class Vault extends EventEmitter<VaultEvents> {
     key.fill(0);
     db.close();
     this.announce(() => this.emit('state', 'locked'));
+  }
+
+  private keyFileIsSaved(keyFile: KeyFile): boolean {
+    try {
+      return isDeepStrictEqual(parseKeyFile(readFileSync(this.paths.keysFile, 'utf8')), keyFile);
+    } catch {
+      return false;
+    }
+  }
+
+  private async dataFileOpensWith(key: Buffer): Promise<boolean> {
+    try {
+      decryptBytes(key, await readFile(this.paths.vaultFile), LABEL);
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   private load(key: Buffer, path = this.paths.vaultFile): Promise<Attempt<LoadedFile>> {
@@ -266,6 +303,7 @@ export class Vault extends EventEmitter<VaultEvents> {
   /** `beforeOpen` runs once nothing about the data can fail any more. */
   private async upgradeAndOpen(
     key: Buffer,
+    keyFile: KeyFile,
     { db, encrypted }: LoadedFile,
     beforeOpen: () => Promise<void> = async () => {},
   ): Promise<void> {
@@ -281,7 +319,7 @@ export class Vault extends EventEmitter<VaultEvents> {
       db.close();
       throw error;
     }
-    const { persistence } = this.open(key, db);
+    const { persistence } = this.open(key, keyFile, db);
     if (outdated) {
       persistence.markDirty(() => db.export());
       // A failure has gone out as 'save-error' and is tried again, like any other save.
@@ -289,7 +327,7 @@ export class Vault extends EventEmitter<VaultEvents> {
     }
   }
 
-  private open(key: Buffer, db: Db): Session {
+  private open(key: Buffer, keyFile: KeyFile, db: Db): Session {
     const persistence = new Persistence({
       vaultPath: this.paths.vaultFile,
       snapshots: this.snapshots,
@@ -297,7 +335,7 @@ export class Vault extends EventEmitter<VaultEvents> {
       onError: (error) => this.announce(() => this.emit('save-error', error)),
       onSaved: () => this.announce(() => this.emit('saved')),
     });
-    const session = { key, db, persistence };
+    const session = { key, keyFile, db, persistence };
     this.session = session;
     this.announce(() => this.emit('state', 'unlocked'));
     return session;
@@ -318,6 +356,7 @@ export class Vault extends EventEmitter<VaultEvents> {
   }
 
   private readKeyFile(): KeyFile {
+    if (this.session) return this.session.keyFile;
     let text: string;
     try {
       text = readFileSync(this.paths.keysFile, 'utf8');
@@ -346,13 +385,23 @@ export class Vault extends EventEmitter<VaultEvents> {
   // Gives the file a second name instead of moving it. The snapshot then replaces it in one step,
   // so a crash in between cannot leave the app without a data file.
   private async keepDamagedFile(): Promise<void> {
-    const { userData, vaultFile } = this.paths;
+    const { vaultFile } = this.paths;
     if (!existsSync(vaultFile)) return;
+    const keptAs = this.unusedName('vault.damaged-', '.thdb');
+    try {
+      await link(vaultFile, keptAs);
+    } catch {
+      // Not every disk allows a second name. If this was some other failure, the copy fails too.
+      await writeFileAtomic(keptAs, await readFile(vaultFile));
+    }
+  }
+
+  private unusedName(prefix: string, extension: string): string {
     const nameAt = (time: number) =>
-      join(userData, `vault.damaged-${new Date(time).toISOString().replace(/[-:.]/g, '')}.thdb`);
+      join(this.paths.userData, `${prefix}${new Date(time).toISOString().replace(/[-:.]/g, '')}${extension}`);
     let time = this.clock.now().getTime();
     while (existsSync(nameAt(time))) time++;
-    await link(vaultFile, nameAt(time));
+    return nameAt(time);
   }
 }
 
