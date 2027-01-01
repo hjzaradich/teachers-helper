@@ -5,7 +5,7 @@
 | Milestone | Plan | Branch | State |
 |---|---|---|---|
 | 0. An app that installs | `docs/superpowers/plans/2027-01-01-m0-installable-shell.md` | `m0-installable-shell` | In progress since 2027-01-01 |
-| 1. Day-one tools | Not written yet | | Waits for Milestone 0 |
+| 1. Day-one tools | `docs/superpowers/plans/2027-01-01-m1-day-one-tools.md` | `m1-day-one-tools` | In progress since 2027-01-01: shared start done, three tracks run side by side |
 | 2. Students, on a practice class | Not written yet | | Waits for Milestone 1 |
 | 3. Claude hand-off | Not written yet | | Waits for Milestone 2 |
 

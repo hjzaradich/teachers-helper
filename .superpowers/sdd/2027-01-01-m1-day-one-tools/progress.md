@@ -52,3 +52,8 @@ Each task against itself: arithmetic in A1, A2, B1, C3 worked by hand, agrees. T
 - Milestone 0 merged up to its final review fixes (d0de41a).
 - Task F3: review of b6509f6..c146095 approved, six minors. Ruling: fix them in one round, since the tracks cannot edit these files — costs one short round.
 - Ruling: two things Milestone 0's final review left are added here as F4 (split `src/main/index.ts`: backup timing, lock before quit) and F5 (`Make a new recovery code` in Settings). Neither touches a track's files, so they run beside the tracks — costs nothing if wrong.
+- Task F3: fix round 1/5 (7 addressed, 0 open; commit 3de9c12)
+- Task F3: complete (commits b6509f6..3de9c12, review clean)
+- Task F3: minor (carried to F4): a PDF that hangs while being made can use up the quit limit and cost the quit backup; give the making a limit of its own.
+- Task F3: for the Mac checklist (J2): whether macOS asks about the folder when a PDF is saved.
+- The milestone branch starts here. From now on migration 2 is never edited.

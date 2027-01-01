@@ -76,10 +76,25 @@ After each finished task, or at the latest at the end of the track:
 
 Each track keeps its own ledger, `.superpowers/sdd/2027-01-01-m1-day-one-tools/progress-a.md` (`-b`, `-c`, and `progress.md` for the foundation and the joins), so ledgers never conflict.
 
+### What the foundation settled for the tracks
+
+- Register every channel with `{ requiresUnlocked: true }`; `handle` does not assume it.
+- Build a document inside `vault.read`, and call `ctx.printer.output` after it: a save window can stay open, and a lock waits for reads. `title` names the PDF and is not printed, so put an `h1` in `body`. The building blocks for paper are described at the top of `src/main/printing/html.ts`, with an example in `sample.ts`.
+- In tests, look for short phrases in `lastPdfText`: words that wrap have a line break, and it includes `Page 1 of 2`.
+- Labels in the search box must be unique, because equal ones count as one. Name the course, `unit` or `lab` in them.
+- Deleting a unit or a lab clears or removes tasks too, so announce `task` as changed along with your own tables.
+- `Task.doneAt` is null for a task finished under version 1. Sort those last.
+- Nothing announces a new library folder chosen in Settings. Compare `ctx.settings.get().libraryDir` at `library:get` and when the window gets focus.
+- `pathsOf` gives an empty text for something that is not a file on the disk, such as a picture dragged from a browser.
+- `setNow` in the test hooks stops the clock at that moment.
+- `unpdf` stays outside the bundle and wants a `Uint8Array`, not a `Buffer`. This was proved in the packaged Linux app: `import workerPath from './index-worker?modulePath'`, then `utilityProcess.fork(workerPath, [], { serviceName: 'Library index', stdio: 'pipe' })` once the app is ready; the worker listens on `process.parentPort`. Ending it at quit is Track B's to do, through `app.on('will-quit')`.
+- The router is a data router, so `useBlocker` works for "ask before leaving".
+- Labs say `perGroup` for equipment, as a fraction where groups share it. Round up once per section.
+
 ### What comes from other threads
 
-- **Starter content.** Files in the shapes of `src/shared/content-formats.ts`: `src/main/content/labs/<key>.json`, `checklists.json`, `school-questions.json`, `safety-check.json`. F1 merges that branch. The first three labs, the checklists, the questions and the safety steps were on it on 2027-01-01. Tracks use the files as they are and do not write content. Labs that arrive later need no code change.
-- **Hand-off trial kit** (build plan item 13). Merged at J1. Nothing in the tracks depends on it.
+- **Starter content.** Files in the shapes of `src/shared/content-formats.ts`: `src/main/content/labs/<key>.json`, `checklists.json`, `school-questions.json`, `safety-check.json`. All of it, with nine labs, was merged in F1. Tracks use the files as they are and do not write content. Labs that arrive later need no code change.
+- **Hand-off trial kit** (build plan item 13). Merged in F1. Whoever changes `labContentSchema` runs `npx vitest run src/main/handoff -u`.
 
 ## File Structure
 
@@ -404,6 +419,14 @@ it('serves a print page once and under its own policy', async () => {
 - [ ] **Step 3: Implement.** A failed print throws `PlainError('Printing did not work. Please try again.')`. Closing the print window is not a failure; share the cancel check with `print:window`.
 - [ ] **Step 4: Run the whole suite, including the packaged app.** Expected: all passed.
 - [ ] **Step 5: Commit** with the message `Printing and saving as PDF`, push the milestone branch, and tell the tracks to start.
+
+### Task F4: Split the start-up file
+
+Runs beside the tracks. `src/main/index.ts` has grown past what one file should hold. Move the timing of backups (`keepBackups`) and the lock before quitting, with the flags for the save status, into modules of their own. Behaviour does not change, and every existing test passes as it is.
+
+### Task F5: A new recovery code
+
+Runs beside the tracks. Settings, Security gets `Make a new recovery code`, behind the passcode: it shows the new code once, with Print and the same tick box as first run, and says `Your old code no longer works here. Backups made before today still need the old code or the passcode you had then.` Nothing changes until she ticks the box and finishes.
 
 ---
 
