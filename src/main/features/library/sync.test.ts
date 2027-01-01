@@ -377,6 +377,86 @@ it('keeps the id and kind of files when only capitals in their names change', ()
   expect(db.all('SELECT bytes FROM material ORDER BY path')).toEqual([{ bytes: 5 }, { bytes: 6 }]);
 });
 
+/** Each unit as course/unit, with its id. */
+const places = () =>
+  Object.fromEntries(units().map((u) => [`${courses().find((c) => c.id === u.course_id)!.folder}/${u.folder}`, u.id]));
+
+it('follows a unit moved to another course, with its name, files and labs', () => {
+  sync({ Biology: { Cells: ['c.pdf'], Enzymes: ['notes.pdf', 'Lab.docx'] }, Chemistry: { Atoms: ['aa.pdf'], Bonds: [] } });
+  const before = places();
+  const id = before['Biology/Enzymes'];
+  db.run(`UPDATE unit SET name = 'Enzymes: part 1' WHERE id = ?`, [id]);
+  db.run(`INSERT INTO lab VALUES('l', NULL, ?, 'Lab', '{}', 'own', NULL, '', '')`, [id]);
+  setKind('notes.pdf', 'reading');
+  const moved = { Biology: { Cells: ['c.pdf'] }, Chemistry: { Atoms: ['aa.pdf'], Bonds: [], Enzymes: ['notes.pdf', 'Lab.docx'] } };
+  sync(moved);
+  expect(places()).toEqual({
+    'Biology/Cells': before['Biology/Cells'],
+    'Chemistry/Atoms': before['Chemistry/Atoms'],
+    'Chemistry/Bonds': before['Chemistry/Bonds'],
+    'Chemistry/Enzymes': id,
+  });
+  expect(unit('Enzymes')).toMatchObject({ name: 'Enzymes: part 1', missing: 0, position: 2 });
+  expect(db.get('SELECT unit_id FROM lab')).toEqual({ unit_id: id });
+  expect(kind('notes.pdf')).toBe('reading');
+  expect(sync(moved)).toBe(false);
+});
+
+it.each([['gone', {}], ['still there', { 'Old stuff': {} }]])('follows units sorted into new courses, the old one %s', (_, old) => {
+  sync({ 'Old stuff': { Cells: ['c.pdf'], Atoms: ['aa.pdf'], Enzymes: ['eee.pdf'] } });
+  const before = ids();
+  const sorted = { ...old, Biology: { Cells: ['c.pdf'], Enzymes: ['eee.pdf'] }, Chemistry: { Atoms: ['aa.pdf'] } };
+  sync(sorted);
+  expect(places()).toEqual({
+    'Biology/Cells': before.Cells, 'Biology/Enzymes': before.Enzymes, 'Chemistry/Atoms': before.Atoms,
+  });
+  expect(units().every((u) => u.missing === 0)).toBe(true);
+  expect(courses().map((c) => c.folder).sort()).toEqual([...Object.keys(old), 'Biology', 'Chemistry'].sort());
+  expect(sync(sorted)).toBe(false);
+});
+
+it('removes a course that is gone only after its last units have moved out', () => {
+  // Two courses claim it, or neither does, so it is not taken for a renamed one.
+  sync({ 'Old stuff': { Cells: ['c.pdf'], Atoms: ['aa.pdf'] } });
+  const before = ids();
+  const old = courses()[0].id;
+  sync({ Biology: { Cells: ['c.pdf'] }, Chemistry: { Atoms: ['aa.pdf'] } });
+  expect(courses().map((c) => c.folder)).toEqual(['Biology', 'Chemistry']);
+  expect(courses().map((c) => c.id)).not.toContain(old);
+  expect(places()).toEqual({ 'Biology/Cells': before.Cells, 'Chemistry/Atoms': before.Atoms });
+});
+
+it('follows units that were moved and renamed at once, one into a place that another has just left', () => {
+  sync({ A: { One: ['a.pdf'], Two: ['bb.pdf'], Keep: ['k.pdf'] }, B: { One: ['ccc.pdf'], Two: ['dddd.pdf'], Keep: ['kk.pdf'] } });
+  const before = places();
+  sync({ A: { Five: ['dddd.pdf'], Keep: ['k.pdf'] }, B: { One: ['a.pdf'], Three: ['ccc.pdf'], Four: ['bb.pdf'], Keep: ['kk.pdf'] } });
+  expect(places()).toEqual({
+    'A/Keep': before['A/Keep'], 'B/Keep': before['B/Keep'],
+    'A/Five': before['B/Two'], 'B/One': before['A/One'], 'B/Three': before['B/One'], 'B/Four': before['A/Two'],
+  });
+  expect(unit('Five').name).toBe('Five');
+  expect(units().every((u) => u.missing === 0)).toBe(true);
+});
+
+it('does not guess between courses, and takes an empty unit for no other', () => {
+  sync({ A: { One: ['a.pdf'], Empty: [], Keep: ['k.pdf'] }, B: {}, C: {} });
+  const before = places();
+  syncLive({ A: { Keep: ['k.pdf'] }, B: { One: ['a.pdf'], Empty: [] }, C: { One: ['a.pdf'] } });
+  expect(units().filter((u) => u.missing).map((u) => u.id)).toEqual([before['A/One'], before['A/Empty']]);
+  expect(units()).toHaveLength(6);
+});
+
+it('waits with an unreadable unit that could be one from another course', () => {
+  sync({ A: { One: ['a.pdf'], Keep: ['k.pdf'] }, B: {} });
+  const before = places();
+  const found = tree({ A: { Keep: ['k.pdf'] }, B: {} });
+  found.courses[1].units.push({ folder: 'One', files: [], unreadable: [''] });
+  syncLibrary(db, found);
+  expect(units()).toHaveLength(2);
+  sync({ A: { Keep: ['k.pdf'] }, B: { One: ['a.pdf'] } });
+  expect(places()).toEqual({ 'A/Keep': before['A/Keep'], 'B/One': before['A/One'] });
+});
+
 it('keeps every folder name its own, and comes to rest, whatever moves', () => {
   let seed = 7;
   const below = (n: number) => (seed = (seed * 16807) % 2147483647) % n;
@@ -439,4 +519,45 @@ it('still follows a unit when other files are now under its old name', () => {
   // One file stayed behind, which is not enough to keep the name.
   sync({ Biology: { 'Unit 4': ['a.pdf', 'b.pdf', 'new.pdf', 'dd.pdf'], 'Unit 5': ['ee.pdf', 'ff.pdf', 'newer.pdf'] } });
   expect(ids()).toEqual({ 'Unit 4': before['Unit 3'], 'Unit 5': before['Unit 4'] });
+});
+
+it('loses no unit, name or kind, however whole units are moved and renamed', () => {
+  let seed = 11;
+  const below = (n: number) => (seed = (seed * 16807) % 2147483647) % n;
+  const folders = ['1', '2', '3', '4', '5', '6', '7', '8'];
+  const disk = folders.map((folder, i) => ({ course: 'AB'[i % 2], folder, files: [file(`${i}.pdf`, 10 + i), file(`${i}.docx`, 50 + i)] }));
+  const look = () => {
+    const now: Record<string, Record<string, Files>> = { A: {}, B: {}, C: {}, D: {} };
+    for (const { course, folder, files } of disk) now[course][folder] = files;
+    return now;
+  };
+  sync(look());
+  const idOf = (i: number) => db.get<{ unit_id: string }>('SELECT unit_id FROM material WHERE path = ?', [`${i}.pdf`])!.unit_id;
+  const before = disk.map((_, i) => idOf(i));
+  let moved = 0;
+  for (let round = 0; round < 300; round++) {
+    const start = structuredClone(disk);
+    for (let moves = below(4); moves >= 0; moves--) {
+      const one = disk[below(disk.length)];
+      const other = disk[below(disk.length)];
+      if (below(2) === 0) {
+        [one.course, one.folder, other.course, other.folder] = [other.course, other.folder, one.course, one.folder];
+      } else {
+        const to = { course: 'ABCD'[below(4)], folder: folders[below(8)] };
+        if (!disk.some((d) => d.course === to.course && d.folder === to.folder)) Object.assign(one, to);
+      }
+    }
+    // In the place of a unit that was there, one from another course is taken for the old one with new files.
+    const unclear = disk.some((d, i) => d.course !== start[i].course && start.some((s) => s.course === d.course && s.folder === d.folder));
+    if (unclear) {
+      disk.splice(0, disk.length, ...start);
+      continue;
+    }
+    moved += disk.filter((d, i) => d.course !== start[i].course).length;
+    sync(look());
+    expect(disk.map((_, i) => idOf(i)), `round ${round}`).toEqual(before);
+    expect(places(), `round ${round}`).toEqual(Object.fromEntries(disk.map((d, i) => [`${d.course}/${d.folder}`, before[i]])));
+    expect(sync(look())).toBe(false);
+  }
+  expect(moved).toBeGreaterThan(100);
 });

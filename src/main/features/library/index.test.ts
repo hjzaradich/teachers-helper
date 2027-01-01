@@ -181,7 +181,7 @@ it('looks again at a new day, when a window gets focus, and after another folder
   appEvents.get('browser-window-focus')!();
   await vi.waitFor(async () => expect((await get()).courses).toHaveLength(2));
   dir = join(root, 'Other');
-  put('Chemistry/Atoms/a.pdf');
+  put('Chemistry/Atoms/atoms.pdf');
   expect((await get()).courses.map((c) => [c.name, c.units[0].missing])).toEqual([
     ['Biology', true], ['Art', true], ['Chemistry', false],
   ]);

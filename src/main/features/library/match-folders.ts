@@ -61,9 +61,7 @@ export function matchFolders<K extends KnownFolder, F extends FoundFolder>(
       return most || silent || left;
     }),
   );
-  // The same files, if there is only one such folder, and it holds those of no other.
-  const claims = gone.flatMap((k) => fresh.filter((f) => evidence(k, f).most).map((f): [K, F] => [k, f]));
-  pair(claims.filter(([k, f]) => claims.every(([otherK, otherF]) => (otherK === k) === (otherF === f))));
+  pair(clearClaims(gone, fresh, evidence));
   // The same name after all: its files were changed, and no other folder has them.
   pair(named.filter(([k, f]) => gone.includes(k) && fresh.includes(f)));
   if (followEmpty) {
@@ -78,6 +76,22 @@ export function matchFolders<K extends KnownFolder, F extends FoundFolder>(
   }
   const unsure = fresh.filter((f) => gone.some((k) => evidence(k, f).possible));
   return { pairs, gone, fresh: without(fresh, unsure), unsure };
+}
+
+/** As `matchFolders`, where the name counts for nothing: for units that left one course and turned up in another. */
+export function matchFiles<K extends KnownFolder, F extends FoundFolder>(known: K[], found: F[]): Matches<K, F> {
+  const evidence = compareFiles<K, F>();
+  const pairs = clearClaims(known, found, evidence);
+  const gone = without(known, pairs.map(([k]) => k));
+  const left = without(found, pairs.map(([, f]) => f));
+  const unsure = left.filter((f) => gone.some((k) => evidence(k, f).possible));
+  return { pairs, gone, fresh: without(left, unsure), unsure };
+}
+
+/** Each with the one folder that has most of its files, if that folder has those of no other. */
+function clearClaims<K, F>(known: K[], found: F[], evidence: (known: K, found: F) => Evidence): [K, F][] {
+  const claims = known.flatMap((k) => found.filter((f) => evidence(k, f).most).map((f): [K, F] => [k, f]));
+  return claims.filter(([k, f]) => claims.every(([otherK, otherF]) => (otherK === k) === (otherF === f)));
 }
 
 /** True if `path` cannot be read, or is in a folder that cannot. */
