@@ -4,12 +4,13 @@ import { distinctNames, sameName } from '../../../../../shared/labs/find';
 import { numberText } from '../../../../../shared/labs/words';
 import { ErrorText } from '../../../components/ErrorText';
 import { useQuery } from '../../../hooks/useQuery';
-import { AskForm, UnitFields, unitStillThere } from './AskForm';
+import { AskForm, UnitMenu, UnitName, unitStillThere } from './AskForm';
 import { AskField, useFieldProblem } from './fields';
 import { EQUIPMENT_LIMITS, firstProblem, LAB_LIMITS, problemWith, type FieldProblem } from './limits';
 import { useAskForm, type AskFormProps, type UnitTyped } from './useAskForm';
 
 interface LabTyped extends UnitTyped {
+  unit: string;
   idea: string;
   classMinutes: string;
   periods: string;
@@ -91,7 +92,8 @@ export function LabForm(props: AskFormProps<'lab-draft'>) {
 
   return (
     <AskForm form={form}>
-      <UnitFields typed={typed} units={units} limit={LAB_LIMITS.unit} set={set} />
+      <UnitMenu typed={typed} units={units} set={set} />
+      <UnitName value={typed.unit} limit={LAB_LIMITS.unit} onChange={(unit) => set({ unit })} />
       <AskField {...field('idea')} label="Idea" help="What the lab is about, or the question students answer." long />
       <div className="ask-line">
         <AskField {...field('classMinutes')} label="Minutes in a class" />

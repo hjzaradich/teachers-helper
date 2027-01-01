@@ -5,11 +5,13 @@ import { atMost } from '../../at-most';
 import { PlainError } from '../../plain-error';
 import { testHooks } from '../../test-hooks';
 import { whyNotOpen } from '../library/open';
+import { codeOf } from './folder';
 
 // What she can look at herself around a request. Each throws a PlainError if it is not there.
 
 const FOLDER_GONE = 'The hand-off folder is not there. Check that its disk is connected, or choose another folder in Settings.';
 const REQUEST_GONE = 'The file of this request is not in the hand-off folder any more.';
+const NOT_OPENED = 'This file could not be opened. Try again.';
 const NO_ANSWER = 'This file cannot be read yet. It may still have to be downloaded, such as from iCloud. Try again in a while.';
 const SHOWN_INSTEAD = {
   program: 'This kind of file can start a program, so it is not opened from here. It is shown in Finder instead.',
@@ -32,7 +34,14 @@ let looking = false;
 export async function openOwnFile(path: string): Promise<void> {
   if (looking) throw new PlainError(NO_ANSWER);
   looking = true;
-  const look = whyNotOpen(path).finally(() => (looking = false));
+  const look = whyNotOpen(path)
+    .catch((error) => {
+      if (error instanceof PlainError) throw error;
+      // Its message holds the path.
+      console.error('A file of a request could not be looked at:', codeOf(error));
+      throw new PlainError(NOT_OPENED);
+    })
+    .finally(() => (looking = false));
   if (!(await atMost(ANSWER_MS, look))) throw new PlainError(NO_ANSWER);
   const reason = await look;
   if (reason) {

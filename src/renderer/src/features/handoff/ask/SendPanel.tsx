@@ -7,6 +7,9 @@ import { useAction } from '../../../hooks/useAction';
 
 type Preview = HandoffInvoke['handoff:preview'][1][number];
 
+/** A click this soon after the page has changed was meant for the page before. */
+const TOO_SOON_MS = 1000;
+
 /** As many as go at once. */
 const MOST = 50;
 
@@ -38,26 +41,34 @@ export function SendPanel({ jobId }: { jobId: string | null }) {
   const [failed, setFailed] = useState<string | null>(null);
   const [changed, setChanged] = useState(false);
   const [sending, setSending] = useState(false);
+  const changedAt = useRef(-Infinity);
+  const isOpen = useRef(false);
   const { error, run } = useAction();
   const navigate = useNavigate();
 
   useEffect(() => {
     let left = false;
+    isOpen.current = true;
     heading.current?.focus();
     readPage(jobId).then(
       (read) => left || setPage(read),
       (thrown) => left || setFailed(messageOf(thrown)),
     );
-    return () => void (left = true);
+    return () => {
+      left = true;
+      isOpen.current = false;
+    };
   }, [jobId]);
 
-  const send = (seen: Page) =>
-    run(async () => {
+  const send = (seen: Page) => {
+    if (performance.now() - changedAt.current < TOO_SOON_MS) return;
+    return run(async () => {
       setChanged(false);
       const now = await readPage(null);
       setPage(now);
       if (!sameJobs(now, seen)) {
         setChanged(true);
+        changedAt.current = performance.now();
         heading.current?.focus();
         return;
       }
@@ -68,8 +79,10 @@ export function SendPanel({ jobId }: { jobId: string | null }) {
       } finally {
         setSending(false);
       }
-      void navigate('/claude-drafts');
+      // She may have gone somewhere else in the meantime.
+      if (isOpen.current) void navigate('/claude-drafts');
     });
+  };
 
   return (
     <main className="screen ask-page">
@@ -105,7 +118,7 @@ export function SendPanel({ jobId }: { jobId: string | null }) {
               <ErrorText text={error} />
               <div className="actions">
                 <p role="status">{sending && 'Sending…'}</p>
-                <button type="button" className="primary" onClick={() => void send(page)}>
+                <button type="button" className="primary" onClick={(event) => event.detail < 2 && void send(page)}>
                   Send
                 </button>
               </div>

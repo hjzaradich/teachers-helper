@@ -253,6 +253,20 @@ describe('the files of a request', () => {
     expect(opened).toEqual([]);
   });
 
+  it('are never named in the log, also when the disk refuses', async () => {
+    paths = { m1: join(root, 'Secret plan.pdf') };
+    symlinkSync(paths.m1!, paths.m1!); // leads to itself
+    const jobId = withFiles([{ name: 'Secret plan.pdf', materialId: 'm1' }]);
+    vi.mocked(console.error).mockClear();
+    expect(await ask('handoff:openFile', { jobId, name: 'Secret plan.pdf' })).toEqual({
+      ok: false, message: 'This file could not be opened. Try again.',
+    });
+    const logged = vi.mocked(console.error).mock.calls.flat().map((part) => (part instanceof Error ? part.stack : String(part))).join(' ');
+    expect(logged).toContain('ELOOP');
+    expect(logged).not.toContain('Secret');
+    expect(logged).not.toContain(root);
+  });
+
   it('are shown and not opened if they could start a program', async () => {
     paths = { m1: join(root, 'Start.command') };
     writeFileSync(paths.m1!, 'x');

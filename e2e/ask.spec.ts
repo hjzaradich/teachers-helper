@@ -50,6 +50,22 @@ const input = (idea: string) => ({
 const addJob = (page: Page, idea: string, jobId: string | null = null) =>
   invoke<{ jobId: string }>(page, 'handoff:ask', { jobId, ask: { type: 'lab-draft', unitId: null, input: input(idea) } });
 
+/** Holds up the answers of a channel until `letGo`. The work itself is done only then. */
+const holdUp = (app: ElectronApplication, channel: string) =>
+  app.evaluate(({ ipcMain }, name) => {
+    const real = (ipcMain as any)._invokeHandlers.get(name);
+    const gate = new Promise<void>((resolve) => ((globalThis as any).__letGo = resolve));
+    (globalThis as any).__held = 0;
+    ipcMain.removeHandler(name);
+    ipcMain.handle(name, async (...args) => {
+      (globalThis as any).__held++;
+      await gate;
+      return real(...args);
+    });
+  }, channel);
+const letGo = (app: ElectronApplication) => app.evaluate(() => (globalThis as any).__letGo());
+const held = (app: ElectronApplication): Promise<number> => app.evaluate(() => (globalThis as any).__held);
+
 test('a lab is asked for from a unit, looked at and sent, by keyboard alone', async ({ launchApp, relaunch, documentsDir }) => {
   const ctx = await launchApp(); await completeFirstRun(ctx, PASSCODE);
   const { app, page } = ctx;
@@ -283,11 +299,14 @@ test('a change in the outbox is shown before anything goes, and several are sent
   await expect(page.getByRole('alert')).toHaveText(changed);
   await expect(heading(page, 'What Claude gets')).toBeFocused();
   await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Foam and salt', 'Gas']);
+  // A short look, as someone has who reads it. A click right away is ignored: see the next test.
+  await page.waitForTimeout(1100);
   await addJob(page, 'Starch');
   await button(page, 'Send').click();
   await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Foam and salt', 'Gas', 'Starch']);
   expect(requests(documentsDir)).toEqual([]);
 
+  await page.waitForTimeout(1100);
   // Three clicks at once, as from an impatient hand.
   await button(page, 'Send').evaluate((element: HTMLElement) => { for (let i = 0; i < 3; i++) element.click(); });
   await expect(heading(page, 'Claude drafts')).toBeFocused();
@@ -332,4 +351,82 @@ test('without the hand-off folder nothing is sent, and the page leads to Setting
   await button(page, 'Send').click();
   await expect(page.getByRole('alert')).toHaveText('The disk is full.');
   await expect(heading(page, 'What Claude gets')).toBeVisible();
+});
+
+test('the second click of a double click never sends a page that has just changed', async ({ launchApp, documentsDir }) => {
+  const ctx = await launchApp(); await completeFirstRun(ctx, PASSCODE);
+  const { page } = ctx;
+  const { jobId } = await addJob(page, 'Foam');
+  await open(page, '/claude-drafts/ask/send');
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Foam']);
+  await addJob(page, 'Foam and salt', jobId);
+  await button(page, 'Send').evaluate(async (element: HTMLElement) => {
+    element.click();
+    while (!document.querySelector('main [role=alert]')) await new Promise((resolve) => setTimeout(resolve, 1));
+    element.click();
+  });
+  await page.waitForTimeout(500);
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Foam and salt']);
+  await expect(page.getByRole('alert')).toHaveText(/^Your requests have changed/);
+  expect(requests(documentsDir)).toEqual([]);
+  await page.waitForTimeout(600);
+  await button(page, 'Send').click();
+  await expect(heading(page, 'Claude drafts')).toBeFocused();
+  expect(requests(documentsDir)).toHaveLength(1);
+});
+
+test('sending that ends after she has gone elsewhere leaves her there', async ({ launchApp, documentsDir }) => {
+  const ctx = await launchApp(); await completeFirstRun(ctx, PASSCODE);
+  const { app, page } = ctx;
+  await addJob(page, 'Foam');
+  await open(page, '/claude-drafts/ask/send');
+  await holdUp(app, 'handoff:send');
+  await button(page, 'Send').click();
+  await expect(page.getByText('Sending…')).toBeVisible();
+  await goTo(page, 'Today');
+  await letGo(app);
+  await expect.poll(() => requests(documentsDir).length).toBe(1);
+  await page.waitForTimeout(300);
+  await expect(heading(page, 'Today')).toBeVisible();
+});
+
+test('a request that takes long to add is added once, also if she leaves and comes back', async ({ launchApp }) => {
+  const ctx = await launchApp(); await completeFirstRun(ctx, PASSCODE);
+  const { app, page } = ctx;
+  const form = () => open(page, '/claude-drafts/ask/lab-draft');
+  await form();
+  await page.getByLabel('Name of the unit').fill('Enzymes');
+  await page.getByLabel('Idea').fill('Foam');
+  await holdUp(app, 'handoff:ask');
+  await button(page, 'Add to the outbox').click();
+  await expect(page.getByRole('status').filter({ hasText: 'Adding to the outbox…' })).toBeVisible();
+  await goTo(page, 'Today');
+  await form();
+  await expect(page.getByLabel('Idea')).toHaveValue('Foam');
+  await expect(page.getByText('Adding to the outbox…')).toBeVisible();
+  await button(page, 'Add to the outbox').click();
+  await letGo(app);
+  await expect(heading(page, 'Claude drafts')).toBeFocused();
+  await expect(page.getByRole('heading', { level: 3 })).toHaveText(['Foam']);
+  expect(await held(app)).toBe(1);
+  await form();
+  await expect(page.getByLabel('Idea')).toHaveValue('');
+});
+
+test('what she types while a request is being added is not lost', async ({ launchApp }) => {
+  const ctx = await launchApp(); await completeFirstRun(ctx, PASSCODE);
+  const { app, page } = ctx;
+  await open(page, '/claude-drafts/ask/lab-draft');
+  await page.getByLabel('Name of the unit').fill('Enzymes');
+  await page.getByLabel('Idea').fill('Foam');
+  await holdUp(app, 'handoff:ask');
+  await button(page, 'Add to the outbox').click();
+  await page.getByLabel('Idea').fill('Foam and salt');
+  await letGo(app);
+  await expect(page.getByRole('status').filter({ hasText: 'Added without what you typed since. That is still here, and adding it makes another request.' })).toBeVisible();
+  await expect(page.getByLabel('Idea')).toHaveValue('Foam and salt');
+  await goTo(page, 'Claude drafts');
+  await expect(page.getByRole('heading', { level: 3 })).toHaveText(['Foam']);
+  await open(page, '/claude-drafts/ask/lab-draft');
+  await expect(page.getByLabel('Idea')).toHaveValue('Foam and salt');
 });
