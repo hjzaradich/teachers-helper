@@ -53,7 +53,9 @@ test('a cancelled folder dialog does nothing, and a folder that cannot be writte
 
   await pickNext(app, null);
   await exportWith(page, 'correct horse');
-  // The button works again, so the first click has ended.
+  // The button is off while the export runs, so on again means that it has ended.
+  await expect(page.getByRole('button', { name: 'Choose folder and export' })).toBeEnabled();
+  await expect(page.getByRole('alert')).toHaveCount(0);
   await exportWith(page, 'wrong');
   await expect(page.getByRole('alert')).toHaveText('That passcode is not right.');
   await exportWith(page, 'correct horse');
@@ -118,4 +120,32 @@ test('a typed passcode is gone after a lock', async ({ launchApp }) => {
   await unlock(page, 'correct horse');
   await page.getByRole('link', { name: 'Settings' }).click();
   await expect(passcodeField(page)).toHaveValue('');
+});
+
+test('a lock while the folder dialog is open drops the export', async ({ launchApp, documentsDir }) => {
+  const ctx = await launchApp(); await completeFirstRun(ctx, 'correct horse');
+  const { app, page } = ctx;
+  // A folder dialog that stays open until the test answers it, and a count of the exports asked for.
+  await app.evaluate(({ ipcMain }) => {
+    const g = globalThis as any;
+    g.exportsAsked = 0;
+    ipcMain.removeHandler('dialog:pickFolder');
+    ipcMain.handle('dialog:pickFolder', () => new Promise((answer) => (g.answerDialog = answer)));
+    ipcMain.removeHandler('export:all');
+    ipcMain.handle('export:all', () => {
+      g.exportsAsked++;
+      return { ok: true, value: { ok: false, reason: 'write-failed' } };
+    });
+  });
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await exportWith(page, 'correct horse');
+  await expect(page.getByRole('button', { name: 'Choose folder and export' })).toBeDisabled();
+  await expect.poll(() => app.evaluate(() => typeof (globalThis as any).answerDialog)).toBe('function');
+  await page.getByRole('button', { name: 'Lock' }).click();
+  await expect(page.getByRole('button', { name: 'Unlock' })).toBeVisible();
+  // Unlocked again, so that only the window's own care can stop the old request.
+  await unlock(page, 'correct horse');
+  await app.evaluate((_, dir) => (globalThis as any).answerDialog({ ok: true, value: dir }), documentsDir);
+  await page.waitForTimeout(500); // long enough for a request to arrive, if one were sent
+  expect(await app.evaluate(() => (globalThis as any).exportsAsked)).toBe(0);
 });
