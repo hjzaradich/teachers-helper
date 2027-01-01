@@ -23,7 +23,7 @@ export class Db {
   private inTransaction = false;
 
   private constructor(private readonly database: Database) {
-    this.enableForeignKeys();
+    this.configure();
   }
 
   static async create(): Promise<Db> {
@@ -105,7 +105,7 @@ export class Db {
     // sql.js closes and reopens the database to export it, which would end the transaction.
     if (this.inTransaction) throw new Error('Cannot export inside a transaction');
     const bytes = this.database.export();
-    this.enableForeignKeys();
+    this.configure();
     return bytes;
   }
 
@@ -113,7 +113,10 @@ export class Db {
     this.database.close();
   }
 
-  private enableForeignKeys(): void {
+  /** To be called each time the database has been opened, because it remembers neither. */
+  private configure(): void {
     this.database.run('PRAGMA foreign_keys = ON');
+    // Without this, deleted text stays in the file until something else takes its place.
+    this.database.run('PRAGMA secure_delete = ON');
   }
 }

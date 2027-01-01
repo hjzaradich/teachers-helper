@@ -91,5 +91,7 @@ export function migrate(db: Db, migrations: Migration[] = MIGRATIONS): { from: n
       db.run(`PRAGMA user_version = ${migration.version}`);
     });
   }
+  // Before version 3, deleted text stayed in the file. This cannot run inside the transaction of a migration.
+  if (from > 0 && from < latest) db.run('VACUUM');
   return { from, to: latest };
 }
