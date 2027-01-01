@@ -1,19 +1,13 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { makeGroups, type GroupSize, type Member } from './groups';
-
-/** The same numbers on every run (mulberry32). */
-function seededRandom(seed: number): () => number {
-  let state = seed;
-  return () => {
-    state = (state + 0x6d2b79f5) | 0;
-    let t = Math.imul(state ^ (state >>> 15), 1 | state);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
+import { seededRandom } from './test-random';
 
 type Options = Parameters<typeof makeGroups>[0];
-const seeded = seededRandom(1);
+// Seeded afresh for each test, so a test does not depend on those before it.
+let seeded: () => number;
+beforeEach(() => {
+  seeded = seededRandom(1);
+});
 const make = (o: Partial<Options> & { ids: string[] }) =>
   makeGroups({ size: fours, keepApart: [], last: [], roles: [], random: seeded, ...o });
 
@@ -171,6 +165,40 @@ describe('the last grouping and roles', () => {
     }
   });
 
+  it('passes a single role to someone else every time', () => {
+    let last: Member[] = [];
+    let holder: string | undefined;
+    for (let i = 0; i < 40; i++) {
+      last = make({ ids: ids(4), roles: ['Leader'], last }).members;
+      const now = last.find((m) => m.role === 'Leader')!.studentId;
+      expect(now).not.toBe(holder);
+      holder = now;
+    }
+  });
+
+  it('reaches all four with two roles within two groupings', () => {
+    let last: Member[] = [];
+    const held: string[][] = [];
+    for (let i = 0; i < 40; i++) {
+      last = make({ ids: ids(4), roles: ['Leader', 'Recorder'], last }).members;
+      held.push(last.filter((m) => m.role !== null).map((m) => m.studentId));
+    }
+    for (let i = 1; i < held.length; i++) {
+      expect([...held[i - 1]!, ...held[i]!].sort()).toEqual(ids(4));
+    }
+  });
+
+  it('gives first claim to a student who had no role, then hands the others on', () => {
+    const last = roles.map((role, i) => ({ studentId: `s${i}`, group: 1, role }));
+    for (let i = 0; i < 20; i++) {
+      const made = make({ ids: ids(5), size: { by: 'count', count: 1 }, roles, last });
+      const has = new Map(made.members.map((m) => [m.studentId, m.role]));
+      expect(has.get('s4')).not.toBeNull();
+      expect(roles.filter((_, k) => has.get(`s${k}`) === roles[(k + 1) % 4])).toHaveLength(3);
+      expect(sameRoleTwice({ members: last }, made)).toBe(0);
+    }
+  });
+
   it('gives each role once, and none to the rest of a large group', () => {
     const made = make({ ids: ids(6), size: { by: 'count', count: 1 }, roles });
     expect(made.members.map((m) => m.role).filter((role) => role !== null).sort()).toEqual([...roles].sort());
@@ -199,4 +227,12 @@ describe('the last grouping and roles', () => {
   it('has no roles when there are none', () => {
     expect(make({ ids: ids(8) }).members.every((m) => m.role === null)).toBe(true);
   });
+});
+
+// A loose guard against it getting far slower. It usually takes a few milliseconds.
+it('groups a full class with pairs, a last grouping and roles well within half a second', () => {
+  const last = make({ ids: ids(36), roles }).members;
+  const start = performance.now();
+  make({ ids: ids(36), keepApart: eightPairs, last, roles });
+  expect(performance.now() - start).toBeLessThan(500);
 });

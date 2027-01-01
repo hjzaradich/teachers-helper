@@ -1,18 +1,12 @@
-import { expect, it } from 'vitest';
+import { beforeEach, expect, it } from 'vitest';
 import { pickNext } from './pick';
+import { seededRandom } from './test-random';
 
-/** The same numbers on every run (mulberry32). */
-function seededRandom(seed: number): () => number {
-  let state = seed;
-  return () => {
-    state = (state + 0x6d2b79f5) | 0;
-    let t = Math.imul(state ^ (state >>> 15), 1 | state);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-const seeded = seededRandom(1);
+// Seeded afresh for each test, so a test does not depend on those before it.
+let seeded: () => number;
+beforeEach(() => {
+  seeded = seededRandom(1);
+});
 const ids = (n: number) => Array.from({ length: n }, (_, i) => `s${i}`);
 
 /** Picks `times` in a row, each from where the last left off. */

@@ -68,7 +68,7 @@ export function makeGroups(o: {
   const hadRole = new Map(lastHere.map((member) => [member.studentId, member.role]));
   const members = best.groups.flatMap((group, n) => {
     const names = group.map((i) => ids[i]!);
-    const roles = handOut(names, o.roles, hadRole);
+    const roles = handOut(names, o.roles, hadRole, o.random);
     return names.map((studentId, k) => ({ studentId, group: n + 1, role: roles[k]! }));
   });
 
@@ -147,48 +147,45 @@ function grouping(
 
 /**
  * The role of each student in one group. A group uses as many roles as it has students,
- * from the top of the list, and each role once.
+ * from the top of the list, and each role once. In this order of importance: students who
+ * had no role last time get one, nobody keeps theirs, and the others get the one after it.
  */
 function handOut(
   students: string[],
   roles: string[],
   hadRole: Map<string, string | null>,
+  random: Random,
 ): (string | null)[] {
   const used = Math.min(students.length, roles.length);
   const had = students.map((id) => roles.indexOf(hadRole.get(id) ?? ''));
-  const next = had.map((role) => (role < 0 ? -1 : (role + 1) % roles.length));
-  const given = students.map(() => -1);
-  const free = (role: number) => role >= 0 && role < used && !given.includes(role);
+  // Each weight is more than everything below it can add up to with eight roles.
+  const worth = (k: number, role: number) => {
+    if (had[k]! < 0) return 10_000;
+    if (role === had[k]) return -100;
+    return role === (had[k]! + 1) % roles.length ? 1 : 0;
+  };
 
-  // First, everyone who can have the role after the one they had.
-  next.forEach((role, k) => {
-    if (free(role)) given[k] = role;
-  });
-
-  // Then the others, those without a role last time first. Not the same again if it can be helped.
-  const others = students.map((_, k) => k).filter((k) => given[k] === -1);
-  for (const k of others.sort((a, b) => Number(had[a]! >= 0) - Number(had[b]! >= 0))) {
-    const from = Math.max(next[k]!, 0);
-    const inTurn = roles.map((_, step) => (from + step) % roles.length).filter(free);
-    given[k] = inTurn.find((role) => role !== had[k]) ?? inTurn[0] ?? -1;
+  // Every way of handing out the roles, built up one student at a time. A set of roles is
+  // a number with one bit for each, and best holds the best hand-out found for each set.
+  let best = new Map([[0, { score: 0, given: new Map<number, number>() }]]);
+  // Shuffled, so that a tie does not always go to the same student.
+  for (const k of shuffle([...students.keys()], random)) {
+    const next = new Map(best);
+    for (const [set, { score, given }] of best) {
+      for (let role = 0; role < used; role++) {
+        const bit = 1 << role;
+        if (set & bit) continue;
+        const total = score + worth(k, role);
+        const other = next.get(set | bit);
+        if (other && other.score >= total) continue;
+        next.set(set | bit, { score: total, given: new Map(given).set(k, role) });
+      }
+    }
+    best = next;
   }
 
-  // Last, trade with someone where that spares a student the same role twice.
-  const repeats = (k: number, role: number) => role >= 0 && role === had[k];
-  const moves = (k: number, role: number) => (role >= 0 && role === next[k] ? 1 : 0);
-  students.forEach((_, a) => {
-    if (!repeats(a, given[a]!)) return;
-    const b = students.findIndex(
-      (_, k) =>
-        k !== a &&
-        !repeats(a, given[k]!) &&
-        !repeats(k, given[a]!) &&
-        moves(a, given[k]!) + moves(k, given[a]!) >= moves(a, given[a]!) + moves(k, given[k]!),
-    );
-    if (b >= 0) [given[a], given[b]] = [given[b]!, given[a]!];
-  });
-
-  return given.map((role) => roles[role] ?? null);
+  const { given } = best.get((1 << used) - 1)!;
+  return students.map((_, k) => roles[given.get(k) ?? -1] ?? null);
 }
 
 function shuffle<T>(items: T[], random: Random): T[] {
