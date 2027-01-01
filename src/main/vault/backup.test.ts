@@ -65,6 +65,26 @@ afterEach(() => {
   rmSync(tmp, { recursive: true, force: true });
 });
 
+describe('A backup during a change of keys', () => {
+  it('waits until the data file and the keys belong together', async () => {
+    writeFileSync(paths.keysNextFile, KEYS_2); writeFileSync(paths.vaultFile, VAULT_2);
+    const run = backups.run('manual');
+    setTimeout(() => { writeFileSync(paths.keysFile, KEYS_2); rmSync(paths.keysNextFile); }, 50);
+    const made = await run;
+    if (!made.ok) throw new Error(made.error);
+    expect(readFileSync(join(backupDir, made.info.id, 'vault.keys.json'), 'utf8')).toBe(KEYS_2);
+  });
+
+  it('is not made if the change stays unfinished, but is once only the waiting keys are left over', async () => {
+    quietly();
+    writeFileSync(paths.keysNextFile, KEYS_2);
+    expect(await backups.run('manual')).toMatchObject({ ok: false, error: expect.stringContaining('not finished') });
+    expect(existsSync(backupDir) ? readdirSync(backupDir) : []).toEqual([]);
+    writeFileSync(paths.keysFile, KEYS_2);
+    expect((await backups.run('manual')).ok).toBe(true);
+  }, 15_000);
+});
+
 describe('Backups', () => {
   it('writes a complete backup folder', async () => {
     clock.set(new Date(2027, 0, 4, 15, 30, 0));
@@ -392,18 +412,44 @@ describe('a restore', () => {
     expect(contents(movedAsideTo)).toEqual({ ...AFTER, 'vault.keys.copy.json': KEYS_2 });
   });
 
-  it('never has the old copy of the keys file beside new files, whenever it is cut short', async () => {
-    await backups.run('manual'); changeEverything(); writeFileSync(paths.keysCopyFile, KEYS_2);
+  const nextText = () => (existsSync(paths.keysNextFile) ? readFileSync(paths.keysNextFile, 'utf8') : null);
+  const lookAtEachWrite = async (restore: () => Promise<unknown>) => {
     const actual = await vi.importActual<typeof import('node:fs/promises')>('node:fs/promises');
     const seen: unknown[] = [];
-    const look = () => seen.push([copyText(), readFileSync(paths.keysFile, 'utf8'), readFileSync(paths.vaultFile, 'utf8')]);
+    const look = () => seen.push([nextText(), copyText(), readFileSync(paths.keysFile, 'utf8'), readFileSync(paths.vaultFile, 'utf8')]);
     vi.mocked(open).mockImplementation(async (...args) => {
       if (String(args[0]).startsWith(join(paths.userData, 'vault.'))) look(); // what a crash here would leave
       return actual.open(...args);
     });
-    await backups.restore((await backups.list())[0].id);
+    await restore();
     vi.mocked(open).mockImplementation(actual.open); look();
-    expect(seen).toEqual([[null, KEYS_2, VAULT_2], [null, KEYS_1, VAULT_2], [null, KEYS_1, VAULT_1], [KEYS_1, KEYS_1, VAULT_1]]);
+    return seen;
+  };
+
+  it('has the keys for both the old data and the new, whenever it is cut short', async () => {
+    await backups.run('manual'); changeEverything(); writeFileSync(paths.keysCopyFile, KEYS_2);
+    const seen = await lookAtEachWrite(async () => backups.restore((await backups.list())[0].id));
+    expect(seen).toEqual([
+      [null, KEYS_2, KEYS_2, VAULT_2], [KEYS_1, KEYS_2, KEYS_2, VAULT_2], [KEYS_1, null, KEYS_2, VAULT_1],
+      [null, null, KEYS_1, VAULT_1], [null, KEYS_1, KEYS_1, VAULT_1],
+    ]);
+  });
+
+  it('keeps keys that a change left waiting until the data is replaced, and a copy of them aside', async () => {
+    await backups.run('manual'); changeEverything(); writeFileSync(paths.keysNextFile, KEYS_2);
+    let aside = '';
+    const seen = await lookAtEachWrite(async () => { aside = (await backups.restore((await backups.list())[0].id)).movedAsideTo; });
+    expect(seen).toEqual([
+      [KEYS_2, null, KEYS_2, VAULT_2], [KEYS_2, null, KEYS_1, VAULT_2], [null, null, KEYS_1, VAULT_1], [null, KEYS_1, KEYS_1, VAULT_1],
+    ]);
+    expect(contents(aside)).toEqual({ ...AFTER, 'vault.keys.next.json': KEYS_2 });
+  });
+
+  it('that fails at the keys puts everything back, and takes the waiting keys away', async () => {
+    quietly();
+    await backups.run('manual'); changeEverything(); mkdirSync(`${paths.keysFile}.tmp`);
+    await expect(backups.restore((await backups.list())[0].id)).rejects.toThrow('your data is as it was');
+    expect(contents(paths.userData)).toMatchObject(AFTER); expect(nextText()).toBeNull();
   });
 
   it('works without a new copy of the keys file, and then leaves none', async () => {

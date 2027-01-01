@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { mkdir, open, readdir, readFile, rename, rm, rmdir, stat, writeFile } from 'node:fs/promises';
 import { basename, dirname, join, relative } from 'node:path';
 import { z } from 'zod';
@@ -19,6 +20,7 @@ export type BackupResult = { ok: true; info: BackupInfo } | { ok: false; error: 
 const VAULT = 'vault.thdb';
 const KEYS = 'vault.keys.json';
 const KEYS_COPY = 'vault.keys.copy.json'; // only ever in a copy aside, never in a backup
+const KEYS_NEXT = 'vault.keys.next.json'; // the same
 const ATTACHMENTS = 'attachments';
 const MANIFEST = 'manifest.json';
 /** One folder for the attachments of every backup beside it, so that each is kept once. */
@@ -35,6 +37,10 @@ const ARRIVING_DAYS = 4;
 
 /** The longest that a backup folder which does not answer can hold up anything else. */
 export const BACKUP_LIMIT_MS = 15_000;
+
+/** How often to look again, and how long to wait, while a change of keys replaces the two files. */
+const PAIR_TRIES = 25;
+const PAIR_WAIT_MS = 200;
 
 const KEEP_DAYS = 30;
 const KEEP_MONTHS = 12;
@@ -328,7 +334,7 @@ export class Backups {
   private async write(): Promise<BackupInfo> {
     const { paths, appVersion, clock, getBackupDir } = this.options;
     const now = clock.now();
-    const [vault, keys] = await Promise.all([readIfThere(paths.vaultFile), readIfThere(paths.keysFile)]);
+    const { vault, keys } = await readPair(paths);
     if (!vault || !keys) throw new PlainError('There is no data file to back up yet.');
     // All that can be checked without the passcode.
     assertEnvelope(vault);
@@ -354,19 +360,24 @@ export class Backups {
 
   /** Changes the data files. Everything it needs is on this computer, so only its disk is used. */
   private async replace(vault: Buffer, keys: Buffer, attachments: Incoming[]): Promise<{ movedAsideTo: string }> {
-    const { vaultFile, keysFile, keysCopyFile, attachmentsDir } = this.options.paths;
+    const { vaultFile, keysFile, keysCopyFile, keysNextFile, attachmentsDir } = this.options.paths;
     const movedAsideTo = await this.copyAside().catch(stopped);
     // The backup may not know the newest samples. First, so that no crash leaves them to a sweep.
     await restartStrayClocks(attachmentsDir, this.options.clock.now());
-    // The vault file goes last: until then, putting the others back is enough to undo it all.
-    // The copy of the keys goes before the new keys come, so that no crash leaves old keys beside new data.
+    // The backup can have keys of its own, and a crash can come between any two files. So its keys first
+    // wait under another name, where the next unlock finds them, until its data is in place.
+    // The copy of the keys goes before the new keys come, so that it is never older than they are.
     // Attachments of the current data that the backup lacks stay: nothing of hers is deleted here.
-    const files: Incoming[] = [
-      ...attachments,
+    const putVault = { path: vaultFile, load: async () => vault };
+    const putKeys = [
       { path: keysCopyFile, load: async () => null },
       { path: keysFile, load: async () => keys },
-      { path: vaultFile, load: async () => vault },
     ];
+    // Keys that wait there already may be the only ones for the data she has now, so they stay until
+    // that is replaced.
+    const files: Incoming[] = existsSync(keysNextFile)
+      ? [...attachments, ...putKeys, putVault]
+      : [...attachments, { path: keysNextFile, load: async () => keys }, putVault, ...putKeys];
     const begun: string[] = [];
     try {
       for (const { path, load } of files) {
@@ -385,6 +396,10 @@ export class Backups {
           : `The backup could not be put in place. Please try again. The data you had is kept in ${movedAsideTo}`,
       );
     }
+    // Left there, they do no harm: the next unlock sees that they are not needed.
+    await removeFile(keysNextFile).catch((error) =>
+      console.error('The waiting keys could not be removed', codeOf(error)),
+    );
     // Without it all is well too: the next unlock makes one.
     await writeFileAtomic(keysCopyFile, keys).catch((error) =>
       console.error('The copy of the keys file could not be written', error),
@@ -393,11 +408,12 @@ export class Backups {
   }
 
   private async copyAside(): Promise<string> {
-    const { userData, vaultFile, keysFile, keysCopyFile, attachmentsDir } = this.options.paths;
+    const { userData, vaultFile, keysFile, keysCopyFile, keysNextFile, attachmentsDir } = this.options.paths;
     const aside = await makeFolder(userData, `pre-restore-${timestamp(this.options.clock.now())}`);
     await copyIfThere(vaultFile, join(aside, VAULT));
     await copyIfThere(keysFile, join(aside, KEYS));
     await copyIfThere(keysCopyFile, join(aside, KEYS_COPY)); // it can be the only good one
+    await copyIfThere(keysNextFile, join(aside, KEYS_NEXT)); // so can this
     await copyFolder(attachmentsDir, join(aside, ATTACHMENTS));
     await flushFolder(aside);
     await flushFolder(userData);
@@ -870,6 +886,28 @@ async function writeWhole(path: string, bytes: Uint8Array): Promise<void> {
   }
 }
 
+/**
+ * The data file and the keys that open it. A change of keys replaces one after the other, and its new
+ * keys wait beside them from before the first until after the second. So the two belong together if
+ * nothing else waits once the data is read, and the keys are still the same after that.
+ */
+async function readPair({ vaultFile, keysFile, keysNextFile }: Paths) {
+  for (let tries = 1; ; tries++) {
+    const keys = await readIfThere(keysFile);
+    const vault = await readIfThere(vaultFile);
+    const waiting = await readIfThere(keysNextFile);
+    const after = await readIfThere(keysFile);
+    const same = (other: Buffer | undefined) => (keys && other ? keys.equals(other) : keys === other);
+    if (same(after) && (!waiting || same(waiting))) return { vault, keys };
+    if (tries === PAIR_TRIES) {
+      throw new PlainError(
+        'There was no backup, because the change to your new passcode is not finished. Lock the app, unlock it and press Back up now.',
+      );
+    }
+    await new Promise((resolve) => setTimeout(resolve, PAIR_WAIT_MS));
+  }
+}
+
 async function readIfThere(path: string): Promise<Buffer | undefined> {
   try {
     return await readFile(path);
@@ -886,11 +924,12 @@ async function copyIfThere(from: string, to: string): Promise<number> {
 }
 
 /** Returns files to how they are in the copy aside, where one that did not exist is missing. False if any could not be. */
-async function putBack(changed: string[], { userData, keysCopyFile }: Paths, aside: string): Promise<boolean> {
+async function putBack(changed: string[], { userData, keysCopyFile, keysNextFile }: Paths, aside: string): Promise<boolean> {
   let allBack = true;
   for (const path of changed) {
-    // The vault and keys files come before it. If they are not both back, it may not belong to them.
-    if (path === keysCopyFile && !allBack) continue;
+    // If the files before them are not back, the copy may not belong to them, and the waiting keys may
+    // be the only ones that open the vault file.
+    if ([keysCopyFile, keysNextFile].includes(path) && !allBack) continue;
     try {
       const before = await readIfThere(join(aside, relative(userData, path)));
       const now = await readIfThere(path);

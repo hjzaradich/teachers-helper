@@ -24,7 +24,7 @@ export interface IpcInvoke
     SamplesInvoke,
     ConferenceInvoke {
   'vault:status': [void, VaultStatus];
-  /** Makes up a code. Nothing is stored until vault:create or vault:changeRecoveryCode. */
+  /** Makes up a code. Nothing is stored until vault:create, vault:changeRecoveryCode or vault:renewKeys. */
   'vault:newRecoveryCode': [void, { recoveryCode: string }];
   'vault:create': [{ passcode: string; recoveryCode: string }, void];
   'vault:unlock': [{ passcode: string }, UnlockResult];
@@ -36,6 +36,14 @@ export interface IpcInvoke
   'vault:checkPasscode': [{ passcode: string }, { ok: boolean }];
   /** `ok` is false if the passcode is wrong. Only while unlocked. */
   'vault:changeRecoveryCode': [{ passcode: string; recoveryCode: string }, { ok: boolean }];
+  /**
+   * New keys, for when someone may know the old passcode. `ok` is false if `current` is wrong. Only
+   * while unlocked. `backupNote` says what did not work with the backups: the keys have changed then too.
+   */
+  'vault:renewKeys': [
+    { current: string; next: string; recoveryCode: string; deleteOldBackups: boolean },
+    { ok: boolean; backupNote?: string },
+  ];
   'vault:recoverOptions': [void, { id: string; takenAt: string }[]];
   'vault:recoverFrom': [{ id: string; passcode: string }, UnlockResult];
   /** Without `dir`, the backup folder in the settings. */
@@ -92,6 +100,7 @@ export const INVOKE_CHANNELS: Record<keyof IpcInvoke, true> = {
   'vault:changePasscode': true,
   'vault:checkPasscode': true,
   'vault:changeRecoveryCode': true,
+  'vault:renewKeys': true,
   'vault:recoverOptions': true,
   'vault:recoverFrom': true,
   'backup:list': true,

@@ -61,3 +61,5 @@ Each task against itself: N3's sums, N4's group sizes, N5's dates and heights an
 - Ruling: the 30 days of a sample's file without a row start again after a restore — else restoring an old backup would delete newer samples at once.
 - Parked: a damaged shared file of the right length replaces a good local one at a restore; the copy set aside still has it. Two Macs on one backup folder could remove each other's files while it syncs.
 - Milestone 1 took data version 3 (`draft`), so students are version 4 and Milestone 3 has 5.
+- Task F6: Ruling: after a lock the SQLite program's memory, its database file, the data key and the plain buffers the vault made are overwritten. Out of reach: text JavaScript itself copied (what she typed, rows that were read, passcodes), and small pieces that Node's decryption and JavaScript free without clearing. Quitting ends them all.
+- Task F6: Ruling: the new backup is made before the earlier ones are deleted, and none is deleted if it fails — she is never without a backup — costs her a second try when the folder is not there.

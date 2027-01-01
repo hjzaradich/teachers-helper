@@ -149,7 +149,7 @@ function start() {
   days.onDay(() => void sweepAttachments(vault, attachments, clock.now()));
 
   configureIpc({ isUnlocked });
-  registerVaultHandlers(vault, lock);
+  registerVaultHandlers({ vault, lock, backups, backUpNow: () => backUp('manual'), holdQuit });
   registerSettingsHandlers(settings, backupDirChosen);
   registerTaskHandlers(vault, clock);
   registerExportHandlers(vault, holdQuit);

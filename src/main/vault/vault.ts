@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { existsSync, readFileSync } from 'node:fs';
 import { link, mkdir, readFile, rename, rm } from 'node:fs/promises';
@@ -5,7 +6,7 @@ import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { isLongEnough, MIN_PASSCODE_LENGTH } from '../../shared/passcode';
 import type { UnlockResult, VaultState } from '../../shared/types';
-import { decryptBytes, encryptBytes } from '../crypto/envelope';
+import { assertEnvelope, decryptBytes, encryptBytes } from '../crypto/envelope';
 import { IntegrityError, KeysUnusableError, WrongSecretError } from '../crypto/errors';
 import {
   createKeyFile,
@@ -72,6 +73,12 @@ interface LoadedFile {
   encrypted: Buffer;
 }
 
+/** A keys file, and the data key that a secret of hers got out of it. */
+interface Unwrapped {
+  keyFile: KeyFile;
+  key: Buffer;
+}
+
 type Attempt<T> = { ok: true; value: T } | Extract<UnlockResult, { ok: false }>;
 
 type VaultFiles = Pick<Paths, 'vaultFile' | 'keysFile'>;
@@ -87,6 +94,12 @@ export class Vault extends EventEmitter<VaultEvents> {
   private session: Session | undefined;
   private lastStep: Promise<unknown> = Promise.resolve();
   private locking: Promise<void> | undefined;
+
+  /**
+   * For when there are keys for two states of the data: which of them are known not to open a file, as
+   * it is now. Only when none is left is the file damaged.
+   */
+  private readonly misfits = new Set<string>();
 
   constructor(
     private readonly paths: Paths,
@@ -111,20 +124,18 @@ export class Vault extends EventEmitter<VaultEvents> {
     return this.inTurn(async () => {
       assertPasscode(passcode);
       assertRecoveryCode(recoveryCode);
-      const { vaultFile, keysFile, keysCopyFile, userData } = this.paths;
+      const { vaultFile, keysFile, keysCopyFile, keysNextFile, userData } = this.paths;
       if (this.state() !== 'none') throw new Error('There is already a vault here');
       await mkdir(userData, { recursive: true });
       // Left by an interrupted setup. They are kept, in case they are ever wanted, but out of the way:
-      // neither may ever be used with the new data.
-      for (const old of [keysCopyFile, keysFile]) {
-        if (existsSync(old)) await rename(old, this.unusedName('vault.keys.interrupted-', '.json'));
-      }
+      // none may ever be used with the new data.
+      for (const old of [keysCopyFile, keysNextFile, keysFile]) await this.setKeysAside(old);
       const { keyFile, dataKey } = createKeyFile(passcode, recoveryCode, this.kdf);
       const db = await Db.create();
       try {
         migrate(db, this.migrations);
         await this.writeKeyFile(keysFile, keyFile);
-        await writeFileAtomic(vaultFile, encryptBytes(dataKey, db.export(), LABEL));
+        await writeFileAtomic(vaultFile, seal(dataKey, db));
       } catch (error) {
         db.close();
         // Neither file was there by now, so both are ours. A data file left behind would block another try.
@@ -146,24 +157,31 @@ export class Vault extends EventEmitter<VaultEvents> {
   unlockWithRecovery(recoveryCode: string, newPasscode: string): Promise<UnlockResult> {
     return this.inTurn(async () => {
       assertPasscode(newPasscode);
-      const unwrapped = await attempt(() => {
-        return this.openWithCode(recoveryCode);
-      });
-      if (!unwrapped.ok) return unwrapped;
-      const { keyFile, key } = unwrapped.value;
-      const updated = rewrapPasscode(keyFile, key, newPasscode);
-      if (this.session) {
-        await this.replaceKeyFile(keyFile, updated);
-        this.session.keyFile = updated;
+      const { session } = this;
+      if (session) {
+        const unwrapped = await attempt(() => this.withCode(session.keyFile, recoveryCode));
+        if (!unwrapped.ok) return unwrapped;
+        const { keyFile, key } = unwrapped.value;
+        const updated = rewrapPasscode(keyFile, key, newPasscode);
+        key.fill(0);
+        await this.replaceKeyFile(keyFile, updated, { inUse: true });
+        session.keyFile = updated;
         return { ok: true };
       }
-      const loaded = await this.load(key);
-      if (!loaded.ok) {
+      const opened = await this.openWith((keyFile) => this.withCode(keyFile, recoveryCode), {
         // With the new passcode saved, a snapshot can be restored with it.
-        if (loaded.reason === 'corrupt') await this.replaceKeyFile(keyFile, updated);
-        return loaded;
-      }
-      await this.upgradeAndOpen(key, keyFile, loaded.value, updated);
+        onDamaged: async ({ keyFile, key }) => {
+          const { keysFile, keysNextFile } = this.paths;
+          const updated = rewrapPasscode(keyFile, key, newPasscode);
+          const isNext = !this.holds(keysFile, keyFile) && this.holds(keysNextFile, keyFile);
+          // The first file then holds other keys, which may still be needed.
+          if (isNext) await this.writeKeyFile(keysNextFile, updated);
+          else await this.replaceKeyFile(keyFile, updated, { inUse: false });
+        },
+      });
+      if (!opened.ok) return opened;
+      const { keyFile, key, loaded } = opened.value;
+      await this.upgradeAndOpen(key, keyFile, loaded, rewrapPasscode(keyFile, key, newPasscode));
       return { ok: true };
     });
   }
@@ -200,9 +218,50 @@ export class Vault extends EventEmitter<VaultEvents> {
     });
   }
 
+  /**
+   * Gives the data a new key, a new passcode and a new recovery code. What the old ones open, which is
+   * every backup made before, then holds nothing that is saved from now on. Returns false only for a
+   * wrong passcode. If it rejects, the old passcode and code still count.
+   */
+  renewKeys(current: string, next: string, recoveryCode: string): Promise<boolean> {
+    return this.inTurn(async () => {
+      assertPasscode(next);
+      assertRecoveryCode(recoveryCode);
+      const session = this.unlocked();
+      if (next.normalize('NFC') === current.normalize('NFC')) throw new Error('The new passcode is the old one');
+      const { vaultFile, keysFile, keysNextFile } = this.paths;
+      if (!fits(session.keyFile, current)) return false;
+      // Until the data file is replaced, the old keys on the disk must open what is on the disk.
+      await this.repairFiles(session);
+      await session.persistence.flush();
+      const { keyFile, dataKey } = createKeyFile(next, recoveryCode, this.kdf);
+      try {
+        await this.writeKeyFile(keysNextFile, keyFile);
+        if (!this.holds(keysNextFile, keyFile)) throw new Error('The new keys were not written as they are');
+        await session.persistence.alone(() => this.replaceDataFile(session, dataKey, keyFile));
+      } catch (error) {
+        dataKey.fill(0);
+        // Not if the data file cannot be read: it might be the new one.
+        if (await this.dataFileOpensWith(session.key)) {
+          await bestEffort('New keys that are not used could not be removed', () => removeFile(keysNextFile));
+        }
+        throw error;
+      }
+      // The new passcode counts from here on, so nothing below may make the change look failed. What
+      // does not work is done by the next lock or unlock, which finds the keys still waiting.
+      await bestEffort('The change of keys could not be finished yet', async () => {
+        await this.writeKeyFile(keysFile, keyFile);
+        await this.writeKeysCopy(keyFile);
+        await this.snapshots.maybeTake(await readFile(vaultFile), { force: true });
+        await this.endKeyChange(session.key, keyFile);
+      });
+      return true;
+    });
+  }
+
   /** Returns false only for a wrong passcode. Throws KeysUnusableError if neither keys file can be used. */
   verifyPasscode(passcode: string): boolean {
-    return keyOrNothing(this.readKeyFile(), passcode) !== undefined;
+    return fits(this.readKeyFile(), passcode);
   }
 
   read<T>(fn: (db: Db) => T): T {
@@ -264,17 +323,17 @@ export class Vault extends EventEmitter<VaultEvents> {
       if (this.session) throw new Error('Lock the vault before recovering from a snapshot');
       const snapshot = (await this.snapshots.list()).find((s) => s.id === snapshotId);
       if (!snapshot) throw new Error('That snapshot does not exist');
-      const key = await attempt(() => unlockWithPasscode(this.readKeyFile(), passcode));
-      if (!key.ok) return key;
-      const loaded = await this.load(key.value, snapshot.path);
-      if (!loaded.ok) return loaded;
-      loaded.value.db.close();
+      const opened = await this.openWith(withPasscode(passcode), { path: snapshot.path });
+      if (!opened.ok) return opened;
+      const { key, loaded } = opened.value;
+      key.fill(0);
+      loaded.db.close();
       await this.keepDamagedFile();
       const { attachmentsDir, vaultFile } = this.paths;
       await whileAttachmentsHeld(attachmentsDir, async () => {
         // The snapshot may not know the newest samples. First, so that no crash leaves them to a sweep.
         await restartStrayClocks(attachmentsDir, this.clock.now());
-        await writeFileAtomic(vaultFile, loaded.value.encrypted);
+        await writeFileAtomic(vaultFile, loaded.encrypted);
       });
       return this.unlockNow(passcode);
     });
@@ -313,26 +372,68 @@ export class Vault extends EventEmitter<VaultEvents> {
   }
 
   private async unlockNow(passcode: string): Promise<UnlockResult> {
-    const unwrapped = await attempt(() => {
-      const keyFile = this.readKeyFile();
-      return { keyFile, key: unlockWithPasscode(keyFile, passcode) };
-    });
-    if (!unwrapped.ok) return unwrapped;
-    if (this.session) return { ok: true };
-    const { keyFile, key } = unwrapped.value;
-    const loaded = await this.load(key);
-    if (!loaded.ok) return loaded;
-    await this.upgradeAndOpen(key, this.withRecovery(keyFile, key, passcode), loaded.value);
+    if (this.session) return this.verifyPasscode(passcode) ? { ok: true } : { ok: false, reason: 'wrong-passcode' };
+    const opened = await this.openWith(withPasscode(passcode));
+    if (!opened.ok) return opened;
+    const { keyFile, key, loaded } = opened.value;
+    await this.upgradeAndOpen(key, this.withRecovery(keyFile, key, passcode), loaded);
     return { ok: true };
+  }
+
+  /**
+   * Opens a file with her secret. After a change of keys that was cut short there are keys for two
+   * states of the data, and only the file itself can say which of them count. So a secret that fits keys
+   * which do not open it is a wrong one, unless no keys here open it: then it is damaged, and
+   * `onDamaged` gets what the secret fits.
+   */
+  private async openWith(
+    unwrap: (keyFile: KeyFile) => Unwrapped,
+    { path = this.paths.vaultFile, onDamaged }: { path?: string; onDamaged?(fitting: Unwrapped): Promise<void> } = {},
+  ): Promise<Attempt<Unwrapped & { loaded: LoadedFile }>> {
+    const found = await attempt(() => this.keyFiles());
+    if (!found.ok) return found;
+    const fitting: Unwrapped[] = [];
+    try {
+      for (const candidate of found.value) {
+        const unwrapped = await attempt(() => unwrap(candidate));
+        if (!unwrapped.ok) {
+          if (unwrapped.reason !== 'wrong-passcode') return unwrapped;
+          continue;
+        }
+        const loaded = await this.load(unwrapped.value.key, path);
+        if (loaded.ok) return { ok: true, value: { ...unwrapped.value, loaded: loaded.value } };
+        fitting.push(unwrapped.value);
+        if (loaded.reason !== 'corrupt') return loaded;
+        this.misfits.add(await misfit(candidate, path));
+      }
+      const [first] = fitting;
+      if (!first || !(await this.isDamaged(found.value, path))) return { ok: false, reason: 'wrong-passcode' };
+      await onDamaged?.(first);
+      return { ok: false, reason: 'corrupt' };
+    } finally {
+      for (const { key } of fitting) key.fill(0);
+    }
+  }
+
+  /** True if the file is not one of ours, or if none of these keys open it, as far as they were tried. */
+  private async isDamaged(keyFiles: KeyFile[], path: string): Promise<boolean> {
+    try {
+      assertEnvelope(await readFile(path));
+    } catch {
+      return true;
+    }
+    for (const keyFile of keyFiles) if (!this.misfits.has(await misfit(keyFile, path))) return false;
+    return true;
   }
 
   /** Saves the keys file that `rewrap` makes, or returns false for a wrong passcode. */
   private async rewrapNow(passcode: string, rewrap: (keyFile: KeyFile, key: Buffer) => KeyFile): Promise<boolean> {
     const keyFile = this.readKeyFile();
-    const key = keyOrNothing(keyFile, passcode);
+    const key = keyOrNothing(() => unlockWithPasscode(keyFile, passcode));
     if (!key) return false;
     const updated = rewrap(keyFile, key);
-    await this.replaceKeyFile(keyFile, updated);
+    key.fill(0);
+    await this.replaceKeyFile(keyFile, updated, { inUse: this.session !== undefined });
     // A lock puts back what the session holds, which must not be the old keys.
     if (this.session) this.session.keyFile = updated;
     return true;
@@ -340,14 +441,14 @@ export class Vault extends EventEmitter<VaultEvents> {
 
   private async lockNow(): Promise<void> {
     if (!this.session) return;
-    const { key, db, persistence } = this.session;
+    const { db, persistence } = this.session;
     // Dropping the session drops the last good copy of both files, so make sure they can be opened again.
     await this.repairFiles(this.session);
     // A change can arrive during a flush. Nothing may be awaited between the last check and the drop.
     do await persistence.flush({ snapshot: true });
     while (persistence.pending);
+    this.session.key.fill(0);
     this.session = undefined;
-    key.fill(0);
     db.close();
     this.announce(() => this.emit('state', 'locked'));
   }
@@ -356,7 +457,51 @@ export class Vault extends EventEmitter<VaultEvents> {
   private async repairFiles({ key, keyFile, db, persistence }: Session): Promise<void> {
     await mkdir(this.paths.userData, { recursive: true });
     await this.putKeysRight(keyFile);
-    if (!(await this.dataFileOpensWith(key))) persistence.markDirty(() => db.export());
+    if (!(await this.dataFileOpensWith(key))) return persistence.markDirty(() => db.export());
+    await bestEffort('The change of keys could not be finished yet', () => this.endKeyChange(key, keyFile));
+  }
+
+  /**
+   * Puts the data under the new key, and the session with it. The new keys must be on the disk. If it
+   * rejects, the session still has the old key, and so has every later save.
+   */
+  private async replaceDataFile(session: Session, key: Buffer, keyFile: KeyFile): Promise<void> {
+    const { db, persistence, key: old } = session;
+    let problem: unknown;
+    try {
+      await writeFileAtomic(this.paths.vaultFile, seal(key, db));
+    } catch (error) {
+      problem = error;
+    }
+    // A write can fail after it has replaced the file, so only the file itself can tell.
+    if (!(await this.dataFileOpensWith(key))) {
+      if (!(await this.dataFileOpensWith(old))) persistence.markDirty(() => db.export());
+      throw problem ?? new Error('The data file does not hold what was written');
+    }
+    if (problem) console.error('The data file was replaced, but perhaps not flushed', problem);
+    session.key = key;
+    session.keyFile = keyFile;
+    old.fill(0);
+  }
+
+  /**
+   * Ends a change of keys that is done or that was cut short: the waiting keys go, once the first file
+   * has the keys that open the data. If they are for the same data, the snapshots from before go too.
+   */
+  private async endKeyChange(key: Buffer, keyFile: KeyFile): Promise<void> {
+    const { keysFile, keysNextFile } = this.paths;
+    if (!existsSync(keysNextFile)) return;
+    if (!this.holds(keysFile, keyFile) || !(await this.dataFileOpensWith(key))) return;
+    const next = readIfWhole(keysNextFile);
+    // Keys for other data: the change stopped before the data was replaced.
+    if (!next || !recoveryIsIntact(next, key)) return this.setKeysAside(keysNextFile);
+    await this.snapshots.clear((encrypted) => opens(key, encrypted));
+    await removeFile(keysNextFile);
+  }
+
+  /** Nothing uses them any more, but keys are never deleted while something might need them. */
+  private async setKeysAside(path: string): Promise<void> {
+    if (existsSync(path)) await rename(path, this.unusedName('vault.keys.interrupted-', '.json'));
   }
 
   /** True if this file, the keys file or its copy, holds exactly these keys. */
@@ -370,8 +515,7 @@ export class Vault extends EventEmitter<VaultEvents> {
 
   private async dataFileOpensWith(key: Buffer): Promise<boolean> {
     try {
-      decryptBytes(key, await readFile(this.paths.vaultFile), LABEL);
-      return true;
+      return opens(key, await readFile(this.paths.vaultFile));
     } catch {
       return false;
     }
@@ -386,7 +530,8 @@ export class Vault extends EventEmitter<VaultEvents> {
 
   private async openFile(key: Buffer, path: string): Promise<LoadedFile> {
     const encrypted = await readOrIntegrityError(path);
-    const db = await Db.open(decryptBytes(key, encrypted, LABEL));
+    const plain = decryptBytes(key, encrypted, LABEL);
+    const db = await Db.open(plain).finally(() => plain.fill(0));
     if (db.userVersion() > latestVersion(this.migrations)) {
       db.close();
       throw new NewerVersionError('The data was saved by a newer version of the app');
@@ -406,16 +551,20 @@ export class Vault extends EventEmitter<VaultEvents> {
   ): Promise<void> {
     const outdated = db.userVersion() < latestVersion(this.migrations);
     // Before an upgrade, because the backup that it makes copies the keys file. A lock tries again.
-    await bestEffort('The keys files could not be put right', () => this.putKeysRight(keyFile));
+    await bestEffort('The keys files could not be put right', async () => {
+      await this.putKeysRight(keyFile);
+      await this.endKeyChange(key, keyFile);
+    });
     try {
       if (outdated) {
         await this.beforeMigrate();
         await this.snapshots.maybeTake(encrypted, { force: true });
         migrate(db, this.migrations);
       }
-      if (updated !== keyFile) await this.replaceKeyFile(keyFile, updated);
+      if (updated !== keyFile) await this.replaceKeyFile(keyFile, updated, { inUse: true });
     } catch (error) {
       db.close();
+      key.fill(0);
       throw error;
     }
     const { persistence } = this.open(key, updated, db);
@@ -430,11 +579,12 @@ export class Vault extends EventEmitter<VaultEvents> {
     const persistence = new Persistence({
       vaultPath: this.paths.vaultFile,
       snapshots: this.snapshots,
-      encrypt: (bytes) => encryptBytes(key, bytes, LABEL),
+      // The key it has by then: it can change while a save waits.
+      encrypt: (bytes) => sealBytes(session.key, bytes),
       onError: (error) => this.announce(() => this.emit('save-error', error)),
       onSaved: () => this.announce(() => this.emit('saved')),
     });
-    const session = { key, keyFile, db, persistence };
+    const session: Session = { key, keyFile, db, persistence };
     this.session = session;
     this.announce(() => this.emit('state', 'unlocked'));
     return session;
@@ -475,59 +625,69 @@ export class Vault extends EventEmitter<VaultEvents> {
     return this.session !== undefined && !recoveryIsIntact(this.session.keyFile, this.session.key);
   }
 
-  /** The copy, if it was made for the same recovery code as `keyFile`. An outdated one was not. */
-  private copyOf({ recoveryCheck }: KeyFile): KeyFile | undefined {
-    try {
-      const copy = parseKeyFile(readFileSync(this.paths.keysCopyFile, 'utf8'));
-      return recoveryCheck !== undefined && copy.recoveryCheck === recoveryCheck && isWhole(copy) ? copy : undefined;
-    } catch {
-      return undefined;
-    }
+  /** The keys to try on a file: one set, or more after a change of keys that was cut short. */
+  private keyFiles(): KeyFile[] {
+    const { keysFile, keysCopyFile, keysNextFile } = this.paths;
+    const next = readIfWhole(keysNextFile);
+    if (!next) return [this.readKeyFile()];
+    // The copy as well, which then can be the only one left of the old keys.
+    const found = [readIfWhole(keysFile), readIfWhole(keysCopyFile), next].filter((keyFile) => keyFile !== undefined);
+    return found.filter((keyFile, at) => found.findIndex((other) => isDeepStrictEqual(other, keyFile)) === at);
   }
 
-  /** Uses the copy only if the recovery code opens it and the first file turns out to be damaged. */
-  private openWithCode(recoveryCode: string): { keyFile: KeyFile; key: Buffer } {
-    const keyFile = this.readKeyFile();
+  /** The other files that were made for the same recovery code as `keyFile`. An outdated one was not. */
+  private copiesOf({ recoveryCheck }: KeyFile): KeyFile[] {
+    if (recoveryCheck === undefined) return [];
+    return [this.paths.keysCopyFile, this.paths.keysNextFile].flatMap((path) => {
+      const copy = readIfWhole(path);
+      return copy?.recoveryCheck === recoveryCheck ? [copy] : [];
+    });
+  }
+
+  /** Gives a copy only if the recovery code opens that one and `keyFile` turns out to be damaged. */
+  private withCode(keyFile: KeyFile, recoveryCode: string): Unwrapped {
     try {
       return { keyFile, key: unlockWithRecoveryCode(keyFile, recoveryCode) };
     } catch (error) {
-      const copy = error instanceof WrongSecretError && this.copyOf(keyFile);
-      if (!copy) throw error;
-      const key = unlockWithRecoveryCode(copy, recoveryCode);
-      if (!recoveryIsIntact(copy, key) || recoveryIsIntact(keyFile, key)) throw error;
-      return { keyFile: copy, key };
+      if (!(error instanceof WrongSecretError)) throw error;
+      for (const copy of this.copiesOf(keyFile)) {
+        const key = keyOrNothing(() => unlockWithRecoveryCode(copy, recoveryCode));
+        if (key && recoveryIsIntact(copy, key) && !recoveryIsIntact(keyFile, key)) return { keyFile: copy, key };
+      }
+      throw error;
     }
   }
 
   /**
-   * The same keys file, or the copy if only that one still opens with the recovery code. The passcode
+   * The same keys file, or a copy if only that one still opens with the recovery code. The passcode
    * must open it too, so neither an old passcode nor an old code is ever brought back.
    */
   private withRecovery(keyFile: KeyFile, key: Buffer, passcode: string): KeyFile {
     if (recoveryIsIntact(keyFile, key)) return keyFile;
-    const copy = this.copyOf(keyFile);
-    try {
-      if (copy && unlockWithPasscode(copy, passcode).equals(key) && recoveryIsIntact(copy, key)) return copy;
-    } catch {
-      // No better than the first.
+    for (const copy of this.copiesOf(keyFile)) {
+      const same = keyOrNothing(() => unlockWithPasscode(copy, passcode))?.equals(key);
+      if (same && recoveryIsIntact(copy, key)) return copy;
     }
     console.error('The recovery code no longer opens the data');
     return keyFile;
   }
 
   private anyKeysFile(): boolean {
-    return existsSync(this.paths.keysFile) || existsSync(this.paths.keysCopyFile);
+    const { keysFile, keysCopyFile, keysNextFile } = this.paths;
+    return [keysFile, keysCopyFile, keysNextFile].some((path) => existsSync(path));
   }
 
   /**
    * Puts new keys in place of the current ones. At every moment there is a good keys file, and there
    * is never a copy that is older than it: an old passcode could still open the data through that.
+   * `inUse` means that the current ones are known to open the data. Keys left waiting are then not needed.
    */
-  private async replaceKeyFile(current: KeyFile, updated: KeyFile): Promise<void> {
-    const { keysFile, keysCopyFile } = this.paths;
+  private async replaceKeyFile(current: KeyFile, updated: KeyFile, { inUse }: { inUse: boolean }): Promise<void> {
+    const { keysFile, keysCopyFile, keysNextFile } = this.paths;
     // The copy can be the only good one, and is about to go.
     if (!this.holds(keysFile, current)) await this.writeKeyFile(keysFile, current);
     await removeFile(keysCopyFile);
+    if (inUse && existsSync(keysNextFile)) await removeFile(keysNextFile);
     try {
       await this.writeKeyFile(keysFile, updated);
     } catch (error) {
@@ -565,6 +725,7 @@ export class Vault extends EventEmitter<VaultEvents> {
       await cleanStaleTemp(this.paths.vaultFile);
       await cleanStaleTemp(this.paths.keysFile);
       await cleanStaleTemp(this.paths.keysCopyFile);
+      await cleanStaleTemp(this.paths.keysNextFile);
       await this.snapshots.cleanStaleTemps();
     });
   }
@@ -604,9 +765,54 @@ function assertRecoveryCode(recoveryCode: string): void {
   }
 }
 
-function keyOrNothing(keyFile: KeyFile, passcode: string): Buffer | undefined {
+const withPasscode =
+  (passcode: string) =>
+  (keyFile: KeyFile): Unwrapped => ({ keyFile, key: unlockWithPasscode(keyFile, passcode) });
+
+/** Encrypts and clears the plain bytes. */
+function sealBytes(key: Buffer, plain: Uint8Array): Buffer {
   try {
-    return unlockWithPasscode(keyFile, passcode);
+    return encryptBytes(key, plain, LABEL);
+  } finally {
+    plain.fill(0);
+  }
+}
+
+const seal = (key: Buffer, db: Db): Buffer => sealBytes(key, db.export());
+
+function opens(key: Buffer, encrypted: Buffer): boolean {
+  try {
+    decryptBytes(key, encrypted, LABEL).fill(0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function readIfWhole(path: string): KeyFile | undefined {
+  try {
+    const keyFile = parseKeyFile(readFileSync(path, 'utf8'));
+    return isWhole(keyFile) ? keyFile : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Says that these keys do not open this file, as long as both are as they are. */
+async function misfit(keyFile: KeyFile, path: string): Promise<string> {
+  const bytes = await readFile(path).catch(() => Buffer.alloc(0));
+  return createHash('sha256').update(JSON.stringify(keyFile)).update(bytes).digest('hex');
+}
+
+function fits(keyFile: KeyFile, passcode: string): boolean {
+  const key = keyOrNothing(() => unlockWithPasscode(keyFile, passcode));
+  key?.fill(0);
+  return key !== undefined;
+}
+
+function keyOrNothing(unwrap: () => Buffer): Buffer | undefined {
+  try {
+    return unwrap();
   } catch (error) {
     if (error instanceof WrongSecretError) return undefined;
     throw error;
