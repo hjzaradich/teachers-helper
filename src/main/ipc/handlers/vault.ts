@@ -23,6 +23,8 @@ interface VaultHandlersOptions {
   backupLimitMs?: number;
 }
 
+const SET_ASIDE_LEFT =
+  "Some older copies in the app's own folder on this Mac could not be deleted. They open with your old passcode.";
 const NO_ANSWER = 'The backup folder does not answer.';
 
 export function registerVaultHandlers(options: VaultHandlersOptions): void {
@@ -30,6 +32,7 @@ export function registerVaultHandlers(options: VaultHandlersOptions): void {
   handle('vault:status', z.void(), () => ({
     state: vault.state(),
     recoveryCodeBroken: vault.recoveryCodeBroken(),
+    unfinishedChange: vault.hasUnfinishedChange(),
   }));
   handle('vault:newRecoveryCode', z.void(), () => ({ recoveryCode: generateRecoveryCode() }));
   handle(
@@ -102,6 +105,8 @@ export function registerVaultHandlers(options: VaultHandlersOptions): void {
             );
           });
           if (!ok) return { ok };
+          // At once, because the backup folder can take its time and a lock can come first.
+          broadcast('vault:keysChanged', null);
           // The change is done, so what goes wrong from here on is a note.
           const backupNote = await renewBackups(options, deleteOldBackups);
           return { ok, ...(backupNote && { backupNote }) };
@@ -124,11 +129,11 @@ export function registerVaultHandlers(options: VaultHandlersOptions): void {
 }
 
 /**
- * Makes a backup with the new keys, and then deletes the others if she wants that: in this order, so
- * that she is never without one. Returns what did not work, if anything.
+ * Makes a backup with the new keys, and then deletes the others if she wants that, as well as what was
+ * set aside on this Mac: in this order, so that she is never without a backup. Returns what did not work, if anything.
  */
 async function renewBackups(
-  { backups, backUpNow, backupLimitMs = BACKUP_LIMIT_MS }: VaultHandlersOptions,
+  { vault, backups, backUpNow, backupLimitMs = BACKUP_LIMIT_MS }: VaultHandlersOptions,
   deleteOld: boolean,
 ): Promise<string | undefined> {
   let made: BackUpNowResult | undefined;
@@ -156,7 +161,14 @@ async function renewBackups(
     note = problem;
   };
   await atMost(backupLimitMs, removal());
-  return note;
+  const setAside = await vault.removeSetAside().then(
+    () => undefined,
+    (error) => {
+      console.error('What was set aside could not all be deleted', error);
+      return SET_ASIDE_LEFT;
+    },
+  );
+  return [note, setAside].filter(Boolean).join(' ') || undefined;
 }
 
 function stillThere(count: number): string | undefined {

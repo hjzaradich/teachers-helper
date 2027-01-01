@@ -1,10 +1,10 @@
-import { useId, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { isLongEnough } from '../../../shared/passcode';
-import { invoke } from '../api';
+import { invoke, messageOf } from '../api';
 import { useAction } from '../hooks/useAction';
 import { useSettings } from '../hooks/useSettings';
 import { mismatchHelp } from '../new-passcode';
-import { clearBanner } from './Banners';
+import { clearBanner, KEYS_CHANGED, showBanner } from './Banners';
 import { ErrorText } from './ErrorText';
 import { Field } from './Field';
 import { RecoveryCodeForm } from './RecoveryCodeForm';
@@ -217,6 +217,12 @@ type NewKeysStep =
 /** For when someone may know her passcode. As with a new code, nothing is changed until Finish. */
 function NewKeys({ blocked, onOpen }: FlowProps) {
   const [step, setStep] = useState<NewKeysStep>({ name: 'closed', cameBack: false, done: false });
+  // A lock takes this off the page while it still waits. What she must know then goes to a banner.
+  const onPage = useRef(true);
+  useEffect(() => {
+    onPage.current = true;
+    return () => void (onPage.current = false);
+  }, []);
   const close = (done: boolean, note?: string) => {
     setStep({ name: 'closed', cameBack: true, done, note });
     onOpen(false);
@@ -252,12 +258,23 @@ function NewKeys({ blocked, onOpen }: FlowProps) {
           level="h3"
           recoveryCode={step.recoveryCode}
           doneLabel="Finish"
+          busyText="Saving, and making a new backup. This can take up to a minute."
           onDone={async () => {
             const { request, recoveryCode } = step;
-            const { ok, backupNote } = await invoke('vault:renewKeys', { ...request, recoveryCode });
-            if (!ok) return KEYS_PASSCODE_CHANGED;
-            clearBanner('recovery');
-            close(true, backupNote);
+            try {
+              const { ok, backupNote } = await invoke('vault:renewKeys', { ...request, recoveryCode });
+              if (!ok) return KEYS_PASSCODE_CHANGED;
+              clearBanner('recovery');
+              if (!onPage.current) {
+                if (backupNote) showBanner('keys-backups', backupNote);
+                return;
+              }
+              clearBanner('keys'); // said here instead
+              close(true, backupNote);
+            } catch (thrown) {
+              if (!onPage.current) showBanner('keys', messageOf(thrown));
+              throw thrown;
+            }
           }}
           onCancel={() => close(false)}
         >
@@ -269,7 +286,7 @@ function NewKeys({ blocked, onOpen }: FlowProps) {
       )}
       <div role="status">
         {step.name === 'closed' && step.done && (
-          <p className="changed">Your new passcode and code are saved. The old ones no longer work here.</p>
+          <p className="changed">{KEYS_CHANGED}</p>
         )}
       </div>
       <ErrorText text={step.name === 'closed' ? (step.note ?? null) : null} />
@@ -317,7 +334,10 @@ function AskNewPasscode({ onRight, onCancel }: { onRight(request: KeysRequest): 
         errorId={error === TOO_SHORT || error === SAME_PASSCODE ? errorId : undefined}
       />
       <Field label="Type it again" value={again} onChange={type('again')} help={mismatchHelp(next, again)} />
-      <p>Backups made before still open with the old passcode. A new backup is made in any case.</p>
+      <p>
+        Backups made before still open with the old passcode, and restoring one brings the old passcode back. A new backup
+        is made in any case.
+      </p>
       <label className="check">
         <input
           type="checkbox"
@@ -326,7 +346,10 @@ function AskNewPasscode({ onRight, onCancel }: { onRight(request: KeysRequest): 
         />
         Delete those backups too
       </label>
-      <p className="help">You cannot go back to those days after that.</p>
+      <p className="help">
+        This also deletes the older copies that the app keeps on this Mac, such as the one from before a restore. You
+        cannot go back to those days after that.
+      </p>
       <ErrorText text={error} id={errorId} />
       <div className="actions">
         <button type="button" onClick={onCancel}>

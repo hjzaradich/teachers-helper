@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ElectronApplication, Page } from '@playwright/test';
@@ -257,7 +258,7 @@ test('someone may know the passcode: new keys, and only what was made before ope
   const form = keysForm(page);
   await expect(page.getByRole('button', { name: 'Make a new recovery code' })).toBeDisabled();
   await expect(form.getByLabel('Delete those backups too')).not.toBeChecked();
-  await expect(form.getByText('Backups made before still open with the old passcode.')).toBeVisible();
+  await expect(form.getByText('Backups made before still open with the old passcode, and restoring one brings the old passcode back.')).toBeVisible();
   await fillKeysForm(page, 'wrong horse', 'battery staple'); await expect(form.getByRole('alert')).toHaveText('That passcode is not right.');
   await fillKeysForm(page, 'correct horse', 'short'); await expect(form.getByRole('alert')).toHaveText('At least 6 characters.');
   await fillKeysForm(page, 'correct horse', 'correct horse'); await expect(form.getByRole('alert')).toHaveText('That is the passcode you have now. Choose another one.');
@@ -290,9 +291,44 @@ test('someone may know the passcode: new keys, and only what was made before ope
   await backups.getByLabel('Passcode').fill('correct horse'); await backups.getByRole('button', { name: 'Restore', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible();
   for (const secret of [old, code, 'correct horse', 'battery staple']) expect(log).not.toContain(secret);
+
+  // The automatic copies from before this restore have the newer keys, and are not called damaged.
+  await lockNow(page); writeFileSync(join(userDataDir, 'vault.thdb'), 'garbage');
+  await page.getByLabel('Passcode', { exact: true }).fill('correct horse'); await page.getByRole('button', { name: 'Unlock' }).click();
+  await page.getByRole('listitem').filter({ hasText: 'Automatic copy' }).last().getByRole('button', { name: 'Restore…' }).click();
+  await expect(page.getByText('This copy cannot be opened now. It is damaged, or it was made while you had another passcode. Choose another one.')).toBeVisible();
 });
 
-test('someone may know the passcode: the earlier backups go too if she wants, and she hears what stays', async ({ launchApp, documentsDir }) => {
+test('a lock while the backup folder does not answer: she still learns that the passcode has changed', async ({ launchApp, documentsDir }) => {
+  test.setTimeout(90_000);
+  const ctx = await launchApp(); await completeFirstRun(ctx, 'correct horse');
+  const { page } = ctx;
+  const backupDir = `${documentsDir}/Teacher's Helper/Backups`;
+  await openSettings(page); await expect.poll(() => backupsIn(backupDir)).toHaveLength(1);
+  mkdirSync(`${backupDir}/stuck`); execFileSync('mkfifo', [`${backupDir}/stuck/manifest.json`]);
+  await mayKnow(page).click(); await fillKeysForm(page, 'correct horse', 'battery staple');
+  await page.getByLabel('I have printed or written down this code').check(); await page.getByRole('button', { name: 'Finish' }).click();
+  await expect(page.getByText('Saving, and making a new backup. This can take up to a minute.')).toBeVisible();
+  const saved = page.getByText('Your new passcode and code are saved. The old ones no longer work here.');
+  await expect(saved).toBeVisible();
+  await lockNow(page); await expect(saved).toBeVisible();
+  await unlock(page, 'battery staple'); await expect(saved).toHaveCount(0);
+  await expect(page.getByText('There is no backup with your new passcode yet. The backup folder does not answer.')).toBeVisible({ timeout: 30_000 });
+});
+
+test('a change that was cut short is mentioned on the lock screen until the data has been opened', async ({ launchApp, userDataDir }) => {
+  const ctx = await launchApp(); await completeFirstRun(ctx, 'correct horse');
+  const { page } = ctx;
+  const sentence = page.getByText('The app was closed in the middle of changing your passcode or restoring a backup.');
+  await lockNow(page); await expect(sentence).toHaveCount(0);
+  const waiting = join(userDataDir, 'vault.keys.next.json');
+  writeFileSync(waiting, readFileSync(join(userDataDir, 'vault.keys.json'))); await page.reload();
+  await expect(sentence).toBeVisible();
+  await unlock(page, 'correct horse'); expect(existsSync(waiting)).toBe(false);
+  await lockNow(page); await expect(sentence).toHaveCount(0);
+});
+
+test('someone may know the passcode: the earlier backups go too if she wants, and she hears what stays', async ({ launchApp, documentsDir, userDataDir }) => {
   const ctx = await launchApp(); await completeFirstRun(ctx, 'correct horse');
   const { page } = ctx;
   const backupDir = `${documentsDir}/Teacher's Helper/Backups`;
@@ -305,7 +341,10 @@ test('someone may know the passcode: the earlier backups go too if she wants, an
     await expect(mayKnow(page)).toBeVisible();
   };
   const [first] = backupsIn(backupDir);
+  const aside = ['pre-restore-2027-01-04T153000', 'vault.damaged-20270104T120000000Z.thdb', 'vault.keys.interrupted-20270104T120000000Z.json'];
+  mkdirSync(join(userDataDir, aside[0])); for (const name of aside.slice(1)) writeFileSync(join(userDataDir, name), 'old');
   await renew('correct horse', 'battery staple');
+  for (const name of aside) expect(existsSync(join(userDataDir, name))).toBe(false);
   expect(backupsIn(backupDir)).toHaveLength(1); expect(backupsIn(backupDir)).not.toContain(first);
   await expect(page.getByRole('button', { name: 'Restore…' })).toHaveCount(1); await expect(page.getByRole('alert')).toHaveCount(0);
 

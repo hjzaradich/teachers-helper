@@ -4,6 +4,8 @@ import { invoke, on } from '../api';
 const RECOVERY_CODE_BROKEN =
   'Your recovery code may no longer work, because a file was damaged. Make a new one in Settings, under Security.';
 
+export const KEYS_CHANGED = 'Your new passcode and code are saved. The old ones no longer work here.';
+
 let banners: readonly { id: string; text: string }[] = [];
 const listeners = new Set<() => void>();
 
@@ -30,6 +32,8 @@ on('backup:changed', async () => {
   const status = await invoke('backup:status', undefined).catch(() => null);
   if (status?.lastError === null) clearBanner('backup');
 });
+// Also for the lock screen: a lock can come while the backups after the change are still being made.
+on('vault:keysChanged', () => showBanner('keys', KEYS_CHANGED));
 // A page that loads while the data is open was not there for the unlock.
 void invoke('vault:status', undefined).then(
   ({ recoveryCodeBroken }) => recoveryCodeBroken && showBanner('recovery', RECOVERY_CODE_BROKEN),
@@ -37,13 +41,17 @@ void invoke('vault:status', undefined).then(
 );
 // What a restore left to say is out of date once the data is open.
 on('vault:state', ({ state, recoveryCodeBroken }) => {
-  if (state === 'unlocked') clearBanner('restore');
+  if (state === 'unlocked') {
+    clearBanner('restore');
+    clearBanner('keys');
+  }
   if (recoveryCodeBroken) showBanner('recovery', RECOVERY_CODE_BROKEN);
   else clearBanner('recovery');
   // At the next lock, not at an unlock: what was lost to a lock is said after that lock, and must stay.
   if (state === 'locked') {
     clearBanner('practice');
     clearBanner('autosave');
+    clearBanner('keys-backups');
   }
 });
 
@@ -52,10 +60,10 @@ function subscribe(listener: () => void) {
   return () => void listeners.delete(listener);
 }
 
-/** All banners, or `only` the one with that id. */
-export function Banners({ only }: { only?: string }) {
+/** All banners, or `only` the ones with these ids. */
+export function Banners({ only }: { only?: string[] }) {
   const all = useSyncExternalStore(subscribe, () => banners);
-  const shown = only ? all.filter(({ id }) => id === only) : all;
+  const shown = only ? all.filter(({ id }) => only.includes(id)) : all;
   // The empty element stays, so that a screen reader announces what is put in it.
   return (
     <div className="banners" role="status">

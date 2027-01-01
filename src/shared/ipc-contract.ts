@@ -38,7 +38,7 @@ export interface IpcInvoke
   'vault:changeRecoveryCode': [{ passcode: string; recoveryCode: string }, { ok: boolean }];
   /**
    * New keys, for when someone may know the old passcode. `ok` is false if `current` is wrong. Only
-   * while unlocked. `backupNote` says what did not work with the backups: the keys have changed then too.
+   * while unlocked. `backupNote` says which older copies are still there, or that there is no new backup: the keys have changed then too.
    */
   'vault:renewKeys': [
     { current: string; next: string; recoveryCode: string; deleteOldBackups: boolean },
@@ -80,6 +80,8 @@ export interface IpcInvoke
 /** What the main process tells every window. */
 export interface IpcEvents {
   'vault:state': VaultStatus;
+  /** After vault:renewKeys has changed the keys, and before it goes on to the backups. */
+  'vault:keysChanged': null;
   'data:changed': { tables: string[] };
   'save:error': { message: string };
   'save:ok': null;
@@ -132,6 +134,7 @@ export const INVOKE_CHANNELS: Record<keyof IpcInvoke, true> = {
 
 export const EVENT_CHANNELS: Record<keyof IpcEvents, true> = {
   'vault:state': true,
+  'vault:keysChanged': true,
   'data:changed': true,
   'save:error': true,
   'save:ok': true,

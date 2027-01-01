@@ -1,5 +1,5 @@
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, rmdirSync, statSync, utimesSync, writeFileSync } from 'node:fs';
-import { link, open, rename, rm } from 'node:fs/promises';
+import { link, open, readFile, rename, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { inspect } from 'node:util';
@@ -18,8 +18,8 @@ import { Vault, VaultLockedError } from './vault';
 // Real files throughout; a test can make `link` fail, or look at the files at each `open`.
 vi.mock('node:fs/promises', async (original) => {
   const actual = await original<typeof import('node:fs/promises')>();
-  const { link, open, rename, rm } = actual;
-  return { ...actual, link: vi.fn(link), open: vi.fn(open), rename: vi.fn(rename), rm: vi.fn(rm) };
+  const { link, open, readFile, rename, rm } = actual;
+  return { ...actual, link: vi.fn(link), open: vi.fn(open), readFile: vi.fn(readFile), rename: vi.fn(rename), rm: vi.fn(rm) };
 });
 
 const FAST: KdfParams = { name: 'scrypt', N: 1024, r: 8, p: 1 };
@@ -1066,15 +1066,80 @@ describe('New keys for the data', () => {
     }, 60_000);
 
     it('is never made of old data with new keys, or the other way round', async () => {
+      const actual = await vi.importActual<typeof import('node:fs/promises')>('node:fs/promises');
+      // Slow enough that a change of keys goes on between the reading of the keys and of the data.
+      vi.mocked(readFile).mockImplementation((async (...args: Parameters<typeof readFile>) => {
+        const bytes = await actual.readFile(...args);
+        if (args[0] === paths.keysFile) await new Promise((next) => setTimeout(next, 15));
+        return bytes;
+      }) as never);
       const runs: Promise<unknown>[] = [];
-      await beforeEachStep(() => { if (runs.length < 12) runs.push(new Promise((next) => setTimeout(next, runs.length)).then(() => backups.run('manual'))); }, () => renew());
-      await Promise.all(runs);
-      for (const { id } of await backups.list()) {
-        const copy = await backups.filesOf(id);
+      const places = Array.from({ length: 40 }, (_, n) =>
+        new Backups({ paths: { ...paths, attachmentsDir: join(root, 'none') }, getBackupDir: () => join(root, `backups-${n}`), clock: { now: () => new Date() }, appVersion: '0' }));
+      await beforeEachStep(() => { const place = places[runs.length]; if (place) runs.push(place.run('manual')); }, () => renew());
+      await Promise.all(runs); vi.mocked(readFile).mockImplementation(actual.readFile);
+      for (const place of places.slice(0, runs.length)) {
+        const [{ id }] = await place.list(); const copy = await place.filesOf(id);
         const both = [await v.opensWith(copy, 'correct horse'), await v.opensWith(copy, 'battery staple')];
         expect(both.filter((result) => result.ok), id).toHaveLength(1);
       }
     }, 60_000);
+
+    it('over a change that was cut short can be cut short as well: the data there opens, whatever keys the backup has', async () => {
+      quietly();
+      // A backup of other data, with keys of its own.
+      const other = resolvePaths(join(root, 'other'), join(root, 'other-documents'));
+      const otherVault = fresh(other); await otherVault.create('third passcode', generateRecoveryCode()); addTask(otherVault, 'other'); await otherVault.lock();
+      const otherBackups = new Backups({ paths: other, getBackupDir: () => other.defaultBackupDir, clock: { now: () => new Date() }, appVersion: '0' });
+      expect((await otherBackups.run('manual')).ok).toBe(true);
+      const [{ id }] = await otherBackups.list();
+      for (const [after, right] of [['the keys', 'correct horse'], ['the data', 'battery staple']] as const) {
+        // `stopped` copies what `paths` has, so each round starts from a folder of its own.
+        const base = resolvePaths(join(root, `round ${right}`), join(root, 'documents')); const was = paths;
+        paths = base; v = fresh(base); await v.create('correct horse', code); addTask(v, 'kept');
+        const at = await stopped(after); paths = at;
+        expect(fresh(at).hasUnfinishedChange()).toBe(true);
+        const crashes: Paths[] = [];
+        const restoring = new Backups({ paths: at, getBackupDir: () => other.defaultBackupDir, clock: { now: () => new Date() }, appVersion: '0' });
+        await beforeEachStep(() => crashes.push(crash()), () => restoring.restore(id));
+        crashes.push(crash()); const opened = new Set<string>();
+        for (const [step, place] of crashes.entries()) {
+          const vault = fresh(place); const now = await vault.unlock(right);
+          if (!now.ok) { expect(now).toEqual(WRONG); expect(await vault.unlock('third passcode'), `step ${step}`).toEqual({ ok: true }); }
+          opened.add(titles(vault).join()); await vault.lock(); expect(vault.hasUnfinishedChange()).toBe(false);
+        }
+        expect([...opened]).toEqual(['kept', 'other']); paths = was; await v.lock();
+      }
+    }, 60_000);
+  });
+});
+
+describe('What was set aside', () => {
+  const names = ['pre-restore-2027-01-04T153000', 'pre-restore-2027-01-04T153000-2', 'vault.damaged-20270104T120000000Z.thdb', 'vault.keys.interrupted-20270104T120000000Z.json'];
+  const others = ['pre-restore-notes', 'vault.damaged-mine.thdb', 'something.txt'];
+  beforeEach(async () => {
+    await v.create('correct horse', code); addTask(v, 'kept');
+    for (const name of names.slice(0, 2)) { mkdirSync(join(paths.userData, name)); writeFileSync(join(paths.userData, name, 'vault.thdb'), 'x'); }
+    for (const name of [...names.slice(2), ...others]) writeFileSync(join(paths.userData, name), 'x');
+  });
+
+  it('can all be removed, and nothing else goes', async () => {
+    await v.removeSetAside();
+    const left = readdirSync(paths.userData);
+    for (const name of names) expect(left).not.toContain(name);
+    expect(left).toEqual(expect.arrayContaining([...others, 'vault.thdb', 'vault.keys.json', 'vault.keys.copy.json']));
+    await v.lock(); expect(await v.unlock('correct horse')).toEqual({ ok: true }); expect(titles(v)).toEqual(['kept']);
+  });
+
+  it('stays while the data is locked or cannot be saved, and says so if something cannot be deleted', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    mkdirSync(`${paths.vaultFile}.tmp`); await expect(v.removeSetAside()).rejects.toThrow();
+    expect(readdirSync(paths.userData)).toEqual(expect.arrayContaining(names)); rmdirSync(`${paths.vaultFile}.tmp`);
+    const actual = await vi.importActual<typeof import('node:fs/promises')>('node:fs/promises');
+    vi.mocked(rm).mockImplementation(async (path, options) => { if (String(path).endsWith(names[0])) throw new Error('busy'); return actual.rm(path, options); });
+    await expect(v.removeSetAside()).rejects.toThrow('could not be deleted'); vi.mocked(rm).mockImplementation(actual.rm);
+    expect(readdirSync(paths.userData).filter((name) => names.includes(name))).toEqual([names[0]]);
+    await v.lock(); await expect(v.removeSetAside()).rejects.toThrow(VaultLockedError);
   });
 });
 

@@ -38,7 +38,13 @@ beforeEach(async () => {
     held.push(work);
     return work;
   });
-  registerVaultHandlers(vault, () => vault.lock());
+  registerVaultHandlers({
+    vault,
+    lock: () => vault.lock(),
+    backups: { list: async () => [], removeAll: async () => ({ kept: 0 }), whileKeeping: (_id, work) => work() },
+    backUpNow: async () => ({ ok: false, error: '' }),
+    holdQuit: (work) => work,
+  });
   await vault.create('correct horse', generateRecoveryCode());
 });
 afterEach(() => rmSync(root, { recursive: true, force: true }));

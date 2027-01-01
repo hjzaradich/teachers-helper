@@ -7,7 +7,7 @@ import type { SqlJsStatic } from 'sql.js';
 /** One running copy of the SQLite program, with everything it keeps data in. */
 export interface Sqlite {
   SQL: SqlJsStatic;
-  /** What it holds data in: its own memory, and the arrays that its file is and was kept in. */
+  /** What it holds data in: its own memory, and the arrays that its file is kept in. */
   memory(): ArrayBufferLike[];
   /** A copy of these bytes for the program to use as its file. It is part of `memory()`. */
   fileOf(bytes: Uint8Array): Uint8Array;
@@ -44,7 +44,10 @@ function compile() {
     // Both files are read here, so this also works from inside the packaged app.
     const load = compileFunction(readFileSync(path, 'utf8'), parameters, { filename: path }) as Load;
     return { program: await wasm.compile(readFileSync(require.resolve('sql.js/dist/sql-wasm.wasm'))), load, path };
-  })();
+  })().catch((error) => {
+    compiled = undefined; // so that the next unlock tries again
+    throw error;
+  });
   return compiled;
 }
 
@@ -52,16 +55,28 @@ function compile() {
  * Starts a copy of its own. sql.js gives every caller the same one, through a variable of its script,
  * so the script is run again each time. It also keeps the database file in JavaScript arrays outside
  * the program's memory, a new one whenever the file grows, and shows neither. So it is given an
- * array constructor that notes what it makes.
+ * array constructor that notes what it makes. When a file outgrows its array, sql.js makes a longer
+ * one and calls `set` on it with the old one and nothing else, and then never looks at the old one
+ * again: that one is cleared there and then. Nothing else calls it so, which a new version of sql.js
+ * could change. The tests would show that.
  */
 export async function startSqlite(): Promise<Sqlite> {
   const { program, load, path } = await compile();
   const buffers = new Set<ArrayBufferLike>();
+  function takeOver(this: Uint8Array, from: ArrayLike<number>, ...at: number[]): void {
+    Uint8Array.prototype.set.call(this, from, ...at);
+    if (at.length > 0 || !(from instanceof Uint8Array)) return;
+    if (from.buffer === this.buffer || !buffers.delete(from.buffer)) return;
+    new Uint8Array(from.buffer).fill(0);
+  }
   const noting = new Proxy(Uint8Array, {
     construct(target, args, newTarget) {
       const array = Reflect.construct(target, args, newTarget) as Uint8Array;
       // Anything else than a length makes a view of an array that is noted already, or a tiny one.
-      if (typeof args[0] === 'number') buffers.add(array.buffer);
+      if (typeof args[0] === 'number') {
+        buffers.add(array.buffer);
+        Object.defineProperty(array, 'set', { value: takeOver, configurable: true });
+      }
       return array;
     },
   });
@@ -91,7 +106,10 @@ export async function startSqlite(): Promise<Sqlite> {
       // sql.js would take a slice, and that copy could not be found again. This one is made for it.
       return Object.assign(file, { slice: (start?: number, end?: number) => file.subarray(start, end) });
     },
-    giveAway: (bytes) => void buffers.delete(bytes.buffer),
+    giveAway: (bytes) => {
+      buffers.delete(bytes.buffer);
+      Reflect.deleteProperty(bytes, 'set');
+    },
     wipe: () => {
       for (const buffer of all()) new Uint8Array(buffer).fill(0);
       buffers.clear();

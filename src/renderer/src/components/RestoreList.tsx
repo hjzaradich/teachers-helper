@@ -28,12 +28,12 @@ function lostNote({ missingFiles, unansweredFiles }: Extract<UnlockResult, { ok:
   return notes.length ? `Your data is restored. ${notes.join(' ')}` : null;
 }
 
-function explain(reason: UnlockFailure): string {
+function explain(reason: UnlockFailure, { unusable }: Copy): string {
   switch (reason) {
     case 'wrong-passcode':
       return WRONG_SECRET;
     case 'corrupt':
-      return 'This copy is damaged and cannot be restored. Choose another one.';
+      return unusable ?? 'This copy is damaged and cannot be restored. Choose another one.';
     case 'keys-unusable':
       return 'The file that unlocks your data is missing or damaged, so this copy cannot be opened. Choose a backup.';
     case 'newer-version':
@@ -51,6 +51,8 @@ export interface Copy {
   madeAt: string;
   /** What kind of copy it is, where both kinds are listed. */
   kind?: string;
+  /** What to say if it does not open, if not that it is damaged. */
+  unusable?: string;
   restore(passcode: string): Promise<UnlockResult>;
 }
 
@@ -65,6 +67,8 @@ export const snapshotCopy = ({ id, takenAt }: { id: string; takenAt: string }): 
   key: `snapshot ${id}`,
   madeAt: takenAt,
   kind: 'Automatic copy',
+  // It is opened by the keys that are here now, which may not be the ones it was made with.
+  unusable: 'This copy cannot be opened now. It is damaged, or it was made while you had another passcode. Choose another one.',
   restore: (passcode) => invoke('vault:recoverFrom', { id, passcode }),
 });
 
@@ -94,7 +98,7 @@ export function RestoreList({ copies, passcode, onStillLocked }: RestoreListProp
         const result = await copy.restore(secret);
         if (!result.ok) {
           if (result.reason === 'wrong-passcode') setAsking(copy.key);
-          return explain(result.reason);
+          return explain(result.reason, copy);
         }
         const lost = lostNote(result);
         if (lost) showBanner('restore-missing', lost);

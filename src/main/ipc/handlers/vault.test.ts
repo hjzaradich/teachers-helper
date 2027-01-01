@@ -7,11 +7,11 @@ import { configureIpc } from '../register';
 import { registerVaultHandlers } from './vault';
 
 type Listener = (event: unknown, payload: unknown) => Promise<unknown>;
-const { listeners } = vi.hoisted(() => ({ listeners: new Map<string, Listener>() }));
+const { listeners, sent } = vi.hoisted(() => ({ listeners: new Map<string, Listener>(), sent: [] as string[] }));
 
 vi.mock('electron', () => ({
   app: { isPackaged: true },
-  BrowserWindow: { getAllWindows: () => [] },
+  BrowserWindow: { getAllWindows: () => [{ webContents: { send: (channel: string) => sent.push(channel) } }] },
   dialog: {},
   ipcMain: { handle: (channel: string, listener: Listener) => listeners.set(channel, listener) },
 }));
@@ -34,8 +34,9 @@ describe('new keys', () => {
     { current: 'correct horse', next: 'battery staple', recoveryCode: 'ABCD-EFGH-JKMN-PQRS-TVWX-YZ01', deleteOldBackups: true, ...request });
   const start = (renewed: () => Promise<boolean>, more: object = {}) => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    configureIpc({ isUnlocked: () => true }); register({ renewKeys: vi.fn(renewed) }, more);
+    configureIpc({ isUnlocked: () => true }); register({ renewKeys: vi.fn(renewed), removeSetAside }, more);
   };
+  const removeSetAside = vi.fn(async () => {});
   const changed = async () => true;
   const note = (backupNote?: unknown) => ({ ok: true, value: backupNote ? { ok: true, backupNote } : { ok: true } });
 
@@ -48,6 +49,17 @@ describe('new keys', () => {
     start(changed, more);
     expect(await ask({ deleteOldBackups: false })).toEqual(note()); expect(calls).toEqual(['back up']);
     expect(await ask()).toEqual(note()); expect(calls).toEqual(['back up', 'back up', 'keep new', 'delete']);
+    expect(removeSetAside).toHaveBeenCalledTimes(1);
+    removeSetAside.mockRejectedValueOnce(new Error('busy'));
+    expect(await ask()).toEqual(note(expect.stringMatching(/^Some older copies in the app's own folder/)));
+  });
+
+  it('are announced as soon as they have changed, while the backup still runs', async () => {
+    sent.length = 0;
+    let finish = () => {};
+    start(changed, { backUpNow: () => new Promise((resolve) => (finish = () => resolve(MADE))), backupLimitMs: 5000 });
+    const answer = ask(); await vi.waitFor(() => expect(sent).toEqual(['vault:keysChanged']));
+    finish(); await answer;
   });
 
   it('touch no backup if the passcode is wrong or the keys did not change', async () => {

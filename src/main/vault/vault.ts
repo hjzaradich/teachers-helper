@@ -2,7 +2,6 @@ import { createHash } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { existsSync, readFileSync } from 'node:fs';
 import { link, mkdir, readFile, rename, rm } from 'node:fs/promises';
-import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { isLongEnough, MIN_PASSCODE_LENGTH } from '../../shared/passcode';
 import type { UnlockResult, VaultState } from '../../shared/types';
@@ -28,6 +27,7 @@ import { restartStrayClocks, whileAttachmentsHeld } from './attachments';
 import { Db } from './db';
 import { latestVersion, migrate, MIGRATIONS, NewerVersionError, type Migration } from './migrations';
 import { Persistence } from './persistence';
+import { damagedName, deleteSetAside, interruptedName, keptKeys } from './set-aside';
 import { Snapshots, type Clock, type SnapshotInfo } from './snapshots';
 
 const LABEL = 'vault';
@@ -124,12 +124,12 @@ export class Vault extends EventEmitter<VaultEvents> {
     return this.inTurn(async () => {
       assertPasscode(passcode);
       assertRecoveryCode(recoveryCode);
-      const { vaultFile, keysFile, keysCopyFile, keysNextFile, userData } = this.paths;
+      const { vaultFile, keysFile, keysCopyFile, userData } = this.paths;
       if (this.state() !== 'none') throw new Error('There is already a vault here');
       await mkdir(userData, { recursive: true });
       // Left by an interrupted setup. They are kept, in case they are ever wanted, but out of the way:
       // none may ever be used with the new data.
-      for (const old of [keysCopyFile, keysNextFile, keysFile]) await this.setKeysAside(old);
+      for (const old of [keysCopyFile, ...this.waitingKeys(), keysFile]) await this.setKeysAside(old);
       const { keyFile, dataKey } = createKeyFile(passcode, recoveryCode, this.kdf);
       const db = await Db.create();
       try {
@@ -171,11 +171,10 @@ export class Vault extends EventEmitter<VaultEvents> {
       const opened = await this.openWith((keyFile) => this.withCode(keyFile, recoveryCode), {
         // With the new passcode saved, a snapshot can be restored with it.
         onDamaged: async ({ keyFile, key }) => {
-          const { keysFile, keysNextFile } = this.paths;
           const updated = rewrapPasscode(keyFile, key, newPasscode);
-          const isNext = !this.holds(keysFile, keyFile) && this.holds(keysNextFile, keyFile);
+          const waiting = this.waitingKeys().find((path) => this.holds(path, keyFile));
           // The first file then holds other keys, which may still be needed.
-          if (isNext) await this.writeKeyFile(keysNextFile, updated);
+          if (waiting && !this.holds(this.paths.keysFile, keyFile)) await this.writeKeyFile(waiting, updated);
           else await this.replaceKeyFile(keyFile, updated, { inUse: false });
         },
       });
@@ -317,6 +316,26 @@ export class Vault extends EventEmitter<VaultEvents> {
     });
   }
 
+  /**
+   * Deletes what older steps left beside the data, and which still opens with the keys of its time: the
+   * copies from before a restore, damaged data files and unused keys. Not before the data is known to be
+   * safe on the disk, as one of them could be the last good copy.
+   */
+  removeSetAside(): Promise<void> {
+    return this.inTurn(async () => {
+      const session = this.unlocked();
+      await this.repairFiles(session);
+      await session.persistence.flush();
+      if (!(await this.dataFileOpensWith(session.key))) throw new Error('The data file cannot be read back');
+      await deleteSetAside(this.paths.userData);
+    });
+  }
+
+  /** True while locked after a change of keys or a restore that was cut short: two secrets may be in question. */
+  hasUnfinishedChange(): boolean {
+    return this.state() === 'locked' && this.waitingKeys().length > 0;
+  }
+
   /** Puts a snapshot in place of the data file, which is kept under another name. */
   recoverFrom(snapshotId: string, passcode: string): Promise<UnlockResult> {
     return this.inTurn(async () => {
@@ -381,7 +400,7 @@ export class Vault extends EventEmitter<VaultEvents> {
   }
 
   /**
-   * Opens a file with her secret. After a change of keys that was cut short there are keys for two
+   * Opens a file with her secret. After a change of keys or a restore that was cut short there are keys for two
    * states of the data, and only the file itself can say which of them count. So a secret that fits keys
    * which do not open it is a wrong one, unless no keys here open it: then it is damaged, and
    * `onDamaged` gets what the secret fits.
@@ -490,18 +509,30 @@ export class Vault extends EventEmitter<VaultEvents> {
    */
   private async endKeyChange(key: Buffer, keyFile: KeyFile): Promise<void> {
     const { keysFile, keysNextFile } = this.paths;
-    if (!existsSync(keysNextFile)) return;
+    const waiting = this.waitingKeys();
+    if (waiting.length === 0) return;
     if (!this.holds(keysFile, keyFile) || !(await this.dataFileOpensWith(key))) return;
-    const next = readIfWhole(keysNextFile);
-    // Keys for other data: the change stopped before the data was replaced.
-    if (!next || !recoveryIsIntact(next, key)) return this.setKeysAside(keysNextFile);
-    await this.snapshots.clear((encrypted) => opens(key, encrypted));
-    await removeFile(keysNextFile);
+    for (const path of waiting) {
+      const keys = readIfWhole(path);
+      if (!keys || !recoveryIsIntact(keys, key)) {
+        // Keys for other data: the change stopped before the data was replaced, or the restore after it.
+        await this.setKeysAside(path);
+        continue;
+      }
+      if (path === keysNextFile) await this.snapshots.clear((encrypted) => opens(key, encrypted));
+      await removeFile(path);
+    }
+  }
+
+  /** The keys that a change of keys or a restore has left beside the first file, if it was cut short. */
+  private waitingKeys(): string[] {
+    const { keysNextFile, userData } = this.paths;
+    return [...(existsSync(keysNextFile) ? [keysNextFile] : []), ...keptKeys(userData)];
   }
 
   /** Nothing uses them any more, but keys are never deleted while something might need them. */
   private async setKeysAside(path: string): Promise<void> {
-    if (existsSync(path)) await rename(path, this.unusedName('vault.keys.interrupted-', '.json'));
+    if (existsSync(path)) await rename(path, interruptedName(this.paths.userData, this.clock.now()));
   }
 
   /** True if this file, the keys file or its copy, holds exactly these keys. */
@@ -625,20 +656,21 @@ export class Vault extends EventEmitter<VaultEvents> {
     return this.session !== undefined && !recoveryIsIntact(this.session.keyFile, this.session.key);
   }
 
-  /** The keys to try on a file: one set, or more after a change of keys that was cut short. */
+  /** The keys to try on a file: one set, or more after a change of keys or a restore that was cut short. */
   private keyFiles(): KeyFile[] {
-    const { keysFile, keysCopyFile, keysNextFile } = this.paths;
-    const next = readIfWhole(keysNextFile);
-    if (!next) return [this.readKeyFile()];
+    const isThere = (keyFile: KeyFile | undefined) => keyFile !== undefined;
+    const waiting = this.waitingKeys().map(readIfWhole).filter(isThere);
+    if (waiting.length === 0) return [this.readKeyFile()];
     // The copy as well, which then can be the only one left of the old keys.
-    const found = [readIfWhole(keysFile), readIfWhole(keysCopyFile), next].filter((keyFile) => keyFile !== undefined);
+    const { keysFile, keysCopyFile } = this.paths;
+    const found = [...[keysFile, keysCopyFile].map(readIfWhole).filter(isThere), ...waiting];
     return found.filter((keyFile, at) => found.findIndex((other) => isDeepStrictEqual(other, keyFile)) === at);
   }
 
   /** The other files that were made for the same recovery code as `keyFile`. An outdated one was not. */
   private copiesOf({ recoveryCheck }: KeyFile): KeyFile[] {
     if (recoveryCheck === undefined) return [];
-    return [this.paths.keysCopyFile, this.paths.keysNextFile].flatMap((path) => {
+    return [this.paths.keysCopyFile, ...this.waitingKeys()].flatMap((path) => {
       const copy = readIfWhole(path);
       return copy?.recoveryCheck === recoveryCheck ? [copy] : [];
     });
@@ -673,8 +705,8 @@ export class Vault extends EventEmitter<VaultEvents> {
   }
 
   private anyKeysFile(): boolean {
-    const { keysFile, keysCopyFile, keysNextFile } = this.paths;
-    return [keysFile, keysCopyFile, keysNextFile].some((path) => existsSync(path));
+    const { keysFile, keysCopyFile } = this.paths;
+    return [keysFile, keysCopyFile].some((path) => existsSync(path)) || this.waitingKeys().length > 0;
   }
 
   /**
@@ -683,11 +715,11 @@ export class Vault extends EventEmitter<VaultEvents> {
    * `inUse` means that the current ones are known to open the data. Keys left waiting are then not needed.
    */
   private async replaceKeyFile(current: KeyFile, updated: KeyFile, { inUse }: { inUse: boolean }): Promise<void> {
-    const { keysFile, keysCopyFile, keysNextFile } = this.paths;
+    const { keysFile, keysCopyFile } = this.paths;
     // The copy can be the only good one, and is about to go.
     if (!this.holds(keysFile, current)) await this.writeKeyFile(keysFile, current);
     await removeFile(keysCopyFile);
-    if (inUse && existsSync(keysNextFile)) await removeFile(keysNextFile);
+    if (inUse) for (const path of this.waitingKeys()) await removeFile(path);
     try {
       await this.writeKeyFile(keysFile, updated);
     } catch (error) {
@@ -735,21 +767,13 @@ export class Vault extends EventEmitter<VaultEvents> {
   private async keepDamagedFile(): Promise<void> {
     const { vaultFile } = this.paths;
     if (!existsSync(vaultFile)) return;
-    const keptAs = this.unusedName('vault.damaged-', '.thdb');
+    const keptAs = damagedName(this.paths.userData, this.clock.now());
     try {
       await link(vaultFile, keptAs);
     } catch {
       // Not every disk allows a second name. If this was some other failure, the copy fails too.
       await writeFileAtomic(keptAs, await readFile(vaultFile));
     }
-  }
-
-  private unusedName(prefix: string, extension: string): string {
-    const nameAt = (time: number) =>
-      join(this.paths.userData, `${prefix}${new Date(time).toISOString().replace(/[-:.]/g, '')}${extension}`);
-    let time = this.clock.now().getTime();
-    while (existsSync(nameAt(time))) time++;
-    return nameAt(time);
   }
 }
 

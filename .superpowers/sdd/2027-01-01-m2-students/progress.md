@@ -63,3 +63,8 @@ Each task against itself: N3's sums, N4's group sizes, N5's dates and heights an
 - Milestone 1 took data version 3 (`draft`), so students are version 4 and Milestone 3 has 5.
 - Task F6: Ruling: after a lock the SQLite program's memory, its database file, the data key and the plain buffers the vault made are overwritten. Out of reach: text JavaScript itself copied (what she typed, rows that were read, passcodes), and small pieces that Node's decryption and JavaScript free without clearing. Quitting ends them all.
 - Task F6: Ruling: the new backup is made before the earlier ones are deleted, and none is deleted if it fails — she is never without a backup — costs her a second try when the folder is not there.
+- Task F6: Ruling: a restore first keeps the keys that are there as `vault.keys.kept-*`, then puts the backup's keys and last its data in place; keys already waiting stay until then — an unlock tries them all, so no crash leaves data without its keys — costs one more file name for an unlock to know.
+- Task F6: Ruling: a backup waits up to 5 seconds while the keys and the data are being changed, and then fails with a sentence — else it could pair old data with new keys — costs a backup in that rare case.
+- Task F6: Ruling: keys that are not needed after a cut-short change are renamed to `vault.keys.interrupted-*`, not deleted; `Vault.removeSetAside()` deletes those, the copies from before a restore and damaged data files. For P5: call it too.
+- Task F6: Ruling: with "Someone may know my passcode" the new passcode must differ from the current one — the same one would protect nothing.
+- Task F6: minor (deferred): `vault.ts` is long; what reads, mends and replaces the keys files could move to a file of its own.

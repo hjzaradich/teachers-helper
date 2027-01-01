@@ -15,6 +15,11 @@ export interface VaultStatus {
   state: VaultState;
   /** True while open, if her recovery code may not work any more. */
   recoveryCodeBroken?: boolean;
+  /**
+   * True while locked after a change of her passcode or a restore was cut short. Which of two passcodes
+   * opens the data is then known only once one of them has.
+   */
+  unfinishedChange?: boolean;
 }
 
 export type TaskSource = 'own' | 'lab-prep' | 'checklist';

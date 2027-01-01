@@ -1,5 +1,4 @@
 import { createHash } from 'node:crypto';
-import { existsSync } from 'node:fs';
 import { mkdir, open, readdir, readFile, rename, rm, rmdir, stat, writeFile } from 'node:fs/promises';
 import { basename, dirname, join, relative } from 'node:path';
 import { z } from 'zod';
@@ -384,9 +383,9 @@ export class Backups {
     const different = current.filter((bytes, at) => current.findIndex((other) => other.equals(bytes)) === at);
     const files: Incoming[] = [
       ...attachments,
-      // Named one by one, as each name is free only until it is used.
+      // A second apart, because a name is only looked for and not yet used.
       ...different.map((bytes, at) => ({
-        path: keptKeysName(userData, new Date(this.options.clock.now().getTime() + at)),
+        path: keptKeysName(userData, new Date(this.options.clock.now().getTime() + at * 1000)),
         load: async () => bytes,
       })),
       { path: keysCopyFile, load: async () => null },
