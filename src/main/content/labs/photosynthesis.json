@@ -83,7 +83,7 @@
         "unit": "g",
         "per": "group",
         "sds": true,
-        "note": "Makes 400 mL of 0.2% solution. It supplies the carbon dioxide."
+        "note": "For the teacher to weigh and mix. Makes 400 mL of 0.2% solution. It supplies the carbon dioxide."
       },
       {
         "name": "Dish soap",
@@ -91,7 +91,7 @@
         "unit": "mL",
         "per": "run",
         "sds": true,
-        "note": "Used diluted: 5 mL in 250 mL of water for everyone. Each beaker gets one drop of that."
+        "note": "For the teacher to weigh and mix. Used diluted: 5 mL in 250 mL of water for everyone. Each beaker gets one drop of that."
       },
       {
         "name": "Aluminum foil, 30 cm square",
