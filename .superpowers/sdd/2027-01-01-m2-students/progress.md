@@ -52,3 +52,12 @@ Each task against itself: N3's sums, N4's group sizes, N5's dates and heights an
 - Ruling: every work sample has its own key in its row — new vault keys then need no rewriting of files, and backups can share them — costs a column.
 - Ruling: `useAutoSave` takes the place of `beforeLock`, because Milestone 1 settled on saving while typing — costs under a second of typing at a lock from the menu.
 - Milestone 3 (claude/project-thread-s839ru) takes migration version 4 and owns its own merging.
+- Task N2: fix round 3/5 (5 findings of the re-review, among them `jordan b+` read as Brown; 2e4b80d, 0316389, 053a547). Re-review: no Critical or Important. Task N1, N2: complete.
+- Ruling: in a pasted list with one cell too many, two cells are joined as last and first name — two last names are common, and she sees the list before it is saved — an unheaded extra column can read wrongly.
+- Task N2: minors for Q1: saving as a task keeps the typed line, not the text left after the name. A last name that is a common word (Day) does not make the app ask after a near miss.
+- Task F3: fix round 1/5 (73bacc5), re-review approved. Task F3: complete (fc5c41c..73bacc5)
+- For P1: extends `classes:list` and the people Palette; labels of palette commands must be unique, so two classes of one name need telling apart; the `practice:*` handlers stay. For P3 and G: give `useAutoSave` a `target`, and test leaving the field and the page end to end. For Q2: replaces capture-window.ts; the small window has no banners, so it must show a failed save itself. For S4: leave `sample.key` out of the export. For P5: `removeAll` of the backups can throw.
+- Ruling: a lone backup folder no longer holds the samples, `TH-attachments` beside it does — keeps backups small — someone who copies one folder by hand must take both; J1 says so in the install page.
+- Ruling: the 30 days of a sample's file without a row start again after a restore — else restoring an old backup would delete newer samples at once.
+- Parked: a damaged shared file of the right length replaces a good local one at a restore; the copy set aside still has it. Two Macs on one backup folder could remove each other's files while it syncs.
+- Milestone 1 took data version 3 (`draft`), so students are version 4 and Milestone 3 has 5.
