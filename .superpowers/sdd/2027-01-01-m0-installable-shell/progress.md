@@ -71,3 +71,7 @@ Briefs, reports and review packages sit beside this file and are not versioned.
 
 ## Tasks
 
+- Task 1: complete (commits 6932a0e..d454a7f, review clean)
+- Task 1: Ruling: the stated Node minimum becomes 22.22 — react-router 8 asks for 22.22.0 — costs nothing if wrong.
+- Task 1: minor (carried to Task 10): no test shows that a second copy brings the first window forward.
+- Task 1: minor (carried to Task 8): no test shows that the preload loaded; bundle the preload's imports (`externalizeDeps: false`) before it grows.

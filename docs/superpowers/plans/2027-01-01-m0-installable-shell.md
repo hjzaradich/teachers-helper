@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Node 22.12 or later for tooling. `electron` pinned to exactly 45.8.3. `@playwright/test` pinned to exactly 1.63.0; never run `playwright install`.
+- Node 22.22 or later for tooling. `electron` pinned to exactly 45.8.3. `@playwright/test` pinned to exactly 1.63.0; never run `playwright install`.
 - No compiled add-ons in `dependencies`. `sql.js` stays a runtime dependency and is not bundled.
 - Product name `Teacher's Helper`; app id `app.teachershelper.desktop`.
 - The app makes no network connections. Pages load only from `app://bundle/`.
