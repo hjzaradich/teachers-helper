@@ -32,6 +32,8 @@ import { useUnits } from './useUnits';
 export interface JustSaved {
   safetyStartsOver: boolean;
   runsKeepOldPrep: boolean;
+  /** What became of what she typed while it was being saved. Null if that was nothing. */
+  typedSince: 'kept' | 'lost' | null;
 }
 
 export function LabPage() {
@@ -47,7 +49,7 @@ export function LabPage() {
 
 function LabView({ lab }: { lab: Lab }) {
   const { id, content } = lab;
-  const unit = useUnits().find((each) => each.id === lab.unitId);
+  const unit = useUnits()?.find((each) => each.id === lab.unitId);
   const heading = useRef<HTMLHeadingElement>(null);
   const savedId = useId();
   // One choice for what the page shows and what the handout has.
@@ -64,7 +66,10 @@ function LabView({ lab }: { lab: Lab }) {
       </h1>
       {justSaved && (
         <p className="lab-notice" id={savedId}>
-          Saved.{justSaved.safetyStartsOver && ' The safety check starts over, because the lab changed.'}
+          Saved.
+          {justSaved.typedSince === 'kept' && ' What you typed while it was being saved is not in it yet.'}
+          {justSaved.typedSince === 'lost' && ' What you typed while it was being saved could not be kept.'}
+          {justSaved.safetyStartsOver && ' The safety check starts over, because the lab changed.'}
           {justSaved.runsKeepOldPrep &&
             ' Planned runs keep the prep tasks they have. To get the new ones, delete the run and plan it again.'}
         </p>

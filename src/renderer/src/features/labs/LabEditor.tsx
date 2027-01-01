@@ -1,9 +1,9 @@
 import './no-eval';
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type FocusEvent, type ReactNode } from 'react';
 import { useBlocker, useNavigate, useParams } from 'react-router';
-import { LAB_UNITS } from '../../../../shared/content-formats';
+import { LAB_UNITS, type LabContent } from '../../../../shared/content-formats';
 import type { KeptLabEdit, Lab, LabEdit } from '../../../../shared/contract/labs';
-import { blankLab } from '../../../../shared/lab-record';
+import { blankLab, labRecordSchema } from '../../../../shared/lab-record';
 import { restartsSafetyCheck } from '../../../../shared/labs/changes';
 import { fromDraft, problemIn, toDraft, type LabDraft, type Problem } from '../../../../shared/labs/draft';
 import { sameDraft } from '../../../../shared/labs/edit';
@@ -95,11 +95,12 @@ function Editor({ lab, kept, onDiscarded }: EditorProps) {
   const screen = useRef<HTMLElement>(null);
   const saved = useRef(false);
 
-  // A unit can go while she is typing. The lab then stays where it is.
-  const hasPicked = pickedUnit === null || units.some(({ id }) => id === pickedUnit);
-  const unitId = (hasPicked ? pickedUnit : lab?.unitId) ?? null;
-  // Asks what she picked, not `unitId`, which is another until the units are listed.
-  const changed = (pickedUnit !== undefined && pickedUnit !== (lab?.unitId ?? null)) || !sameDraft(draft, first);
+  // A unit can go while she is typing. The lab then stays where it is. While the units cannot be
+  // listed, her pick counts, and the main process refuses one that is gone.
+  const pickIsGone = typeof pickedUnit === 'string' && units?.every(({ id }) => id !== pickedUnit);
+  const savedUnit = lab?.unitId ?? null;
+  const unitId = pickedUnit === undefined || pickIsGone ? savedUnit : pickedUnit;
+  const changed = unitId !== savedUnit || !sameDraft(draft, first);
 
   const [broughtBack, setBroughtBack] = useState(kept);
   // Once she has undone all of it, there is nothing left of it.
@@ -138,6 +139,22 @@ function Editor({ lab, kept, onDiscarded }: EditorProps) {
     }
   };
 
+  /** Keeps what she typed while the lab was being saved, as an edit of the saved lab. */
+  const carryOver = async (id: string, content: LabContent): Promise<JustSaved['typedSince']> => {
+    const isMore = (newest: LabEdit) => newest.pickedUnit !== pickedUnit || !sameDraft(newest.draft, draft);
+    let carried = edit;
+    try {
+      while (!keeping.hasEnded() && keeping.newestEdit() !== carried && isMore(keeping.newestEdit())) {
+        carried = keeping.newestEdit();
+        const asSaved = toDraft(labRecordSchema.parse(content));
+        await invoke('labs:keepEdit', { id, edit: { ...carried, from: asSaved } });
+      }
+    } catch {
+      return 'lost';
+    }
+    return carried === edit ? null : 'kept';
+  };
+
   const save = () =>
     run(async () => {
       const content = fromDraft(draft);
@@ -148,7 +165,10 @@ function Editor({ lab, kept, onDiscarded }: EditorProps) {
         invoke('labs:save', { id: lab?.id ?? null, content, unitId }),
       );
       saved.current = true;
-      const state: JustSaved = { safetyStartsOver: safetyReset, runsKeepOldPrep };
+      const typedSince = await carryOver(id, content);
+      // She may have gone somewhere else in the meantime.
+      if (keeping.hasEnded()) return;
+      const state: JustSaved = { safetyStartsOver: safetyReset, runsKeepOldPrep, typedSince };
       void navigate(`/teaching/labs/${id}`, { replace: true, state });
     });
 
@@ -159,9 +179,7 @@ function Editor({ lab, kept, onDiscarded }: EditorProps) {
     });
 
   const leave = () => {
-    keeping.hold();
-    // If this fails, the edit is there the next time, and she can discard it then.
-    keeping.drop().catch(() => {});
+    keeping.leave();
     blocker.proceed?.();
   };
 
@@ -198,7 +216,7 @@ function Editor({ lab, kept, onDiscarded }: EditorProps) {
           <TextField path="title" label="Title" value={draft.title} onChange={set('title')} autoFocus={!kept} />
           <div className="lab-line">
             <TextField path="topic" label="Topic" value={draft.topic} onChange={set('topic')} />
-            {units.length > 0 && (
+            {units && units.length > 0 && (
               <SelectField
                 label="Unit"
                 value={unitId ?? ''}

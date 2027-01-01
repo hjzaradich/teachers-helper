@@ -189,32 +189,95 @@ test('leaving without saving drops it, and nothing late brings it back', async (
   }
 });
 
-test('typing on while it saves keeps nothing, and a save that fails goes on keeping', async ({ launchApp }) => {
+test('typing on while it saves is kept for the saved lab, and a save that fails goes on keeping', async ({ launchApp }) => {
   const ctx = await launchApp(); await completeFirstRun(ctx, PASSCODE); const { app, page } = ctx;
   await openLabs(page);
   await button(page, 'New lab').click();
-  await title(page).fill('Pond water');
+  await title(page).fill(' Pond water ');
   await page.getByLabel('Students per group').fill('many');
   await button(page, 'Save').click();
   await expect(page.getByRole('alert')).toBeVisible();
-  await expect.poll(() => keptTitle(page, null)).toBe('Pond water');
+  await expect.poll(() => keptTitle(page, null)).toBe(' Pond water ');
 
   await page.getByLabel('Students per group').fill('4');
   await watch(app, 'labs:save', A_WHILE);
-  await watch(app, 'labs:keepEdit');
   await button(page, 'Save').click();
   await expect.poll(() => callsTo(app, 'labs:save')).toBe(1);
-  await title(page).fill('Pond water, too late');
-  await expect(page.getByRole('heading', { name: 'Pond water', level: 1 })).toBeVisible();
+  await title(page).fill('Pond water, later');
+  const heading = page.getByRole('heading', { name: 'Pond water', level: 1 });
+  await expect(heading).toBeFocused();
+  await expect(heading).toHaveAccessibleDescription('Saved. What you typed while it was being saved is not in it yet.');
+  await expect(page.getByText(ON_PAGE)).toBeVisible();
   expect(await keptTitle(page, null)).toBeUndefined();
-  expect(await callsTo(app, 'labs:keepEdit')).toBe(0);
+  await button(page, 'Go on with your changes').click();
+  await expect(title(page)).toHaveValue('Pond water, later');
+  await expect(notice(page)).not.toContainText(LAB_CHANGED);
+
+  // Typed and taken back is nothing typed.
+  await button(page, 'Save').click();
+  await expect.poll(() => callsTo(app, 'labs:save')).toBe(2);
+  await title(page).fill('x');
+  await title(page).fill('Pond water, later');
+  await expect(page.getByRole('heading', { name: 'Pond water, later', level: 1 })).toHaveAccessibleDescription('Saved.');
+  await expect(page.getByText(ON_PAGE)).toHaveCount(0);
 
   await failWith(app, 'labs:save', 'Stop here.');
+  await watch(app, 'labs:keepEdit');
   await button(page, 'Edit').click();
   await title(page).fill('Algae');
   await button(page, 'Save').click();
   await expect(page.getByRole('alert')).toHaveText('Stop here.');
   await expect.poll(() => callsTo(app, 'labs:keepEdit')).toBe(1);
+});
+
+for (const outcome of ['fails', 'works']) {
+  test(`leaving while it saves is final, also if the save then ${outcome}`, async ({ launchApp }) => {
+    const ctx = await launchApp(); await completeFirstRun(ctx, PASSCODE); const { app, page } = ctx;
+    const id = await enzymesId(page);
+    if (outcome === 'fails') await failWith(app, 'labs:save', 'Stop here.');
+    await watch(app, 'labs:save', 2000);
+    await editEnzymes(page);
+    await title(page).fill('Changed');
+    await button(page, 'Save').click();
+    await title(page).fill('Changed again');
+    await goTo(page, 'Settings');
+    await button(page, 'Leave without saving').click();
+    const settings = page.getByRole('heading', { name: 'Settings', level: 1 });
+    await expect(settings).toBeVisible();
+    await page.waitForTimeout(2000 + A_WHILE);
+    expect(await keptTitle(page, id)).toBeUndefined();
+    await expect(settings).toBeVisible(); // the late answer does not take her away from it
+  });
+}
+
+test('the unit she picked is not dropped without a word while the units cannot be listed', async ({ launchApp }) => {
+  const ctx = await launchApp(); await completeFirstRun(ctx, PASSCODE); const { app, page } = ctx;
+  const id = await enzymesId(page);
+  const { content } = await invoke(page, 'labs:get', { id });
+  const from = { ...content, periods: { min: '1', max: '2' }, studentsPerGroup: '4', costPerGroup: '0.75',
+    equipment: [], materials: [], prepSteps: [] };
+  await failWith(app, 'library:get', 'The units cannot be listed.');
+  await invoke(page, 'labs:keepEdit', { id, edit: { draft: { ...from, title: 'Hers' }, pickedUnit: 'u1', from } });
+  await editEnzymes(page);
+  await expect(page.getByLabel('Unit')).toHaveCount(0);
+  await button(page, 'Save').click();
+  await expect(page.getByRole('alert')).toHaveText('That unit is no longer there. Choose another one.');
+  await expect(title(page)).toHaveValue('Hers');
+  expect(await invoke(page, 'labs:getEdit', { id })).toMatchObject({ pickedUnit: 'u1', draft: { title: 'Hers' } });
+
+  // Once they are listed and it is not among them, the lab stays where it is.
+  await app.evaluate(({ ipcMain, BrowserWindow }) => {
+    ipcMain.removeHandler('library:get');
+    ipcMain.handle('library:get', () => {
+      (globalThis as any).listed = true;
+      return { ok: true, value: { available: true, courses: [], looseFiles: 0 } };
+    });
+    for (const win of BrowserWindow.getAllWindows()) win.webContents.send('data:changed', { tables: ['unit'] });
+  });
+  await expect.poll(() => app.evaluate(() => (globalThis as any).listed)).toBe(true);
+  await button(page, 'Save').click();
+  await expect(page.getByRole('heading', { name: 'Hers', level: 1 })).toBeVisible();
+  expect((await invoke(page, 'labs:get', { id })).unitId).toBeNull();
 });
 
 test('discarding asks first, then shows the lab as it is saved', async ({ launchApp }) => {
@@ -347,4 +410,25 @@ test('if it cannot be kept she is told once, and can type on and save', async ({
   expect(await page.getByRole('alert').evaluate((element) => element === (window as any).told)).toBe(true);
   await button(page, 'Save').click();
   await expect(page.getByRole('heading', { name: 'Changed again and again', level: 1 })).toBeVisible();
+});
+
+test('what could not be kept is tried again by itself, less and less often', async ({ launchApp }) => {
+  const ctx = await launchApp(); await completeFirstRun(ctx, PASSCODE); const { app, page } = ctx;
+  const id = await enzymesId(page);
+  await app.evaluate(({ ipcMain }) => {
+    (globalThis as any).keepEdit = (ipcMain as any)._invokeHandlers.get('labs:keepEdit');
+  });
+  await failWith(app, 'labs:keepEdit', 'No.');
+  await watch(app, 'labs:keepEdit');
+  await editEnzymes(page);
+  await title(page).fill('Changed');
+  await expect(page.getByRole('alert')).toHaveText(NOT_KEPT);
+  await page.waitForTimeout(6000); // it tries 0.7, 2.1, 4.9 and 10.5 seconds after she typed
+  expect(await callsTo(app, 'labs:keepEdit')).toBe(3);
+  await app.evaluate(({ ipcMain }) => {
+    ipcMain.removeHandler('labs:keepEdit');
+    ipcMain.handle('labs:keepEdit', (globalThis as any).keepEdit);
+  });
+  await expect.poll(() => keptTitle(page, id), { timeout: 12_000 }).toBe('Changed');
+  await expect(page.getByRole('alert')).toHaveCount(0);
 });
