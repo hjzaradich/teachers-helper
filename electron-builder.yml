@@ -1,0 +1,29 @@
+appId: app.teachershelper.desktop
+productName: Teacher's Helper
+artifactName: Teachers-Helper-${version}-${arch}.${ext}
+# No update checks, so no update settings are written into the app.
+publish: null
+directories:
+  output: dist
+files:
+  - out/**
+  - package.json
+# The menu bar icon, loaded from the resources folder's top level.
+extraResources:
+  - from: resources
+    to: .
+
+linux:
+  target: dir
+  # Must stay under linux: at the top level it also renames the Mac app folder.
+  executableName: teachers-helper
+
+mac:
+  target:
+    - target: dmg
+      arch: [arm64, x64]
+  category: public.app-category.education
+  # An ad-hoc signature: there is no Apple developer certificate.
+  identity: '-'
+  # The hardened runtime would refuse Electron's own libraries under an ad-hoc signature.
+  hardenedRuntime: false

@@ -1,0 +1,19 @@
+import { readFileSync } from 'node:fs';
+import { addTask, completeFirstRun, expect, test, unlock } from './fixtures';
+
+test('the packaged app starts', async ({ launchApp }) => {
+  const { app, page } = await launchApp();
+  expect(await app.evaluate(({ app }) => app.isPackaged)).toBe(true);
+  await expect(page).toHaveTitle("Teacher's Helper");
+  await expect(page.locator('#root')).not.toBeEmpty();
+});
+
+// This also proves that sql.js loads from inside the packaged app.
+test('a task survives quitting and reopening, and is not readable on disk', async ({ launchApp, relaunch, userDataDir }) => {
+  const ctx = await launchApp(); await completeFirstRun(ctx, 'correct horse');
+  await addTask(ctx.page, 'Ask office about roster export');
+  await ctx.page.getByRole('checkbox', { name: 'Ask office about roster export' }).check();
+  const { page } = await relaunch(); await unlock(page, 'correct horse');
+  await expect(page.getByRole('checkbox', { name: 'Ask office about roster export' })).toBeChecked();
+  expect(readFileSync(`${userDataDir}/vault.thdb`).includes('roster export')).toBe(false);
+});

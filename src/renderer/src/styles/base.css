@@ -1,0 +1,493 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--ink);
+  font: var(--text) / 1.5 var(--font);
+}
+
+h1 {
+  margin: 0 0 var(--space-4);
+  font-size: var(--text-title);
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+h2 {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-heading);
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+/* Given focus only to be read out. */
+h1:focus {
+  outline: none;
+}
+
+p {
+  margin: 0 0 var(--space-4);
+}
+
+a {
+  color: var(--link);
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: var(--radius);
+}
+
+/* Text and controls */
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  padding: var(--space-1) var(--space-4);
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius);
+  background: var(--button);
+  white-space: nowrap;
+}
+
+button:active {
+  background: var(--button-active);
+}
+
+button.primary {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+button.primary:active {
+  background: var(--accent-active);
+}
+
+button:disabled {
+  opacity: 0.45;
+}
+
+.field {
+  margin-bottom: var(--space-4);
+}
+
+.field label {
+  display: block;
+  margin-bottom: var(--space-1);
+  font-weight: 500;
+}
+
+.field input {
+  width: 100%;
+  padding: var(--space-2);
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius);
+  background: var(--field);
+}
+
+.help {
+  margin: var(--space-1) 0 0;
+  color: var(--ink-quiet);
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-4) 0;
+}
+
+.check input {
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.code {
+  font-family: var(--font-code);
+}
+
+[role='alert'] {
+  margin-top: var(--space-4);
+  color: var(--error);
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-5);
+}
+
+/* The frame: the sidebar stays put and only the screen scrolls. */
+
+.shell {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  height: 100vh;
+}
+
+.shell-main {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.sidebar {
+  padding: var(--space-4) var(--space-3);
+  border-right: 1px solid var(--line);
+  background: var(--sidebar);
+  overflow-y: auto;
+  user-select: none;
+}
+
+.sidebar a {
+  display: block;
+  margin-bottom: 2px;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius);
+  color: inherit;
+  text-decoration: none;
+  cursor: default;
+}
+
+.sidebar a:hover {
+  background: var(--hover);
+}
+
+.sidebar a[aria-current='page'] {
+  background: var(--selected);
+  font-weight: 600;
+}
+
+.top-bar {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--line);
+}
+
+.search {
+  display: flex;
+  justify-content: space-between;
+  width: 220px;
+  padding: var(--space-1) var(--space-3);
+  color: var(--ink-quiet);
+}
+
+kbd {
+  font: inherit;
+}
+
+.banners p {
+  margin: 0;
+  padding: var(--space-2) var(--space-6);
+  border-bottom: 1px solid var(--line);
+  background: var(--notice);
+  color: var(--on-notice);
+}
+
+.content {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* Given focus only so that Tab starts there. */
+.content:focus {
+  outline: none;
+}
+
+/* The search box */
+
+.palette {
+  width: min(480px, calc(100vw - 2 * var(--space-5)));
+  margin-top: 14vh;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  color: inherit;
+  box-shadow: 0 12px 40px var(--shadow);
+  overflow: hidden;
+}
+
+.palette::backdrop {
+  background: var(--backdrop);
+}
+
+/* The only thing that can have focus here, so the cursor in it is enough. */
+.palette input {
+  width: 100%;
+  padding: var(--space-3) var(--space-4);
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: none;
+  font-size: 16px;
+  outline: none;
+}
+
+.palette [cmdk-list] {
+  max-height: 50vh;
+  padding: var(--space-2);
+  overflow-y: auto;
+}
+
+.palette [cmdk-item],
+.palette [cmdk-empty] {
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius);
+  cursor: default;
+}
+
+.palette [cmdk-item][data-selected='true'] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.palette [cmdk-empty] {
+  color: var(--ink-quiet);
+}
+
+/* Layouts */
+
+.screen {
+  max-width: 760px;
+  padding: var(--space-5) var(--space-6);
+}
+
+.screen h1 {
+  margin-bottom: 0;
+}
+
+.date {
+  color: var(--ink-quiet);
+}
+
+/* One subject on the Settings screen. */
+.panel {
+  margin-top: var(--space-5);
+}
+
+.backup-status {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-4);
+}
+
+.backup-status p {
+  margin-top: 0;
+}
+
+.narrow-form {
+  max-width: 360px;
+}
+
+.narrow-form [role='alert'] {
+  margin-top: 0;
+}
+
+.field input[type='number'] {
+  width: 7em;
+}
+
+.changed {
+  margin: var(--space-3) 0 0;
+}
+
+.exported {
+  margin-top: var(--space-4);
+}
+
+.copies {
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
+}
+
+/* A long list scrolls by itself here, so that what is below it stays in reach. */
+.card .copies {
+  max-height: 40vh;
+  margin-inline: calc(-1 * var(--space-2));
+  padding-inline: var(--space-2); /* room for the focus ring, which would be cut off */
+  overflow-y: auto;
+}
+
+.copies li {
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.copies form {
+  margin: var(--space-3) 0 var(--space-2);
+}
+
+.copies form .actions {
+  margin-top: 0;
+}
+
+.copy {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-4);
+}
+
+.copy .kind {
+  color: var(--ink-quiet);
+}
+
+.tasks {
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
+}
+
+.tasks li {
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.task {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-4);
+}
+
+.task label {
+  display: flex;
+  flex: 1;
+  gap: var(--space-3);
+  align-items: baseline;
+  min-width: 0;
+}
+
+.task label span {
+  overflow-wrap: anywhere;
+}
+
+.task input {
+  flex: none;
+  position: relative;
+  top: 2px; /* level with the middle of the first line */
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.task .done {
+  color: var(--ink-quiet);
+  text-decoration: line-through;
+}
+
+.due {
+  color: var(--ink-quiet);
+  white-space: nowrap;
+}
+
+/* One question at a time, in the middle of the window. */
+.card {
+  width: min(520px, calc(100vw - 2 * var(--space-5)));
+  margin: 14vh auto var(--space-5);
+  padding: var(--space-6);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+.card > form + p,
+.card > button + p {
+  margin: var(--space-4) 0 0;
+}
+
+.recovery-code {
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--background);
+  font-size: 18px;
+  text-align: center;
+  user-select: text;
+}
+
+.folders {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.folders th,
+.folders td {
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: baseline;
+}
+
+.folders th {
+  padding-right: var(--space-4);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.path {
+  color: var(--ink-quiet);
+  font-size: var(--text-small);
+  overflow-wrap: anywhere;
+}
+
+.folders td:last-child {
+  text-align: right;
+}
+
+.folders .path {
+  width: 100%;
+  padding-right: var(--space-4);
+}
+
+.folders .help {
+  font-size: var(--text-small);
+}
+
+/* Paper: black on white, without anything to click. */
+
+.print-only {
+  display: none;
+}
+
+@media print {
+  :root {
+    color-scheme: light;
+    --background: #ffffff;
+    --surface: #ffffff;
+    --ink: #000000;
+  }
+
+  .no-print {
+    display: none;
+  }
+
+  .print-only {
+    display: block;
+  }
+
+  .card {
+    width: auto;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+}

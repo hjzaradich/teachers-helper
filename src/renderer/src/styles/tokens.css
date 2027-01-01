@@ -1,0 +1,70 @@
+/* Every color and size the screens use. Nothing else names a color. */
+:root {
+  color-scheme: light dark;
+
+  --font: system-ui, -apple-system, sans-serif;
+  --font-code: ui-monospace, Menlo, monospace;
+  --text-small: 12px;
+  --text: 14px;
+  --text-heading: 16px;
+  --text-title: 22px;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --radius: 6px;
+  --radius-card: 12px;
+
+  --background: #f3f3f5;
+  --surface: #ffffff;
+  --field: #ffffff;
+  --button: #ffffff;
+  --button-active: #ececef;
+  --line: #dcdce0;
+  --control-line: #8e8e93;
+  --ink: #1d1d1f;
+  --ink-quiet: #5f5f65;
+  --accent: #0a62d0;
+  --accent-active: #084fa8;
+  --on-accent: #ffffff;
+  --link: #0a5bc4;
+  --focus: #0a62d0;
+  --error: #b3261e;
+  --sidebar: #e9e9ec;
+  --hover: #dfdfe3;
+  --selected: #d0d0d6;
+  --notice: #fff1cc;
+  --on-notice: #4d3800;
+  --shadow: rgb(0 0 0 / 0.25);
+  --backdrop: rgb(0 0 0 / 0.15);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #1c1c1e;
+    --surface: #28282b;
+    --field: #1c1c1e;
+    --button: #3a3a3e;
+    --button-active: #4a4a4f;
+    --line: #3d3d41;
+    --control-line: #7c7c82;
+    --ink: #f2f2f4;
+    --ink-quiet: #b0b0b6;
+    --accent: #2a6fdb;
+    --accent-active: #2460bf;
+    --on-accent: #ffffff;
+    --link: #7ab4ff;
+    --focus: #7ab4ff;
+    --error: #ff9b92;
+    --sidebar: #262629;
+    --hover: #333337;
+    --selected: #45454b;
+    --notice: #443511;
+    --on-notice: #ffe3a0;
+    --shadow: rgb(0 0 0 / 0.6);
+    --backdrop: rgb(0 0 0 / 0.4);
+  }
+}
