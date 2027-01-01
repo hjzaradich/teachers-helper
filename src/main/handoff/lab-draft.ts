@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { labContentSchema } from '../../shared/content-formats';
 import type { HandoffJob, OutputRule } from './formats';
+import { toOutputSchema } from './output-schema';
 
 /** What the teacher fills in to ask for a lab. */
 export const labDraftInputSchema = z.strictObject({
@@ -62,8 +63,7 @@ const OUTPUT_RULES: OutputRule[] = [
 ];
 
 function outputSchema(): HandoffJob['outputSchema'] {
-  const schema = z.toJSONSchema(labContentSchema, { io: 'input' });
-  delete schema.$schema;
+  const schema = toOutputSchema(labContentSchema) as z.core.JSONSchema.JSONSchema;
   // A rule of labContentSchema that the conversion leaves out.
   const full = (schema.properties?.procedures as z.core.JSONSchema.JSONSchema).properties?.full;
   const steps = (full as z.core.JSONSchema.JSONSchema).properties?.steps;
