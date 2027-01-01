@@ -1,4 +1,4 @@
-import type { BackupInfo, BackupStatus, Settings, Task, UnlockResult, VaultStatus } from './types';
+import type { BackupInfo, BackupStatus, Settings, Task, TaskLink, UnlockResult, VaultStatus } from './types';
 
 /** What a window can ask of the main process: channel → [request, response]. */
 export interface IpcInvoke {
@@ -34,7 +34,13 @@ export interface IpcInvoke {
   /** Shows the newest export of this run in Finder. A window cannot say which folder. */
   'export:reveal': [void, void];
   'tasks:list': [void, Task[]];
-  'tasks:add': [{ title: string; dueDate?: string | null }, Task];
+  'tasks:add': [{ title: string; dueDate?: string | null; notes?: string; link?: Pick<TaskLink, 'kind' | 'id'> | null }, Task];
+  /** A field that is left out stays as it is. null clears the due date or the link. */
+  'tasks:update': [
+    { id: string; title?: string; dueDate?: string | null; notes?: string; link?: Pick<TaskLink, 'kind' | 'id'> | null },
+    void,
+  ];
+  'tasks:setStarred': [{ id: string; starred: boolean }, void];
   'tasks:setDone': [{ id: string; done: boolean }, void];
   'tasks:delete': [{ id: string }, void];
 }
@@ -75,6 +81,8 @@ export const INVOKE_CHANNELS: Record<keyof IpcInvoke, true> = {
   'export:reveal': true,
   'tasks:list': true,
   'tasks:add': true,
+  'tasks:update': true,
+  'tasks:setStarred': true,
   'tasks:setDone': true,
   'tasks:delete': true,
 };

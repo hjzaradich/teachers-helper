@@ -1,17 +1,36 @@
 import { z } from 'zod';
-import { addTask, deleteTask, listTasks, setTaskDone } from '../../repos/tasks';
+import { addTask, deleteTask, listTasks, setTaskDone, setTaskStarred, updateTask } from '../../repos/tasks';
 import type { Vault } from '../../vault/vault';
 import { handle } from '../register';
 
 const TABLES = ['task'];
 const UNLOCKED = { requiresUnlocked: true };
 
+// What a window may set. Where a task came from is for the app alone to say.
+const FIELDS = {
+  dueDate: z.string().nullable().optional(),
+  notes: z.string().optional(),
+  link: z.strictObject({ kind: z.enum(['unit', 'lab']), id: z.string() }).nullable().optional(),
+};
+
 export function registerTaskHandlers(vault: Vault): void {
   handle('tasks:list', z.void(), () => vault.read(listTasks), UNLOCKED);
   handle(
     'tasks:add',
-    z.strictObject({ title: z.string(), dueDate: z.string().nullish() }),
+    z.strictObject({ title: z.string(), ...FIELDS }),
     (input) => vault.write((db) => addTask(db, input, new Date()), TABLES),
+    UNLOCKED,
+  );
+  handle(
+    'tasks:update',
+    z.strictObject({ id: z.string(), title: z.string().optional(), ...FIELDS }),
+    ({ id, ...patch }) => vault.write((db) => updateTask(db, id, patch), TABLES),
+    UNLOCKED,
+  );
+  handle(
+    'tasks:setStarred',
+    z.strictObject({ id: z.string(), starred: z.boolean() }),
+    ({ id, starred }) => vault.write((db) => setTaskStarred(db, id, starred), TABLES),
     UNLOCKED,
   );
   handle(

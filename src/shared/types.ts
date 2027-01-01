@@ -8,6 +8,11 @@ export interface VaultStatus {
   state: VaultState;
 }
 
+export type TaskSource = 'own' | 'lab-prep' | 'checklist';
+
+/** The unit or lab a task is about, with its name as it is now. */
+export type TaskLink = { kind: 'unit' | 'lab'; id: string; title: string };
+
 export interface Task {
   id: string;
   title: string;
@@ -15,7 +20,15 @@ export interface Task {
   dueDate: string | null;
   done: boolean;
   createdAt: string;
+  notes: string;
+  /** One of the few picked out to do first. A finished task has no star. */
+  starred: boolean;
+  source: TaskSource;
+  link: TaskLink | null;
 }
+
+/** The four steps of the safety check that a lab needs before its handout prints. */
+export type SafetyStep = 'sds' | 'risks' | 'actions' | 'trial-run';
 
 export interface Settings {
   libraryDir: string;

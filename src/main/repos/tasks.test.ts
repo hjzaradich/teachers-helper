@@ -1,7 +1,7 @@
 import { beforeEach, expect, it } from 'vitest';
 import { Db } from '../vault/db';
-import { migrate } from '../vault/migrations';
-import { addTask, deleteTask, listTasks, setTaskDone } from './tasks';
+import { migrate, MIGRATIONS } from '../vault/migrations';
+import { addTask, deleteTask, listTasks, setTaskDone, setTaskStarred, updateTask } from './tasks';
 
 const now = new Date('2027-01-04T08:00:00Z');
 let db: Db;
@@ -48,6 +48,10 @@ it('lists a task as it was added, and keeps the order of tasks added in the same
     dueDate: null,
     done: false,
     createdAt: '2027-01-04T08:00:00.000Z',
+    notes: '',
+    starred: false,
+    source: 'own',
+    link: null,
   });
 });
 
@@ -58,4 +62,97 @@ it('marks a task not done again, and deletes only the one named', () => {
   expect(listTasks(db)).toEqual([a, b]);
   deleteTask(db, a.id);
   expect(listTasks(db)).toEqual([b]);
+});
+
+const addLab = (id: string, title: string) =>
+  db.run("INSERT INTO lab(id,title,content,source,created_at,updated_at) VALUES(?,?,'{}','own','','')", [id, title]);
+const addUnit = (id: string, name: string) => {
+  db.run("INSERT INTO course(id,name,folder,position) VALUES('c','Biology','Biology',0)");
+  db.run("INSERT INTO unit(id,course_id,name,folder,position) VALUES(?,'c',?,?,0)", [id, name, name]);
+};
+const only = () => listTasks(db)[0]!;
+
+it('keeps tasks from version 1 and gives them the new fields', async () => {
+  db = await Db.create();
+  migrate(db, MIGRATIONS.slice(0, 1));
+  db.run("INSERT INTO task(id,title,created_at) VALUES('1','Order yeast','2027-01-04T08:00:00Z')");
+  migrate(db);
+  expect(listTasks(db)).toEqual([expect.objectContaining({ id: '1', notes: '', starred: false, source: 'own', link: null })]);
+});
+
+it('refuses a fourth star, and a finished task holds none', () => {
+  const [a, b, c, d] = ['a', 'b', 'c', 'd'].map((title) => addTask(db, { title }, now));
+  for (const t of [a!, b!, c!]) setTaskStarred(db, t.id, true);
+  expect(() => setTaskStarred(db, d!.id, true)).toThrow('You have three starred tasks already. Take a star off one first.');
+  setTaskDone(db, a!.id, true);
+  setTaskStarred(db, d!.id, true);
+  setTaskDone(db, a!.id, false);
+  expect(listTasks(db).filter((t) => t.starred).map((t) => t.title).sort()).toEqual(['b', 'c', 'd']);
+});
+
+it('lets a star be set again or taken off, and gives a finished task none', () => {
+  const [a, b, c] = ['a', 'b', 'c'].map((title) => addTask(db, { title }, now));
+  for (const t of [a!, b!, c!]) setTaskStarred(db, t.id, true);
+  setTaskStarred(db, a!.id, true); // already starred, so it is not a fourth
+  setTaskStarred(db, a!.id, false);
+  expect(listTasks(db).map((t) => t.starred)).toEqual([false, true, true]);
+  setTaskDone(db, a!.id, true);
+  expect(() => setTaskStarred(db, a!.id, true)).toThrow('A finished task cannot have a star.');
+  expect(listTasks(db).filter((t) => t.starred)).toHaveLength(2);
+});
+
+it('names what a task is linked to, and survives its removal', () => {
+  addLab('l', 'Enzymes');
+  const t = addTask(db, { title: 'Mix', link: { kind: 'lab', id: 'l' } }, now);
+  expect(t.link).toEqual({ kind: 'lab', id: 'l', title: 'Enzymes' });
+  expect(only()).toEqual(t);
+  db.run('DELETE FROM lab');
+  expect(only().link).toBeNull();
+});
+
+it('keeps notes, and where a task came from', () => {
+  addLab('l', 'Enzymes');
+  db.run("INSERT INTO lab_run VALUES('r','l','2027-01-11',1,6,10,'')");
+  const t = addTask(db, { title: 'Mix', notes: 'Use the new yeast', source: 'lab-prep', labRunId: 'r', prepDaysBefore: 0 }, now);
+  expect(t).toMatchObject({ notes: 'Use the new yeast', source: 'lab-prep' });
+  expect(db.all('SELECT lab_run_id, prep_days_before FROM task')).toEqual([{ lab_run_id: 'r', prep_days_before: 0 }]);
+  db.run('DELETE FROM lab_run'); // a run that is called off takes its prep tasks with it
+  expect(listTasks(db)).toEqual([]);
+});
+
+it('changes only the fields it is given, and null clears a date or a link', () => {
+  addUnit('u', 'Cells');
+  addLab('l', 'Enzymes');
+  const added = addTask(db, { title: 'Mix', dueDate: '2027-01-08', notes: 'n', link: { kind: 'lab', id: 'l' } }, now);
+  updateTask(db, added.id, {});
+  updateTask(db, added.id, { title: undefined, notes: undefined });
+  expect(only()).toEqual(added);
+  updateTask(db, added.id, { title: '  Stir  ' });
+  expect(only()).toEqual({ ...added, title: 'Stir' });
+  updateTask(db, added.id, { link: { kind: 'unit', id: 'u' } });
+  expect(only().link).toEqual({ kind: 'unit', id: 'u', title: 'Cells' });
+  updateTask(db, added.id, { dueDate: null, link: null, notes: '' });
+  expect(only()).toEqual({ ...added, title: 'Stir', dueDate: null, notes: '', link: null });
+});
+
+it('refuses a link to a unit or lab that is not there, and changes nothing', () => {
+  const gone = 'The unit or lab for this task is no longer there.';
+  for (const kind of ['unit', 'lab'] as const) {
+    expect(() => addTask(db, { title: 'Mix', link: { kind, id: 'no' } }, now)).toThrow(gone);
+  }
+  expect(listTasks(db)).toEqual([]);
+  const added = addTask(db, { title: 'Mix' }, now);
+  expect(() => updateTask(db, added.id, { title: 'Stir', link: { kind: 'lab', id: 'no' } })).toThrow(gone);
+  expect(only()).toEqual(added);
+});
+
+it('holds titles, dates and notes to the same limits when a task is changed', () => {
+  const notes = '🧪'.repeat(5000);
+  const added = addTask(db, { title: 'Mix', notes }, now);
+  expect(added.notes).toBe(notes);
+  expect(() => addTask(db, { title: 'Mix', notes: notes + 'x' }, now)).toThrow('5000 characters');
+  for (const patch of [{ title: ' ' }, { title: 'x'.repeat(501) }, { dueDate: '2027-02-29' }, { notes: notes + 'x' }]) {
+    expect(() => updateTask(db, added.id, patch)).toThrow();
+  }
+  expect(listTasks(db)).toEqual([added]);
 });

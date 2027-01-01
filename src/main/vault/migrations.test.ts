@@ -5,8 +5,8 @@ import { latestVersion, migrate, NewerVersionError, type Migration } from './mig
 describe('migrate', () => {
   it('migrates a new database to the latest version, once', async () => {
     const db = await Db.create();
-    expect(migrate(db)).toEqual({ from: 0, to: 1 });
-    expect(migrate(db)).toEqual({ from: 1, to: 1 });
+    expect(migrate(db)).toEqual({ from: 0, to: 2 });
+    expect(migrate(db)).toEqual({ from: 2, to: 2 });
     expect(db.all<{ name: string }>("SELECT name FROM sqlite_master WHERE type='table'").map((r) => r.name)).toContain('task');
   });
 

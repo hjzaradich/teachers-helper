@@ -9,7 +9,7 @@ import { unlockWithPasscode, type KdfParams, type KeyFile } from '../crypto/keyf
 import { generateRecoveryCode } from '../crypto/recovery-code';
 import { resolvePaths, type Paths } from '../paths';
 import { Db } from './db';
-import { MIGRATIONS, type Migration } from './migrations';
+import { latestVersion, MIGRATIONS, type Migration } from './migrations';
 import { Vault, VaultLockedError } from './vault';
 
 // Real files throughout; a test can make `link` fail.
@@ -21,7 +21,7 @@ vi.mock('node:fs/promises', async (original) => {
 const FAST: KdfParams = { name: 'scrypt', N: 1024, r: 8, p: 1 };
 const CORRUPT = { ok: false, reason: 'corrupt' };
 const WRONG = { ok: false, reason: 'wrong-passcode' };
-const next: Migration = { version: 2, name: 'next', up: (db) => db.run('CREATE TABLE t2(x)') };
+const next: Migration = { version: latestVersion() + 1, name: 'next', up: (db) => db.run('CREATE TABLE t2(x)') };
 const code = generateRecoveryCode();
 let root: string;
 let paths: Paths;
@@ -118,7 +118,7 @@ describe('Vault', () => {
   });
 
   it('refuses a file from a newer version and leaves it untouched', async () => {
-    const newer = new Vault(paths, { kdf: FAST, migrations: [...MIGRATIONS, { version: 2, name: 'future', up: () => {} }] });
+    const newer = new Vault(paths, { kdf: FAST, migrations: [...MIGRATIONS, { ...next, name: 'future', up: () => {} }] });
     await newer.create('correct horse', code); await newer.lock();
     const before = readFileSync(paths.vaultFile);
     expect(await new Vault(paths, { kdf: FAST }).unlock('correct horse')).toEqual({ ok: false, reason: 'newer-version' });
@@ -128,7 +128,7 @@ describe('Vault', () => {
   it('snapshots and calls beforeMigrate before upgrading an older file', async () => {
     await v.create('correct horse', code); await v.lock();
     const calls: string[] = [];
-    const upgraded = new Vault(paths, { kdf: FAST, migrations: [...MIGRATIONS, { version: 2, name: 'next', up: (db) => db.run('CREATE TABLE t2(x)') }],
+    const upgraded = new Vault(paths, { kdf: FAST, migrations: [...MIGRATIONS, next],
       beforeMigrate: async () => { calls.push('backup'); } });
     const snapshotsBefore = readdirSync(paths.snapshotsDir).length;
     expect(await upgraded.unlock('correct horse')).toEqual({ ok: true });
@@ -355,7 +355,7 @@ describe('Vault upgrade', () => {
     expect(readFileSync((await first.recoverOptions())[0].path).equals(before)).toBe(true);
     const second = new Vault(paths, { kdf: FAST, migrations, beforeMigrate });
     await second.unlock('correct horse');
-    expect(second.read((db) => db.userVersion())).toBe(2); expect(titles(second)).toEqual(['kept']);
+    expect(second.read((db) => db.userVersion())).toBe(next.version); expect(titles(second)).toEqual(['kept']);
     expect(beforeMigrate).toHaveBeenCalledTimes(1);
   });
 

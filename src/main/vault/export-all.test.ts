@@ -8,6 +8,10 @@ import { migrate } from './migrations';
 
 const now = new Date(2027, 0, 4, 15, 5);
 const NAME = "Teacher's Helper export 2027-01-04 1505";
+const TABLES = [
+  'checklist', 'checklist_item', 'checklist_template', 'checklist_template_item', 'course', 'lab', 'lab_run',
+  'lab_safety', 'material', 'owned_equipment', 'school_answer', 'school_date', 'starter_seed', 'task', 'unit',
+];
 
 let tmp: string;
 let db: Db;
@@ -25,8 +29,10 @@ describe('exportAll', () => {
     db.run("INSERT INTO task(id,title,created_at) VALUES('1','Order yeast','2027-01-04T08:00:00Z')");
     const { path, fileCount } = await exportAll(db, tmp, new Date(2027, 0, 4, 15, 5), '0.1.0');
     expect(basename(path)).toBe("Teacher's Helper export 2027-01-04 1505");
-    expect(fileCount).toBe(3);
-    expect(readFileSync(join(path, 'tables/task.csv'), 'utf8')).toBe('\ufeffid,title,due_date,done,created_at\r\n1,Order yeast,,0,2027-01-04T08:00:00Z\r\n');
+    expect(readdirSync(join(path, 'tables')).sort()).toEqual(TABLES.map((name) => `${name}.csv`).sort());
+    // The tables, the database and the readme.
+    expect(fileCount).toBe(TABLES.length + 2);
+    expect(readFileSync(join(path, 'tables/task.csv'), 'utf8')).toBe('\ufeffid,title,due_date,done,created_at,notes,starred,source,unit_id,lab_id,lab_run_id,prep_days_before\r\n1,Order yeast,,0,2027-01-04T08:00:00Z,,0,own,,,,\r\n');
     expect(readFileSync(join(path, 'database.sqlite')).subarray(0, 15).toString()).toBe('SQLite format 3');
   });
 
@@ -41,7 +47,7 @@ describe('exportAll', () => {
   it('writes a header line for a table without rows, and leaves out the tables SQLite keeps for itself', async () => {
     db.run('CREATE TABLE counted(id INTEGER PRIMARY KEY AUTOINCREMENT, zebra TEXT, apple TEXT)');
     const { path } = await exportAll(db, tmp, now, '0.1.0');
-    expect(readdirSync(join(path, 'tables')).sort()).toEqual(['counted.csv', 'task.csv']);
+    expect(readdirSync(join(path, 'tables')).sort()).toEqual([...TABLES, 'counted'].map((name) => `${name}.csv`).sort());
     expect(readFileSync(join(path, 'tables/counted.csv'), 'utf8')).toBe('\ufeffid,zebra,apple\r\n');
   });
 

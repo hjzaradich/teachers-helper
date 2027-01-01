@@ -13,7 +13,10 @@ test('export asks for the passcode and writes readable files', async ({ launchAp
   await ctx.page.getByLabel('Passcode', { exact: true }).fill('correct horse'); await ctx.page.getByRole('button', { name: 'Choose folder and export' }).click();
   await expect(ctx.page.getByRole('button', { name: 'Show in Finder' })).toBeVisible();
   const folder = readdirSync(documentsDir).find((n) => n.startsWith("Teacher's Helper export"))!;
-  expect(readFileSync(join(documentsDir, folder, 'tables/task.csv'), 'utf8')).toContain('Order yeast');
+  const tasks = readFileSync(join(documentsDir, folder, 'tables/task.csv'), 'utf8');
+  expect(tasks).toContain('id,title,due_date,done,created_at,notes,starred,source,unit_id,lab_id,lab_run_id,prep_days_before\r\n');
+  expect(tasks).toContain('Order yeast');
+  expect(readdirSync(join(documentsDir, folder, 'tables'))).toEqual(expect.arrayContaining(['course.csv', 'lab.csv', 'checklist.csv']));
 });
 
 const exportsIn = (dir: string) => readdirSync(dir).filter((name) => name.startsWith("Teacher's Helper export"));
