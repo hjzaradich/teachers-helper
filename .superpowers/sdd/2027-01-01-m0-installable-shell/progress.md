@@ -86,3 +86,6 @@ Briefs, reports and review packages sit beside this file and are not versioned.
 - Task 4: fix round 1/5 (3 addressed, 0 open — wrapped key and salt sizes checked; commits 52e5451..b3bc50b)
 - Task 4: complete (commits cedf724..b3bc50b, review clean)
 - Task 4: Ruling (for Task 7): a `vault.keys.json` that is not valid JSON or has missing or impossible fields is reported as `corrupt`, never as a wrong passcode or a raw error — costs a small edit if wrong.
+- Task 5: complete (commits 92d41f8..6a96ba2, review clean)
+- Task 5: minor (deferred): `transaction` does not reject an async function; `all` and `get` ignore statements after the first.
+- Task 5: check at Task 9: the packaged app loads sql.js.
