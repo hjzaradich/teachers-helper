@@ -1,18 +1,26 @@
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
 import type { Draft } from '../../../../../shared/contract/handoff';
-import { invoke } from '../../../api';
+import { invoke, messageOf } from '../../../api';
 import { ErrorText } from '../../../components/ErrorText';
 import { focusHeading } from '../../../focus-heading';
 import { useAction } from '../../../hooks/useAction';
 import { useQuery } from '../../../hooks/useQuery';
 import { DraftViews } from '../DraftViews';
+import './inbox.css';
+import { SaveBeforeLeaving } from './SaveBeforeLeaving';
+import { titleIn } from './title';
+import { UnitMenu } from './UnitMenu';
+import { useDraftEdit } from './useDraftEdit';
 
 export function DraftPage() {
   const { id = '' } = useParams();
   const draft = useQuery('drafts:get', { id }, ['claude_draft', 'unit']);
   return (
-    <main className="screen">
+    <main className="screen handoff-draft">
+      <p className="back">
+        <Link to="/claude-drafts">Back to Claude drafts</Link>
+      </p>
       {draft.data && <DraftView key={id} draft={draft.data} />}
       {!draft.data && draft.error && (
         <h1 tabIndex={-1} ref={focusHeading}>
@@ -25,58 +33,123 @@ export function DraftPage() {
 }
 
 function DraftView({ draft }: { draft: Draft }) {
-  const { id, type, content, leftOut, note, lookAt, state } = draft;
-  const { View, approveLabel } = DraftViews[type];
+  const { id, type, note, lookAt, state } = draft;
+  const { View, approveLabel, needsUnit } = DraftViews[type];
+  const { shown, change, saver, error: saveError } = useDraftEdit(draft);
+  const unit = useUnitOf(draft);
   const { error, run } = useAction();
   const heading = useRef<HTMLHeadingElement>(null);
-  const noteId = useId();
-  const lookAtId = useId();
-  useEffect(() => heading.current?.focus(), []);
+  const menu = useRef<HTMLSelectElement>(null);
+  const focusTitle = () => heading.current?.focus();
+  useEffect(focusTitle, []);
+  const waiting = state === 'waiting';
 
+  /** Everything on the page is saved before this goes ahead. */
   const decide = (channel: 'drafts:approve' | 'drafts:discard') =>
     run(async () => {
+      try {
+        await Promise.all([saver.settle(), unit.settle()]);
+      } catch {
+        return 'Nothing was done, because your last change could not be saved. Try again.';
+      }
       await invoke(channel, { id });
-      // The buttons go, and focus would go with them.
-      heading.current?.focus();
+      focusTitle(); // the buttons go, and focus would go with them
+    });
+  const approve = () => {
+    if (!needsUnit || unit.value !== null) return void decide('drafts:approve');
+    unit.setError('Which unit is this for? Choose one first.');
+    menu.current?.focus();
+  };
+  const bringBack = () =>
+    run(async () => {
+      await invoke('drafts:bringBack', { id });
+      focusTitle();
     });
 
   return (
     <>
       <h1 tabIndex={-1} ref={heading}>
-        {draft.title}
+        {titleIn(shown.content).trim() || draft.title}
       </h1>
-      <p role="status" className="handoff-state">
+      <p role="status" className={waiting ? 'draft' : 'handoff-state'}>
         <StateOf draft={draft} />
       </p>
+      {waiting ? (
+        <UnitMenu draft={draft} value={unit.value} error={unit.error} menu={menu} onChange={unit.choose} />
+      ) : (
+        draft.unitName && <p className="help">Unit: {draft.unitName}</p>
+      )}
       {note && (
-        <section className="panel" aria-labelledby={noteId}>
-          <h2 id={noteId}>Claude&apos;s note</h2>
+        <Part title="Claude's note">
           <p className="handoff-written">{note}</p>
-        </section>
+        </Part>
       )}
       {lookAt.length > 0 && (
-        <section className="panel" aria-labelledby={lookAtId}>
-          <h2 id={lookAtId}>Look at these first</h2>
-          <ul>
+        <Part title="Look at these first">
+          <ul className="handoff-look">
             {lookAt.map((sentence, i) => (
               <li key={i}>{sentence}</li>
             ))}
           </ul>
-        </section>
+        </Part>
       )}
-      <View content={content} leftOut={leftOut} onChange={null} />
-      {state === 'waiting' && (
-        <div className="actions">
-          <button type="button" className="primary" onClick={() => void decide('drafts:approve')}>
-            {approveLabel}
-          </button>
-          <button type="button" onClick={() => void decide('drafts:discard')}>
-            Discard
-          </button>
-        </div>
-      )}
-      <ErrorText text={error} />
+      <View {...shown} onChange={waiting ? change : null} />
+      <div className="handoff-bar">
+        {saveError && <ErrorText text={`What you typed last is not saved yet. ${saveError}`} />}
+        <ErrorText text={error} />
+        <SaveBeforeLeaving saver={saver} onStay={focusTitle} />
+        {waiting && (
+          <div className="actions">
+            <button type="button" onClick={() => void decide('drafts:discard')}>
+              Discard
+            </button>
+            <button type="button" className="primary" onClick={approve}>
+              {approveLabel}
+            </button>
+          </div>
+        )}
+        {state === 'discarded' && (
+          <div className="actions">
+            <button type="button" onClick={() => void bringBack()}>
+              Bring it back
+            </button>
+          </div>
+        )}
+      </div>
     </>
+  );
+}
+
+/** The unit in the menu. A choice is saved at once, and undone in the menu if that fails. */
+function useUnitOf({ id, unitId }: Draft) {
+  // What she just chose, shown until the draft says the same.
+  const [chosen, setChosen] = useState<{ unitId: string | null } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const newest = useRef<Promise<unknown>>(Promise.resolve());
+  if (chosen?.unitId === unitId) setChosen(null);
+
+  const choose = (next: string | null) => {
+    setChosen({ unitId: next });
+    setError(null);
+    const saving = invoke('drafts:setUnit', { id, unitId: next });
+    newest.current = saving;
+    saving.catch((thrown: unknown) => {
+      if (newest.current !== saving) return;
+      newest.current = Promise.resolve(); // the menu shows what is stored again
+      setChosen(null);
+      setError(messageOf(thrown));
+    });
+  };
+  return { value: chosen ? chosen.unitId : unitId, error, setError, choose, settle: () => newest.current };
+}
+
+function Part({ title, children }: { title: string; children: ReactNode }) {
+  const id = useId();
+  return (
+    <section className="panel" aria-labelledby={id}>
+      <h2 id={id}>{title}</h2>
+      {children}
+    </section>
   );
 }
 
