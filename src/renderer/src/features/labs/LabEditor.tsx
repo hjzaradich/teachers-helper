@@ -4,8 +4,9 @@ import { useBlocker, useNavigate, useParams } from 'react-router';
 import { LAB_UNITS } from '../../../../shared/content-formats';
 import type { Lab } from '../../../../shared/contract/labs';
 import { blankLab } from '../../../../shared/lab-record';
+import { restartsSafetyCheck } from '../../../../shared/labs/changes';
 import { fromDraft, problemIn, toDraft, type LabDraft, type Problem } from '../../../../shared/labs/draft';
-import { PER_TEXT } from '../../../../shared/labs/words';
+import { PER_TEXT, TEACHER_HELP } from '../../../../shared/labs/words';
 import { invoke } from '../../api';
 import { ErrorText } from '../../components/ErrorText';
 import { useAction } from '../../hooks/useAction';
@@ -54,6 +55,7 @@ function Editor({ lab }: { lab: Lab | null }) {
   const [problem, setProblem] = useState<Problem | null>(null);
   const { error, run } = useAction();
   const navigate = useNavigate();
+  const startsOverId = useId();
   const screen = useRef<HTMLElement>(null);
   const saved = useRef(false);
 
@@ -61,6 +63,10 @@ function Editor({ lab }: { lab: Lab | null }) {
   const hasPicked = pickedUnit === null || units.some(({ id }) => id === pickedUnit);
   const unitId = (hasPicked ? pickedUnit : lab?.unitId) ?? null;
   const changed = unitId !== (lab?.unitId ?? null) || JSON.stringify(draft) !== JSON.stringify(first);
+
+  // Only to say so beforehand: the main process decides when she saves.
+  const startsOver =
+    lab !== null && Object.values(lab.safety).some(Boolean) && restartsSafetyCheck(lab.content, fromDraft(draft));
 
   const blocker = useBlocker(useCallback(() => changed && !saved.current, [changed]));
 
@@ -81,9 +87,9 @@ function Editor({ lab }: { lab: Lab | null }) {
       const found = problemIn(content);
       setProblem(found);
       if (found) return;
-      const { id, safetyReset } = await invoke('labs:save', { id: lab?.id ?? null, content, unitId });
+      const { id, safetyReset, runsKeepOldPrep } = await invoke('labs:save', { id: lab?.id ?? null, content, unitId });
       saved.current = true;
-      const state: JustSaved = { safetyStartsOver: safetyReset };
+      const state: JustSaved = { safetyStartsOver: safetyReset, runsKeepOldPrep };
       void navigate(`/teaching/labs/${id}`, { replace: true, state });
     });
 
@@ -158,7 +164,7 @@ function Editor({ lab }: { lab: Lab | null }) {
           </div>
         </Section>
 
-        <Section title="Equipment" help="Things that are used again, such as a balance.">
+        <Section title="Equipment" help={`Things that are used again, such as a balance. ${TEACHER_HELP}`}>
           <Rows
             {...listOf(draft.equipment, set('equipment'), BLANK_EQUIPMENT)}
             name="Equipment"
@@ -194,7 +200,7 @@ function Editor({ lab }: { lab: Lab | null }) {
           </Rows>
         </Section>
 
-        <Section title="Materials" help="Things that are used up.">
+        <Section title="Materials" help={`Things that are used up. ${TEACHER_HELP}`}>
           <Rows {...listOf(draft.materials, set('materials'), BLANK_MATERIAL)} name="Material" path="materials" max={60}>
             {(item, { change, path }) => <MaterialFields item={item} change={change} path={path} />}
           </Rows>
@@ -298,10 +304,19 @@ function Editor({ lab }: { lab: Lab | null }) {
             />
           )}
           <div className="actions">
+            {/* Always there, because only a change inside it is read out. */}
+            <p className="help" role="status" id={startsOverId}>
+              {startsOver && 'Saving this starts the safety check over.'}
+            </p>
             <button type="button" onClick={cancel}>
               Cancel
             </button>
-            <button type="button" className="primary" onClick={() => void save()}>
+            <button
+              type="button"
+              className="primary"
+              aria-describedby={startsOver ? startsOverId : undefined}
+              onClick={() => void save()}
+            >
               Save
             </button>
           </div>

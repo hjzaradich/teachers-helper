@@ -9,7 +9,10 @@ import { handle } from '../register';
 
 /** `lock` must not reject: it says itself what went wrong. */
 export function registerVaultHandlers(vault: Vault, lock: () => Promise<void>): void {
-  handle('vault:status', z.void(), () => ({ state: vault.state() }));
+  handle('vault:status', z.void(), () => ({
+    state: vault.state(),
+    recoveryCodeBroken: vault.recoveryCodeBroken(),
+  }));
   handle('vault:newRecoveryCode', z.void(), () => ({ recoveryCode: generateRecoveryCode() }));
   handle(
     'vault:create',

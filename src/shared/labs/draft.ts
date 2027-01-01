@@ -2,6 +2,7 @@
 import type { z } from 'zod';
 import type { LabContent } from '../content-formats';
 import { labRecordSchema } from '../lab-record';
+import { numberText } from './words';
 
 type Typed<T> = T extends number | null
   ? string
@@ -16,12 +17,12 @@ export type LabDraft = Typed<LabContent>;
 export function toDraft(lab: LabContent): LabDraft {
   return {
     ...lab,
-    periods: { min: toText(lab.periods.min), max: toText(lab.periods.max) },
-    studentsPerGroup: toText(lab.studentsPerGroup),
-    costPerGroup: lab.costPerGroup === null ? '' : toText(lab.costPerGroup),
-    equipment: lab.equipment.map((item) => ({ ...item, perGroup: toText(item.perGroup) })),
-    materials: lab.materials.map((item) => ({ ...item, amount: toText(item.amount) })),
-    prepSteps: lab.prepSteps.map((step) => ({ ...step, daysBefore: toText(step.daysBefore) })),
+    periods: { min: numberText(lab.periods.min), max: numberText(lab.periods.max) },
+    studentsPerGroup: numberText(lab.studentsPerGroup),
+    costPerGroup: lab.costPerGroup === null ? '' : numberText(lab.costPerGroup),
+    equipment: lab.equipment.map((item) => ({ ...item, perGroup: numberText(item.perGroup) })),
+    materials: lab.materials.map((item) => ({ ...item, amount: numberText(item.amount) })),
+    prepSteps: lab.prepSteps.map((step) => ({ ...step, daysBefore: numberText(step.daysBefore) })),
   };
 }
 
@@ -37,9 +38,6 @@ export function fromDraft(draft: LabDraft): LabContent {
     prepSteps: draft.prepSteps.map((step) => ({ ...step, daysBefore: toNumber(step.daysBefore) })),
   };
 }
-
-// String() would write a very small number as "5e-7".
-const toText = (n: number) => n.toLocaleString('en-US', { useGrouping: false, maximumFractionDigits: 20 });
 
 // Commas only where thousands have them: "0,125" is not 125.
 const PLAIN_NUMBER = /^-?((\d+|[1-9]\d{0,2}(,\d{3})+)(\.\d*)?|\.\d+)$/;

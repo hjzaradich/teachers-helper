@@ -105,7 +105,7 @@
         "name": "Masking tape for labels",
         "amount": 1,
         "unit": "each",
-        "per": "section",
+        "per": "run",
         "sds": false,
         "note": "One roll."
       },

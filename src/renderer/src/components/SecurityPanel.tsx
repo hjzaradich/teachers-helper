@@ -4,6 +4,7 @@ import { invoke } from '../api';
 import { useAction } from '../hooks/useAction';
 import { useSettings } from '../hooks/useSettings';
 import { mismatchHelp } from '../new-passcode';
+import { clearBanner } from './Banners';
 import { ErrorText } from './ErrorText';
 import { Field } from './Field';
 import { RecoveryCodeForm } from './RecoveryCodeForm';
@@ -116,6 +117,8 @@ function ChangePasscode() {
       <div role="status">{changed && <p className="changed">Passcode changed.</p>}</div>
       <p className="help">
         Earlier backups still open with the passcode or recovery code they were made with.
+        If someone else may know your old passcode or code, press Back up now and wait until the new backup is
+        listed. Then delete the earlier backups in Finder. You cannot go back to those days after that.
       </p>
     </form>
   );
@@ -160,6 +163,7 @@ function NewRecoveryCode() {
             const { passcode, recoveryCode } = step;
             // It was right a moment ago, but the form above can change it in the meantime.
             if (!(await invoke('vault:changeRecoveryCode', { passcode, recoveryCode })).ok) return PASSCODE_CHANGED;
+            clearBanner('recovery');
             close(true);
           }}
           onCancel={() => close(false)}

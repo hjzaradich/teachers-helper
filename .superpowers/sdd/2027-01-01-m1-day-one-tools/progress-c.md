@@ -49,3 +49,28 @@ Branch: `claude/project-thread-63wskd`, from `m1-day-one-tools` at 0dff59e. Befo
 - Task C3: Ruling: moving a run dates every open prep task anew, also one whose date she changed by hand — the plan says so — costs her a changed date if wrong.
 - Task C3: minor (deferred): past runs stay in the list, oldest first; `PlanRun.tsx` holds five components; the size limits are checked in the channel's schema only.
 - For J1: after planning, the page says the prep tasks are on Today. Check with Track A that one due weeks ahead can be found there, or change the sentence.
+- Task C4: review of 16c7545..787f8dc: no way past the print gate found. Two Important: an item vanishes from the handout if its note starts with `For the teacher`; the enzyme handout lists dry yeast for each group although its precaution leaves that to the teacher.
+- Task C4: Ruling: no named item is ever left out of a handout. One whose note starts with `For the teacher` is named, without an amount, under `Your teacher handles`, and the editor says so beside the note. The joining session is asked to start the notes of 12 starter materials that way — a field of its own in `labContentSchema` would be cleaner but changes the trial kit and the hand-off — costs a schema field later if wrong.
+- Task C4: Ruling: a change to the text of the prep steps, or adding or removing one, resets the safety check too; a change of only the day does not — the prep sheet is behind the same check and tells her how to mix chemicals, and the plan's "other changes do not" did not weigh that — costs her five ticks after a small rewording if wrong.
+- Task C4: Ruling: the teacher notes also list materials and equipment for one group — she needs them for the trial run, and the handout cannot print before it — costs nothing if wrong.
+- Task C4: Ruling: the prep sheet keeps the days that were meant, also past ones, while the tasks move to today — the sheet shows how long before the lab each step belongs — costs a line if wrong.
+- Task C4: minor (deferred): a tick carries no mark of which version of the lab she saw. With one window there is no way to reach this today. Before Claude drafts can change a lab under an open page (Milestone 3): `labs:get` gives a fingerprint of the content, and `labs:confirmSafety` and `labs:setVerified` refuse another one.
+- Task C4: minor (deferred): if `labs:safetySteps` fails, the panel names only part of what is left; the buttons stay off.
+- For J2: the real print and save windows need a Mac.
+- Task C4: fix round 1/5 (6 addressed, 0 open; commit 1be3490). The milestone branch is merged in with the changed notes of 15 starter materials.
+- Task C4: complete (commits 16c7545..1be3490, review clean)
+- Task C4: minor (for the track's review): equipment with a count but no name or note is left out of the prep sheet and the teacher notes, while a material prints as `No name yet`.
+- Task C4: starter labs are added only once, so a data file made before the notes changed keeps the old ones (the Windows test copy).
+- Task C5: Ruling: a line of hers that starts with `- ` is exported as a list item, not as `\-` — she and the starter labs write lists that way, and it reads better both as text and in a viewer — costs nothing if wrong.
+- Task C5: review of 367ce40..3163ba3: two Important (titles with `ẞ` and `ss` can make the export fail; one unreadable lab stops the whole export).
+- Track review at a43d1c7: ready to join, with fixes. No way past the print gate, nothing Critical. Important: after prep steps are edited, Today and the prep sheet disagree without a word.
+- Ruling: one fix wave answers both reviews (`track-c-fix-brief.md`): all Important findings and the minors that make screen, paper and export agree — costs one round.
+- Ruling: changed prep steps do not touch tasks that were already made; she is told to plan the run again — making them anew would overwrite tasks she changed — costs a later change if she finds it a nuisance.
+- Ruling: the lab pages in the export start with a UTF-8 mark and their names stop at 100 bytes — so that they open right by double-click — costs nothing if wrong.
+- Track review: unsaved lab edits are lost at a lock, a quit or when the window closes. Ruling: to be solved by keeping the unfinished edit in the encrypted data file, not by delaying the lock; it needs a table, so the joining session is asked for it — costs her the unsaved edit until then.
+- minor (deferred): a blank hazard, step or equipment row resets the safety check; `Before you print` stands above the lab's text; Escape closes the Move form but not the Plan form; the unit's name is not on a lab's exported page; past runs will want hiding within a school year.
+- For the joining session: masking tape is `per: section` in the starter labs, so five sections ask for 6 rolls; `per: run` is probably meant.
+- Fix wave: complete (commits e340ef3, 5204d5b; scoped re-review clean: all 14 points addressed, none open)
+- Task C5: complete (commits 367ce40..5204d5b)
+- minor (deferred): one damaged lab stops the Labs list and the equipment list, though no longer the export; moving a run too close puts tasks on today without saying so; an indent on the very first line of a text is not kept.
+- Track C is ready to join.
