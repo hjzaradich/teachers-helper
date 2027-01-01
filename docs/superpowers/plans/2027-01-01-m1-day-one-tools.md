@@ -136,13 +136,14 @@ function blankLab(title: string): LabContent;
 // shared/types.ts
 type TaskSource = 'own' | 'lab-prep' | 'checklist';
 type TaskLink = { kind: 'unit' | 'lab'; id: string; title: string };
-interface Task { id; title; dueDate; done; createdAt; notes: string; starred: boolean; source: TaskSource; link: TaskLink | null }
+interface Task { id; title; dueDate; done; doneAt: string | null; createdAt; notes: string; starred: boolean; source: TaskSource; link: TaskLink | null }
 
 // main/repos/tasks.ts
 interface NewTask { title: string; dueDate?: string | null; notes?: string; link?: { kind: 'unit' | 'lab'; id: string } | null; source?: TaskSource; labRunId?: string; prepDaysBefore?: number }
 function addTask(db: Db, input: NewTask, now: Date): Task;
 function updateTask(db: Db, id: string, patch: { title?: string; dueDate?: string | null; notes?: string; link?: { kind: 'unit' | 'lab'; id: string } | null }): void;
 function setTaskStarred(db: Db, id: string, starred: boolean): void;
+function setTaskDone(db: Db, id: string, done: boolean, now: Date): void;   // doneAt is when it was first finished, and null again after an undo
 
 // contract: 'tasks:add' takes title, dueDate, notes and link (never source); new 'tasks:update' and 'tasks:setStarred'
 
@@ -180,6 +181,7 @@ ALTER TABLE task ADD COLUMN unit_id TEXT REFERENCES unit(id) ON DELETE SET NULL;
 ALTER TABLE task ADD COLUMN lab_id TEXT REFERENCES lab(id) ON DELETE SET NULL;
 ALTER TABLE task ADD COLUMN lab_run_id TEXT REFERENCES lab_run(id) ON DELETE CASCADE;
 ALTER TABLE task ADD COLUMN prep_days_before INTEGER;
+ALTER TABLE task ADD COLUMN done_at TEXT;
 ```
 
 `starter_seed` remembers what has been added (`lab:<key>` and `checklist:<key>`), so a starter she deletes does not come back. Notes are limited to 5,000 characters.
@@ -197,8 +199,8 @@ it('refuses a fourth star, and a finished task holds none', () => {
   const [a, b, c, d] = ['a', 'b', 'c', 'd'].map((title) => addTask(db, { title }, now));
   for (const t of [a, b, c]) setTaskStarred(db, t.id, true);
   expect(() => setTaskStarred(db, d.id, true)).toThrow('You have three starred tasks already. Take a star off one first.');
-  setTaskDone(db, a.id, true); setTaskStarred(db, d.id, true);
-  setTaskDone(db, a.id, false);
+  setTaskDone(db, a.id, true, now); setTaskStarred(db, d.id, true);
+  setTaskDone(db, a.id, false, now);
   expect(listTasks(db).filter((t) => t.starred).map((t) => t.title).sort()).toEqual(['b', 'c', 'd']);
 });
 it('names what a task is linked to, and survives its removal', () => {

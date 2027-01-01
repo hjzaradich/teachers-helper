@@ -149,5 +149,7 @@ test('About shows the version', async ({ launchApp }) => {
   await openSettings(ctx.page);
   const version = JSON.parse(readFileSync(join(__dirname, '../package.json'), 'utf8')).version;
   await expect(ctx.page.getByRole('region', { name: 'About' })).toContainText(`Version ${version}`);
-  await expect(ctx.page.getByRole('heading', { level: 2 })).toHaveText(['Folders', 'Security', 'Backups', 'Export everything', 'About']);
+  // Each once and in this order. The sections that the features add are for their own tests.
+  const own = ['Folders', 'Security', 'Backups', 'Export everything', 'About'];
+  await expect.poll(async () => (await ctx.page.getByRole('heading', { level: 2 }).allInnerTexts()).filter((heading) => own.includes(heading))).toEqual(own);
 });

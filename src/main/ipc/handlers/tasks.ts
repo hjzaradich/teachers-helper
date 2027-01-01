@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { addTask, deleteTask, listTasks, setTaskDone, setTaskStarred, updateTask } from '../../repos/tasks';
+import type { Clock } from '../../vault/snapshots';
 import type { Vault } from '../../vault/vault';
 import { handle } from '../register';
 
@@ -13,12 +14,12 @@ const FIELDS = {
   link: z.strictObject({ kind: z.enum(['unit', 'lab']), id: z.string() }).nullable().optional(),
 };
 
-export function registerTaskHandlers(vault: Vault): void {
+export function registerTaskHandlers(vault: Vault, clock: Clock): void {
   handle('tasks:list', z.void(), () => vault.read(listTasks), UNLOCKED);
   handle(
     'tasks:add',
     z.strictObject({ title: z.string(), ...FIELDS }),
-    (input) => vault.write((db) => addTask(db, input, new Date()), TABLES),
+    (input) => vault.write((db) => addTask(db, input, clock.now()), TABLES),
     UNLOCKED,
   );
   handle(
@@ -36,7 +37,7 @@ export function registerTaskHandlers(vault: Vault): void {
   handle(
     'tasks:setDone',
     z.strictObject({ id: z.string(), done: z.boolean() }),
-    ({ id, done }) => vault.write((db) => setTaskDone(db, id, done), TABLES),
+    ({ id, done }) => vault.write((db) => setTaskDone(db, id, done, clock.now()), TABLES),
     UNLOCKED,
   );
   handle(

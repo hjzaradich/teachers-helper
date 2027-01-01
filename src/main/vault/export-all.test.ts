@@ -32,7 +32,7 @@ describe('exportAll', () => {
     expect(readdirSync(join(path, 'tables')).sort()).toEqual(TABLES.map((name) => `${name}.csv`).sort());
     // The tables, the database and the readme.
     expect(fileCount).toBe(TABLES.length + 2);
-    expect(readFileSync(join(path, 'tables/task.csv'), 'utf8')).toBe('\ufeffid,title,due_date,done,created_at,notes,starred,source,unit_id,lab_id,lab_run_id,prep_days_before\r\n1,Order yeast,,0,2027-01-04T08:00:00Z,,0,own,,,,\r\n');
+    expect(readFileSync(join(path, 'tables/task.csv'), 'utf8')).toBe('\ufeffid,title,due_date,done,created_at,notes,starred,source,unit_id,lab_id,lab_run_id,prep_days_before,done_at\r\n1,Order yeast,,0,2027-01-04T08:00:00Z,,0,own,,,,,\r\n');
     expect(readFileSync(join(path, 'database.sqlite')).subarray(0, 15).toString()).toBe('SQLite format 3');
   });
 

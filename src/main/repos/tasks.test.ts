@@ -15,7 +15,7 @@ it('orders open tasks by due date, then undated, then done', () => {
   addTask(db, { title: 'undated' }, new Date('2027-01-04T08:00:00Z'));
   const b = addTask(db, { title: 'later', dueDate: '2027-01-09' }, new Date('2027-01-04T08:01:00Z'));
   const c = addTask(db, { title: 'sooner', dueDate: '2027-01-05' }, new Date('2027-01-04T08:02:00Z'));
-  setTaskDone(db, c.id, true);
+  setTaskDone(db, c.id, true, now);
   expect(listTasks(db).map((t) => t.title)).toEqual(['later', 'undated', 'sooner']);
   expect(b).toMatchObject({ dueDate: '2027-01-09', done: false });
 });
@@ -47,6 +47,7 @@ it('lists a task as it was added, and keeps the order of tasks added in the same
     title: 'c',
     dueDate: null,
     done: false,
+    doneAt: null,
     createdAt: '2027-01-04T08:00:00.000Z',
     notes: '',
     starred: false,
@@ -57,8 +58,8 @@ it('lists a task as it was added, and keeps the order of tasks added in the same
 
 it('marks a task not done again, and deletes only the one named', () => {
   const [a, b] = ['a', 'b'].map((title) => addTask(db, { title }, now));
-  setTaskDone(db, a.id, true);
-  setTaskDone(db, a.id, false);
+  setTaskDone(db, a.id, true, now);
+  setTaskDone(db, a.id, false, now);
   expect(listTasks(db)).toEqual([a, b]);
   deleteTask(db, a.id);
   expect(listTasks(db)).toEqual([b]);
@@ -84,9 +85,9 @@ it('refuses a fourth star, and a finished task holds none', () => {
   const [a, b, c, d] = ['a', 'b', 'c', 'd'].map((title) => addTask(db, { title }, now));
   for (const t of [a!, b!, c!]) setTaskStarred(db, t.id, true);
   expect(() => setTaskStarred(db, d!.id, true)).toThrow('You have three starred tasks already. Take a star off one first.');
-  setTaskDone(db, a!.id, true);
+  setTaskDone(db, a!.id, true, now);
   setTaskStarred(db, d!.id, true);
-  setTaskDone(db, a!.id, false);
+  setTaskDone(db, a!.id, false, now);
   expect(listTasks(db).filter((t) => t.starred).map((t) => t.title).sort()).toEqual(['b', 'c', 'd']);
 });
 
@@ -96,7 +97,7 @@ it('lets a star be set again or taken off, and gives a finished task none', () =
   setTaskStarred(db, a!.id, true); // already starred, so it is not a fourth
   setTaskStarred(db, a!.id, false);
   expect(listTasks(db).map((t) => t.starred)).toEqual([false, true, true]);
-  setTaskDone(db, a!.id, true);
+  setTaskDone(db, a!.id, true, now);
   expect(() => setTaskStarred(db, a!.id, true)).toThrow('A finished task cannot have a star.');
   expect(listTasks(db).filter((t) => t.starred)).toHaveLength(2);
 });
@@ -163,4 +164,25 @@ it('says so when the task to change is gone', () => {
   const gone = 'That task is no longer there.';
   for (const patch of [{ title: 'Stir' }, {}]) expect(() => updateTask(db, id, patch)).toThrow(gone);
   for (const starred of [true, false]) expect(() => setTaskStarred(db, id, starred)).toThrow(gone);
+});
+
+it('remembers when a task was first finished, until that is undone', () => {
+  const at = (hour: number) => new Date(Date.UTC(2027, 0, 5, hour));
+  const { id } = addTask(db, { title: 'Mix' }, now);
+  setTaskDone(db, id, true, at(9));
+  setTaskDone(db, id, true, at(10));
+  expect(only()).toMatchObject({ done: true, doneAt: '2027-01-05T09:00:00.000Z' });
+  setTaskDone(db, id, false, at(11));
+  expect(only()).toMatchObject({ done: false, doneAt: null });
+  setTaskDone(db, id, true, at(12));
+  expect(only().doneAt).toBe('2027-01-05T12:00:00.000Z');
+});
+
+it('does not make up a time for a task that was done under version 1', async () => {
+  db = await Db.create();
+  migrate(db, MIGRATIONS.slice(0, 1));
+  db.run("INSERT INTO task(id,title,done,created_at) VALUES('1','Order yeast',1,'2027-01-04T08:00:00Z')");
+  migrate(db);
+  setTaskDone(db, '1', true, now);
+  expect(only()).toMatchObject({ done: true, doneAt: null });
 });

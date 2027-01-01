@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, rmdirSync, rmSync, writeFileSync } from 'node:fs';
 import type { ElectronApplication, Page } from '@playwright/test';
-import { addTask, completeFirstRun, expect, test, unlock } from './fixtures';
+import { addTask, completeFirstRun, expect, goTo, test, unlock } from './fixtures';
 
 test('the sidebar lists the seven areas in order and navigates', async ({ launchApp }) => {
   const ctx = await launchApp(); await completeFirstRun(ctx, 'correct horse');
@@ -71,7 +71,9 @@ test('the search box works from the keyboard and gives focus back', async ({ lau
   await field.focus();
   await page.keyboard.press('ControlOrMeta+K');
   await expect(palette(page).getByRole('combobox', { name: 'Search' })).toBeFocused();
-  await expect(palette(page).getByRole('option')).toHaveText(['Today', 'Classes', 'Grading', 'Teaching', 'Claude drafts', 'School setup', 'Settings', 'Lock', 'Back up now', 'Export everything']);
+  // Each once and in this order. What the features add is for their own tests.
+  const own = ['Today', 'Classes', 'Grading', 'Teaching', 'Claude drafts', 'School setup', 'Settings', 'Lock', 'Back up now', 'Export everything'];
+  await expect.poll(async () => (await palette(page).getByRole('option').allInnerTexts()).filter((label) => own.includes(label))).toEqual(own);
   await page.keyboard.type('zzz');
   await expect(palette(page).getByText('Nothing matches that.')).toBeVisible();
   await page.keyboard.press('Escape');
@@ -166,4 +168,27 @@ test('the window size is kept without waiting for a quit, and only once it chang
   expect(existsSync(file)).toBe(false);
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(850, 620));
   await expect.poll(() => existsSync(file) && JSON.parse(readFileSync(file, 'utf8')).windowBounds).toMatchObject({ width: 850, height: 620 });
+});
+
+test('a screen that fails says so in a sentence, and the rest goes on working', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  const { app, page } = ctx;
+  await completeFirstRun(ctx, 'correct horse');
+  const logged: string[] = [];
+  page.on('console', (message) => message.type() === 'error' && logged.push(message.text()));
+  // An answer that no screen can draw.
+  await app.evaluate(({ ipcMain }) => {
+    ipcMain.removeHandler('backup:list');
+    ipcMain.handle('backup:list', () => ({ ok: true, value: { length: 1 } }));
+  });
+  await goTo(page, 'Settings');
+  await expect(page.getByRole('alert')).toHaveText('This screen could not be shown. Open another one, or try this one again.');
+  await expect(page.getByText(/TypeError|is not a function|Unexpected/)).toHaveCount(0);
+  expect(logged.join()).toContain('A screen could not be shown');
+  await goTo(page, 'Classes');
+  await expect(page.getByRole('heading', { name: 'Classes' })).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await goTo(page, 'Settings');
+  await page.getByRole('button', { name: 'Lock', exact: true }).click();
+  await unlock(page, 'correct horse');
 });

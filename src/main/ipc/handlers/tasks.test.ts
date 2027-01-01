@@ -19,6 +19,7 @@ vi.mock('electron', () => ({
 
 let root: string;
 let vault: Vault;
+let now: Date;
 
 const ask = (channel: string, payload?: unknown) =>
   listeners.get(channel)!({ senderFrame: { url: 'app://bundle/index.html' } }, payload);
@@ -27,12 +28,13 @@ const add = async (payload: unknown) => ((await ask('tasks:add', payload)) as { 
 
 beforeEach(async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
+  now = new Date('2031-03-04T07:30:00Z');
   root = mkdtempSync(join(tmpdir(), 'th-task-handler-'));
   vault = new Vault(resolvePaths(join(root, 'user'), join(root, 'documents')), {
     kdf: { name: 'scrypt', N: 1024, r: 8, p: 1 },
   });
   configureIpc({ isUnlocked: () => vault.state() === 'unlocked' });
-  registerTaskHandlers(vault);
+  registerTaskHandlers(vault, { now: () => now });
   await vault.create('correct horse', generateRecoveryCode());
 });
 afterEach(async () => {
@@ -46,6 +48,13 @@ it('adds with notes, changes and stars a task', async () => {
   expect(await ask('tasks:update', { id, dueDate: null })).toMatchObject({ ok: true });
   expect(await ask('tasks:setStarred', { id, starred: true })).toMatchObject({ ok: true });
   expect(await list()).toMatchObject([{ title: 'Order yeast', dueDate: null, notes: 'Two packs', starred: true }]);
+});
+
+it('goes by the clock of the app', async () => {
+  const id = await add({ title: 'Order yeast' });
+  now = new Date('2031-03-05T09:00:00Z');
+  expect(await ask('tasks:setDone', { id, done: true })).toMatchObject({ ok: true });
+  expect(await list()).toMatchObject([{ createdAt: '2031-03-04T07:30:00.000Z', doneAt: '2031-03-05T09:00:00.000Z' }]);
 });
 
 it('takes no source or lab run from a window, and no field it does not know', async () => {

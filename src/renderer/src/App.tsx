@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
-import { createHashRouter, Navigate, Route, RouterProvider, Routes, useLocation, useNavigate } from 'react-router';
+import { createHashRouter, Navigate, Outlet, RouterProvider, useLocation, useNavigate } from 'react-router';
 import { invoke } from './api';
 import { Banners } from './components/Banners';
 import { CommandPalette, isPaletteShortcut, PALETTE_SHORTCUT } from './components/CommandPalette';
@@ -20,8 +20,6 @@ import { Today } from './screens/Today';
 import { Unlock } from './screens/Unlock';
 
 // Not <HashRouter>: with that, a screen could not use useBlocker to ask before changes are lost.
-const router = createHashRouter([{ path: '*', element: <Shell /> }]);
-
 export function App() {
   const status = useVaultStatus();
   const state = status === 'unknown' ? undefined : status?.state;
@@ -45,7 +43,7 @@ export function App() {
     case 'locked':
       return <Unlock />;
     case 'unlocked':
-      return <RouterProvider router={router} />;
+      return <RouterProvider router={router} onError={(error) => console.error('A screen could not be shown', error)} />;
     default:
       return null;
   }
@@ -58,6 +56,38 @@ const SCREENS: Record<string, ReactElement> = {
   '/school-setup': <SchoolSetup />,
   '/settings': <Settings />,
 };
+
+// Not <HashRouter>: with that, a screen could not use useBlocker to ask before changes are lost.
+const router = createHashRouter([
+  {
+    element: <Shell />,
+    errorElement: (
+      <main className="card">
+        <h1>Teacher's Helper</h1>
+        <ErrorText text="Teacher's Helper could not show this. Quit it and open it again." />
+      </main>
+    ),
+    children: [
+      {
+        // Takes the place of a screen that fails. The sidebar and Lock stay.
+        errorElement: (
+          <main className="screen">
+            <ErrorText text="This screen could not be shown. Open another one, or try this one again." />
+          </main>
+        ),
+        children: [
+          // With /*, so that an area can have pages of its own, as Teaching does.
+          ...ROUTES.map(({ path, label }) => ({
+            path: `${path}/*`,
+            element: SCREENS[path] ?? <Placeholder label={label} />,
+          })),
+          { path: '/today/checklists', element: <Checklists /> },
+          { path: '*', element: <Navigate to="/today" replace /> },
+        ],
+      },
+    ],
+  },
+]);
 
 // If the lock fails, the main process sends the banner that says so.
 const lock = () => void invoke('vault:lock', undefined);
@@ -121,14 +151,7 @@ function Shell() {
         </header>
         <Banners />
         <div className="content" ref={content} tabIndex={-1}>
-          <Routes>
-            {/* With /*, so that an area can have pages of its own, as Teaching does. */}
-            {ROUTES.map(({ path, label }) => (
-              <Route key={path} path={`${path}/*`} element={SCREENS[path] ?? <Placeholder label={label} />} />
-            ))}
-            <Route path="/today/checklists" element={<Checklists />} />
-            <Route path="*" element={<Navigate to="/today" replace />} />
-          </Routes>
+          <Outlet />
         </div>
       </div>
       <LibraryPalette />

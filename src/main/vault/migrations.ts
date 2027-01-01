@@ -57,6 +57,7 @@ export const MIGRATIONS: Migration[] = [
         ALTER TABLE task ADD COLUMN lab_id TEXT REFERENCES lab(id) ON DELETE SET NULL;
         ALTER TABLE task ADD COLUMN lab_run_id TEXT REFERENCES lab_run(id) ON DELETE CASCADE;
         ALTER TABLE task ADD COLUMN prep_days_before INTEGER;
+        ALTER TABLE task ADD COLUMN done_at TEXT;
       `);
     },
   },

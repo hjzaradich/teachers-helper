@@ -114,7 +114,7 @@ function start() {
   configureIpc({ isUnlocked });
   registerVaultHandlers(vault, lock);
   registerSettingsHandlers(settings, backupDirChosen);
-  registerTaskHandlers(vault);
+  registerTaskHandlers(vault, clock);
   registerExportHandlers(vault, holdQuit);
   registerBackupHandlers({
     vault,

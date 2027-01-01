@@ -19,6 +19,8 @@ export interface Task {
   /** YYYY-MM-DD: a day, without a time. */
   dueDate: string | null;
   done: boolean;
+  /** Null while it is open, and for one that was finished before the app kept this. */
+  doneAt: string | null;
   createdAt: string;
   notes: string;
   /** One of the few picked out to do first. A finished task has no star. */

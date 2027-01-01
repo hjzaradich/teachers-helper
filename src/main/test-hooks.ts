@@ -36,8 +36,9 @@ export const testHooks: TestHooks | null =
         backupLimitMs: null,
         setIdleSeconds: (n) => (idleSeconds = n),
         setNow: (iso) => {
-          stoppedAt = iso === null ? null : new Date(iso).getTime();
-          if (Number.isNaN(stoppedAt)) throw new Error(`Not a time: ${iso}`);
+          const time = iso === null ? null : new Date(iso).getTime();
+          if (Number.isNaN(time)) throw new Error(`Not a time: ${iso}`);
+          stoppedAt = time;
           afterSetNow();
         },
         openedPaths: [],

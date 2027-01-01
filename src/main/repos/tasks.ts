@@ -26,6 +26,7 @@ interface TaskRow {
   title: string;
   due_date: string | null;
   done: number;
+  done_at: string | null;
   created_at: string;
   notes: string;
   starred: number;
@@ -86,9 +87,14 @@ export function updateTask(
   ]);
 }
 
-export function setTaskDone(db: Db, id: string, done: boolean): void {
-  // A finished task gives up its star, so that another can have it.
-  db.run('UPDATE task SET done = ?1, starred = CASE WHEN ?1 THEN 0 ELSE starred END WHERE id = ?2', [done ? 1 : 0, id]);
+export function setTaskDone(db: Db, id: string, done: boolean, now: Date): void {
+  // A finished task gives up its star, so that another can have it. One that was done already keeps its time.
+  db.run(
+    `UPDATE task SET done = ?1, starred = CASE WHEN ?1 THEN 0 ELSE starred END,
+       done_at = CASE WHEN NOT ?1 THEN NULL WHEN done THEN done_at ELSE ?3 END
+     WHERE id = ?2`,
+    [done ? 1 : 0, id, now.toISOString()],
+  );
 }
 
 export function setTaskStarred(db: Db, id: string, starred: boolean): void {
@@ -117,6 +123,7 @@ function toTask(row: TaskRow): Task {
     title: row.title,
     dueDate: row.due_date,
     done: row.done !== 0,
+    doneAt: row.done_at,
     createdAt: row.created_at,
     notes: row.notes,
     starred: row.starred !== 0,

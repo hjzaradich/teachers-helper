@@ -28,6 +28,10 @@ test('a test can set the time the app goes by, and give it back', async ({ launc
     });
   await setNow(app, '2031-03-04T07:30:00');
   expect(await backUp()).toBe(new Date('2031-03-04T07:30:00').getTime());
+  await expect(setNow(app, 'noon')).rejects.toThrow('Not a time: noon');
+  // A time that is refused changes nothing.
+  const task = await page.evaluate(() => (window as any).th.invoke('tasks:add', { title: 'Order yeast' }));
+  expect(task.createdAt).toBe(new Date('2031-03-04T07:30:00').toISOString());
   await setNow(app, null);
   expect(Math.abs((await backUp()) - Date.now())).toBeLessThan(60_000);
 });
