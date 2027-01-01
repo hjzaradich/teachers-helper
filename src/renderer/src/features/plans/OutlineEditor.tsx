@@ -1,17 +1,16 @@
-import { useId, useState } from 'react';
+import { useId } from 'react';
 import { SEGMENT_KINDS } from '../../../../shared/draft-formats';
 import { SEGMENT_WORDS } from '../../../../shared/plans/words';
 import { Field } from '../../components/Field';
 import type { DraftViewProps } from '../handoff/DraftViews';
 import { SelectField } from '../labs/fields';
 import { listOf, Rows } from '../labs/Rows';
-import { LongText, ShortText } from './fields';
+import { LinesField, LongText, ShortText, Written } from './fields';
 import {
   asOutline,
   BLANK_CHECK_IN,
   BLANK_DAY,
   BLANK_SEGMENT,
-  linesOf,
   minutesFrom,
   minutesOf,
   startsOf,
@@ -95,16 +94,6 @@ function DayText({ day: { title, segments }, index, classMinutes }: { day: DayEd
         </div>
       ))}
     </section>
-  );
-}
-
-function Written({ label, text }: { label: string; text: string }) {
-  return (
-    text && (
-      <p className="plan-written">
-        <strong>{label}:</strong> {text}
-      </p>
-    )
   );
 }
 
@@ -207,7 +196,7 @@ function SegmentFields({ segment, change, label }: { segment: SegmentEdit; chang
       </div>
       <LongText label="You do" value={segment.teacherDoes} onChange={(teacherDoes) => set({ teacherDoes })} />
       <LongText label="Students do" value={segment.studentsDo} onChange={(studentsDo) => set({ studentsDo })} />
-      <NeededField uses={segment.uses} onChange={(uses) => set({ uses })} />
+      <LinesField label="Needed, one thing on each line" lines={segment.uses} onChange={(uses) => set({ uses })} />
       <PlanRows
         items={segment.checkIns}
         onChange={(checkIns) => set({ checkIns })}
@@ -220,22 +209,6 @@ function SegmentFields({ segment, change, label }: { segment: SegmentEdit; chang
         {(checkIn, row) => <CheckInFields checkIn={checkIn} change={row.change} />}
       </PlanRows>
     </>
-  );
-}
-
-/** Keeps the empty line she has just begun, which is not yet a thing that is needed. */
-function NeededField({ uses, onChange }: { uses: string[]; onChange(next: string[]): void }) {
-  const [typed, setTyped] = useState('');
-  const saved = uses.join('\n');
-  return (
-    <LongText
-      label="Needed, one thing on each line"
-      value={linesOf(typed).join('\n') === saved ? typed : saved}
-      onChange={(text) => {
-        setTyped(text);
-        onChange(linesOf(text));
-      }}
-    />
   );
 }
 

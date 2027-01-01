@@ -71,9 +71,9 @@ export function asOutline(content: unknown): OutlineEdit {
 }
 
 const isKind = (value: unknown): value is SegmentKind => typeof value === 'string' && Object.hasOwn(SEGMENT_WORDS, value);
-const textOf = (value: unknown): string => (typeof value === 'string' ? value : '');
-const listOf = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
-const fieldsOf = (value: unknown): Record<string, unknown> =>
+export const textOf = (value: unknown): string => (typeof value === 'string' ? value : '');
+export const listOf = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
+export const fieldsOf = (value: unknown): Record<string, unknown> =>
   typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};
 
 export function moved<T>(items: T[], from: number, to: number): T[] {

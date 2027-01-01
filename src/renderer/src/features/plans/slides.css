@@ -1,0 +1,150 @@
+/* Slides. Loaded for every screen, so the names start with "plan". */
+
+.plan-slides {
+  margin-top: var(--space-4);
+}
+
+/* A slide, with what is only in her notes beside it, or below it in a narrow window */
+
+.plan-slide {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 3fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+
+@media (max-width: 960px) {
+  .plan-slide {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.plan-slide-notes {
+  padding-left: var(--space-3);
+  border-left: 3px solid var(--line);
+}
+
+.plan-slide-notes > h3 {
+  margin-bottom: var(--space-2);
+}
+
+.plan-slide-notes > p {
+  margin-bottom: var(--space-2);
+}
+
+.plan-slide [aria-hidden] {
+  margin-bottom: var(--space-4);
+}
+
+/* The picture. Lengths are parts of its width, which is 960 points in the file: 1cqw is 9.6 points. */
+
+.plan-picture {
+  container-type: inline-size;
+}
+
+.plan-paper {
+  /* A slide is white, also in the dark. */
+  color-scheme: light;
+  background: Canvas;
+  color: CanvasText;
+  border: 1px solid var(--line);
+  /* One with much on it gets taller, so that nothing of it is hidden. */
+  aspect-ratio: 16 / 9;
+  padding: 0 5cqw 2cqw;
+  font-size: max(var(--text-small), 2.9cqw);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.plan-paper > p {
+  display: grid;
+  align-content: center;
+  min-height: 12cqw;
+  margin: 0;
+  padding-top: 2cqw;
+  font-size: max(var(--text), 3.75cqw);
+  text-align: center;
+  white-space: pre-line;
+}
+
+.plan-paper > ul {
+  margin: 0;
+  padding-left: 1.3em;
+  list-style: disc; /* in the editor, it is a list in a list */
+}
+
+.plan-paper li {
+  margin: 0.2em 0 0;
+  white-space: pre-line;
+}
+
+.plan-paper-title {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  text-align: center;
+}
+
+.plan-paper-title > p {
+  font-size: max(var(--text-heading), 4.6cqw);
+}
+
+.plan-paper-title > ul {
+  padding: 0;
+  color: color-mix(in srgb, CanvasText 65%, Canvas);
+  list-style: none;
+}
+
+.plan-paper table {
+  width: 100%;
+  margin-top: 1.3cqw;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: max(var(--text-small), 1.7cqw);
+}
+
+.plan-paper :is(th, td) {
+  height: 1.5em;
+  padding: 0.1em 0.5em;
+  border: 1px solid Canvas;
+  text-align: left;
+  vertical-align: top;
+  white-space: pre-line;
+}
+
+.plan-paper th {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.plan-paper td {
+  background: color-mix(in srgb, var(--accent) 8%, Canvas);
+}
+
+.plan-paper tr:nth-child(odd) > td {
+  background: color-mix(in srgb, var(--accent) 18%, Canvas);
+}
+
+/* The cells of a table, to be changed */
+
+.plan-slide-table {
+  grid-column: 1 / -1;
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.plan-slide-table caption {
+  margin-bottom: var(--space-1);
+  font-weight: 500;
+  text-align: left;
+}
+
+.plan-slide-table :is(th, td) {
+  padding: 0 var(--space-1) var(--space-1) 0;
+  vertical-align: top;
+}
+
+.plan-slide-table th textarea {
+  font-weight: 600;
+}
