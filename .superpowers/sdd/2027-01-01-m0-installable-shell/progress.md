@@ -127,3 +127,5 @@ Briefs, reports and review packages sit beside this file and are not versioned.
 - Task 12: Ruling: the restore field also takes the recovery code — the panel's own note promises that — costs a small edit if wrong.
 - Task 12: Ruling: if the backup before an upgrade fails, the upgrade goes on, with the failure shown: a snapshot is always taken first — otherwise an unplugged drive would lock her out — costs one missing backup.
 - Task 12: Ruling: a hanging backup folder holds a quit for at most 15 seconds — costs one missing backup.
+- Task 12: Ruling: pruning keeps every backup of the current day — "newest per day" taken literally would delete this morning's backup when she presses Back up now, and two listed tests expect both — costs a little disk space.
+- Task 12: review round 1 found two Important: a backup copied a file damaged on disk and could later replace the good one; a restore that failed at the last file left the new keys file beside the old data. Six minors.
