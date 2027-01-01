@@ -1,0 +1,56 @@
+import { useEffect, useState } from 'react';
+import type { IpcInvoke } from '../../../shared/ipc-contract';
+import { invoke, messageOf, on } from '../api';
+
+/**
+ * Asks the main process for something, and asks again whenever one of `tables` changes.
+ * If that fails, the last answer stays and `error` says what went wrong.
+ */
+export function useQuery<K extends keyof IpcInvoke>(
+  channel: K,
+  req: IpcInvoke[K][0],
+  tables: string[],
+): { data: IpcInvoke[K][1] | undefined; error: string | null } {
+  // Compared by content, so that a request or list written inline is not a new one at every render.
+  const question = JSON.stringify([channel, req]);
+  const tableList = JSON.stringify(tables);
+  const [answer, setAnswer] = useState<{ question: string; data: IpcInvoke[K][1] }>();
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let asked = 0;
+    let newestAnswered = 0;
+    let stopped = false;
+
+    const ask = () => {
+      const turn = ++asked;
+      const isNews = () => {
+        if (stopped || turn < newestAnswered) return false;
+        newestAnswered = turn;
+        return true;
+      };
+      invoke(channel, req).then(
+        (data) => {
+          if (!isNews()) return;
+          setAnswer({ question, data });
+          setError(null);
+        },
+        (thrown) => {
+          if (isNews()) setError(messageOf(thrown));
+        },
+      );
+    };
+
+    const stopListening = on('data:changed', (change) => {
+      if (change.tables.some((table) => tables.includes(table))) ask();
+    });
+    ask();
+    return () => {
+      stopped = true;
+      stopListening();
+    };
+  }, [question, tableList]);
+
+  // The answer to another question, such as about another student, must not pass for this one's.
+  return { data: answer?.question === question ? answer.data : undefined, error };
+}

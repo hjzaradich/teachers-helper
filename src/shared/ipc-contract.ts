@@ -1,4 +1,4 @@
-import type { Settings, UnlockResult, VaultStatus } from './types';
+import type { Settings, Task, UnlockResult, VaultStatus } from './types';
 
 /** What a window can ask of the main process: channel → [request, response]. */
 export interface IpcInvoke {
@@ -13,6 +13,10 @@ export interface IpcInvoke {
   'settings:update': [Partial<Settings>, Settings];
   'dialog:pickFolder': [{ title: string; defaultPath?: string }, string | null];
   'print:window': [void, void];
+  'tasks:list': [void, Task[]];
+  'tasks:add': [{ title: string; dueDate?: string | null }, Task];
+  'tasks:setDone': [{ id: string; done: boolean }, void];
+  'tasks:delete': [{ id: string }, void];
 }
 
 /** What the main process tells every window. */
@@ -35,6 +39,10 @@ export const INVOKE_CHANNELS: Record<keyof IpcInvoke, true> = {
   'settings:update': true,
   'dialog:pickFolder': true,
   'print:window': true,
+  'tasks:list': true,
+  'tasks:add': true,
+  'tasks:setDone': true,
+  'tasks:delete': true,
 };
 
 export const EVENT_CHANNELS: Record<keyof IpcEvents, true> = {

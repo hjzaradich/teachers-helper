@@ -1,6 +1,7 @@
 import { ErrorText } from './components/ErrorText';
 import { useVaultStatus } from './hooks/useVaultStatus';
 import { FirstRun } from './screens/FirstRun';
+import { Today } from './screens/Today';
 import { Unlock } from './screens/Unlock';
 
 export function App() {
@@ -19,11 +20,7 @@ export function App() {
     case 'locked':
       return <Unlock />;
     case 'unlocked':
-      return (
-        <main className="screen">
-          <h1>Today</h1>
-        </main>
-      );
+      return <Today />;
     default:
       return null;
   }

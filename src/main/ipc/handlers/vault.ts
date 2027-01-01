@@ -1,9 +1,10 @@
 import type { WebContents } from 'electron';
 import { z } from 'zod';
 import { generateRecoveryCode } from '../../crypto/recovery-code';
+import { PlainError } from '../../plain-error';
 import { testHooks } from '../../test-hooks';
 import type { Vault } from '../../vault/vault';
-import { broadcast, handle, PlainError } from '../register';
+import { handle } from '../register';
 
 export function registerVaultHandlers(vault: Vault): void {
   handle('vault:status', z.void(), () => ({ state: vault.state() }));
@@ -30,8 +31,6 @@ export function registerVaultHandlers(vault: Vault): void {
   );
   handle('vault:lock', z.void(), () => vault.lock());
   handle('print:window', z.void(), (_req, event) => printPage(event.sender));
-
-  vault.on('state', (state) => broadcast('vault:state', { state }));
 }
 
 async function printPage(page: WebContents): Promise<void> {

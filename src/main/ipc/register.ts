@@ -1,13 +1,9 @@
 import { BrowserWindow, ipcMain, type IpcMainInvokeEvent } from 'electron';
 import type { z } from 'zod';
 import type { IpcEvents, IpcInvoke, IpcReply } from '../../shared/ipc-contract';
+import { PlainError } from '../plain-error';
 import { APP_ORIGIN } from '../security/app-protocol';
 import { devServerUrl } from '../security/network-block';
-
-/** An error whose message is written for the person at the screen. Any other error stays in the log. */
-export class PlainError extends Error {
-  override name = 'PlainError';
-}
 
 type Refusal = 'bad-sender' | 'bad-request' | 'locked';
 

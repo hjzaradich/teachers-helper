@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
+import { messageOf } from '../api';
 
 /**
  * Runs what a button or form does. A step returns a sentence if it did not work, or throws.
@@ -15,7 +16,7 @@ export function useAction() {
     try {
       setError((await step()) ?? null);
     } catch (thrown) {
-      setError(thrown instanceof Error ? thrown.message : String(thrown));
+      setError(messageOf(thrown));
     } finally {
       running.current = false;
     }

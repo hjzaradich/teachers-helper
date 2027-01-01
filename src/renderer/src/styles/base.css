@@ -125,7 +125,64 @@ button:disabled {
 /* Layouts */
 
 .screen {
-  padding: var(--space-5);
+  max-width: 760px;
+  padding: var(--space-5) var(--space-6);
+}
+
+.screen h1 {
+  margin-bottom: 0;
+}
+
+.date {
+  color: var(--ink-quiet);
+}
+
+.tasks {
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
+}
+
+.tasks li {
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.task {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-4);
+}
+
+.task label {
+  display: flex;
+  flex: 1;
+  gap: var(--space-3);
+  align-items: baseline;
+  min-width: 0;
+}
+
+.task label span {
+  overflow-wrap: anywhere;
+}
+
+.task input {
+  flex: none;
+  position: relative;
+  top: 2px; /* level with the middle of the first line */
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.task .done {
+  color: var(--ink-quiet);
+  text-decoration: line-through;
+}
+
+.due {
+  color: var(--ink-quiet);
+  white-space: nowrap;
 }
 
 /* One question at a time, in the middle of the window. */

@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, rmdirSync, rmSync, writeFileSync } from 'node:fs';
-import type { ElectronApplication, Page } from '@playwright/test';
-import { completeFirstRun, expect, test } from './fixtures';
+import type { Page } from '@playwright/test';
+import { completeFirstRun, expect, failWith, test } from './fixtures';
 
 test('first run: passcode, recovery code, folders, then Today', async ({ launchApp, documentsDir, userDataDir }) => {
   const { app, page } = await launchApp();
@@ -146,13 +146,6 @@ test('two passcodes that differ are pointed out quietly, in both forms', async (
   await expect(page.getByLabel('New passcode')).toHaveAccessibleDescription('At least 6 characters.');
   await check(page, 'New passcode');
 });
-
-// Makes the main process answer a channel with an error.
-const failWith = (app: ElectronApplication, channel: string, message: string) =>
-  app.evaluate(({ ipcMain }, [name, text]) => {
-    ipcMain.removeHandler(name);
-    ipcMain.handle(name, () => ({ ok: false, message: text }));
-  }, [channel, message]);
 
 test('an old print error does not hide a later one', async ({ launchApp }) => {
   const { app, page } = await launchApp();

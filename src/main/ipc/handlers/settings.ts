@@ -2,9 +2,10 @@ import { BrowserWindow, dialog, type OpenDialogOptions, type WebContents } from 
 import { constants } from 'node:fs';
 import { access, mkdir } from 'node:fs/promises';
 import { z } from 'zod';
+import { PlainError } from '../../plain-error';
 import { settingsPatchSchema, type SettingsStore } from '../../settings';
 import { testHooks } from '../../test-hooks';
-import { handle, PlainError } from '../register';
+import { handle } from '../register';
 
 export function registerSettingsHandlers(settings: SettingsStore): void {
   handle('settings:get', z.void(), () => settings.get());

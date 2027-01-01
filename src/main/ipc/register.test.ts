@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import { checkRequest, configureIpc, handle, PlainError } from './register';
+import { PlainError } from '../plain-error';
+import { checkRequest, configureIpc, handle } from './register';
 
 type Listener = (event: { senderFrame: { url: string } | null }, payload: unknown) => Promise<unknown>;
 const listeners = vi.hoisted(() => new Map<string, unknown>());

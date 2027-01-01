@@ -102,7 +102,7 @@ export const test = base.extend<Fixtures>({
   },
 });
 
-// The two helpers below also run on the packaged app, which has no test hooks.
+// The three helpers below also run on the packaged app, which has no test hooks.
 
 /** Goes through first run and ends on Today. */
 export async function completeFirstRun({ page }: Ctx, passcode: string): Promise<{ recoveryCode: string }> {
@@ -123,5 +123,20 @@ export async function unlock(page: Page, passcode: string): Promise<void> {
   await page.getByRole('button', { name: 'Unlock' }).click();
   await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible();
 }
+
+/** Adds a task on Today and waits until it is listed. */
+export async function addTask(page: Page, title: string): Promise<void> {
+  const field = page.getByLabel('New task');
+  await field.fill(title);
+  await field.press('Enter');
+  await expect(page.getByRole('checkbox', { name: title, exact: true })).toBeVisible();
+}
+
+/** Makes the main process answer a channel with an error. */
+export const failWith = (app: ElectronApplication, channel: string, message: string) =>
+  app.evaluate(({ ipcMain }, [name, text]) => {
+    ipcMain.removeHandler(name);
+    ipcMain.handle(name, () => ({ ok: false, message: text }));
+  }, [channel, message]);
 
 export { expect };
