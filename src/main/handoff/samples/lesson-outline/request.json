@@ -119,7 +119,7 @@
                         "items": {
                           "type": "string",
                           "minLength": 1,
-                          "maxLength": 200
+                          "maxLength": 255
                         }
                       },
                       "checkIns": {

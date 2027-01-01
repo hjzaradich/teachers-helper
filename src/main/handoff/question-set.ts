@@ -68,10 +68,10 @@ export function questionSetJob(id: string, title: string, input: QuestionSetInpu
 export function lookAtQuestions(set: QuestionSet, input: QuestionSetInput): string[] {
   const found: string[] = [];
   if (set.hooks.length !== input.hooks) {
-    found.push(`There are ${set.hooks.length} opening questions, and you asked for ${input.hooks}.`);
+    found.push(`Opening questions: you asked for ${input.hooks}, and there are ${set.hooks.length}.`);
   }
   if (set.checkIns.length !== input.checkIns) {
-    found.push(`There are ${set.checkIns.length} check-in questions, and you asked for ${input.checkIns}.`);
+    found.push(`Check-in questions: you asked for ${input.checkIns}, and there are ${set.checkIns.length}.`);
   }
   set.checkIns.forEach(({ choices, answer }, i) => {
     if (choices.length === 0) return;

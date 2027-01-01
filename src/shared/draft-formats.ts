@@ -38,7 +38,7 @@ const segmentSchema = z.strictObject({
   teacherDoes: line(2000),
   studentsDo: line(2000),
   /** What is needed for it: one of her own materials by its title, or a thing such as mini whiteboards. */
-  uses: z.array(line(200)).max(15),
+  uses: z.array(line(255)).max(15),
   /** Questions to ask in this part of the lesson. */
   checkIns: z
     .array(

@@ -23,7 +23,7 @@ const INSTRUCTIONS = `Write the content of a slide deck for a high-school biolog
 What the input means
 - outline: the approved lesson. Each day has timed segments, with what the teacher and the students do and the questions to ask.
 - day: which day the slides are for, counted from 1. Use only that day, and the other days only to know what comes before and after. null means all days.
-- maxSlides: the most slides there may be. null means they did not say. Then use about one slide for every 4 to 5 minutes of class.
+- maxSlides: the most slides there may be. null means they did not say. Then use about one slide for every 4 to 5 minutes of class, and never more than 40.
 - notes: anything else they want.
 
 What goes on the slides

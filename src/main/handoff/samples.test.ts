@@ -92,7 +92,7 @@ test.each(broken)('the app and the checker both refuse a %s with %s', (name, _wh
 
 // A number she asked for is in the request's schema, so Claude fixes it. The app only mentions it.
 const wrongNumber: [string, () => unknown, string][] = [
-  ['lesson-outline', () => changed(outline(), (o) => o.days.pop()), 'You asked for 2 days, and the outline covers 1.'],
+  ['lesson-outline', () => changed(outline(), (o) => o.days.pop()), 'Days: you asked for 2, and the outline has 1.'],
   [
     'slide-deck',
     () => changed(deck(), (d) => d.slides.push(d.slides[0])),
@@ -101,7 +101,7 @@ const wrongNumber: [string, () => unknown, string][] = [
   [
     'question-set',
     () => changed(questions(), (q) => q.hooks.pop()),
-    'There are 2 opening questions, and you asked for 3.',
+    'Opening questions: you asked for 3, and there are 2.',
   ],
 ];
 test.each(wrongNumber)('a wrong number in a %s goes back to Claude, and the app still takes it', (name, make, says) => {
@@ -190,6 +190,13 @@ test.each(secondLooks)('a %s with %s is taken, and the teacher is told', (name, 
   expect(read(name, make()).lookAt).toContain(says);
 });
 
+test('a part worth 2 points may have fewer levels than she asked for', () => {
+  const small = changed(rubric(), (r) => {
+    r.criteria[2].levels = [2, 1, 0].map((points) => ({ points, description: 'x' }));
+  });
+  expect(read('rubric-draft', small).lookAt).toEqual(['The rubric adds up to 38 points, and you asked for 40.']);
+});
+
 test('a request that could not be answered is not made', () => {
   const rubricInput = { assignment: 'A', directions: ' ', levelsPerCriterion: 4, totalPoints: null, notes: '' };
   expect(() => rubricDraftJob('r', 'R', rubricInput)).toThrow();
@@ -218,6 +225,7 @@ test('the code that builds requests can reach nothing but formats', () => {
   for (const file of files) {
     const code = readFileSync(join(__dirname, file), 'utf8');
     for (const [, from] of code.matchAll(/(?:from|import|require)\s*\(?\s*['"]([^'"]+)['"]/g)) {
+      expect(['./fixtures', './samples'], file).not.toContain(from);
       expect(from, file).toMatch(/^(zod|\.\/[a-z-]+|\.\.\/\.\.\/shared\/(content|draft)-formats)$/);
     }
   }

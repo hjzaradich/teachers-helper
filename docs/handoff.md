@@ -156,10 +156,10 @@ Choices made:
 - A rubric criterion carries `basis`, the words of the directions it rests on, so the teacher sees what Claude added. It is for the review, not for the saved rubric. Otherwise the shape is that of the starter rubrics. Sort levels by points on import: the format cannot hold Claude to an order.
 - Points in the directions win over the total the teacher typed, because students have seen them.
 - Outlines and slides never hold steps for a wet lab. They name it, and the lab kit with its safety check does the rest.
-- No job asks students about their own or their family's health, body, traits, ancestry or beliefs.
+- The outline, slides and questions never ask students about their own or their family's health, body, traits, ancestry or beliefs.
 - Answers to questions on slides have their own field, so the app can keep them in the speaker notes.
 
-Left for Milestone 3: the forms, sending a file as an attachment or as text, and the test of every job type against the practice class. Until then a test makes sure that the code that builds requests imports nothing but the formats.
+Left for Milestone 3: the forms, sending a file as an attachment or as text, whether the lab job should also keep away from questions about students' own health and family (its instructions only rule out body fluids, and changing them changes the trial request), and the test of every job type against the practice class. Until then a test makes sure that the code that builds requests imports nothing but the formats.
 
 ## The Windows test copy
 

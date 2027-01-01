@@ -80,7 +80,7 @@ export function lessonOutlineJob(id: string, title: string, input: LessonOutline
 export function lookAtOutline(outline: LessonOutline, input: LessonOutlineInput): string[] {
   const found: string[] = [];
   if (outline.days.length !== input.days) {
-    found.push(`You asked for ${input.days} days, and the outline covers ${outline.days.length}.`);
+    found.push(`Days: you asked for ${input.days}, and the outline has ${outline.days.length}.`);
   }
   outline.days.forEach((day, i) => {
     const minutes = day.segments.reduce((sum, segment) => sum + segment.minutes, 0);

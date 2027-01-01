@@ -35,7 +35,7 @@ What to score
 Levels and points
 - List the levels from most points to fewest. No two levels in a criterion have the same points.
 - \`points\` are whole numbers. A level's points are multiplied by the criterion's \`weight\`, and the assignment's total is the top level of each criterion times its weight, added up.
-- If the directions give points for each part, use them as the top level and keep \`weight\` at 1. The lowest level is then 0, for a part that is missing, and the levels between are spread so that weak but real work still earns something.
+- If the directions give points for each part, use them as the top level and keep \`weight\` at 1. The lowest level is then 0, for a part that is missing, and the levels between are spread so that weak but real work still earns something. If a part has too few points for that many levels, give it fewer levels. If it is worth more than 100, split it into criteria.
 - If not, use the same points for every criterion, from levelsPerCriterion down to 1, and give the criteria that matter most a \`weight\` of 2.
 - Points in the directions come before totalPoints, because students have seen them. If they add up to something else than totalPoints, keep them and say in your note how the teacher could reach the total. Otherwise, if totalPoints is set, the total must be exactly that: change weights or points until it is, and keep numbers a teacher can add up in their head. Add it up again at the end.
 - If the directions give a range, such as 8 to 10 points, use the top of the range and say so in your note.
@@ -88,7 +88,8 @@ export function lookAtRubric(rubric: RubricDraft, input: RubricDraftInput): stri
     if (new Set(levels.map((level) => level.points)).size < levels.length) {
       found.push(`Two levels of “${name}” are worth the same points.`);
     }
-    if (levels.length !== input.levelsPerCriterion) {
+    // A part worth 2 points has room for three levels at most.
+    if (levels.length !== Math.min(input.levelsPerCriterion, top(levels) + 1)) {
       found.push(`“${name}” has ${levels.length} levels, and you asked for ${input.levelsPerCriterion}.`);
     }
     if (!basis) found.push(`“${name}” is not in your directions. Claude added it.`);
