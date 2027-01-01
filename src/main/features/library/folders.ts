@@ -1,5 +1,6 @@
 import { mkdir, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
+import { cleanName, shortened } from '../../file-name';
 import { PlainError } from '../../plain-error';
 
 const MAX_CHARACTERS = 80;
@@ -35,17 +36,8 @@ export const shownName = (name: string): string => name.replaceAll(':', '/');
 
 /** What a course or unit name becomes on disk. Throws a PlainError if nothing is left, or a Mac would show a document. */
 export function folderName(name: string): string {
-  const cleaned = name
-    .normalize('NFC')
-    .replace(/[/\\:*?"<>|\p{Cc}\p{Cs}]/gu, '')
-    .replace(/\s+/g, ' ')
-    .replace(/^[\s.]+/, '');
-  let folder = '';
-  for (const character of [...cleaned].slice(0, MAX_CHARACTERS)) {
-    if (Buffer.byteLength(folder + character) > MAX_BYTES) break;
-    folder += character;
-  }
-  folder = folder.trim();
+  const cleaned = [...cleanName(name.normalize('NFC'), '')].slice(0, MAX_CHARACTERS).join('');
+  const folder = shortened(cleaned, MAX_BYTES).trim();
   if (folder === '') throw new PlainError('Type a name with letters or numbers in it.');
   if (isPackage(folder)) {
     throw new PlainError(`A name cannot end in ${folder.slice(folder.lastIndexOf('.'))}, because a Mac would show the folder as a document.`);
