@@ -30,3 +30,8 @@ Branch: `claude/project-thread-7hm1kg`, from `claude/project-thread-s839ru` at 2
 
 - Shared pieces for PC1 to PC3, agreed with the joining session: 1cbfd5a, made by this track's controller; reviewed with C1.
 - PC5 Ruling: after C1, C2 and C3 are built at the same time, C3 in a worktree of its own — they share only `approve.ts` and `style.css` — costs a small merge.
+- Task C1: built (b33bf6a). Review: two important (an open remove question can move to another day's part; a failed save on opening hides the unfinished state), four minor taken into round 1.
+- Task C1: fix round 1/5 (first important and three minor addressed, deaf792; the second waits for `missing` in the contract, allowed by the joining session).
+- Task C3: built on wip-c3 (1e83abf), merged. Review: approved, six minor; the layout of the picture, the retry when deleting and line breaks in a point are fixed next.
+- Ruling: approving, moving, adding and removing days and parts are all in the editors, more than the plan names — an answer can have a day or slide too few — costs nothing if wrong.
+- Task C3: minor (deferred): if a scan of the library takes over 2 seconds and she leaves the page and comes back, it can say for a moment that the file is no longer where the app put it. For J1: let the library say that it is still looking.
