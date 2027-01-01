@@ -192,7 +192,7 @@ Expected: FAIL, executable not found.
 
 - [ ] **Step 3: Write `electron-builder.yml` and teach the fixture about `TH_APP_PATH`**
 
-`appId: app.teachershelper.desktop`; `productName: Teacher's Helper`; `directories.output: dist`; `files: [out/**, package.json]`; `linux.target: dir`; `linux.executableName: teachers-helper`; `mac.target: dmg` for `arm64` and `x64`; `mac.category: public.app-category.education`; `mac.identity: "-"` (an ad-hoc signature; confirm the key against the electron-builder 26 docs, and see Step 8 for the check that proves it); `mac.hardenedRuntime: false`; `artifactName: Teachers-Helper-${version}-${arch}.${ext}`. Scripts: `dist:dir` = `npm run build && electron-builder --dir`; `dist:mac` = `npm run build && electron-builder --mac --publish never`.
+`appId: app.teachershelper.desktop`; `productName: Teacher's Helper`; `directories.output: dist`; `files: [out/**, package.json]`; `linux.target: dir`; `linux.executableName: teachers-helper`; `mac.target: dmg` for `arm64` and `x64`; `mac.category: public.app-category.education`; `mac.identity: "-"` (an ad-hoc signature; confirm the key against the electron-builder 26 docs, and see Step 8 for the check that proves it); `mac.hardenedRuntime: false`; `artifactName: Teachers-Helper-${version}-${arch}.${ext}`. Scripts: `dist:dir` = `npm run build && electron-builder --dir --publish never`; `dist:mac` = `npm run build && electron-builder --mac --publish never`.
 
 Checked with electron-builder 26.18 before this plan was handed over:
 - `executableName` must sit under `linux`. At the top level it also renames the Mac app folder to `teachers-helper.app`.
@@ -555,7 +555,7 @@ class Persistence {
 }
 ```
 
-`delayMs` defaults to 300. The timer starts at the first unsaved change and is not restarted by later ones. A change that arrives while a write is in flight causes one more write after it. A save calls `getBytes` and `encrypt` synchronously when it starts, writes the vault, then calls `maybeTake`, then `prune`. `onSaved` is called after every vault write that succeeds. `flush()` with nothing unsaved waits for a write in flight and starts none. `flush()` rejects if its write fails. After a failed write `onError` is called, `pending` stays true, and the scheduler tries again by itself every 5 seconds until a write succeeds; a `markDirty` or `flush` in the meantime tries again at once.
+`delayMs` defaults to 200, which leaves time for the write inside the 300 ms limit. The timer starts at the first unsaved change and is not restarted by later ones. A change that arrives while a write is in flight causes one more write after it. A save calls `getBytes` and `encrypt` synchronously when it starts, writes the vault, then calls `maybeTake`, then `prune`. `onSaved` is called after every vault write that succeeds. `flush()` with nothing unsaved waits for a write in flight and starts none; with `{ snapshot: true }` it still takes a forced snapshot, from the encrypted data file already on disk. Once the data file is written the save has succeeded: a failed snapshot or prune is logged, and does not reject, retry or call `onError`. `flush()` rejects if its write fails. After a failed write `onError` is called, `pending` stays true, and the scheduler tries again by itself every 5 seconds until a write succeeds; a `markDirty` or `flush` in the meantime tries again at once.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -679,7 +679,7 @@ class Vault extends EventEmitter {
 }
 ```
 
-`unlock` order: derive the key, run `cleanStaleTemp`, decrypt (`IntegrityError` gives `corrupt`), open, and if the stored version is older than the latest, call `beforeMigrate`, force a snapshot, then migrate. `NewerVersionError` gives `newer-version` and touches nothing on disk. `recoverFrom` checks that the snapshot decrypts with the passcode's key, renames the damaged file to `vault.damaged-<timestamp>.thdb`, writes the snapshot in its place, then unlocks. A passcode shorter than 6 characters is rejected by `create`, `changePasscode` and `unlockWithRecovery`; `create` also rejects a recovery code that does not match `RECOVERY_CODE_PATTERN` after normalizing. The keys file is written with `writeFileAtomic`. If the flush inside `lock()` fails, `lock()` rejects and the vault stays unlocked, so unsaved changes are never dropped.
+`unlock` order: derive the key, run `cleanStaleTemp`, decrypt (`IntegrityError` gives `corrupt`), open, and if the stored version is older than the latest, call `beforeMigrate`, force a snapshot, then migrate. `NewerVersionError` gives `newer-version` and touches nothing on disk. `recoverFrom` checks that the snapshot decrypts with the passcode's key, renames the damaged file to `vault.damaged-<timestamp>.thdb`, writes the snapshot in its place, then unlocks. A passcode shorter than 6 characters is rejected by `create`, `changePasscode` and `unlockWithRecovery`; `create` also rejects a recovery code that does not match `RECOVERY_CODE_PATTERN` after normalizing. The keys file is written with `writeFileAtomic`. If the flush inside `lock()` fails, `lock()` rejects and the vault stays unlocked, so unsaved changes are never dropped. Overlapping `lock()` calls share one lock, and locking a locked vault does nothing. `create` writes the keys file first and removes it again if the data file cannot be written, so setup can be retried. `unlockWithRecovery` saves the new passcode when the data file is `corrupt` too, so a snapshot can be restored with it; for `newer-version` it changes nothing on disk.
 
 - [ ] **Step 1: Write the failing tests** (temp folder per test; `FAST` kdf with N=1024; `code = generateRecoveryCode()`)
 
@@ -830,7 +830,7 @@ function unlock(page: Page, passcode: string): Promise<void>;                   
 
 `handle` runs every request through `checkRequest`. Allowed origins are `app://bundle`, plus the dev server when unpackaged. Settings defaults: the three default folders from `Paths`, `autoLockMinutes: 15`, `shortcut: 'Control+Alt+N'`, `windowBounds: null`. `SettingsStore.update` clamps `autoLockMinutes` to 5..60 and writes synchronously (`writeFileSync` to `settings.json.tmp`, then `renameSync`), so the new value is on disk when it returns and two updates in a row cannot collide. `settings:update` creates a folder it is given and rejects the change if it cannot. Under test hooks, `dialog:pickFolder` returns `__thTest.nextFolderPick` and leaves it set, `print:window` increments `__thTest.printCalls`, and `TH_TEST_EXTRA_MIGRATION=1` builds the vault with one extra no-op migration.
 
-`App.tsx` shows `FirstRun` for state `none`, `Unlock` for `locked`, and a `Today` heading for `unlocked`. No vault, key file or folder is created until `Finish`, so closing the app during first run leaves no data behind.
+`App.tsx` shows `FirstRun` for state `none`, `Unlock` for `locked`, and a `Today` heading for `unlocked`. No vault, key file or folder is created until `Finish`, so closing the app during first run leaves no data behind. If `Finish` fails, the screen says so in plain words and can be tried again. The fixture helpers never use `__thTest`, because Task 9 runs them on the packaged app.
 
 Screen copy (exact):
 - First run, step 1: heading `Choose a passcode`; help `At least 6 characters. Without it or your recovery code, your data cannot be opened.`; two fields `Passcode` and `Type it again`; button `Continue`, disabled until both match and are 6 or more characters.
@@ -1182,7 +1182,7 @@ class Backups {
 'backup:error': { message: string }; 'backup:changed': null      // 'backup:changed' after every run, whether it worked or not
 ```
 
-`run` calls are queued, so only one backup is written at a time. `restore` first copies the current vault, keys file and attachments to `<userData>/pre-restore-<timestamp>/`, skipping any that do not exist, and never deletes that folder. The `backup:restore` handler locks the vault if it is unlocked, restores, then unlocks with the given passcode and returns that result. Callers flush the vault before `run`. Triggers wired in `index.ts`: whenever the vault becomes unlocked and `dueToday()`; on quit if the vault changed since the last backup; as the vault's `beforeMigrate`.
+`run` calls are queued, so only one backup is written at a time. `restore` first copies the current vault, keys file and attachments to `<userData>/pre-restore-<timestamp>/`, skipping any that do not exist, and never deletes that folder. The `backup:restore` handler locks the vault if it is unlocked, restores, then unlocks with the given passcode and returns that result. A successful `run` prunes. Callers flush the vault before `run`. Triggers wired in `index.ts`: whenever the vault becomes unlocked and `dueToday()`; on quit, after the lock, if the vault changed since the last backup (a failed backup never stops the quit); as the vault's `beforeMigrate`.
 
 Screens: `BackupPanel` shows `Last backup: <time>` or the last error, a `Back up now` button, and a list with `Restore…` per backup, refreshed on every `backup:changed`. Clicking `Restore…` reveals a `Passcode` field and a `Restore` button under that backup; neither is on screen before that. The panel also shows the note `A backup opens with the passcode you had when it was made, or with your recovery code.` A failed backup also raises the banner `The backup did not work. Check the backup folder in Settings.` First run step 1 gets a link `Restore from a backup`, which replaces step 1 with a restore view: the backups in the default folder, `Choose another folder…`, and per backup `Restore…`, which reveals the `Passcode` field and `Restore` button in the same way. The Unlock screen, on `corrupt`, shows `Your data file is damaged. Choose a copy to restore.` with snapshots and backups listed newest first; `Restore…` there reuses the passcode just entered.
 
@@ -1290,7 +1290,7 @@ function exportAll(db: Db, targetDir: string, now: Date, appVersion: string): Pr
 'export:reveal': [void, void];       // shows the most recent export folder in Finder; takes no path from the window
 ```
 
-`exportAll` writes `<targetDir>/Teacher's Helper export YYYY-MM-DD HHmm/` (local time) holding `tables/<table>.csv` for every user table (UTF-8 with a byte-order mark), `database.sqlite` (unencrypted), and `README.txt` naming the files. The Settings section reads `Export everything`, with the warning `This export is not encrypted. Anyone who can open the folder can read it.`, a field labelled exactly `Passcode` and a `Choose folder and export` button. On success it shows the path and a `Show in Finder` button.
+`exportAll` reads everything it needs from the database before its first `await`, so a lock cannot interrupt it. It writes `<targetDir>/Teacher's Helper export YYYY-MM-DD HHmm/` (local time) holding `tables/<table>.csv` for every user table (UTF-8 with a byte-order mark), `database.sqlite` (unencrypted), and `README.txt` naming the files. The Settings section reads `Export everything`, with the warning `This export is not encrypted. Anyone who can open the folder can read it.`, a field labelled exactly `Passcode` and a `Choose folder and export` button. On success it shows the path and a `Show in Finder` button.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -1341,7 +1341,7 @@ git add -A && git commit -m "Export everything to ordinary files"
 
 **Interfaces:**
 - Consumes: `settings:get`, `settings:update`, `dialog:pickFolder`, `Vault.changePasscode`, `BackupPanel`, the export section from Task 13, and the fixture helper `completeFirstRun`. The three folder rows are labelled `Teaching library`, `Backups` and `Claude hand-off`, as in first run.
-- Produces: contract addition `'vault:changePasscode': [{ current: string; next: string }, { ok: boolean }]` (requires unlocked).
+- Produces: contract addition `'vault:changePasscode': [{ current: string; next: string }, { ok: boolean }]` (requires unlocked), and `'app:version': [void, string]` for `About`.
 
 Sections in order: `Folders` (three rows with `Change…`; under Backups the note `Earlier backups stay in the old folder.`; a folder that cannot be used shows `That folder cannot be used.`), `Security` (`Lock after idle minutes`, a number field; fields `Current passcode`, `New passcode`, `Type it again`, button `Change passcode`, confirmation `Passcode changed.`, errors `That passcode is not right.` and `At least 6 characters.`), `Backups`, `Export everything`, `About` (version number).
 

@@ -4,12 +4,12 @@
 
 | Milestone | Plan | Branch | State |
 |---|---|---|---|
-| 0. An app that installs | `docs/superpowers/plans/2027-01-01-m0-installable-shell.md` | `m0-installable-shell` | Not started |
+| 0. An app that installs | `docs/superpowers/plans/2027-01-01-m0-installable-shell.md` | `m0-installable-shell` | In progress since 2027-01-01 |
 | 1. Day-one tools | Not written yet | | Waits for Milestone 0 |
 | 2. Students, on a practice class | Not written yet | | Waits for Milestone 1 |
 | 3. Claude hand-off | Not written yet | | Waits for Milestone 2 |
 
-Last change: 2027-01-01. The repository holds the design, the plans and these notes. No code exists yet.
+Last change: 2027-01-01. Milestone 0 is being built, task by task, on its branch. Its ledger says which task is next.
 
 The task-by-task record of a running milestone is its ledger, `.superpowers/sdd/<plan name>/progress.md`.
 

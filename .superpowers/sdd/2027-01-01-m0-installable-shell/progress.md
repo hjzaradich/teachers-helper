@@ -1,0 +1,73 @@
+# SDD ledger — plan: docs/superpowers/plans/2027-01-01-m0-installable-shell.md
+
+Spec: docs/superpowers/specs/2027-01-01-teachers-helper-design.md (read). Branch: `m0-installable-shell`, from `main` at 544291d.
+Briefs, reports and review packages sit beside this file and are not versioned.
+
+## Pre-flight scan
+
+### Pairs of tasks that share a file or an interface
+
+| Tasks | Produced against consumed | Found |
+|---|---|---|
+| 1, 2 | `launchApp`, `relaunch`, `launchSecondCopy`; `playwright.config.ts` | Agree. Task 2 adds `TH_APP_PATH` to all three |
+| 1, 3 | `index.ts`, `createMainWindow` | Agree. The page URL moves to `app://bundle/index.html` |
+| 1, 10 | `platform.ts` arrives in Task 10, but start-up code often reads `process.platform` | R1 |
+| 1, 9 | Quit: Task 1 relies on Electron's default quit, Task 9 adds the flush | Agree |
+| 2, 9 | `smoke.spec.ts` runs `completeFirstRun` on the packaged app, where test hooks are absent | R2 |
+| 2, 10 | `ci.yml` and `electron-builder.yml` gain the tray image | Agree |
+| 2, 3-15 | The Mac job is run only at Tasks 2 and 15 | R3 |
+| 3, 8, 11 | `__thTest` is added to, never recreated | Agree |
+| 4, 7 | Key file and envelope signatures | Agree |
+| 5, 7 | `Db`, `migrate`, `NewerVersionError` | Agree |
+| 6, 7 | `flush({snapshot:true})` with nothing unsaved starts no write, but every lock and quit must leave a snapshot | R4 |
+| 6, 10 | A snapshot failure would raise the "not saved yet" banner although the data file was written | R5 |
+| 7, 8 | `create` throws when either file exists; `state()` is `none` when only one does | R6 |
+| 7, 8, 12 | On `corrupt` after a recovery code, the restore reuses "the passcode just entered" | R7 |
+| 7, 11 | Sleep and screen lock can both ask for a lock at once; `lock()` can reject | R8 |
+| 7, 12 | `beforeMigrate` is the backup trigger | Agree |
+| 8, 12, 14 | First run, Unlock and Settings label text | Agree. One exact `Passcode` field is on screen at a time in each test |
+| 8, 14 | `About` shows a version; no channel supplies it | R9 |
+| 9, 12 | Quit order: lock and flush, then the backup if something changed | R10 |
+| 12, 13, 14 | `Settings.tsx` is built up by three tasks in turn | Agree |
+| 13, 7 | `exportAll` is asynchronous, `Vault.read` is not; a lock could close the database partway | R11 |
+
+### Each task against itself
+
+| Task | Found |
+|---|---|
+| 1 | The plan's tests use `any` and unchecked array reads: R12 |
+| 2 | On a tag, electron-builder can try to publish by itself: R13 |
+| 3 | Agrees. Tests fail before the block, as written |
+| 4 | Agrees. 9 tests listed, 9 expected; the normalizing example works out |
+| 5 | Agrees. 5 tests |
+| 6 | 12 tests, arithmetic checked. `delayMs` 300 cannot put a change on disk within 300 ms: R14 |
+| 7 | Agrees. 11 tests |
+| 8 | A count is read straight after a click that crosses processes: R15 |
+| 9 | Agrees |
+| 10 | Agrees |
+| 11 | Agrees |
+| 12 | 38 seeded backups, 31 kept, oldest 2027-04-15: checked. No text says who calls `prune`: R10 |
+| 13 | Agrees. 3 files counted |
+| 14 | Agrees. Folder rows must be table rows, since the test looks them up by `row` |
+| 15 | Agrees |
+
+### Rulings
+
+- R1 Ruling: until Task 10 adds `platform.ts`, no code reads `process.platform`; nothing in Tasks 1-9 needs it — the constraint binds every task — costs nothing if wrong.
+- R2 Ruling: the fixture helpers never depend on `__thTest` or on Print — the packaged app has neither — costs a fixture edit if wrong.
+- R3 Ruling: the managing session also pushes `mac-test/m0` partway, after Tasks 8, 10 and 12 — a Mac-only failure found at Task 15 would be expensive — costs some free build time.
+- R4 Ruling: `flush({ snapshot: true })` with nothing unsaved writes no data file but still takes a forced snapshot, from the encrypted data file already on disk — spec section 7 says at every lock and quit — costs a near-duplicate snapshot if wrong.
+- R5 Ruling: once the data file is written the save has succeeded. A failed snapshot or prune is logged and does not reject, retry or call `onError` — the banner would otherwise be false — costs a less visible snapshot failure if wrong.
+- R6 Ruling: `create` writes the keys file first; if the data file then cannot be written, it removes the keys file it just made, so trying again works. First run shows any setup failure in plain words — otherwise one failed Finish blocks setup for good — costs a small edit if wrong.
+- R7 Ruling: `unlockWithRecovery` also saves the new passcode when the data file is `corrupt`, but changes nothing on disk for `newer-version` — restoring a snapshot then works with the passcode just chosen — costs a small edit if wrong.
+- R8 Ruling: overlapping `Vault.lock()` calls share one lock, and locking a locked vault does nothing. Callers handle a rejection; the save banner reports it — costs nothing if wrong.
+- R9 Ruling: Task 14 adds the channel `app:version` — smallest way to show the version — costs nothing if wrong.
+- R10 Ruling: a successful `Backups.run` prunes. On quit the order is lock, then back up if something changed, then exit; a failed backup never stops the quit — the spec sets the retention but no trigger — costs a one-line move if wrong.
+- R11 Ruling: `exportAll` reads everything from the database before its first `await` — costs nothing if wrong.
+- R12 Ruling: TypeScript `strict`, without `noUncheckedIndexedAccess`; `no-explicit-any` is off for `e2e/` only — the plan's tests are written that way — costs a config edit if wrong.
+- R13 Ruling: both `dist:dir` and `dist:mac` pass `--publish never` — only the release job attaches files — costs nothing if wrong.
+- R14 Ruling: `delayMs` defaults to 200, not 300 — spec section 7 says written within 300 ms, and a large file takes about 80 ms to save; every listed test still holds — costs a few more writes if wrong.
+- R15 Ruling: where a listed test reads `__thTest` straight after a click, `expect.poll` may replace the single read — same assertion, no race — costs nothing if wrong.
+
+## Tasks
+
