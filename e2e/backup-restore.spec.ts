@@ -328,3 +328,32 @@ test('a backup folder that does not answer holds up a quit only for a while', as
   const again = await relaunch(); await unlock(again.page, 'correct horse');
   await expect(again.page.getByRole('checkbox', { name: 'Order yeast' })).toBeVisible();
 });
+test('a backup keeps the attachments once, brings them back, and says when one is gone', async ({ launchApp, userDataDir, documentsDir }) => {
+  const ctx = await launchApp(); await completeFirstRun(ctx, 'correct horse');
+  // No screen attaches files yet. The app copies whatever is named like one of its attachments, and reads none.
+  const file = `${userDataDir}/attachments/made-up.tha`;
+  const bytes = 'THV1 stands in here for an encrypted work sample';
+  mkdirSync(`${userDataDir}/attachments`, { recursive: true }); writeFileSync(file, bytes);
+  await ctx.page.getByRole('link', { name: 'Settings' }).click(); await ctx.page.getByRole('button', { name: 'Back up now' }).click();
+  await expect(ctx.page.getByRole('button', { name: 'Restore…' })).toHaveCount(2);
+  const backups = `${documentsDir}/Teacher's Helper/Backups`;
+  expect(readdirSync(`${backups}/TH-attachments`)).toEqual(['made-up.tha']);
+  rmSync(file);
+
+  const restoreNewest = async () => {
+    await ctx.page.getByRole('button', { name: 'Restore…' }).first().click();
+    await ctx.page.getByRole('region', { name: 'Backups' }).getByLabel('Passcode').fill('correct horse');
+    await ctx.page.getByRole('button', { name: 'Restore', exact: true }).click();
+    await expect(ctx.page.getByRole('heading', { name: 'Today' })).toBeVisible();
+  };
+  await restoreNewest();
+  await expect.poll(() => existsSync(file) && readFileSync(file, 'utf8')).toBe(bytes);
+  await expect(ctx.page.getByText(/missing from the backup/)).toHaveCount(0);
+
+  // The backup made before that restore did not have the file. The one before it does.
+  rmSync(file); rmSync(`${backups}/TH-attachments/made-up.tha`);
+  await ctx.page.getByRole('link', { name: 'Settings' }).click();
+  await ctx.page.getByRole('button', { name: 'Restore…' }).nth(1).click();
+  await ctx.page.getByRole('region', { name: 'Backups' }).getByLabel('Passcode').fill('correct horse'); await ctx.page.getByRole('button', { name: 'Restore', exact: true }).click();
+  await expect(ctx.page.getByText('Your data is restored, but 1 work sample file is missing from the backup.', { exact: false })).toBeVisible();
+});

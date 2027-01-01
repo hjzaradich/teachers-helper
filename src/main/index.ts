@@ -11,7 +11,6 @@ import type { FeatureContext } from './features/context';
 import { registerGrading } from './features/grading';
 import { registerLabs } from './features/labs';
 import { registerLibrary } from './features/library';
-import { memoryAttachments } from './features/memory-attachments';
 import { registerPeople } from './features/people';
 import { registerSamples } from './features/samples';
 import { registerToday } from './features/today';
@@ -38,6 +37,7 @@ import {
   testHooks,
   testMigrations,
 } from './test-hooks';
+import { Attachments, sweepAttachments } from './vault/attachments';
 import { BACKUP_LIMIT_MS, Backups } from './vault/backup';
 import { Vault } from './vault/vault';
 import { buildAppMenu } from './windows/app-menu';
@@ -143,6 +143,8 @@ function start() {
   const isUnlocked = () => vault.state() === 'unlocked';
   const days = new DayWatch({ now: clock.now, isUnlocked });
   onSetNow(() => days.look());
+  const attachments = new Attachments({ dir: paths.attachmentsDir });
+  days.onDay(() => void sweepAttachments(vault, attachments, clock.now()));
 
   configureIpc({ isUnlocked });
   registerVaultHandlers(vault, lock);
@@ -171,7 +173,7 @@ function start() {
     onDay: (fn) => days.onDay(fn),
     mainWindow: () => mainWindow,
     openMainWindow: open,
-    attachments: memoryAttachments(), // until Task F4 brings the encrypted files
+    attachments,
     classView,
     holdLock: (fn) => void lockHolds.push(fn),
   };

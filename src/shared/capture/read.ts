@@ -349,7 +349,9 @@ function findStudents(words: Word[], students: CaptureStudent[], reserved: Set<s
   const first = words[0]?.key ?? '';
   if (first.length < 4) {
     // A short name is near only when the whole last name follows.
-    const named = students.filter((student) => nearFirst(student, first, 3) && wholeLast(words, 1, student) > 0);
+    const named = SHORT.has(first)
+      ? []
+      : students.filter((student) => nearFirst(student, first, 3) && wholeLast(words, 1, student) > 0);
     const length = named.length ? 1 + Math.max(...named.map((student) => wholeLast(words, 1, student))) : 0;
     return { students: byName(named), length, sure: false };
   }

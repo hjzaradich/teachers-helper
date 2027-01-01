@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { Snapshots } from './snapshots';
 
 const bytes = Buffer.from('encrypted');
+const two = (n: number) => String(n).padStart(2, '0');
 let time: Date;
 const clock = { now: () => time, set: (to: string | Date) => { time = new Date(to); } };
 let root: string;
@@ -68,5 +69,17 @@ describe('Snapshots', () => {
     for (const name of ['vault-20270104T110000000Z.thdb.tmp', 'notes.tmp']) writeFileSync(join(dir, name), 'x');
     await snaps.cleanStaleTemps();
     expect(readdirSync(dir).sort()).toEqual(['notes.tmp', 'vault-20270104T120000000Z.thdb']);
+  });
+
+  it('removes every snapshot, half-written ones too, and nothing else', async () => {
+    await snaps.clear(); // no folder yet
+    for (let m = 1; m <= 12; m++) { clock.set(`2027-01-04T12:${two(m)}:00Z`); await snaps.maybeTake(bytes, { force: true }); }
+    for (const name of ['vault-20270104T110000000Z.thdb.tmp', 'notes.txt']) writeFileSync(join(dir, name), 'x');
+    clock.set('2027-01-04T13:00:00Z');
+    // A take that was asked for first is removed too, and one asked for after stays.
+    await Promise.all([snaps.maybeTake(bytes), snaps.clear()]);
+    expect(readdirSync(dir)).toEqual(['notes.txt']);
+    expect(await snaps.maybeTake(bytes)).toBe(true);
+    expect(await snaps.list()).toHaveLength(1);
   });
 });

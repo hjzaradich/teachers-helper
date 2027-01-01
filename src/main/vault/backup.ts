@@ -1,4 +1,5 @@
-import { mkdir, open, readdir, readFile, rm } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { mkdir, open, readdir, readFile, rename, rm, rmdir, stat, writeFile, type FileHandle } from 'node:fs/promises';
 import { basename, dirname, join, relative } from 'node:path';
 import { z } from 'zod';
 import type { BackupInfo, BackupStatus } from '../../shared/types';
@@ -9,6 +10,7 @@ import { parseKeyFile } from '../crypto/keyfile';
 import type { Paths } from '../paths';
 import { PlainError } from '../plain-error';
 import { removeFile, writeFileAtomic } from './atomic-write';
+import { isAttachmentName, isThumbName, restartStrayClocks, whileAttachmentsHeld } from './attachments';
 import type { Clock } from './snapshots';
 
 export type BackupReason = 'daily' | 'quit' | 'manual' | 'pre-migration';
@@ -19,6 +21,15 @@ const KEYS = 'vault.keys.json';
 const KEYS_COPY = 'vault.keys.copy.json'; // only ever in a copy aside, never in a backup
 const ATTACHMENTS = 'attachments';
 const MANIFEST = 'manifest.json';
+/** One folder for the attachments of every backup beside it, so that each is kept once. */
+const SHARED = 'TH-attachments';
+/** Where a restore gathers what it needs on this Mac. Only encrypted files, and only until it ends. */
+const STAGING = 'restore-staging';
+const CHUNK = 256 * 1024;
+/** After this many reads with no answer a restore stops asking: each holds one of the few file threads. */
+const MOST_UNANSWERED = 2;
+/** How long a backup without a manifest may still be on its way, in days. */
+const ARRIVING_DAYS = 4;
 
 /** The longest that a backup folder which does not answer can hold up anything else. */
 export const BACKUP_LIMIT_MS = 15_000;
@@ -28,11 +39,24 @@ const KEEP_MONTHS = 12;
 // Only these are ever deleted.
 const OWN_NAME = /^TH-backup-\d{4}-\d\d-\d\dT\d{6}(-\d+)?$/;
 
+// A file in the shared folder. A thumbnail can be written again, so its name there says which one it is.
+const STORED_NAME = /^[A-Za-z0-9_-]{1,80}(\.thumb\.[0-9a-f]{16})?\.tha$/;
+
 const manifestSchema = z.looseObject({
   createdAt: z.iso.datetime(),
   appVersion: z.string(),
   bytes: z.int().nonnegative(),
+  /** What this backup needs from the shared folder. Without it, an earlier version made a copy of its own. */
+  attachments: z.array(z.object({ name: z.string().regex(STORED_NAME), bytes: z.int().nonnegative() })).optional(),
 });
+
+type Listed = NonNullable<z.infer<typeof manifestSchema>['attachments']>[number];
+
+/** A file to put in place. `load` gives its bytes, null to delete it, or nothing to leave it as it is. */
+interface Incoming {
+  path: string;
+  load(): Promise<Buffer | null | undefined>;
+}
 
 interface BackupsOptions {
   paths: Paths;
@@ -53,7 +77,16 @@ export class Backups {
   /** Backups that are being restored, by id. */
   private readonly inUse = new Set<string>();
 
-  constructor(private readonly options: BackupsOptions) {}
+  /** True once a read of the backup folder was given up on. It may still be waiting. */
+  private stranded = false;
+
+  /** One for each restore that has not ended, to abandon it by. */
+  private readonly restores = new Set<AbortController>();
+
+  constructor(private readonly options: BackupsOptions) {
+    // A crash in the middle of a restore leaves what it had gathered.
+    this.lastStep = removeFolder(join(options.paths.userData, STAGING));
+  }
 
   /**
    * Copies the files on disk, so let the vault save and check them first. `problem` is why they
@@ -113,6 +146,44 @@ export class Backups {
         console.error('An old backup could not be removed', error);
       }
     }
+    await removeUnlisted(dir, this.options.clock.now());
+  }
+
+  /**
+   * Deletes the backups in the chosen folder. Only what the app made goes: a backup that she renamed
+   * stays, with the attachments it needs. `kept` is how many folders there still hold a backup.
+   */
+  removeAll(): Promise<{ kept: number }> {
+    return this.inTurn(async () => {
+      const dir = this.options.getBackupDir();
+      // A disk that is not connected must not look like one with nothing left on it.
+      await stat(dir).catch((error) => {
+        console.error('The backup folder could not be found', codeOf(error));
+        throw new PlainError('The backup folder is not there, so no backup was deleted. Connect its disk and try again.');
+      });
+      for (const folder of await foldersIn(dir)) {
+        if (!OWN_NAME.test(folder) || this.inUse.has(folder)) continue;
+        await emptyBackup(join(dir, folder)).catch((error) => console.error('A backup could not be removed', error));
+      }
+      const allGone = await removeUnlisted(dir, this.options.clock.now()).catch((error) => {
+        console.error('Old attachments could not be removed', error);
+        return false;
+      });
+      await rmdir(join(dir, SHARED)).catch(() => {}); // only if it is empty
+      this.lastOkAt = null;
+      let kept = 0;
+      for (const folder of await foldersIn(dir)) {
+        // One of its own that cannot be looked into may still hold everything.
+        const names = await namesIn(join(dir, folder)).catch(() => (OWN_NAME.test(folder) ? [VAULT] : []));
+        if (BACKUP_PARTS.some((part) => names.includes(part))) kept++;
+      }
+      if (!allGone) {
+        throw new PlainError(
+          'Not every work sample in the backup folder could be deleted. What is left is in its folder TH-attachments.',
+        );
+      }
+      return { kept };
+    });
   }
 
   /** Until `work` has ended, no new backup makes this one too old to keep. */
@@ -151,24 +222,29 @@ export class Backups {
     return { vaultFile: join(folder, VAULT), keysFile: join(folder, KEYS) };
   }
 
-  /** Puts a backup in place of the current data, which is first copied aside. The vault must be locked. */
-  async restore(id: string, dir?: string): Promise<{ movedAsideTo: string }> {
+  /**
+   * Puts a backup in place of the current data, which is first copied aside. The vault must be locked.
+   * `missing` counts the attachments that the backup lists and that could not be brought back.
+   */
+  async restore(id: string, dir?: string): Promise<{ movedAsideTo: string; missing: number }> {
     let begin = () => {};
     let begun = false;
     let gaveUp = false;
     const ready = new Promise<void>((resolve) => (begin = resolve));
+    const abandon = new AbortController();
+    this.restores.add(abandon);
     const result = this.inTurn(async () => {
       const folder = await this.find(id, dir);
       // Read before anything is changed, in case the disk with the backup goes away.
       const [vault, keys] = await Promise.all([VAULT, KEYS].map((name) => readFile(join(folder, name)))).catch(stopped);
+      const { attachments: listed } = await readManifest(folder).catch(stopped);
       if (gaveUp) throw new PlainError(NO_ANSWER);
       begun = true;
       begin();
-      const attachments = await readAll(join(folder, ATTACHMENTS)).catch(stopped);
-      const replacing = this.replace(vault, keys, attachments);
-      this.replacing = replacing.catch(() => {});
-      return replacing;
+      return this.gatherAndReplace(folder, vault, keys, listed, abandon.signal);
     });
+    const ended = () => void this.restores.delete(abandon);
+    result.then(ended, ended);
     // Whoever waits for this holds the vault, and with it every lock and quit.
     const inTime = await atMost(this.options.limitMs ?? BACKUP_LIMIT_MS, Promise.race([ready, result]));
     if (!inTime && !begun) {
@@ -177,6 +253,16 @@ export class Backups {
       throw new PlainError(NO_ANSWER);
     }
     return result;
+  }
+
+  /** Ends every restore that has not started to replace files yet. Nothing is changed by those. */
+  abandonRestore(): void {
+    for (const restore of this.restores) restore.abort();
+  }
+
+  /** True if a read that was given up on may keep the process from ending by itself. */
+  leftReading(): boolean {
+    return this.stranded;
   }
 
   /** Resolves once no data files are being replaced. This never waits for the backup folder. */
@@ -200,6 +286,42 @@ export class Backups {
     return result;
   }
 
+  /**
+   * Everything is copied from the backup folder to this Mac first, so that a folder which stops
+   * answering cannot hold up the replacing, or a quit that waits for it.
+   */
+  private async gatherAndReplace(
+    folder: string,
+    vault: Buffer,
+    keys: Buffer,
+    listed: Listed[] | undefined,
+    signal: AbortSignal,
+  ): Promise<{ movedAsideTo: string; missing: number }> {
+    const { userData, attachmentsDir } = this.options.paths;
+    const staging = join(userData, STAGING);
+    const wait: Wait = { limitMs: this.options.limitMs ?? BACKUP_LIMIT_MS, signal, unanswered: 0 };
+    try {
+      const { incoming, missing } = await (async () => {
+        await removeFolder(staging);
+        await mkdir(staging, { recursive: true });
+        return listed
+          ? gatherShared(join(dirname(folder), SHARED), listed, attachmentsDir, staging, wait)
+          : gatherOwnCopy(join(folder, ATTACHMENTS), attachmentsDir, staging, wait);
+      })().catch((error) => {
+        if (error instanceof PlainError) throw error;
+        return stopped(error);
+      });
+      if (signal.aborted) throw new PlainError(ABANDONED);
+      // A sweep that is still running has an older list of samples, so it ends first.
+      const replacing = whileAttachmentsHeld(attachmentsDir, () => this.replace(vault, keys, incoming));
+      this.replacing = replacing.catch(() => {});
+      return { ...(await replacing), missing };
+    } finally {
+      if (wait.unanswered > 0 || signal.aborted) this.stranded = true;
+      await removeFolder(staging);
+    }
+  }
+
   private async write(): Promise<BackupInfo> {
     const { paths, appVersion, clock, getBackupDir } = this.options;
     const now = clock.now();
@@ -212,14 +334,13 @@ export class Backups {
     try {
       await writeNew(join(folder, VAULT), vault);
       await writeNew(join(folder, KEYS), keys);
-      await mkdir(join(folder, ATTACHMENTS));
-      const attachments = await copyFolder(paths.attachmentsDir, join(folder, ATTACHMENTS));
-      const bytes = vault.length + keys.length + attachments;
-      const manifest = { createdAt: now.toISOString(), appVersion, bytes };
+      const attachments = await share(paths.attachmentsDir, join(dirname(folder), SHARED));
+      const bytes = attachments.reduce((sum, file) => sum + file.bytes, vault.length + keys.length);
+      const info = { createdAt: now.toISOString(), appVersion, bytes };
       // Last, so that a folder with a manifest is a whole backup.
-      await writeNew(join(folder, MANIFEST), Buffer.from(JSON.stringify(manifest, null, 2)));
+      await writeWhole(join(folder, MANIFEST), Buffer.from(JSON.stringify({ ...info, attachments }, null, 2)));
       await flushFolder(folder);
-      return { id: basename(folder), ...manifest };
+      return { id: basename(folder), ...info };
     } catch (error) {
       await rm(folder, { recursive: true, force: true }).catch((left) =>
         console.error('A half-made backup could not be removed', left),
@@ -228,25 +349,26 @@ export class Backups {
     }
   }
 
-  /** Changes the data files. Everything it needs has been read, so only this computer's disk is used. */
-  private async replace(
-    vault: Buffer,
-    keys: Buffer,
-    attachments: Map<string, Buffer>,
-  ): Promise<{ movedAsideTo: string }> {
+  /** Changes the data files. Everything it needs is on this computer, so only its disk is used. */
+  private async replace(vault: Buffer, keys: Buffer, attachments: Incoming[]): Promise<{ movedAsideTo: string }> {
     const { vaultFile, keysFile, keysCopyFile, attachmentsDir } = this.options.paths;
     const movedAsideTo = await this.copyAside().catch(stopped);
+    // The backup may not know the newest samples. First, so that no crash leaves them to a sweep.
+    await restartStrayClocks(attachmentsDir, this.options.clock.now());
     // The vault file goes last: until then, putting the others back is enough to undo it all.
     // The copy of the keys goes before the new keys come, so that no crash leaves old keys beside new data.
-    const files: { path: string; bytes: Buffer | null }[] = [
-      ...[...attachments].map(([name, bytes]) => ({ path: join(attachmentsDir, name), bytes })),
-      { path: keysCopyFile, bytes: null },
-      { path: keysFile, bytes: keys },
-      { path: vaultFile, bytes: vault },
+    // Attachments of the current data that the backup lacks stay: nothing of hers is deleted here.
+    const files: Incoming[] = [
+      ...attachments,
+      { path: keysCopyFile, load: async () => null },
+      { path: keysFile, load: async () => keys },
+      { path: vaultFile, load: async () => vault },
     ];
     const begun: string[] = [];
     try {
-      for (const { path, bytes } of files) {
+      for (const { path, load } of files) {
+        const bytes = await load();
+        if (bytes === undefined) continue;
         await mkdir(dirname(path), { recursive: true });
         begun.push(path); // first, because a write can fail after it has replaced the file
         await (bytes ? writeFileAtomic(path, bytes) : removeFile(path));
@@ -288,6 +410,8 @@ export class Backups {
 }
 
 const NO_ANSWER = 'The backup folder does not answer. Nothing was changed. Check its disk, then open the app again.';
+const ABANDONED = "Nothing was restored, because Teacher's Helper is closing.";
+const BACKUP_PARTS = [VAULT, MANIFEST, ATTACHMENTS, `.${VAULT}.icloud`, `.${MANIFEST}.icloud`];
 
 function stopped(error: unknown): never {
   console.error('A restore stopped before it changed anything', error);
@@ -327,10 +451,13 @@ async function namesIn(dir: string): Promise<string[]> {
   }
 }
 
+async function readManifest(folder: string) {
+  return manifestSchema.parse(JSON.parse(await readFile(join(folder, MANIFEST), 'utf8')));
+}
+
 async function readInfo(dir: string, id: string): Promise<BackupInfo | undefined> {
   try {
-    const text = await readFile(join(dir, id, MANIFEST), 'utf8');
-    const { createdAt, appVersion, bytes } = manifestSchema.parse(JSON.parse(text));
+    const { createdAt, appVersion, bytes } = await readManifest(join(dir, id));
     return { id, createdAt, appVersion, bytes };
   } catch {
     return undefined; // not a backup, or not a whole one
@@ -371,11 +498,254 @@ async function copyFolder(from: string, to: string): Promise<number> {
   return bytes;
 }
 
-/** Every file in a folder, by its path relative to it. */
-async function readAll(dir: string): Promise<Map<string, Buffer>> {
-  const found = new Map<string, Buffer>();
-  for (const file of await filesIn(dir)) found.set(file, await readFile(join(dir, file)));
-  return found;
+/**
+ * Puts the attachments on this computer into the shared folder, and returns what this backup needs of
+ * it. Only a file that is new there is read, as the folder can be a slow one in the cloud.
+ */
+async function share(from: string, shared: string): Promise<Listed[]> {
+  const names = (await namesIn(from)).filter(isAttachmentName).sort();
+  const listed: Listed[] = [];
+  if (names.length === 0) return listed;
+  await mkdir(shared, { recursive: true });
+  for (const name of names) {
+    const path = join(from, name);
+    const thumb = isThumbName(name) ? await readIfThere(path) : undefined;
+    const size = isThumbName(name) ? thumb?.length : await sizeOf(path);
+    if (size === undefined) continue; // removed meanwhile
+    // A new thumbnail gets a new name, so that an older backup keeps the one it was made with.
+    const stored = thumb ? name.replace(/\.tha$/, `.${shortHash(thumb)}.tha`) : name;
+    const there = await sizeOf(join(shared, stored));
+    // A copy that was cut off is shorter. So is a file damaged here, which must not replace a whole one.
+    if (there !== undefined && there >= size) {
+      listed.push({ name: stored, bytes: there });
+      continue;
+    }
+    const bytes = thumb ?? (await readIfThere(path));
+    if (!bytes) continue;
+    await writeWhole(join(shared, stored), bytes);
+    listed.push({ name: stored, bytes: bytes.length });
+  }
+  await flushFolder(shared);
+  await flushFolder(dirname(shared));
+  return listed;
+}
+
+const shortHash = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex').slice(0, 16);
+
+/** What a restore waits for from the backup folder, and what it has seen of it. */
+interface Wait {
+  /** The longest without anything arriving. */
+  limitMs: number;
+  signal: AbortSignal;
+  unanswered: number;
+}
+
+class NoAnswer extends Error {
+  override name = 'NoAnswer';
+}
+
+/** `work`, unless it takes longer than the limit or the restore is abandoned. `late` gets what comes after. */
+function answer<T>(work: Promise<T>, { limitMs, signal }: Wait, late?: (value: T) => void): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    let over = false;
+    const end = () => {
+      over = true;
+      clearTimeout(timer);
+      signal.removeEventListener('abort', abandon);
+    };
+    const give = (error: unknown) => {
+      if (over) return;
+      end();
+      reject(error);
+    };
+    const abandon = () => give(new PlainError(ABANDONED));
+    const timer = setTimeout(() => give(new NoAnswer()), limitMs);
+    signal.addEventListener('abort', abandon);
+    if (signal.aborted) abandon();
+    work.then((value) => {
+      if (over) return late?.(value);
+      end();
+      resolve(value);
+    }, give);
+  });
+}
+
+/** Reads a file of a backup in pieces, so that a slow disk is given time as long as pieces arrive. */
+async function readWithin(path: string, wait: Wait): Promise<Buffer> {
+  const close = (file: FileHandle) => void file.close().catch(() => {});
+  const file = await answer(open(path, 'r'), wait, close);
+  try {
+    const pieces: Buffer[] = [];
+    for (;;) {
+      const { bytesRead, buffer } = await answer(file.read(Buffer.alloc(CHUNK), 0, CHUNK), wait);
+      if (bytesRead === 0) return Buffer.concat(pieces);
+      pieces.push(buffer.subarray(0, bytesRead));
+    }
+  } finally {
+    close(file); // not awaited: closing waits for a read that may never end
+  }
+}
+
+/** Nothing if the folder does not answer, or has not before. Any other failure is thrown. */
+async function readIfAnswered(path: string, wait: Wait): Promise<Buffer | undefined> {
+  if (wait.unanswered >= MOST_UNANSWERED) return undefined;
+  try {
+    return await readWithin(path, wait);
+  } catch (error) {
+    if (!(error instanceof NoAnswer)) throw error;
+    wait.unanswered++;
+    console.error('A file in the backup folder did not answer');
+    return undefined;
+  }
+}
+
+/** Keeps the bytes on this Mac until it is their turn to be put in place. */
+async function stage(staged: string, path: string, bytes: Buffer): Promise<Incoming> {
+  await writeFile(staged, bytes, { mode: 0o600 });
+  const load = async () => {
+    const found = await readFile(staged);
+    return (await readIfThere(path))?.equals(found) ? undefined : found;
+  };
+  return { path, load };
+}
+
+async function gatherShared(shared: string, listed: Listed[], to: string, staging: string, wait: Wait) {
+  const incoming: Incoming[] = [];
+  let missing = 0;
+  for (const [index, { name, bytes: size }] of listed.entries()) {
+    const path = join(to, name.replace(/\.thumb\.[0-9a-f]{16}\.tha$/, '.thumb.tha'));
+    // One that cannot be read must not keep her from the rest of her data.
+    const bytes = await readIfAnswered(join(shared, name), wait).catch((error) => {
+      if (error instanceof PlainError) throw error;
+      console.error('An attachment could not be read from a backup', codeOf(error));
+      return undefined;
+    });
+    if (bytes?.length === size && isEnvelope(bytes)) {
+      incoming.push(await stage(join(staging, String(index)), path, bytes));
+      continue;
+    }
+    // What is on this computer stays. An older thumbnail still shows the sample.
+    const here = await sizeOf(path);
+    if (here === undefined || (!isThumbName(path) && here !== size)) missing++;
+  }
+  return { incoming, missing };
+}
+
+/** The attachments of a backup made before they were shared. */
+async function gatherOwnCopy(from: string, to: string, staging: string, wait: Wait) {
+  const incoming: Incoming[] = [];
+  let missing = 0;
+  for (const [index, file] of (await answer(filesIn(from), wait)).entries()) {
+    const bytes = await readIfAnswered(join(from, file), wait);
+    if (bytes) incoming.push(await stage(join(staging, String(index)), join(to, file), bytes));
+    else missing++;
+  }
+  return { incoming, missing };
+}
+
+/** Never rejects. */
+async function removeFolder(path: string): Promise<void> {
+  await rm(path, { recursive: true, force: true }).catch((error) =>
+    console.error('A folder could not be removed', codeOf(error)),
+  );
+}
+
+function isEnvelope(bytes: Buffer): boolean {
+  try {
+    assertEnvelope(bytes);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function sizeOf(path: string): Promise<number | undefined> {
+  try {
+    return (await stat(path)).size;
+  } catch (error) {
+    if (codeOf(error) === 'ENOENT') return undefined;
+    throw error;
+  }
+}
+
+async function foldersIn(dir: string): Promise<string[]> {
+  const entries = await readdir(dir, { withFileTypes: true });
+  return entries.filter((entry) => entry.isDirectory() && entry.name !== SHARED).map((entry) => entry.name);
+}
+
+/** True for a backup of the last days that holds data and no manifest: half made, or still arriving. */
+async function mayStillArrive(dir: string, folder: string, now: Date): Promise<boolean> {
+  if (!OWN_NAME.test(folder)) return false;
+  const made = new Date(`${folder.slice(10, 20)}T00:00:00`);
+  if (now.getTime() - made.getTime() >= ARRIVING_DAYS * 86_400_000) return false;
+  const vaults = await Promise.all([VAULT, `.${VAULT}.icloud`].map((name) => sizeOf(join(dir, folder, name))));
+  return vaults.some((size) => size !== undefined);
+}
+
+/** What the backup in a folder needs from the shared folder. Null or a throw if that cannot be told. */
+async function listedBy(dir: string, folder: string, now: Date): Promise<Listed[] | null> {
+  try {
+    return (await readManifest(join(dir, folder))).attachments ?? [];
+  } catch (error) {
+    // No manifest, no backup. Unless iCloud has taken it off this Mac, which leaves a file by this name.
+    const placeholder = join(dir, folder, `.${MANIFEST}.icloud`);
+    if (codeOf(error) !== 'ENOENT' || (await sizeOf(placeholder)) !== undefined) throw error;
+    return (await mayStillArrive(dir, folder, now)) ? null : [];
+  }
+}
+
+/**
+ * Removes the shared files that no backup lists. None goes while any list cannot be told. False if
+ * some that may be unlisted are still there.
+ */
+async function removeUnlisted(dir: string, now: Date): Promise<boolean> {
+  const shared = join(dir, SHARED);
+  const isStored = (name: string) => STORED_NAME.test(name.replace(/\.tmp$/, ''));
+  const names = await namesIn(shared);
+  const ours = names.filter(isStored);
+  // What iCloud leaves of a file that it has taken off this Mac.
+  const away = names.flatMap((name) => /^\.(.+)\.icloud$/.exec(name)?.[1] ?? []).filter(isStored);
+  if (ours.length + away.length === 0) return true;
+  const needed = new Set<string>();
+  for (const folder of await foldersIn(dir)) {
+    const listed = await listedBy(dir, folder, now);
+    if (!listed) return false;
+    for (const { name } of listed) needed.add(name);
+  }
+  let allGone = away.every((name) => needed.has(name));
+  for (const name of ours) {
+    if (needed.has(name)) continue;
+    await rm(join(shared, name), { force: true }).catch((error) => {
+      console.error('A shared file could not be removed', codeOf(error));
+      allGone = false;
+    });
+  }
+  return allGone;
+}
+
+/** Deletes what a backup is made of, and then its folder if nothing else is in it. */
+async function emptyBackup(folder: string): Promise<void> {
+  // The manifest first, as in pruning. The last is what the Mac leaves in a folder that was looked at.
+  for (const name of [MANIFEST, `${MANIFEST}.tmp`, VAULT, KEYS, '.DS_Store']) {
+    await rm(join(folder, name), { force: true });
+  }
+  await rm(join(folder, ATTACHMENTS), { recursive: true, force: true });
+  await rmdir(folder).catch((error) => {
+    if (codeOf(error) !== 'ENOTEMPTY') throw error;
+  });
+}
+
+/** Writes under another name first, so that a file with the right name is a whole one. */
+async function writeWhole(path: string, bytes: Uint8Array): Promise<void> {
+  const temp = `${path}.tmp`;
+  try {
+    await rm(temp, { force: true });
+    await writeNew(temp, bytes);
+    await rename(temp, path);
+  } catch (error) {
+    await rm(temp, { force: true }).catch(() => {});
+    throw error;
+  }
 }
 
 async function readIfThere(path: string): Promise<Buffer | undefined> {

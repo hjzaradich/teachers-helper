@@ -22,6 +22,7 @@ import {
 import { normalizeRecoveryCode, RECOVERY_CODE_PATTERN } from '../crypto/recovery-code';
 import type { Paths } from '../paths';
 import { cleanStaleTemp, removeFile, writeFileAtomic } from './atomic-write';
+import { restartStrayClocks, whileAttachmentsHeld } from './attachments';
 import { Db } from './db';
 import { latestVersion, migrate, MIGRATIONS, NewerVersionError, type Migration } from './migrations';
 import { Persistence } from './persistence';
@@ -245,6 +246,18 @@ export class Vault extends EventEmitter<VaultEvents> {
     return this.snapshots.list();
   }
 
+  /**
+   * For after data was deleted on purpose: removes the snapshots, which still hold it, and takes one
+   * of the data as it is now. Removes none if that cannot be saved first.
+   */
+  renewSnapshots(): Promise<void> {
+    return this.inTurn(async () => {
+      await this.unlocked().persistence.flush();
+      await this.snapshots.clear();
+      await this.snapshots.maybeTake(await readFile(this.paths.vaultFile), { force: true });
+    });
+  }
+
   /** Puts a snapshot in place of the data file, which is kept under another name. */
   recoverFrom(snapshotId: string, passcode: string): Promise<UnlockResult> {
     return this.inTurn(async () => {
@@ -257,7 +270,12 @@ export class Vault extends EventEmitter<VaultEvents> {
       if (!loaded.ok) return loaded;
       loaded.value.db.close();
       await this.keepDamagedFile();
-      await writeFileAtomic(this.paths.vaultFile, loaded.value.encrypted);
+      const { attachmentsDir, vaultFile } = this.paths;
+      await whileAttachmentsHeld(attachmentsDir, async () => {
+        // The snapshot may not know the newest samples. First, so that no crash leaves them to a sweep.
+        await restartStrayClocks(attachmentsDir, this.clock.now());
+        await writeFileAtomic(vaultFile, loaded.value.encrypted);
+      });
       return this.unlockNow(passcode);
     });
   }

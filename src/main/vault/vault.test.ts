@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, rmdirSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { link, open } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -108,6 +108,35 @@ describe('Vault', () => {
     const options = await v.recoverOptions(); expect(options.length).toBeGreaterThanOrEqual(1);
     expect(await v.recoverFrom(options[0].id, 'correct horse')).toEqual({ ok: true });
     expect(v.read((db) => db.get<{ title: string }>('SELECT title FROM task'))!.title).toBe('kept');
+  });
+
+  it('replaces every snapshot with one of the data as it is now, so that what was deleted is gone from them', async () => {
+    await v.create('correct horse', code);
+    addTask(v, 'to be deleted');
+    await v.lock();
+    await v.unlock('correct horse');
+    v.write((db) => db.run('DELETE FROM task'), ['task']);
+    await v.renewSnapshots();
+    const [only, ...more] = await v.recoverOptions();
+    expect(more).toEqual([]);
+    await v.lock();
+    writeFileSync(paths.vaultFile, 'garbage');
+    await v.recoverFrom(only.id, 'correct horse');
+    expect(titles(v)).toEqual([]);
+    await v.lock();
+    await expect(v.renewSnapshots()).rejects.toThrow(VaultLockedError);
+  });
+
+  it('gives attachments 30 more days when a snapshot is put back, as it may not know them', async () => {
+    await v.create('correct horse', code);
+    await v.lock();
+    mkdirSync(paths.attachmentsDir);
+    const file = join(paths.attachmentsDir, 'a.tha');
+    writeFileSync(file, 'x');
+    utimesSync(file, new Date(0), new Date(0));
+    truncateVault();
+    await v.recoverFrom((await v.recoverOptions())[0].id, 'correct horse');
+    expect(Date.now() - statSync(file).mtimeMs).toBeLessThan(86_400_000);
   });
 
   it('stays unlocked when the last save cannot be written', async () => {

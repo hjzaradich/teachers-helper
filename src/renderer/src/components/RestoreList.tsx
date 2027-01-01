@@ -2,7 +2,7 @@ import { useId, useState, type FormEvent } from 'react';
 import type { BackupInfo, UnlockFailure, UnlockResult } from '../../../shared/types';
 import { invoke, messageOf } from '../api';
 import { useAction } from '../hooks/useAction';
-import { showBanner } from './Banners';
+import { clearBanner, showBanner } from './Banners';
 import { ErrorText } from './ErrorText';
 import { Field } from './Field';
 
@@ -13,6 +13,9 @@ export const NO_BACKUPS_HERE =
 
 const WRONG_SECRET = 'That does not open this copy. Type the passcode or recovery code you had when it was made.';
 const STILL_LOCKED = 'Your data is restored. To open it, use your recovery code and choose a new passcode.';
+const missingNote = (count: number) =>
+  `Your data is restored, but ${count === 1 ? '1 work sample file is' : `${count} work sample files are`} missing from the backup. ` +
+  'Check that the folder TH-attachments is complete and beside your backups, then restore again.';
 
 function explain(reason: UnlockFailure): string {
   switch (reason) {
@@ -73,6 +76,7 @@ export function RestoreList({ copies, passcode, onStillLocked }: RestoreListProp
   const restore = (copy: Copy, secret: string) =>
     run(async () => {
       setLastTried(copy.key);
+      clearBanner('restore-missing');
       // Restoring from Settings locks first, and that takes this list off the page.
       const wasLocked = await isLocked();
       try {
@@ -81,6 +85,7 @@ export function RestoreList({ copies, passcode, onStillLocked }: RestoreListProp
           if (result.reason === 'wrong-passcode') setAsking(copy.key);
           return explain(result.reason);
         }
+        if (result.missingFiles) showBanner('restore-missing', missingNote(result.missingFiles));
       } catch (thrown) {
         if (!wasLocked && (await isLocked())) showBanner('restore', messageOf(thrown));
         throw thrown;
