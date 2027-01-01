@@ -1,0 +1,51 @@
+# SDD ledger — plan: docs/superpowers/plans/2027-01-01-m1-day-one-tools.md
+
+Spec: docs/superpowers/specs/2027-01-01-teachers-helper-design.md (read). This file covers Track C, Labs (C1-C5).
+Branch: `claude/project-thread-63wskd`, from `m1-day-one-tools` at 0dff59e. Before any change: lint, type check and 421 unit tests pass.
+
+## Pre-flight scan
+
+| Tasks | Produced against consumed | Found |
+|---|---|---|
+| C1, C2 | `LabSummary` has periods, cost and equipment names for `findLabs` | Agree |
+| C1, C3 | Lab tables, `LabRun`, `getLab().runs` | Agree |
+| C1, C4 | `getLab().safety`; C1's test confirms steps before `confirmSafety` exists | PC2 |
+| C1, C5 | `Lab` for `labMarkdown` | Agree |
+| C1, Track B | The unit picker needs `library:get`, which only Track B answers | PC3 |
+| C3, C4 | `scaleMaterials`, `equipmentFor`, `LabRun` for the prep sheet | Agree |
+| C2, C3, C4 | `Labs.tsx`, `LabPage.tsx`, `features/labs/index.ts`, `style.css` | Run in order, so no conflict |
+| C5, Track B | File names made safe twice | On purpose; J1 makes it one |
+| C1 itself | Reset rule, tests and text | Agree |
+| C2 itself | `missing` needs what she owns also when `onlyOwned` is off | PC1 |
+| C3 itself | Sums in the tests worked by hand | Agree |
+| C4 itself | Handout levels against the starter labs: none has steps at the two open levels | PC4 |
+| C5 itself | `exportAll` keeps its signature; the folder is new | Agree |
+
+### Rulings
+
+- PC1 Ruling: `findLabs` takes `owned: Set<string>` always and `onlyOwned?: boolean` — with the plan's signature `missing` could not be told while the switch is off — costs nothing if wrong.
+- PC2 Ruling: C1's tests write rows in `lab_safety` themselves; C4 may move them to `confirmSafety` — costs nothing if wrong.
+- PC3 Ruling: the editor leaves the unit picker out while units cannot be listed or there are none, and keeps the lab's unit as it is; J1 tries it with Track B — costs a small change at J1 if wrong.
+- PC4 Ruling: if she writes steps of her own at the two open levels, the handout prints them, and still leaves room to plan — what she typed must not vanish silently — costs nothing if wrong.
+- PC5 Ruling: editing a starter lab keeps its `source` and whether she has verified it; only the four safety steps reset — the plan names only those — costs one line if wrong.
+- PC6 Ruling: deleting a lab asks first and says that its planned dates and prep tasks go too — there is no undo — costs nothing if wrong.
+
+## Tasks
+
+- Task C1: complete (commits b0482eb..14bb2ec, review clean)
+- Task C1: Ruling: three of the review's minors go into C2 as a commit of their own: `safetyReset` only when a confirmation was removed, plain decimals only in number fields, and a way to add a row in the middle of a list — a forgotten step 2 would mean retyping the rest — costs nothing if wrong.
+- Task C1: Ruling: a lock drops unsaved edits in the lab editor, as it does everywhere since Milestone 0 — a lock must never wait for an answer — costs her the unsaved edit; for the joining session to weigh with the same deferred item of Milestone 0.
+- Task C1: minor (deferred): closing the window or quitting with unsaved edits does not ask; the main-process part belongs to the joining session.
+- Task C1: minor (deferred): `LabEditor.tsx` is long; its field layouts could have a file of their own.
+- For J1: try the unit picker and the unit name on the lab page with Track B's `library:get`; its "no handler" line in the log must be gone.
+- For C4: replace the stand-in in `e2e/labs.spec.ts` for the "starts over" sentence with real confirmations; move the reading step out of `LabPage.tsx`.
+- Task C2: complete (commits 779d286..d8cbf7a, review clean)
+- Task C2: minor (deferred): if the equipment list cannot be read while `Only labs I have the equipment for` is on, the list says that no lab fits, under the error.
+- Task C2: minor (deferred): `toText` in `draft.ts` stops at 20 decimal places.
+- For J1: try the unit filter with units from Track B.
+- Task C3: complete (commits 9b5ffd5..ced12ff, review clean; 213,150 amounts compared with exact sums, none wrong)
+- Task C3: Ruling: amounts that are not `each` are shown rounded up to three digits (1,485 mL reads `1.49 L`), and the page and prep sheet say so — nobody weighs 1.485 L, and it is never too little — costs one function if wrong.
+- Task C3: Ruling: two of the review's minors go into C4 as a commit of their own: say that amounts are rounded up, and tell two runs on one day apart — costs nothing if wrong.
+- Task C3: Ruling: moving a run dates every open prep task anew, also one whose date she changed by hand — the plan says so — costs her a changed date if wrong.
+- Task C3: minor (deferred): past runs stay in the list, oldest first; `PlanRun.tsx` holds five components; the size limits are checked in the channel's schema only.
+- For J1: after planning, the page says the prep tasks are on Today. Check with Track A that one due weeks ahead can be found there, or change the sentence.

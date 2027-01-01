@@ -1,1 +1,451 @@
-/* Loaded after base.css, so a rule here wins over an equal one there. */
+/* Loaded after base.css, so a rule here wins over an equal one there. It applies to every
+   screen, so the names start with "lab". */
+
+.lab-quiet {
+  color: var(--ink-quiet);
+}
+
+.lab-draft {
+  font-weight: 600;
+}
+
+/* Text she or the app wrote in lines and paragraphs. */
+.lab-written {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+/* The list */
+
+.labs-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: var(--space-4);
+}
+
+.labs {
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
+}
+
+.labs li {
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.labs h2 {
+  margin-bottom: var(--space-1);
+}
+
+.labs p {
+  margin: 0;
+}
+
+/* The filters above it */
+
+.lab-buttons {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.lab-finder .field {
+  margin-bottom: 0;
+}
+
+.lab-finder .lab-line {
+  row-gap: var(--space-3);
+}
+
+.lab-finder select {
+  max-width: 260px;
+}
+
+.lab-finder [aria-invalid='true'] {
+  border-color: var(--error);
+}
+
+.lab-finder .check {
+  margin-bottom: 0;
+}
+
+.lab-found {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: 52px; /* as with the button, so that the list does not jump */
+}
+
+.lab-found p {
+  margin: 0;
+}
+
+/* Her equipment */
+
+.lab-back {
+  margin-bottom: var(--space-2);
+}
+
+.lab-equipment {
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  columns: 2 260px;
+  column-gap: var(--space-5);
+  list-style: none;
+}
+
+.lab-equipment li {
+  padding: var(--space-1) 0;
+  break-inside: avoid;
+  overflow-wrap: anywhere;
+}
+
+.lab-equipment .check {
+  margin: 0;
+  align-items: baseline;
+}
+
+.lab-equipment [role='alert'] {
+  margin: var(--space-1) 0;
+}
+
+/* One lab */
+
+.lab h1 {
+  margin-bottom: var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+.lab .lab-draft {
+  margin-bottom: 0;
+}
+
+.lab-notice {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius);
+  background: var(--notice);
+  color: var(--on-notice);
+}
+
+.lab-actions {
+  display: flex;
+  gap: var(--space-2);
+  margin: var(--space-4) 0;
+}
+
+.lab-driving-question {
+  font-size: var(--text-heading);
+  font-weight: 600;
+}
+
+.lab-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-5);
+  margin: 0;
+}
+
+.lab-facts dt {
+  color: var(--ink-quiet);
+}
+
+.lab-facts dd {
+  margin: 0;
+}
+
+.lab ol,
+.lab .panel ul {
+  margin: 0;
+  padding-left: var(--space-5);
+}
+
+.lab .panel li {
+  margin-bottom: var(--space-2);
+}
+
+.lab .panel li p {
+  margin: 0;
+}
+
+.lab-levels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  border: 0;
+}
+
+.lab-levels legend {
+  margin-bottom: var(--space-1);
+  padding: 0;
+  color: var(--ink-quiet);
+}
+
+.lab-levels input {
+  accent-color: var(--accent);
+}
+
+.lab-table {
+  width: 100%;
+  margin-bottom: var(--space-4);
+  border-collapse: collapse;
+}
+
+.lab-table caption {
+  margin-bottom: var(--space-1);
+  font-weight: 500;
+  text-align: left;
+}
+
+.lab-table th,
+.lab-table td {
+  padding: var(--space-2);
+  border: 1px solid var(--line);
+  text-align: left;
+  vertical-align: baseline;
+  overflow-wrap: anywhere;
+}
+
+.lab-table th {
+  font-weight: 500;
+}
+
+/* The days a lab is planned for */
+
+.lab h2:focus {
+  outline: none;
+}
+
+.lab .panel .lab-runs {
+  margin-bottom: var(--space-4);
+  padding: 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
+}
+
+.lab .panel .lab-runs > li {
+  margin: 0;
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.lab-run {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+.lab-runs .lab-question,
+.lab-runs .lab-planner,
+.lab-runs .lab-table {
+  margin-top: var(--space-3);
+}
+
+.lab-planner {
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.lab-planner .actions {
+  margin-top: var(--space-4);
+}
+
+.lab-planner .field {
+  margin-bottom: var(--space-3);
+}
+
+.lab-planner [role='alert'] {
+  margin: 0 0 var(--space-3);
+}
+
+.lab-planner [aria-invalid='true'] {
+  border-color: var(--error);
+}
+
+/* The long notes beside them would break an amount in two. */
+.lab-amounts [scope='col'],
+.lab-amounts td:nth-child(2) {
+  white-space: nowrap;
+}
+
+.lab-date input {
+  width: auto;
+}
+
+.lab .panel .help + .lab-plan-button {
+  margin-top: var(--space-3);
+}
+
+/* Something to answer first */
+
+.lab-question {
+  margin-bottom: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.lab-question p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.lab-question .actions {
+  margin-top: var(--space-3);
+}
+
+/* The editor */
+
+.lab-editor {
+  padding-bottom: 0;
+}
+
+.lab-editor textarea,
+.lab-editor select,
+.lab-finder select {
+  padding: var(--space-2);
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius);
+  background: var(--field);
+  color: inherit;
+  font: inherit;
+}
+
+.lab-editor textarea {
+  display: block;
+  width: 100%;
+  field-sizing: content;
+  resize: vertical;
+}
+
+.lab-editor [role='alert'] {
+  margin: calc(-1 * var(--space-2)) 0 var(--space-4);
+}
+
+.lab-editor [aria-invalid='true'] {
+  border-color: var(--error);
+}
+
+/* Fields side by side, for as long as there is room. */
+.lab-line {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-4);
+}
+
+.lab-line .lab-text {
+  flex: 1 1 200px;
+}
+
+.lab-number input {
+  width: 7em;
+}
+
+.lab-editor fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.lab-editor legend {
+  margin-bottom: var(--space-2);
+  padding: 0;
+  font-weight: 600;
+}
+
+.lab-editor .lab-procedure {
+  margin-bottom: var(--space-5);
+}
+
+.lab-editor .panel > .help,
+.lab-procedure > .help,
+.lab-table-rows > .help {
+  margin-bottom: var(--space-3);
+}
+
+.lab-table-rows {
+  margin-top: var(--space-4);
+}
+
+.lab-rows {
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+
+.lab-rows > li {
+  margin-bottom: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.lab-rows > .lab-plain {
+  display: flex;
+  align-items: end;
+  gap: var(--space-3);
+  padding: 0;
+  border: 0;
+}
+
+.lab-rows > .lab-plain .lab-text {
+  flex: 1;
+}
+
+.lab-rows > .lab-plain .field {
+  margin-bottom: 0;
+}
+
+/* There is one in every row, so it is quieter than the other buttons. */
+.lab-insert {
+  padding-inline: var(--space-2);
+  border-color: transparent;
+  background: none;
+  color: var(--ink-quiet);
+}
+
+/* Its words line up with the fields above it. */
+fieldset + .lab-insert {
+  margin-left: calc(-1 * var(--space-2));
+}
+
+.lab-insert:hover {
+  background: var(--hover);
+}
+
+/* Stays in sight, because the editor is long. */
+.lab-save-bar {
+  position: sticky;
+  bottom: 0;
+  margin-top: var(--space-5);
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--line);
+  background: var(--background);
+}
+
+.lab-save-bar .actions {
+  margin-top: 0;
+}
+
+.lab-save-bar .lab-question .actions {
+  margin-top: var(--space-3);
+}
+
+/* So that a field that gets the focus is not behind the bar. */
+.lab-editor :is(input, textarea, select, button) {
+  scroll-margin-block: var(--space-6) 160px;
+}
+
+.lab-save-bar button {
+  scroll-margin-block: 0;
+}
