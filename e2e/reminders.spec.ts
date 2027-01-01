@@ -9,6 +9,17 @@ const notifications = (app: ElectronApplication) =>
 /** Long enough for the reminder to have looked at the clock, which under test it does every 200 ms. */
 const aLook = (page: Page) => page.waitForTimeout(800);
 
+/** Makes each save of the settings take half a second. */
+const slowSaves = (app: ElectronApplication) =>
+  app.evaluate(({ ipcMain }) => {
+    const handlers = (ipcMain as any)._invokeHandlers as Map<string, (...args: unknown[]) => unknown>;
+    const save = handlers.get('settings:update')!;
+    handlers.set('settings:update', async (...args) => {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      return save(...args);
+    });
+  });
+
 const addDue = (page: Page, title: string, dueDate: string) =>
   page.evaluate((task) => (window as any).th.invoke('tasks:add', task), { title, dueDate });
 
@@ -109,6 +120,24 @@ test('a typed time is saved without leaving the field, and a half-typed one is n
   await expect(status).toBeEmpty();
 });
 
+test('nothing is called saved while she is typing the next time', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  const { app, page } = ctx;
+  await completeFirstRun(ctx, 'correct horse');
+  await goTo(page, 'Settings');
+  const panel = page.getByRole('region', { name: 'Reminders', exact: true });
+  const time = panel.getByLabel('Reminder time');
+  const stored = () => page.evaluate(async () => (await (window as any).th.invoke('settings:get')).reminderTime);
+  await expect(time).toHaveValue('07:30');
+  await slowSaves(app);
+  await time.fill('08:15');
+  await time.press('Enter');
+  await time.press('Backspace');
+  await expect.poll(stored).toBe('08:15');
+  await page.waitForTimeout(300);
+  await expect(panel.getByRole('status')).toBeEmpty();
+});
+
 test('a click on the switch right after typing a time is not lost', async ({ launchApp }) => {
   const ctx = await launchApp();
   const { app, page } = ctx;
@@ -119,15 +148,7 @@ test('a click on the switch right after typing a time is not lost', async ({ lau
   const time = panel.getByLabel('Reminder time');
   const stored = () => page.evaluate(async () => (await (window as any).th.invoke('settings:get')).reminderTime);
   await expect(on).toBeChecked();
-  // A slow save, so that the click comes while the time is still being saved.
-  await app.evaluate(({ ipcMain }) => {
-    const handlers = (ipcMain as any)._invokeHandlers as Map<string, (...args: unknown[]) => unknown>;
-    const save = handlers.get('settings:update')!;
-    handlers.set('settings:update', async (...args) => {
-      await new Promise((resolve) => setTimeout(resolve, 500));
-      return save(...args);
-    });
-  });
+  await slowSaves(app); // so that the click comes while the time is still being saved
 
   await time.fill('08:15');
   await on.click();

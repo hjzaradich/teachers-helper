@@ -94,7 +94,7 @@ export function ReminderPanel() {
           />
           {/* Always there, so that the word is announced when it comes. */}
           <p role="status" className="help">
-            {saved && 'Saved.'}
+            {saved && typed === null && 'Saved.'}
           </p>
           <ErrorText text={error} id={errorId} />
         </div>
