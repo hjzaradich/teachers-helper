@@ -15,6 +15,9 @@ function loadSqlJs(): Promise<SqlJsStatic> {
   return sqlJs;
 }
 
+const isPromise = (value: unknown): value is PromiseLike<unknown> =>
+  typeof (value as PromiseLike<unknown> | null | undefined)?.then === 'function';
+
 /** An SQLite database held in memory. */
 export class Db {
   private inTransaction = false;
@@ -66,13 +69,20 @@ export class Db {
     return this.all<T>(sql, params)[0];
   }
 
-  /** Rolls back and rethrows if `fn` throws. `fn` must be synchronous; transactions do not nest. */
+  /**
+   * Rolls back and rethrows if `fn` throws. `fn` must be synchronous; transactions do not nest.
+   * A promise is refused: the commit would come before the work behind it was done.
+   */
   transaction<T>(fn: () => T): T {
     if (this.inTransaction) throw new Error('Transactions cannot be nested');
     this.database.run('BEGIN');
     this.inTransaction = true;
     try {
       const result = fn();
+      if (isPromise(result)) {
+        result.then(undefined, () => {}); // the error below is the one to report
+        throw new Error('A transaction cannot wait for a promise');
+      }
       this.database.run('COMMIT');
       return result;
     } catch (error) {

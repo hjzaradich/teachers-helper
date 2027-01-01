@@ -156,3 +156,9 @@ minor (deferred): deleting a task has no undo.
 minor (deferred): reopening the app during a slow quit (up to 15 seconds) shows nothing.
 minor (deferred): text typed but not submitted is lost at auto-lock; decide before the longer notes of Milestone 2.
 minor (deferred): pre-restore folders are never cleaned up.
+Final review: fix wave complete (commits 259a928..61bcbd2), scoped re-review clean: all findings addressed, no new Critical or Important.
+CI: green on GitHub's Mac at 572d1a9: https://github.com/hjzaradich/teachers-helper/actions/runs/53189259467
+Ruling: a readable first keys file always wins over its copy, even if altered bytes make it refuse the right passcode — trying the copy could let an old passcode back in; the recovery code still works — cost if wrong: a confusing message in a very rare case.
+Ruling: a backup folder that can be read but not written blocks a restore from Settings — newest work is never replaced without a backup; the locked and first-run screens can still restore from it — cost if wrong: an extra step in a rare case.
+minor (deferred): in rare timing a change made during the backup before a restore is only in the app's own folder, not in the Settings list; the second backup after the lock has no failure test, and unlocking by hand during it shows no message.
+minor (deferred to the first milestone with attachments): the 15 second limit on the backup before a restore may be too short.

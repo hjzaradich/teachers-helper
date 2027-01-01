@@ -1,6 +1,11 @@
 # Mac checklist
 
-This is a short check of Teacher's Helper on your Mac. It takes about 15 minutes. For each item, do what it says, tick **Yes** or **No**, and add a note if anything differs. "No" is a useful answer.
+This is a short check of Teacher's Helper on your Mac. It takes about 15 minutes. For each item, do what it says, answer **Yes** or **No**, and add a note if anything differs. "No" is a useful answer.
+
+**How to send your answers.** The boxes cannot be ticked on this web page. Do one of these:
+
+- Write a message to the person who sent you the link, with the item numbers and your answers. For example: "1 Yes, 2 Yes, 3 No: there was no Open Anyway button".
+- Print this page, tick the boxes by hand, and send a photo of it to that person.
 
 Have [the install steps](install.md) open for items 2 to 5. Use made-up text when you type, and do not write any names, your passcode or your recovery code on this sheet. **⌘** is the **Command** key.
 

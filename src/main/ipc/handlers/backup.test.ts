@@ -1,13 +1,13 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi, type Mock } from 'vitest';
 import { generateRecoveryCode } from '../../crypto/recovery-code';
 import { resolvePaths, type Paths } from '../../paths';
 import { SettingsStore } from '../../settings';
 import { Backups } from '../../vault/backup';
 import { Vault } from '../../vault/vault';
-import { registerBackupHandlers } from './backup';
+import { registerBackupHandlers, type BackUpNowResult } from './backup';
 
 type Listener = (event: unknown, payload: unknown) => Promise<unknown>;
 const { listeners, sent } = vi.hoisted(() => ({ listeners: new Map<string, Listener>(), sent: [] as unknown[] }));
@@ -26,6 +26,8 @@ let vault: Vault;
 let backups: Backups;
 let quitting: boolean;
 let held: Promise<unknown>[];
+let changed: boolean;
+let backUpNow: Mock<() => Promise<BackUpNowResult>>;
 
 const ask = (channel: string, payload?: unknown) =>
   listeners.get(channel)!({ senderFrame: { url: 'app://bundle/index.html' } }, payload);
@@ -39,6 +41,7 @@ const asides = () => readdirSync(paths.userData).filter((name) => name.startsWit
 beforeEach(async () => {
   quitting = false;
   held = [];
+  changed = false;
   root = mkdtempSync(join(tmpdir(), 'th-restore-'));
   paths = resolvePaths(join(root, 'user'), join(root, 'documents'));
   vault = new Vault(paths, { kdf: { name: 'scrypt', N: 1024, r: 8, p: 1 } });
@@ -57,11 +60,20 @@ beforeEach(async () => {
     windowBounds: null,
     reminderTime: null,
   });
+  vault.on('changed', () => (changed = true));
+  // As in the app: save, then copy.
+  backUpNow = vi.fn(async () => {
+    changed = false;
+    const files = await vault.saveForCopy();
+    return { ...(await backups.run('manual', files === 'unusable' ? 'Not saved.' : undefined)), lacksLatest: files === 'behind' };
+  });
   registerBackupHandlers({
     vault,
     backups,
     settings,
-    backUpNow: () => backups.run('manual'),
+    backUpNow: () => backUpNow(),
+    hasNewChanges: () => changed,
+    backupLimitMs: 200,
     lock: () => vault.lock().then(() => true, () => false),
     isQuitting: () => quitting,
     holdQuit: (work) => {
@@ -173,4 +185,96 @@ it('the last backup is known after a restart', async () => {
     backups: new Backups({ paths, getBackupDir: () => paths.defaultBackupDir, clock: { now: () => new Date() }, appVersion: '0.1.0' }),
   } as Parameters<typeof registerBackupHandlers>[0]);
   expect(await ask('backup:status')).toEqual({ ok: true, value: { lastOkAt: createdAt, lastError: null } });
+});
+
+/** What is in the newest backup, without touching the open data. */
+const newestBackup = async () => {
+  const files = await backups.filesOf((await backups.list())[0].id);
+  const copy = resolvePaths(join(root, 'look'), root);
+  mkdirSync(copy.userData, { recursive: true });
+  for (const file of ['vaultFile', 'keysFile'] as const) writeFileSync(copy[file], readFileSync(files[file]));
+  const look = new Vault(copy);
+  await look.unlock('correct horse');
+  return look.read((db) => db.all<{ title: string }>('SELECT title FROM task ORDER BY title')).map((t) => t.title);
+};
+
+it('over unlocked data first backs up the newest of it, where the list shows it', async () => {
+  expect(await restore('correct horse')).toEqual({ ok: true, value: { ok: true } });
+  expect(titles()).toEqual(['backed up']); expect(await backups.list()).toHaveLength(2);
+  expect(await newestBackup()).toEqual(['backed up', 'since then']);
+  expect(await restore('correct horse')).toEqual({ ok: true, value: { ok: true } });
+  expect(titles()).toEqual(['backed up', 'since then']);
+});
+
+it('makes no backup for a wrong passcode, or when the data is not open', async () => {
+  await restore('wrong horse'); expect(backUpNow).not.toHaveBeenCalled();
+  await vault.lock();
+  expect(await restore('correct horse')).toEqual({ ok: true, value: { ok: true } });
+  expect(backUpNow).not.toHaveBeenCalled(); expect(titles()).toEqual(['backed up']);
+});
+
+it.each<[string, () => Promise<BackUpNowResult>, string]>([
+  ['fails', async () => ({ ok: false, error: 'The reason.' }), 'The reason.'],
+  ['lacks the latest changes', async () => ({ ok: true, lacksLatest: true, info: {} as never }), 'latest changes'],
+  ['does not end', () => new Promise(() => {}), 'does not answer'],
+])('changes nothing if the backup before it %s, and stays unlocked', async (_name, result, why) => {
+  backUpNow.mockImplementationOnce(result);
+  const answer = (await restore('correct horse')) as { ok: boolean; message: string };
+  expect(answer.ok).toBe(false); expect(answer.message).toMatch(/^Nothing was restored/); expect(answer.message).toContain(why);
+  expect(vault.state()).toBe('unlocked'); expect(titles()).toEqual(['backed up', 'since then']); expect(asides()).toEqual([]);
+});
+
+it('a change made during that backup gets into one as well', async () => {
+  const real = backUpNow.getMockImplementation()!;
+  backUpNow.mockImplementationOnce(async () => {
+    const result = await real();
+    addTask('at the last moment');
+    return result;
+  });
+  expect(await restore('correct horse')).toEqual({ ok: true, value: { ok: true } });
+  expect(titles()).toEqual(['backed up']); expect(await newestBackup()).toContain('at the last moment');
+});
+
+it.each([
+  ['a quit', () => void (quitting = true), 'is closing'],
+  ['a lock', () => vault.lock(), 'was locked'],
+])('%s during that backup means that nothing is replaced', async (_name, interrupt, why) => {
+  const real = backUpNow.getMockImplementation()!;
+  backUpNow.mockImplementationOnce(async () => {
+    const result = await real();
+    await interrupt();
+    return result;
+  });
+  expect(await restore('correct horse')).toMatchObject({ ok: false, message: expect.stringContaining(why) });
+  expect(held).toHaveLength(1); expect(asides()).toEqual([]);
+  await vault.unlock('correct horse'); expect(titles()).toEqual(['backed up', 'since then']);
+});
+
+it('the chosen copy survives the backup before it, also when it is the oldest one kept', async () => {
+  // 30 earlier days: today's backup pushes the first of them out.
+  const [{ id }] = await backups.list();
+  const from = join(paths.defaultBackupDir, id);
+  const nameOf = (daysAgo: number) => {
+    const day = new Date(); day.setHours(12, 0, 0, 0); day.setDate(day.getDate() - daysAgo);
+    const two = (n: number) => String(n).padStart(2, '0');
+    return { name: `TH-backup-${day.getFullYear()}-${two(day.getMonth() + 1)}-${two(day.getDate())}T120000`, createdAt: day.toISOString() };
+  };
+  for (let daysAgo = 1; daysAgo <= 30; daysAgo++) {
+    const { name, createdAt } = nameOf(daysAgo);
+    cpSync(from, join(paths.defaultBackupDir, name), { recursive: true });
+    writeFileSync(join(paths.defaultBackupDir, name, 'manifest.json'), JSON.stringify({ createdAt, appVersion: '0.1.0', bytes: 1 }));
+  }
+  const chosen = nameOf(30).name;
+  rmSync(from, { recursive: true });
+  expect(await ask('backup:restore', { id: chosen, passcode: 'correct horse' })).toEqual({ ok: true, value: { ok: true } });
+  expect(titles()).toEqual(['backed up']);
+});
+
+it('the last good backup is still known after one fails', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  const [{ createdAt }] = await backups.list();
+  const later = new Backups({ paths, getBackupDir: () => paths.defaultBackupDir, clock: { now: () => new Date() }, appVersion: '0.1.0' });
+  registerBackupHandlers({ vault, backups: later } as Parameters<typeof registerBackupHandlers>[0]);
+  await later.run('manual', 'The reason.');
+  expect(await ask('backup:status')).toEqual({ ok: true, value: { lastOkAt: createdAt, lastError: 'The reason.' } });
 });

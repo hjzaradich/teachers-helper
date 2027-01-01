@@ -6,10 +6,11 @@ import { isDeepStrictEqual } from 'node:util';
 import { isLongEnough, MIN_PASSCODE_LENGTH } from '../../shared/passcode';
 import type { UnlockResult, VaultState } from '../../shared/types';
 import { decryptBytes, encryptBytes } from '../crypto/envelope';
-import { IntegrityError, WrongSecretError } from '../crypto/errors';
+import { IntegrityError, KeysUnusableError, WrongSecretError } from '../crypto/errors';
 import {
   createKeyFile,
   DEFAULT_KDF,
+  isWhole,
   parseKeyFile,
   rewrapPasscode,
   unlockWithPasscode,
@@ -19,7 +20,7 @@ import {
 } from '../crypto/keyfile';
 import { normalizeRecoveryCode, RECOVERY_CODE_PATTERN } from '../crypto/recovery-code';
 import type { Paths } from '../paths';
-import { cleanStaleTemp, writeFileAtomic } from './atomic-write';
+import { cleanStaleTemp, removeFile, writeFileAtomic } from './atomic-write';
 import { Db } from './db';
 import { latestVersion, migrate, MIGRATIONS, NewerVersionError, type Migration } from './migrations';
 import { Persistence } from './persistence';
@@ -100,7 +101,7 @@ export class Vault extends EventEmitter<VaultEvents> {
     if (this.session) return 'unlocked';
     if (existsSync(this.paths.vaultFile)) return 'locked';
     // Without the data file, keys alone are a setup that was interrupted, unless there are snapshots to restore.
-    return existsSync(this.paths.keysFile) && this.snapshots.mayExist() ? 'locked' : 'none';
+    return this.anyKeysFile() && this.snapshots.mayExist() ? 'locked' : 'none';
   }
 
   create(passcode: string, recoveryCode: string): Promise<void> {
@@ -109,16 +110,19 @@ export class Vault extends EventEmitter<VaultEvents> {
       if (!RECOVERY_CODE_PATTERN.test(normalizeRecoveryCode(recoveryCode))) {
         throw new Error('The recovery code is not complete');
       }
-      const { vaultFile, keysFile, userData } = this.paths;
+      const { vaultFile, keysFile, keysCopyFile, userData } = this.paths;
       if (this.state() !== 'none') throw new Error('There is already a vault here');
       await mkdir(userData, { recursive: true });
-      // Left by an interrupted setup. It is kept, in case it is ever wanted.
-      if (existsSync(keysFile)) await rename(keysFile, this.unusedName('vault.keys.interrupted-', '.json'));
+      // Left by an interrupted setup. They are kept, in case they are ever wanted, but out of the way:
+      // neither may ever be used with the new data.
+      for (const old of [keysCopyFile, keysFile]) {
+        if (existsSync(old)) await rename(old, this.unusedName('vault.keys.interrupted-', '.json'));
+      }
       const { keyFile, dataKey } = createKeyFile(passcode, recoveryCode, this.kdf);
       const db = await Db.create();
       try {
         migrate(db, this.migrations);
-        await this.writeKeyFile(keyFile);
+        await this.writeKeyFile(keysFile, keyFile);
         await writeFileAtomic(vaultFile, encryptBytes(dataKey, db.export(), LABEL));
       } catch (error) {
         db.close();
@@ -129,6 +133,7 @@ export class Vault extends EventEmitter<VaultEvents> {
         });
         throw error;
       }
+      await this.writeKeysCopy(keyFile);
       this.open(dataKey, keyFile, db);
     });
   }
@@ -148,17 +153,17 @@ export class Vault extends EventEmitter<VaultEvents> {
       const { keyFile, key } = unwrapped.value;
       const updated = rewrapPasscode(keyFile, key, newPasscode);
       if (this.session) {
-        await this.writeKeyFile(updated);
+        await this.replaceKeyFile(keyFile, updated);
         this.session.keyFile = updated;
         return { ok: true };
       }
       const loaded = await this.load(key);
       if (!loaded.ok) {
         // With the new passcode saved, a snapshot can be restored with it.
-        if (loaded.reason === 'corrupt') await this.writeKeyFile(updated);
+        if (loaded.reason === 'corrupt') await this.replaceKeyFile(keyFile, updated);
         return loaded;
       }
-      await this.upgradeAndOpen(key, updated, loaded.value, () => this.writeKeyFile(updated));
+      await this.upgradeAndOpen(key, keyFile, loaded.value, updated);
       return { ok: true };
     });
   }
@@ -175,7 +180,7 @@ export class Vault extends EventEmitter<VaultEvents> {
     return locking;
   }
 
-  /** Returns false only for a wrong passcode. Throws IntegrityError if the keys file is damaged. */
+  /** Returns false only for a wrong passcode. Throws KeysUnusableError if neither keys file can be used. */
   changePasscode(current: string, next: string): Promise<boolean> {
     return this.inTurn(async () => {
       assertPasscode(next);
@@ -183,13 +188,13 @@ export class Vault extends EventEmitter<VaultEvents> {
       const key = keyOrNothing(keyFile, current);
       if (!key) return false;
       const updated = rewrapPasscode(keyFile, key, next);
-      await this.writeKeyFile(updated);
+      await this.replaceKeyFile(keyFile, updated);
       if (this.session) this.session.keyFile = updated;
       return true;
     });
   }
 
-  /** Returns false only for a wrong passcode. Throws IntegrityError if the keys file is damaged. */
+  /** Returns false only for a wrong passcode. Throws KeysUnusableError if neither keys file can be used. */
   verifyPasscode(passcode: string): boolean {
     return keyOrNothing(this.readKeyFile(), passcode) !== undefined;
   }
@@ -226,7 +231,7 @@ export class Vault extends EventEmitter<VaultEvents> {
         return 'saved';
       } catch (error) {
         console.error('The data could not be saved before a backup', error);
-        return this.keyFileIsSaved(keyFile) && (await this.dataFileOpensWith(key)) ? 'behind' : 'unusable';
+        return this.holds(this.paths.keysFile, keyFile) && (await this.dataFileOpensWith(key)) ? 'behind' : 'unusable';
       }
     });
   }
@@ -312,16 +317,17 @@ export class Vault extends EventEmitter<VaultEvents> {
     this.announce(() => this.emit('state', 'locked'));
   }
 
-  /** Puts back a file that was damaged or deleted since it was saved. The data file follows at the next flush. */
+  /** Puts back what was damaged or deleted since it was saved. The data file follows at the next flush. */
   private async repairFiles({ key, keyFile, db, persistence }: Session): Promise<void> {
     await mkdir(this.paths.userData, { recursive: true });
-    if (!this.keyFileIsSaved(keyFile)) await this.writeKeyFile(keyFile);
+    await this.putKeysRight(keyFile);
     if (!(await this.dataFileOpensWith(key))) persistence.markDirty(() => db.export());
   }
 
-  private keyFileIsSaved(keyFile: KeyFile): boolean {
+  /** True if this file, the keys file or its copy, holds exactly these keys. */
+  private holds(path: string, keyFile: KeyFile): boolean {
     try {
-      return isDeepStrictEqual(parseKeyFile(readFileSync(this.paths.keysFile, 'utf8')), keyFile);
+      return isDeepStrictEqual(parseKeyFile(readFileSync(path, 'utf8')), keyFile);
     } catch {
       return false;
     }
@@ -353,26 +359,31 @@ export class Vault extends EventEmitter<VaultEvents> {
     return { db, encrypted };
   }
 
-  /** `beforeOpen` runs once nothing about the data can fail any more. */
+  /**
+   * `keyFile` is the one that opened the data. `updated`, if it is another, replaces it once nothing
+   * about the data can fail any more.
+   */
   private async upgradeAndOpen(
     key: Buffer,
     keyFile: KeyFile,
     { db, encrypted }: LoadedFile,
-    beforeOpen: () => Promise<void> = async () => {},
+    updated = keyFile,
   ): Promise<void> {
     const outdated = db.userVersion() < latestVersion(this.migrations);
+    // Before an upgrade, because the backup that it makes copies the keys file. A lock tries again.
+    await bestEffort('The keys files could not be put right', () => this.putKeysRight(keyFile));
     try {
       if (outdated) {
         await this.beforeMigrate();
         await this.snapshots.maybeTake(encrypted, { force: true });
         migrate(db, this.migrations);
       }
-      await beforeOpen();
+      if (updated !== keyFile) await this.replaceKeyFile(keyFile, updated);
     } catch (error) {
       db.close();
       throw error;
     }
-    const { persistence } = this.open(key, keyFile, db);
+    const { persistence } = this.open(key, updated, db);
     if (outdated) {
       persistence.markDirty(() => db.export());
       // A failure has gone out as 'save-error' and is tried again, like any other save.
@@ -410,27 +421,70 @@ export class Vault extends EventEmitter<VaultEvents> {
 
   private readKeyFile(): KeyFile {
     if (this.session) return this.session.keyFile;
-    let text: string;
-    try {
-      text = readFileSync(this.paths.keysFile, 'utf8');
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
-      if (existsSync(this.paths.vaultFile)) {
-        throw new IntegrityError('The keys file is missing', { cause: error });
+    if (!existsSync(this.paths.vaultFile) && !this.anyKeysFile()) throw new Error('There is no vault here yet');
+    let problem: unknown;
+    // The copy only counts when the first cannot be used.
+    for (const path of [this.paths.keysFile, this.paths.keysCopyFile]) {
+      try {
+        const keyFile = parseKeyFile(readFileSync(path, 'utf8'));
+        if (isWhole(keyFile)) return keyFile;
+      } catch (error) {
+        problem ??= error;
       }
-      throw new Error('There is no vault here yet', { cause: error });
     }
-    return parseKeyFile(text);
+    throw new KeysUnusableError('Neither keys file can be used', { cause: problem });
   }
 
-  private writeKeyFile(keyFile: KeyFile): Promise<void> {
-    return writeFileAtomic(this.paths.keysFile, Buffer.from(JSON.stringify(keyFile, null, 2)));
+  private anyKeysFile(): boolean {
+    return existsSync(this.paths.keysFile) || existsSync(this.paths.keysCopyFile);
+  }
+
+  /**
+   * Puts new keys in place of the current ones. At every moment there is a good keys file, and there
+   * is never a copy that is older than it: an old passcode could still open the data through that.
+   */
+  private async replaceKeyFile(current: KeyFile, updated: KeyFile): Promise<void> {
+    const { keysFile, keysCopyFile } = this.paths;
+    // The copy can be the only good one, and is about to go.
+    if (!this.holds(keysFile, current)) await this.writeKeyFile(keysFile, current);
+    await removeFile(keysCopyFile);
+    try {
+      await this.writeKeyFile(keysFile, updated);
+    } catch (error) {
+      // A write can fail after it has replaced the file. The new keys then count.
+      if (!this.holds(keysFile, updated)) {
+        await this.writeKeysCopy(current);
+        throw error;
+      }
+      console.error('The keys file was replaced, but perhaps not flushed', error);
+    }
+    await this.writeKeysCopy(updated);
+  }
+
+  /** Makes both files hold these keys. Rejects only if the first cannot. */
+  private async putKeysRight(keyFile: KeyFile): Promise<void> {
+    await this.writeKeysCopy(keyFile);
+    if (!this.holds(this.paths.keysFile, keyFile)) await this.writeKeyFile(this.paths.keysFile, keyFile);
+  }
+
+  /** Never rejects: the first file is enough, and every unlock, backup and lock tries this again. */
+  private async writeKeysCopy(keyFile: KeyFile): Promise<void> {
+    const { keysCopyFile } = this.paths;
+    if (this.holds(keysCopyFile, keyFile)) return;
+    await bestEffort('The copy of the keys file could not be written', () => this.writeKeyFile(keysCopyFile, keyFile));
+    if (this.holds(keysCopyFile, keyFile)) return;
+    await bestEffort('An outdated copy of the keys file could not be removed', () => removeFile(keysCopyFile));
+  }
+
+  private writeKeyFile(path: string, keyFile: KeyFile): Promise<void> {
+    return writeFileAtomic(path, Buffer.from(JSON.stringify(keyFile, null, 2)));
   }
 
   private async cleanStaleTemps(): Promise<void> {
     await bestEffort('Could not remove half-written files', async () => {
       await cleanStaleTemp(this.paths.vaultFile);
       await cleanStaleTemp(this.paths.keysFile);
+      await cleanStaleTemp(this.paths.keysCopyFile);
       await this.snapshots.cleanStaleTemps();
     });
   }
@@ -498,6 +552,7 @@ async function attempt<T>(step: () => T | Promise<T>): Promise<Attempt<T>> {
     return { ok: true, value: await step() };
   } catch (error) {
     if (error instanceof WrongSecretError) return { ok: false, reason: 'wrong-passcode' };
+    if (error instanceof KeysUnusableError) return { ok: false, reason: 'keys-unusable' };
     if (error instanceof IntegrityError) return { ok: false, reason: 'corrupt' };
     if (error instanceof NewerVersionError) return { ok: false, reason: 'newer-version' };
     throw error;

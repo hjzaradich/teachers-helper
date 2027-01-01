@@ -113,6 +113,7 @@ test('a failed save is shown, also in a window that loads later, until a save wo
   await page.getByRole('button', { name: 'Lock', exact: true }).click(); // refused for the same reason
   await page.waitForTimeout(300);
   await expect(page.getByText(NOT_SAVED)).toBeVisible();
+  await expect(page.getByText('It did not lock, so your data is still open.')).toBeVisible();
   rmdirSync(inTheWay);
   await addTask(page, 'Label the beakers');
   await expect(page.getByText(NOT_SAVED)).toHaveCount(0);
@@ -136,6 +137,7 @@ test('a lock or quit that cannot write the keys file says so and stays open', as
     mkdirSync(inTheWay);
     await attempt();
     await expect(banner).toBeVisible();
+    await expect(banner).toContainText(i < 2 ? 'It did not lock' : 'It did not close');
     await expect.poll(() => isVisible(app)).toBe(true);
     const dataFile = readFileSync(`${userDataDir}/vault.thdb`);
     await addTask(page, `Task ${i}`);

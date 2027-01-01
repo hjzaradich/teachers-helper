@@ -4,6 +4,8 @@ export interface Paths {
   userData: string;
   vaultFile: string;
   keysFile: string;
+  /** A second copy of the keys file, for when the first is missing or damaged. */
+  keysCopyFile: string;
   attachmentsDir: string;
   snapshotsDir: string;
   settingsFile: string;
@@ -18,6 +20,7 @@ export function resolvePaths(userData: string, documents: string): Paths {
     userData,
     vaultFile: join(userData, 'vault.thdb'),
     keysFile: join(userData, 'vault.keys.json'),
+    keysCopyFile: join(userData, 'vault.keys.copy.json'),
     attachmentsDir: join(userData, 'attachments'),
     snapshotsDir: join(userData, 'snapshots'),
     settingsFile: join(userData, 'settings.json'),

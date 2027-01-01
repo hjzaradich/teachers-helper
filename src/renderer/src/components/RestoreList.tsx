@@ -1,5 +1,5 @@
 import { useId, useState, type FormEvent } from 'react';
-import type { BackupInfo, UnlockResult } from '../../../shared/types';
+import type { BackupInfo, UnlockFailure, UnlockResult } from '../../../shared/types';
 import { invoke, messageOf } from '../api';
 import { useAction } from '../hooks/useAction';
 import { showBanner } from './Banners';
@@ -15,12 +15,14 @@ const WRONG_SECRET =
   'That does not open this copy. Type the passcode you had when it was made, or your recovery code.';
 const STILL_LOCKED = 'Your data is restored. To open it, use your recovery code and choose a new passcode.';
 
-function explain(reason: 'wrong-passcode' | 'corrupt' | 'newer-version'): string {
+function explain(reason: UnlockFailure): string {
   switch (reason) {
     case 'wrong-passcode':
       return WRONG_SECRET;
     case 'corrupt':
       return 'This copy is damaged and cannot be restored. Choose another one.';
+    case 'keys-unusable':
+      return 'The file that unlocks your data is missing or damaged, so this copy cannot be opened. Choose a backup.';
     case 'newer-version':
       return "This copy was made by a newer version of Teacher's Helper. Install the newest version to restore it.";
   }

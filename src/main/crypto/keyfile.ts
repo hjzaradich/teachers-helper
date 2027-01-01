@@ -58,6 +58,18 @@ export function parseKeyFile(text: string): KeyFile {
   }
 }
 
+/** True if both wrapped keys have the right size, so that only the secret decides whether they open. */
+export function isWhole({ passcode, recovery }: KeyFile): boolean {
+  return [passcode, recovery].every((part) => {
+    try {
+      unpack(part);
+      return true;
+    } catch {
+      return false;
+    }
+  });
+}
+
 // NFC only: the same accented passcode can be typed in two forms. Nothing is trimmed.
 const normalizePasscode = (passcode: string): string => passcode.normalize('NFC');
 
@@ -71,13 +83,18 @@ function wrap(dataKey: Buffer, secret: string, kdf: KdfParams): WrappedKey {
   return { salt: salt.toString('base64'), wrapped: wrapped.toString('base64') };
 }
 
-function unwrap({ salt, wrapped }: WrappedKey, secret: string, kdf: KdfParams): Buffer {
+function unpack({ salt, wrapped }: WrappedKey): { envelope: Buffer; saltBytes: Buffer } {
   const envelope = Buffer.from(wrapped, 'base64');
   const saltBytes = Buffer.from(salt, 'base64');
   assertEnvelope(envelope);
   if (envelope.length !== WRAPPED_BYTES || saltBytes.length !== SALT_BYTES) {
     throw new IntegrityError('The wrapped key or its salt is the wrong size');
   }
+  return { envelope, saltBytes };
+}
+
+function unwrap(part: WrappedKey, secret: string, kdf: KdfParams): Buffer {
+  const { envelope, saltBytes } = unpack(part);
   const kek = deriveKey(secret, saltBytes, kdf);
   try {
     return decryptBytes(kek, envelope, LABEL);
