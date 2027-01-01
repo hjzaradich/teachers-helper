@@ -14,6 +14,7 @@
     "e2e": "npm run build && playwright test -c e2e/playwright.config.ts",
     "dist:dir": "npm run build && electron-builder --dir --publish never",
     "dist:mac": "npm run build && electron-builder --mac --publish never",
+    "trial-kit": "node scripts/build-trial-kit.js",
     "e2e:packaged": "playwright test -c e2e/playwright.packaged.config.ts"
   },
   "dependencies": {

@@ -122,6 +122,17 @@ scripts/wait-for-ci.sh main
 2. Send the project owner the plan's link with a short summary, and wait for their yes.
 3. Run it as above.
 
+## The Claude hand-off trial kit
+
+Milestone 1, task 13. It finds out whether the teacher's Claude account can do the hand-off as designed, before Milestone 3 is built.
+
+- `npm run trial-kit` makes `dist/Teachers-Helper-Claude-trial.zip`, in a cloud session. The project owner passes it on. It needs no release.
+- `skill/teachers-helper/` is the skill with its checker. `trial-kit/` is the sample request and the teacher's steps. `src/main/handoff/` has the request and result formats, and a test keeps the sample request and the checker in step with them.
+- After a change to the lab shape or the job's instructions, run `npx vitest run src/main/handoff -u` and make the kit again.
+- Checked on 2027-01-01 with Claude playing the teacher's session, never in a real teacher account: with the skill and a folder, and in a normal chat with neither the skill nor files. Both gave results the app's format accepts.
+- Anthropic's help pages say on that date that Claude for Teachers includes Cowork, and that a teacher account is a Team plan, where code execution is on by default. Cowork runs in the cloud and reaches her folder through the Claude Mac app, so that app has to be open.
+- Left for Milestone 3: what the app does when the result file of a batch it has already imported changes, and attaching the skill to each release.
+
 ## The Windows test copy
 
 The project owner tries features on a Windows PC by running the app from source. It is for trying things only: the Mac is the one platform that ships, and nothing is built or tested on Windows by GitHub.
