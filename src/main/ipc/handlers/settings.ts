@@ -2,6 +2,7 @@ import { app, BrowserWindow, dialog, type OpenDialogOptions, type WebContents } 
 import { constants } from 'node:fs';
 import { access, mkdir } from 'node:fs/promises';
 import { z } from 'zod';
+import { ALLOW_FOLDER } from '../../../shared/allow-folder';
 import type { Settings } from '../../../shared/types';
 import { PlainError } from '../../plain-error';
 import { settingsPatchSchema, type SettingsStore } from '../../settings';
@@ -10,11 +11,23 @@ import { handle } from '../register';
 
 /** `backupDirChosen` is called once a backup folder has been saved. It must not throw. */
 export function registerSettingsHandlers(settings: SettingsStore, backupDirChosen: () => void): void {
+  // On a disk that hangs, each try would keep one of the few file threads, and saving needs one.
+  let trying = false;
+  const tryFolder = async (dir: string) => {
+    if (trying) throw new PlainError('The folder you chose before has not answered yet. Check its drive, then try again.');
+    trying = true;
+    try {
+      await makeUsable(dir);
+    } finally {
+      trying = false;
+    }
+  };
+
   handle('app:version', z.void(), () => app.getVersion());
   handle('settings:get', z.void(), () => settings.get());
   handle('settings:update', settingsPatchSchema, async (patch) => {
     for (const dir of [patch.libraryDir, patch.backupDir, patch.handoffDir]) {
-      if (dir !== undefined) await makeUsable(dir);
+      if (dir !== undefined) await tryFolder(dir);
     }
     let saved: Settings;
     try {
@@ -46,6 +59,9 @@ async function makeUsable(dir: string): Promise<void> {
     await access(dir, constants.W_OK);
   } catch (error) {
     console.error('A folder cannot be used', error);
+    if (['EPERM', 'EACCES'].includes((error as NodeJS.ErrnoException).code ?? '')) {
+      throw new PlainError(`That folder cannot be used. ${ALLOW_FOLDER} Or choose another one in place of ${dir}`);
+    }
     throw new PlainError(`That folder cannot be used. Choose another one in place of ${dir}`);
   }
 }

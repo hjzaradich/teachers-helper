@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import { Link } from 'react-router';
+import { ALLOW_FOLDER } from '../../../../shared/allow-folder';
 import { invoke } from '../../api';
 import { ErrorText } from '../../components/ErrorText';
 import { useAction } from '../../hooks/useAction';
@@ -15,10 +16,7 @@ export function NoLibrary() {
         If it is on a drive, plug the drive in. If you moved or renamed the folder, choose it again in Settings. Your
         courses and units are kept.
       </p>
-      <p>
-        If your Mac asked about your Documents folder and you chose Don't Allow, turn it on in System Settings, Privacy &amp;
-        Security, Files and Folders, then quit and reopen the app.
-      </p>
+      <p>{ALLOW_FOLDER}</p>
       <div className="row">
         <button type="button" onClick={() => void run(() => invoke('library:rescan', undefined))}>
           Try again
