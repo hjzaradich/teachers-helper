@@ -1,10 +1,10 @@
 import { useState, type FormEvent } from 'react';
-import { isLongEnough } from '../../../shared/passcode';
 import type { Settings } from '../../../shared/types';
 import { invoke } from '../api';
 import { ErrorText } from '../components/ErrorText';
 import { Field } from '../components/Field';
 import { useAction } from '../hooks/useAction';
+import { canUsePasscode, mismatchHelp } from '../new-passcode';
 
 type Folders = Pick<Settings, 'libraryDir' | 'backupDir' | 'handoffDir'>;
 
@@ -78,10 +78,10 @@ function PasscodeStep({ onDone }: { onDone(passcode: string): Promise<void> }) {
         aria-describedby="passcode-help"
         autoFocus
       />
-      <Field label="Type it again" value={again} onChange={setAgain} />
+      <Field label="Type it again" value={again} onChange={setAgain} help={mismatchHelp(passcode, again)} />
       <ErrorText text={error} />
       <div className="actions">
-        <button className="primary" disabled={!isLongEnough(passcode) || again !== passcode}>
+        <button className="primary" disabled={!canUsePasscode(passcode, again)}>
           Continue
         </button>
       </div>
@@ -113,11 +113,12 @@ function RecoveryCodeStep({ recoveryCode, onDone }: { recoveryCode: string; onDo
         <button type="button" onClick={() => void print.run(() => invoke('print:window', undefined))}>
           Print
         </button>
+        <ErrorText text={print.error} />
         <label className="check">
           <input type="checkbox" checked={kept} onChange={(event) => setKept(event.target.checked)} />I have printed or
           written down this code
         </label>
-        <ErrorText text={print.error ?? next.error} />
+        <ErrorText text={next.error} />
         <div className="actions">
           <button className="primary" disabled={!kept}>
             Continue

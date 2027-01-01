@@ -19,12 +19,21 @@ export const settingsPatchSchema = z.strictObject(fields).partial();
 /** Where things are kept and how the app behaves. None of it is secret, so the file is not encrypted. */
 export class SettingsStore {
   private current: Settings;
+  /** False while the file is there but could not be read. Writing then would lose what it holds. */
+  private fileRead = true;
 
   constructor(
     private readonly file: string,
     defaults: Settings,
   ) {
-    this.current = withChanges(defaults, readValid(file));
+    this.current = defaults;
+    try {
+      this.current = withChanges(defaults, readValid(file));
+    } catch (error) {
+      this.fileRead = false;
+      // The code only: the full message names the folder.
+      console.error('The settings file could not be read', (error as NodeJS.ErrnoException).code);
+    }
   }
 
   get(): Settings {
@@ -33,12 +42,15 @@ export class SettingsStore {
 
   /** The new settings are on disk when this returns. If they cannot be written, nothing changes. */
   update(patch: Partial<Settings>): Settings {
-    const next = withChanges(this.current, patch);
+    // Throws if the file still cannot be read. Until it can, `current` holds the defaults.
+    const before = this.fileRead ? this.current : withChanges(this.current, readValid(this.file));
+    const next = withChanges(before, patch);
     mkdirSync(dirname(this.file), { recursive: true });
     const temp = `${this.file}.tmp`;
     writeFileSync(temp, JSON.stringify(next, null, 2));
     renameSync(temp, this.file);
     this.current = next;
+    this.fileRead = true;
     return this.get();
   }
 }
@@ -50,11 +62,18 @@ function withChanges(settings: Settings, patch: Partial<Settings>): Settings {
   return next;
 }
 
-/** The settings in the file that can be used. A missing or damaged file has none. */
+/** The settings in the file that can be used. A missing or damaged file has none. Throws if it cannot be read. */
 function readValid(file: string): Partial<Settings> {
+  let text: string;
+  try {
+    text = readFileSync(file, 'utf8');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return {};
+    throw error;
+  }
   let saved: unknown;
   try {
-    saved = JSON.parse(readFileSync(file, 'utf8'));
+    saved = JSON.parse(text);
   } catch {
     return {};
   }

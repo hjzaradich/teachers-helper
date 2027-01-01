@@ -1,11 +1,13 @@
-import { useRef, useState, type FormEvent, type MouseEvent } from 'react';
-import { isLongEnough } from '../../../shared/passcode';
+import { useId, useRef, useState, type FormEvent, type MouseEvent } from 'react';
 import type { UnlockResult } from '../../../shared/types';
 import { invoke } from '../api';
 import { ErrorText } from '../components/ErrorText';
 import { Field } from '../components/Field';
 import { useAction } from '../hooks/useAction';
+import { canUsePasscode, mismatchHelp } from '../new-passcode';
 
+const WRONG_PASSCODE = 'That passcode is not right.';
+const WRONG_RECOVERY_CODE = 'That recovery code is not right.';
 const NEWER_VERSION =
   "This data was last opened by a newer version of Teacher's Helper. Install the newest version to open it.";
 
@@ -45,11 +47,12 @@ function PasscodeForm() {
   const [passcode, setPasscode] = useState('');
   const field = useRef<HTMLInputElement>(null);
   const { error, run } = useAction();
+  const errorId = useId();
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
     void run(async () => {
-      const problem = explain(await invoke('vault:unlock', { passcode }), 'That passcode is not right.');
+      const problem = explain(await invoke('vault:unlock', { passcode }), WRONG_PASSCODE);
       if (problem) field.current?.select(); // ready to be typed over
       return problem;
     });
@@ -57,8 +60,15 @@ function PasscodeForm() {
 
   return (
     <form onSubmit={submit}>
-      <Field label="Passcode" ref={field} value={passcode} onChange={setPasscode} autoFocus />
-      <ErrorText text={error} />
+      <Field
+        label="Passcode"
+        ref={field}
+        value={passcode}
+        onChange={setPasscode}
+        errorId={error === WRONG_PASSCODE ? errorId : undefined}
+        autoFocus
+      />
+      <ErrorText text={error} id={errorId} />
       <div className="actions">
         <button className="primary">Unlock</button>
       </div>
@@ -71,14 +81,12 @@ function RecoveryForm() {
   const [newPasscode, setNewPasscode] = useState('');
   const [again, setAgain] = useState('');
   const { error, run } = useAction();
+  const errorId = useId();
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
     void run(async () =>
-      explain(
-        await invoke('vault:unlockWithRecovery', { recoveryCode, newPasscode }),
-        'That recovery code is not right.',
-      ),
+      explain(await invoke('vault:unlockWithRecovery', { recoveryCode, newPasscode }), WRONG_RECOVERY_CODE),
     );
   };
 
@@ -90,13 +98,14 @@ function RecoveryForm() {
         className="code"
         value={recoveryCode}
         onChange={setRecoveryCode}
+        errorId={error === WRONG_RECOVERY_CODE ? errorId : undefined}
         autoFocus
       />
-      <Field label="New passcode" value={newPasscode} onChange={setNewPasscode} />
-      <Field label="Type it again" value={again} onChange={setAgain} />
-      <ErrorText text={error} />
+      <Field label="New passcode" value={newPasscode} onChange={setNewPasscode} help="At least 6 characters." />
+      <Field label="Type it again" value={again} onChange={setAgain} help={mismatchHelp(newPasscode, again)} />
+      <ErrorText text={error} id={errorId} />
       <div className="actions">
-        <button className="primary" disabled={!isLongEnough(newPasscode) || again !== newPasscode}>
+        <button className="primary" disabled={!canUsePasscode(newPasscode, again)}>
           Set passcode and unlock
         </button>
       </div>

@@ -12,7 +12,12 @@ export function registerSettingsHandlers(settings: SettingsStore): void {
     for (const dir of [patch.libraryDir, patch.backupDir, patch.handoffDir]) {
       if (dir !== undefined) await makeUsable(dir);
     }
-    return settings.update(patch);
+    try {
+      return settings.update(patch);
+    } catch (error) {
+      console.error('The settings could not be saved', error);
+      throw new PlainError('Your settings could not be saved. Please try again.');
+    }
   });
   handle(
     'dialog:pickFolder',

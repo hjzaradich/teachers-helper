@@ -89,6 +89,11 @@ button:disabled {
   background: var(--field);
 }
 
+.help {
+  margin: var(--space-1) 0 0;
+  color: var(--ink-quiet);
+}
+
 .check {
   display: flex;
   align-items: center;
@@ -106,6 +111,7 @@ button:disabled {
 }
 
 [role='alert'] {
+  margin-top: var(--space-4);
   color: var(--error);
 }
 

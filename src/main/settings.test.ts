@@ -1,7 +1,7 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Settings } from '../shared/types';
 import { SettingsStore } from './settings';
 
@@ -71,4 +71,38 @@ it('keeps the old settings when the new ones cannot be saved', () => {
   mkdirSync(`${file}.tmp`);
   expect(() => store.update({ backupDir: '/b' })).toThrow();
   expect(store.get()).toEqual(defaults);
+});
+
+// A link to itself exists but cannot be read, even by root. Like a file without read permission, it can be replaced.
+describe('a file that is there but cannot be read', () => {
+  let log: ReturnType<typeof vi.spyOn>;
+  beforeEach(() => {
+    log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    symlinkSync(file, file);
+    store = new SettingsStore(file, defaults);
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  it('is logged without its path, and is never overwritten', () => {
+    expect(store.get()).toEqual(defaults);
+    expect(log).toHaveBeenCalledOnce();
+    expect(JSON.stringify(log.mock.calls)).not.toContain(dir);
+    expect(() => store.update({ backupDir: '/b' })).toThrow();
+    expect(lstatSync(file).isSymbolicLink()).toBe(true);
+    expect(store.get()).toEqual(defaults);
+  });
+
+  it('is read again at the next change, so what it holds is kept', () => {
+    rmSync(file);
+    writeFileSync(file, JSON.stringify({ ...defaults, libraryDir: '/l' }));
+    expect(store.update({ backupDir: '/b' })).toEqual({ ...defaults, libraryDir: '/l', backupDir: '/b' });
+  });
+});
+
+it('does not log a missing or damaged file as unreadable', () => {
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  writeFileSync(file, '{not json');
+  expect(new SettingsStore(file, defaults).update({ backupDir: '/b' }).backupDir).toBe('/b');
+  expect(log).not.toHaveBeenCalled();
+  log.mockRestore();
 });
