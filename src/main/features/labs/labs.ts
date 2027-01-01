@@ -7,6 +7,7 @@ import { SAFETY_STEPS } from '../../../shared/labs/words';
 import type { SafetyStep } from '../../../shared/types';
 import { PlainError } from '../../plain-error';
 import type { Db } from '../../vault/db';
+import { dropEdit } from './edits';
 
 interface LabRow {
   id: string;
@@ -105,9 +106,10 @@ export function setLabVerified(db: Db, id: string, verified: boolean, now: Date)
   ]);
 }
 
-/** Its planned dates and their prep tasks go with it. Other tasks about it stay, without the link. */
+/** Its planned dates, their prep tasks and an unfinished edit go with it. Other tasks about it stay, without the link. */
 export function deleteLab(db: Db, id: string): void {
   db.run('DELETE FROM lab WHERE id = ?', [id]);
+  dropEdit(db, id);
 }
 
 // Starter checklists share the table.

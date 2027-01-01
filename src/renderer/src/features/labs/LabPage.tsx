@@ -25,6 +25,7 @@ import { BeforeYouPrint } from './BeforeYouPrint';
 import { MaterialNote, Part, Table } from './parts';
 import { PlannedRuns } from './PlanRun';
 import { Question } from './Question';
+import { UnfinishedEdit } from './Unfinished';
 import { useUnits } from './useUnits';
 
 /** What the editor hands over when it has saved. */
@@ -68,6 +69,7 @@ function LabView({ lab }: { lab: Lab }) {
             ' Planned runs keep the prep tasks they have. To get the new ones, delete the run and plan it again.'}
         </p>
       )}
+      <UnfinishedEdit id={id} />
       {!lab.verified && <p className="lab-draft">{DRAFT_NOTE}</p>}
       <EditOrDelete id={id} title={content.title} />
 

@@ -17,10 +17,14 @@ export const changesPrep = (before: LabContent, after: LabContent): boolean => !
 const prepTasks = (lab: LabContent) =>
   writtenPrepSteps(lab).map(({ text, daysBefore }) => `${daysBefore} ${text.trim()}`).sort();
 
-/** For values from JSON, whatever the order of their keys. Spaces at the ends of a text are not saved. */
-function isSame(a: unknown, b: unknown): boolean {
-  if (typeof a === 'string' && typeof b === 'string') return a.trim() === b.trim();
+type SameText = (a: string, b: string) => boolean;
+/** Spaces at the ends of a text are not saved. */
+const sameWhenSaved: SameText = (a, b) => a.trim() === b.trim();
+
+/** For values from JSON, whatever the order of their keys. */
+export function isSame(a: unknown, b: unknown, sameText: SameText = sameWhenSaved): boolean {
+  if (typeof a === 'string' && typeof b === 'string') return sameText(a, b);
   if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return a === b;
   const [inA, inB] = [new Map(Object.entries(a)), new Map(Object.entries(b))];
-  return inA.size === inB.size && [...inA].every(([key, value]) => inB.has(key) && isSame(value, inB.get(key)));
+  return inA.size === inB.size && [...inA].every(([key, value]) => inB.has(key) && isSame(value, inB.get(key), sameText));
 }
