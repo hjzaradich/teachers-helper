@@ -82,7 +82,7 @@ export const MIGRATIONS: Migration[] = [
         CREATE TABLE claude_draft(id TEXT PRIMARY KEY, job_id TEXT NOT NULL REFERENCES handoff_job(id), type TEXT NOT NULL, unit_id TEXT REFERENCES unit(id) ON DELETE SET NULL,
           title TEXT NOT NULL, received TEXT NOT NULL, content TEXT NOT NULL, note TEXT NOT NULL, left_out TEXT NOT NULL DEFAULT '[]',
           state TEXT NOT NULL CHECK(state IN ('waiting','approved','discarded','replaced')), received_at TEXT NOT NULL, decided_at TEXT, became_id TEXT);
-        CREATE TABLE lesson_outline(id TEXT PRIMARY KEY, unit_id TEXT REFERENCES unit(id) ON DELETE SET NULL, title TEXT NOT NULL, content TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+        CREATE TABLE lesson_outline(id TEXT PRIMARY KEY, unit_id TEXT REFERENCES unit(id) ON DELETE SET NULL, title TEXT NOT NULL, class_minutes INTEGER, content TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
         CREATE TABLE question_set(id TEXT PRIMARY KEY, unit_id TEXT REFERENCES unit(id) ON DELETE SET NULL, title TEXT NOT NULL, content TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
       `);
     },

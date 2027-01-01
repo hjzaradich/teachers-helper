@@ -1,0 +1,30 @@
+# SDD ledger — plan: docs/superpowers/plans/2027-01-01-m3-claude-handoff.md
+
+Spec: docs/superpowers/specs/2027-01-01-teachers-helper-design.md (read). This file covers Track C: outlines, questions and slides (C1-C3).
+Branch: `claude/project-thread-7hm1kg`, from `claude/project-thread-s839ru` at 295bf26.
+
+## Pre-flight scan
+
+| Tasks | Produced against consumed | Found |
+|---|---|---|
+| C1, C2 | `approve.ts`, `features/plans/index.ts`, `PlansPanel.tsx`, `style.css`, saving while she types | Run in order. C1 makes saving and the panel so that C2 uses them for question sets |
+| C1, C3 | `approve.ts`; slides are asked for from a saved outline by a link | Agree |
+| C2, C3 | `approve.ts` only | Agree |
+| C1, N4 | `outlineDoc`, `startTimes`, `SEGMENT_WORDS` | Agree |
+| C2, N4 | `questionsDoc` with and without answers | Agree |
+| C3, N3, F2 | `buildSlides`, `addFile`, `takeBack` | Agree; a `.pptx` gets the kind `slides` by its name |
+| C1-C3, B1 | `DraftPage` owns unit, saving and approving; the views only show and change content | Agree, but for PC1 and PC2 |
+| C1 itself | `50 of 50 minutes` needs the length of the class, which an outline does not hold | PC1 |
+| C2 itself | Places such as `hooks.2` against removing and moving | Agree: they move along |
+| C3 itself | `Open` and `Show in Finder` need to know the file; the view does not get it | PC2 |
+| C1, C2 themselves | Every text can be changed in place, but `save` takes only what fits | PC3 |
+
+### Rulings
+
+- PC1 Ruling: the class length comes from the request and is kept with the outline — guessing it from the minutes would hide the very fault it is to show — costs one column if wrong. Asked of the joining session.
+- PC2 Ruling: the view of a draft also gets its unit and what it became — costs nothing if wrong. Asked of the joining session.
+- PC3 Ruling: an edit that does not fit yet is kept beside the last whole version, as unfinished lab edits are — a new, empty segment would otherwise stop all saving, and a lock would lose what she typed since — costs one more state on the page if wrong. Asked of the joining session.
+- PC4 Ruling: places in `leftOut` count from 0, as positions in the draft's JSON do.
+
+## Tasks
+

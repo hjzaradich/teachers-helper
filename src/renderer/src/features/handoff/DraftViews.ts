@@ -9,7 +9,7 @@ import { RubricDraftView } from './inbox/RubricDraftView';
 /** What of a draft can be edited. An edit may leave `content` unfit for its schema, so it is not trusted to fit. */
 export type DraftEdit = Pick<Draft, 'content' | 'leftOut'>;
 
-export interface DraftViewProps extends DraftEdit {
+export interface DraftViewProps extends DraftEdit, Pick<Draft, 'input' | 'unitId' | 'becameId'> {
   /** Null if it is only to be read. */
   onChange: ((next: DraftEdit) => void) | null;
 }

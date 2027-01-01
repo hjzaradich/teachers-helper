@@ -64,7 +64,7 @@ function DraftView({ draft }: { draft: Draft }) {
           </ul>
         </section>
       )}
-      <View content={content} leftOut={leftOut} onChange={null} />
+      <View content={content} leftOut={leftOut} input={draft.input} unitId={draft.unitId} becameId={draft.becameId} onChange={null} />
       {state === 'waiting' && (
         <div className="actions">
           <button type="button" className="primary" onClick={() => void decide('drafts:approve')}>

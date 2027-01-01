@@ -8,7 +8,7 @@ import { labApprover } from './approve-lab';
 import { rubricApprover } from './approve-rubric';
 import { HANDOFF_TABLES } from './engine';
 import { codeOf } from './folder';
-import { assertWaiting, decideDraft, getDraft } from './store';
+import { assertWaiting, decideDraft, getDraft, jobOfDraft } from './store';
 import type { HandoffParts } from '.';
 
 /** What approving one kind of draft does. Each is in a file of the feature that the draft becomes a part of. */
@@ -32,6 +32,8 @@ export interface Approver {
     db: Db;
     /** It has been through the schema of its type. */
     content: unknown;
+    /** What was sent to Claude with the job: the `input` of its type. */
+    input: unknown;
     leftOut: string[];
     unitId: string | null;
     prepared: unknown;
@@ -87,7 +89,7 @@ export function makeApprove(
       }
       return vault.write(
         (db) => {
-          const became = approver.approve({ db, content: fit.data, leftOut, unitId, prepared, now: clock.now() });
+          const became = approver.approve({ db, content: fit.data, input: jobOfDraft(db, id).input, leftOut, unitId, prepared, now: clock.now() });
           decideDraft(db, id, { state: 'approved', becameId: became }, clock.now());
           return became;
         },

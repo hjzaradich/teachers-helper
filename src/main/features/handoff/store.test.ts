@@ -17,6 +17,7 @@ import {
   draftsOfJob,
   getDraft,
   getJob,
+  jobOfDraft,
   handoffLists,
   hasReceived,
   holdJob,
@@ -303,7 +304,7 @@ describe('drafts', () => {
     const info = { id, type: 'lab-draft', title: 'Foam and temperature', unitName: 'Enzymes', receivedAt: now.toISOString(), state: 'waiting' };
     expect(listDrafts(db)).toEqual([info]);
     expect(getDraft(db, id)).toEqual({
-      ...info, unitId: 'u', content: sampleLab(), leftOut: [], note: 'Look at step 2.', edited: false, becameId: null, newerId: null,
+      ...info, unitId: 'u', content: sampleLab(), input: jobOfDraft(db, id).input, leftOut: [], note: 'Look at step 2.', edited: false, becameId: null, newerId: null,
     });
     expect(waitingDrafts(db)).toBe(1);
   });

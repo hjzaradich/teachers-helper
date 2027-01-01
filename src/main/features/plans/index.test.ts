@@ -53,11 +53,12 @@ it.each([
   }
   const cells = { id: '2', unitId: null, title: 'Cells', updatedAt: 'now' };
   expect(await ask(`${name}:list`)).toEqual({ ok: true, value: [cells, { ...cells, id: '1', title: 'osmosis' }] });
-  expect(await ask(`${name}:get`, { id: '2' })).toEqual({ ok: true, value: { ...cells, content } });
+  const minutes = name === 'outlines' ? { classMinutes: null } : {};
+  expect(await ask(`${name}:get`, { id: '2' })).toEqual({ ok: true, value: { ...cells, content, unfinished: null, ...minutes } });
   expect(await ask(`${name}:get`, { id: '3' })).toEqual({ ok: false, message: gone });
 
   expect(await ask(`${name}:save`, { id: '2', unitId: null, content })).toEqual(NOT_READY);
-  expect(await ask(`${name}:save`, { id: '2', unitId: null, content: { title: 'Cells' } })).toEqual(REFUSED);
+  expect(await ask(`${name}:save`, { id: '2', unitId: 7, content })).toEqual(REFUSED);
   expect(await ask(`${name}:delete`, { id: '2' })).toEqual(NOT_READY);
   const print = name === 'questions' ? { id: '2', answers: true, to: 'file' } : { id: '2', to: 'file' };
   expect(await ask(`${name}:print`, print)).toEqual(NOT_READY);
