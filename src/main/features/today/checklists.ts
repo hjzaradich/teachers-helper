@@ -190,16 +190,22 @@ export function seedChecklists(db: Db, starters: StarterChecklist[], now: Date):
 
 /** The templates that are to start one today, and the day that one counts from. */
 export function dueStarts(db: Db, today: string): { templateId: string; start: string }[] {
+  return startRule(db)(today);
+}
+
+/** Reads what starting goes by, once, and then answers `dueStarts` for any number of days. */
+export function startRule(db: Db): (day: string) => { templateId: string; start: string }[] {
   const dates = getSchoolDates(db);
-  return db
+  const templates = db
     .all<{ id: string; repeat: string; active_since: string; newest: string | null }>(
       `SELECT id, repeat, active_since,
          (SELECT max(started_on) FROM checklist WHERE template_id = checklist_template.id) AS newest
        FROM checklist_template WHERE active_since IS NOT NULL ORDER BY created_at, rowid`,
     )
-    .flatMap(({ id, repeat, active_since, newest }) => {
-      const rule = JSON.parse(repeat) as RepeatRule;
-      const start = latestStart(rule, today, dates);
+    .map(({ repeat, ...template }) => ({ ...template, rule: JSON.parse(repeat) as RepeatRule }));
+  return (day) =>
+    templates.flatMap(({ id, rule, active_since, newest }) => {
+      const start = latestStart(rule, day, dates);
       // Nothing is started for the time before it was turned on, or while it was off.
       const due =
         start !== null &&

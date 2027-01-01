@@ -81,3 +81,40 @@ test('the time is changed in Settings, and the reminder turned off', async ({ la
   await expect(time).toHaveValue('08:15');
   expect(await stored()).toBe('08:15');
 });
+
+test('a click on the switch right after typing a time is not lost', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  const { app, page } = ctx;
+  await completeFirstRun(ctx, 'correct horse');
+  await goTo(page, 'Settings');
+  const panel = page.getByRole('region', { name: 'Reminders', exact: true });
+  const on = panel.getByRole('checkbox', { name: 'Remind me once a day' });
+  const time = panel.getByLabel('Reminder time');
+  const stored = () => page.evaluate(async () => (await (window as any).th.invoke('settings:get')).reminderTime);
+  await expect(on).toBeChecked();
+  // A slow save, so that the click comes while the time is still being saved.
+  await app.evaluate(({ ipcMain }) => {
+    const handlers = (ipcMain as any)._invokeHandlers as Map<string, (...args: unknown[]) => unknown>;
+    const save = handlers.get('settings:update')!;
+    handlers.set('settings:update', async (...args) => {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      return save(...args);
+    });
+  });
+
+  await time.fill('08:15');
+  await on.click();
+  await expect(on).not.toBeChecked();
+  await expect(time).toBeDisabled();
+  await expect.poll(stored).toBeNull();
+
+  // And back and forth faster than the saves: the last choice is what stays.
+  await on.click();
+  await on.click();
+  await on.click();
+  await expect(on).toBeChecked();
+  await expect.poll(stored, { timeout: 10_000 }).toBe('08:15');
+  await page.waitForTimeout(1000);
+  expect(await stored()).toBe('08:15');
+  await expect(on).toBeChecked();
+});

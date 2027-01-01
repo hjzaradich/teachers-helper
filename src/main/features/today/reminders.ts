@@ -5,7 +5,7 @@ import { testHooks } from '../../test-hooks';
 import type { Db } from '../../vault/db';
 import type { Clock } from '../../vault/snapshots';
 import type { FeatureContext } from '../context';
-import { dueStarts } from './checklists';
+import { startRule } from './checklists';
 
 const POLL_MS = testHooks ? 200 : 15_000;
 /** How far ahead the days are held for while the vault is locked. */
@@ -16,28 +16,44 @@ interface Due {
   first: string | null;
 }
 
+// What counts on a day: a task that is still open, and a checklist started then with something left.
+const OPEN_TASK = 'NOT done';
+// The items are gone through once. Asked checklist by checklist, each question would go through all of them.
+const UNFINISHED_LIST = `closed_at IS NULL AND id IN (SELECT checklist_id FROM checklist_item WHERE done_at IS NULL)`;
+
 /** Open tasks due that day, then checklists starting that day. */
 export function dueOn(db: Db, date: string): Due {
   const titles = (sql: string, param: string) => db.all<{ title: string }>(sql, [param]).map(({ title }) => title);
-  const tasks = titles('SELECT title FROM task WHERE NOT done AND due_date = ? ORDER BY created_at, rowid', date);
-  const started = titles(
-    `SELECT title FROM checklist WHERE closed_at IS NULL AND started_on = ?
-        AND EXISTS (SELECT 1 FROM checklist_item WHERE checklist_id = checklist.id AND done_at IS NULL)
-      ORDER BY rowid`,
-    date,
-  );
+  const tasks = titles(`SELECT title FROM task WHERE ${OPEN_TASK} AND due_date = ? ORDER BY created_at, rowid`, date);
+  const started = titles(`SELECT title FROM checklist WHERE ${UNFINISHED_LIST} AND started_on = ? ORDER BY rowid`, date);
   // One that has yet to be started, by the rule that will start it.
-  const starting = dueStarts(db, date)
-    .filter(({ start }) => start === date)
-    .flatMap(({ templateId }) => titles('SELECT title FROM checklist_template WHERE id = ?', templateId));
+  const starting = startsOn(startRule(db), date).flatMap((templateId) =>
+    titles('SELECT title FROM checklist_template WHERE id = ?', templateId),
+  );
   const all = [...tasks, ...started, ...starting];
   return { count: all.length, first: all[0] ?? null };
 }
 
-/** The days from `from` on which something is due. Dates only, so that it can be kept while locked. */
+/** The templates that have yet to start one, and will on this very day. */
+const startsOn = (rule: ReturnType<typeof startRule>, date: string): string[] =>
+  rule(date)
+    .filter(({ start }) => start === date)
+    .map(({ templateId }) => templateId);
+
+/**
+ * The days from `from` on which `dueOn` counts something. Dates only, so that it can be kept while
+ * locked. It runs at every change, so each table is read once and not once for each day.
+ */
 export function dueDates(db: Db, from: string, days: number): Set<string> {
   const dates = Array.from({ length: days }, (_, offset) => addDays(from, offset));
-  return new Set(dates.filter((date) => dueOn(db, date).count > 0));
+  const range = [from, addDays(from, days - 1)];
+  const stored = (sql: string) => db.all<{ date: string }>(sql, range).map(({ date }) => date);
+  const held = new Set([
+    ...stored(`SELECT DISTINCT due_date AS date FROM task WHERE ${OPEN_TASK} AND due_date BETWEEN ? AND ?`),
+    ...stored(`SELECT DISTINCT started_on AS date FROM checklist WHERE ${UNFINISHED_LIST} AND started_on BETWEEN ? AND ?`),
+  ]);
+  const rule = startRule(db);
+  return new Set(dates.filter((date) => held.has(date) || startsOn(rule, date).length > 0));
 }
 
 export function reminderText(due: Due | 'locked'): string {
@@ -76,8 +92,15 @@ export class Reminders {
     const setFor = new Date(now).setHours(hours, minutes, 0, 0);
     // The look before may be from yesterday, when the Mac has slept through the night.
     if (this.usedDay === today || before >= setFor || now.getTime() < setFor) return;
+    let due;
+    try {
+      due = this.opts.whatIsDue(today);
+    } catch (error) {
+      // As if this look had not been, so that the next one tries again.
+      this.lastLook = before;
+      throw error;
+    }
     this.usedDay = today;
-    const due = this.opts.whatIsDue(today);
     if (due !== null && (due === 'locked' || due.count > 0)) this.opts.show(reminderText(due));
   }
 
@@ -127,19 +150,38 @@ export function dueSource(vault: FeatureContext['vault'], clock: Clock): Reminde
   };
 }
 
-/** Puts a text up as a notification of the Mac's. A click on it opens the window. */
-function notifier(open: () => void): (text: string) => void {
+/**
+ * Puts a text up as a notification of the Mac's. A click on it opens the window. A lock takes away the
+ * ones that name something, which would otherwise stay in Notification Center.
+ */
+export function notifier(open: () => void, vault: FeatureContext['vault']): (text: string) => void {
   // Kept, because the click of one that has been collected is lost.
-  let shown: Notification | undefined;
+  const kept = new Map<Notification, { names: boolean }>();
   let warned = false;
+  vault.on('state', (state) => {
+    if (state !== 'locked') return;
+    // A failure here must not keep the windows from hearing of the lock.
+    try {
+      for (const [notification, { names }] of kept) {
+        if (!names) continue;
+        kept.delete(notification);
+        notification.close();
+      }
+    } catch (error) {
+      console.error('A reminder could not be taken away', error);
+    }
+  });
   return (body) => {
     const title = app.getName();
     if (testHooks) {
       testHooks.notifications.push({ title, body });
     } else if (Notification.isSupported()) {
-      shown = new Notification({ title, body });
-      shown.on('click', open);
-      shown.show();
+      const notification = new Notification({ title, body });
+      kept.set(notification, { names: body !== reminderText('locked') });
+      notification.on('click', open);
+      // A Mac refuses one this way, without throwing. The text stays out of the log.
+      notification.on('failed', (_event, error) => console.error('The Mac did not show the reminder', error));
+      notification.show();
     } else if (!warned) {
       warned = true;
       console.warn('Notifications are not supported here, so no reminder is shown');
@@ -153,7 +195,7 @@ export function registerReminders({ vault, clock, settings, openMainWindow }: Fe
     now: () => clock.now(),
     getTime: () => settings.get().reminderTime,
     whatIsDue: dueSource(vault, clock),
-    show: notifier(openMainWindow),
+    show: notifier(openMainWindow, vault),
   });
   reminders.start();
   app.on('will-quit', () => reminders.stop());

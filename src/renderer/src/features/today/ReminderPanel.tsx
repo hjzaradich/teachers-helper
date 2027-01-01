@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { ErrorText } from '../../components/ErrorText';
 import { Field } from '../../components/Field';
 import { useAction } from '../../hooks/useAction';
@@ -18,24 +18,39 @@ export function ReminderPanel() {
   const headingId = useId();
   const errorId = useId();
 
-  const stored = settings?.reminderTime ?? null;
+  // What she chose last, shown while it is still being saved.
+  const [choice, setChoice] = useState<{ time: string | null }>();
+  const queue = useRef(Promise.resolve());
+  const newest = useRef(0);
+
+  const current = choice ? choice.time : (settings?.reminderTime ?? null);
+
+  // One save after another, because `run` drops what comes while it is busy, and her last choice must win.
+  const choose = (time: string | null) => {
+    const mine = ++newest.current;
+    setChoice({ time });
+    setTyped(null);
+    queue.current = queue.current.then(() =>
+      run(async () => {
+        try {
+          await update({ reminderTime: time });
+        } finally {
+          if (mine === newest.current) setChoice(undefined);
+        }
+      }),
+    );
+  };
+
   const save = () => {
     if (typed === null) return;
     // A time that is only partly filled in reads as empty, and is dropped.
-    if (typed === '' || stored === null) return setTyped(null);
-    void run(async () => {
-      try {
-        await update({ reminderTime: typed });
-      } finally {
-        setTyped((since) => (since === typed ? null : since));
-      }
-    });
+    if (typed === '' || current === null) return setTyped(null);
+    choose(typed);
   };
 
   const turn = (on: boolean) => {
-    if (stored !== null) setLastTime(stored);
-    setTyped(null);
-    void run(() => update({ reminderTime: on ? lastTime : null }));
+    if (current !== null) setLastTime(current);
+    choose(on ? lastTime : null);
   };
 
   return (
@@ -48,14 +63,14 @@ export function ReminderPanel() {
       {settings && (
         <div className="narrow-form reminder">
           <label className="check">
-            <input type="checkbox" checked={stored !== null} onChange={(event) => turn(event.target.checked)} />
+            <input type="checkbox" checked={current !== null} onChange={(event) => turn(event.target.checked)} />
             Remind me once a day
           </label>
           <Field
             label="Reminder time"
             type="time"
-            disabled={stored === null}
-            value={typed ?? stored ?? lastTime}
+            disabled={current === null}
+            value={typed ?? current ?? lastTime}
             onChange={setTyped}
             onBlur={save}
             onKeyDown={(event) => event.key === 'Enter' && save()}
