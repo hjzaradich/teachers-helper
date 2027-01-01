@@ -453,3 +453,43 @@ describe('Vault recovery', () => {
     expect(v.state()).toBe('unlocked'); expect(damagedFiles()).toEqual([]);
   });
 });
+
+describe('Vault and a backup', () => {
+  const files = () => ({ vaultFile: join(root, 'copy.thdb'), keysFile: join(root, 'copy.keys.json') });
+  const copyFiles = () => {
+    writeFileSync(files().vaultFile, readFileSync(paths.vaultFile)); writeFileSync(files().keysFile, readFileSync(paths.keysFile));
+  };
+  beforeEach(async () => { await v.create('correct horse', code); addTask(v, 'kept'); await v.flush(); copyFiles(); });
+
+  it('tells whether the passcode or the recovery code opens it, and leaves the open data alone', async () => {
+    addTask(v, 'unsaved');
+    const temp = paths.vaultFile + '.tmp'; writeFileSync(temp, 'a save in progress');
+    expect(await v.opensWith(files(), 'correct horse')).toEqual({ ok: true, value: 'passcode' });
+    expect(await v.opensWith(files(), code.toLowerCase().replaceAll('-', ' '))).toEqual({ ok: true, value: 'recovery-code' });
+    for (const wrong of ['wrong horse', generateRecoveryCode(), '']) expect(await v.opensWith(files(), wrong)).toEqual(WRONG);
+    expect(existsSync(temp)).toBe(true); expect(titles(v)).toEqual(['kept', 'unsaved']);
+  });
+
+  it('tells a damaged or incomplete one, and one from a newer version', async () => {
+    for (const file of ['vaultFile', 'keysFile'] as const) {
+      writeFileSync(files()[file], 'garbage'); expect(await v.opensWith(files(), 'correct horse')).toEqual(CORRUPT);
+      rmSync(files()[file]); expect(await v.opensWith(files(), 'correct horse')).toEqual(CORRUPT); copyFiles();
+    }
+    await v.lock();
+    const newer = new Vault(paths, { kdf: FAST, migrations: [...MIGRATIONS, next] });
+    await newer.unlock('correct horse'); await newer.lock(); copyFiles();
+    expect(await v.opensWith(files(), 'correct horse')).toEqual({ ok: false, reason: 'newer-version' });
+  });
+
+  it('lets its files be replaced only while it is locked, and not during an unlock', async () => {
+    const step = vi.fn(async () => {});
+    await expect(v.whileLocked(step)).rejects.toThrow(); expect(step).not.toHaveBeenCalled();
+    await v.lock();
+    const order: string[] = [];
+    await Promise.all([
+      v.whileLocked(async () => { await new Promise((done) => setTimeout(done, 20)); order.push(v.state()); }),
+      v.unlock('correct horse').then(() => order.push(v.state())),
+    ]);
+    expect(order).toEqual(['locked', 'unlocked']);
+  });
+});

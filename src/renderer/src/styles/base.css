@@ -18,6 +18,13 @@ h1 {
   line-height: 1.25;
 }
 
+h2 {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-heading);
+  font-weight: 600;
+  line-height: 1.25;
+}
+
 /* Given focus only to be read out. */
 h1:focus {
   outline: none;
@@ -269,6 +276,61 @@ kbd {
   color: var(--ink-quiet);
 }
 
+/* One subject on the Settings screen. */
+.panel {
+  margin-top: var(--space-5);
+}
+
+.backup-status {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-4);
+}
+
+.backup-status p {
+  margin-top: 0;
+}
+
+.copies {
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
+}
+
+/* A long list scrolls by itself here, so that what is below it stays in reach. */
+.card .copies {
+  max-height: 40vh;
+  margin-inline: calc(-1 * var(--space-2));
+  padding-inline: var(--space-2); /* room for the focus ring, which would be cut off */
+  overflow-y: auto;
+}
+
+.copies li {
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.copies form {
+  margin: var(--space-3) 0 var(--space-2);
+}
+
+.copies form .actions {
+  margin-top: 0;
+}
+
+.copy {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-4);
+}
+
+.copy .kind {
+  color: var(--ink-quiet);
+}
+
 .tasks {
   margin: 0;
   padding: 0;
@@ -327,7 +389,8 @@ kbd {
   background: var(--surface);
 }
 
-.card > form + p {
+.card > form + p,
+.card > button + p {
   margin: var(--space-4) 0 0;
 }
 
@@ -360,11 +423,14 @@ kbd {
   white-space: nowrap;
 }
 
-.folders .path {
-  padding-right: var(--space-4);
+.path {
   color: var(--ink-quiet);
   font-size: var(--text-small);
   overflow-wrap: anywhere;
+}
+
+.folders .path {
+  padding-right: var(--space-4);
 }
 
 /* Paper: black on white, without anything to click. */

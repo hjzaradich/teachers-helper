@@ -25,3 +25,18 @@ export interface Settings {
   shortcut: string;
   windowBounds: { x: number; y: number; width: number; height: number } | null;
 }
+
+/** One dated copy of the data in the backup folder. */
+export interface BackupInfo {
+  /** The name of its folder. */
+  id: string;
+  createdAt: string;
+  appVersion: string;
+  bytes: number;
+}
+
+export interface BackupStatus {
+  lastOkAt: string | null;
+  /** Why the last backup failed, until one works. */
+  lastError: string | null;
+}

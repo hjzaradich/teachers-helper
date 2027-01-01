@@ -1,14 +1,15 @@
-import { useEffect, useRef, useState } from 'react';
-import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router';
+import { useEffect, useRef, useState, type ReactElement } from 'react';
+import { HashRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { invoke } from './api';
 import { Banners } from './components/Banners';
 import { CommandPalette, isPaletteShortcut, PALETTE_SHORTCUT } from './components/CommandPalette';
 import { ErrorText } from './components/ErrorText';
 import { Sidebar } from './components/Sidebar';
 import { useVaultStatus } from './hooks/useVaultStatus';
-import { ROUTES } from './routes';
+import { registerPaletteCommand, ROUTES } from './routes';
 import { FirstRun } from './screens/FirstRun';
 import { Placeholder } from './screens/Placeholder';
+import { Settings } from './screens/Settings';
 import { Today } from './screens/Today';
 import { Unlock } from './screens/Unlock';
 
@@ -45,6 +46,12 @@ export function App() {
   }
 }
 
+/** The screens that are built. The others say that they arrive later. */
+const SCREENS: Record<string, ReactElement> = {
+  '/today': <Today />,
+  '/settings': <Settings />,
+};
+
 // If the lock fails, the main process sends the banner that says so.
 const lock = () => void invoke('vault:lock', undefined);
 
@@ -53,6 +60,21 @@ function Shell() {
   const [searching, setSearching] = useState(false);
   const content = useRef<HTMLDivElement>(null);
   const { pathname } = useLocation();
+  const navigate = useNavigate();
+
+  useEffect(
+    () =>
+      registerPaletteCommand({
+        id: 'back-up-now',
+        label: 'Back up now',
+        run: () => {
+          // A failure raises the banner. Settings shows when the last backup was made.
+          void invoke('backup:runNow', undefined).catch(() => {});
+          void navigate('/settings');
+        },
+      }),
+    [navigate],
+  );
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -86,7 +108,7 @@ function Shell() {
         <div className="content" ref={content} tabIndex={-1}>
           <Routes>
             {ROUTES.map(({ path, label }) => (
-              <Route key={path} path={path} element={path === '/today' ? <Today /> : <Placeholder label={label} />} />
+              <Route key={path} path={path} element={SCREENS[path] ?? <Placeholder label={label} />} />
             ))}
             <Route path="*" element={<Navigate to="/today" replace />} />
           </Routes>

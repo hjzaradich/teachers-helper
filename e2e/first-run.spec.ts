@@ -70,8 +70,9 @@ test('a wrong recovery code and a damaged data file are each explained', async (
   writeFileSync(`${userDataDir}/vault.thdb`, 'garbage');
   await page.getByLabel('Passcode').fill('correct horse');
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('alert')).toHaveText('Your data file is damaged and cannot be opened.');
-  await expect(passcode).not.toHaveAttribute('aria-invalid', 'true'); // the passcode was right
+  await expect(page.getByRole('alert')).toHaveText('Your data file is damaged. Choose a copy to restore.');
+  await page.getByRole('link', { name: 'Go back' }).click();
+  await expect(passcode).not.toHaveAttribute('aria-invalid', 'true');
 });
 
 // Ends on the folders step, using only the keyboard.

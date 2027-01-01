@@ -6,6 +6,8 @@ type TestHooks = {
   openExternalCalls: string[];
   printCalls: number;
   nextFolderPick: string | null;
+  /** How long a backup can hold up a quit, in place of the real limit. */
+  backupLimitMs: number | null;
   setIdleSeconds(n: number): void;
 };
 
@@ -19,6 +21,7 @@ export const testHooks: TestHooks | null =
         openExternalCalls: [],
         printCalls: 0,
         nextFolderPick: null,
+        backupLimitMs: null,
         setIdleSeconds: (n) => (idleSeconds = n),
       }
     : null;

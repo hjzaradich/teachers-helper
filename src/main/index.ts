@@ -1,5 +1,6 @@
 import { app, Menu, powerMonitor, session, type BrowserWindow } from 'electron';
 import path from 'node:path';
+import { registerBackupHandlers } from './ipc/handlers/backup';
 import { registerSettingsHandlers } from './ipc/handlers/settings';
 import { registerTaskHandlers } from './ipc/handlers/tasks';
 import { registerVaultHandlers } from './ipc/handlers/vault';
@@ -10,12 +11,20 @@ import { AutoLock } from './security/auto-lock';
 import { installNetworkBlock, restrictChromiumNetworking } from './security/network-block';
 import { SettingsStore } from './settings';
 import { idleSecondsOverride, testHooks, testMigrations } from './test-hooks';
+import { Backups, type BackupReason, type BackupResult } from './vault/backup';
 import { Vault } from './vault/vault';
 import { buildAppMenu } from './windows/app-menu';
-import { bringForward, createMainWindow } from './windows/main-window';
+import { bringForward, createMainWindow, hideWindow } from './windows/main-window';
 import { createTray } from './windows/tray';
 
 const NOT_SAVED = "Your latest changes are not saved yet. Teacher's Helper will keep trying.";
+const NO_BACKUP = 'The backup did not work. Check the backup folder in Settings.';
+
+// The longest that a backup folder which does not answer can hold up a quit or an upgrade.
+const BACKUP_LIMIT_MS = 15_000;
+
+// A quit that takes longer than this goes on with the window hidden.
+const HIDE_AFTER_MS = 500;
 
 let mainWindow: BrowserWindow | null = null;
 
@@ -42,7 +51,7 @@ const ready = app.whenReady().then(() => {
 });
 
 // Brings the window forward, making it first if there is none.
-async function showMainWindow(settings: SettingsStore) {
+async function showMainWindow(settings: SettingsStore, backups: Backups) {
   await ready;
   if (mainWindow) return bringForward(mainWindow);
   mainWindow = createMainWindow({ settings, mayClose: () => readyToQuit });
@@ -50,13 +59,13 @@ async function showMainWindow(settings: SettingsStore) {
   // A page that loads after a failed save was not there to be told.
   mainWindow.webContents.on('did-finish-load', () => {
     if (saveError || lockFailed) tellSaveStatus();
+    if (backups.status().lastError) tellBackupFailed();
   });
 }
 
 function start() {
   // Opens nothing yet: no file or folder is made until first run is finished.
   const paths = resolvePaths(app.getPath('userData'), process.env.TH_DOCUMENTS_DIR || app.getPath('documents'));
-  const vault = new Vault(paths, { migrations: testMigrations() });
   const settings = new SettingsStore(paths.settingsFile, {
     libraryDir: paths.defaultLibraryDir,
     backupDir: paths.defaultBackupDir,
@@ -65,8 +74,26 @@ function start() {
     shortcut: 'Control+Alt+N',
     windowBounds: null,
   });
+  const clock = { now: () => new Date() };
+  const backups = new Backups({
+    paths,
+    getBackupDir: () => settings.get().backupDir,
+    clock,
+    appVersion: app.getVersion(),
+  });
+  const vault: Vault = new Vault(paths, {
+    clock,
+    migrations: testMigrations(),
+    // A snapshot is taken as well, so a backup that fails or hangs does not stop the upgrade.
+    beforeMigrate: async () => void (await atMost(BACKUP_LIMIT_MS, backUp('pre-migration'))),
+  });
+  const { backUp, finishBackups } = keepBackups(vault, backups);
 
-  const open = () => void showMainWindow(settings);
+  const open = () => {
+    // Locked for a quit: the window still shows what was open, and is about to go.
+    if (quitting && vault.state() !== 'unlocked') return;
+    void showMainWindow(settings, backups);
+  };
   const quit = () => app.quit();
   // What the button, the search box, the menu and the menu bar item all do.
   const lock = async () => {
@@ -77,8 +104,15 @@ function start() {
   registerVaultHandlers(vault, lock);
   registerSettingsHandlers(settings);
   registerTaskHandlers(vault);
+  registerBackupHandlers({
+    vault,
+    backups,
+    settings,
+    backUpNow: () => backUp('manual'),
+    lock: () => lockVault(vault),
+  });
   tellWindows(vault);
-  lockBeforeQuitting(vault, open);
+  lockBeforeQuitting(vault, open, finishBackups);
   void ready.then(() => {
     lockWhenAway(vault, settings);
     Menu.setApplicationMenu(Menu.buildFromTemplate(buildAppMenu({ lock, quit })));
@@ -122,6 +156,58 @@ function tellSaveStatus() {
   else broadcast('save:ok', null);
 }
 
+const tellBackupFailed = () => broadcast('backup:error', { message: NO_BACKUP });
+
+/** Makes the daily backup by itself. The others are made by calling what it returns. */
+function keepBackups(vault: Vault, backups: Backups) {
+  let changedSinceBackup = false;
+  let daily: Promise<void> = Promise.resolve();
+
+  const backUp = async (reason: BackupReason): Promise<BackupResult> => {
+    const hadChanges = changedSinceBackup;
+    // Before the copy starts, so that a change made during it counts for the next one.
+    changedSinceBackup = false;
+    const saved = await vault.flush().then(
+      () => true,
+      () => false, // reported already, and what was saved before is still worth copying
+    );
+    const result = await backups.run(reason);
+    if (!saved || (hadChanges && !result.ok)) changedSinceBackup = true;
+    broadcast('backup:changed', null);
+    if (!result.ok) tellBackupFailed();
+    return result;
+  };
+
+  vault.on('changed', () => (changedSinceBackup = true));
+  vault.on('state', (state) => {
+    if (state !== 'unlocked') return;
+    daily = daily
+      .then(async () => {
+        if (await backups.dueToday()) await backUp('daily');
+      })
+      .catch((error) => console.error('The daily backup failed', error));
+  });
+
+  /** For a quit, after the lock: ends what is running, then backs up what has changed. */
+  const finishBackups = async () => {
+    await daily;
+    if (changedSinceBackup) await backUp('quit');
+    await backups.settled();
+  };
+  return { backUp, finishBackups };
+}
+
+/** False if the work has not ended in time. It then goes on by itself. */
+async function atMost(ms: number, work: Promise<unknown>): Promise<boolean> {
+  let timer: NodeJS.Timeout | undefined;
+  const tooLong = new Promise<boolean>((resolve) => (timer = setTimeout(() => resolve(false), ms)));
+  try {
+    return await Promise.race([work.then(() => true), tooLong]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** Every lock goes through here. False if something could not be saved: the vault then stays unlocked. */
 async function lockVault(vault: Vault): Promise<boolean> {
   try {
@@ -157,22 +243,36 @@ function lockWhenAway(vault: Vault, settings: SettingsStore) {
   app.on('will-quit', () => autoLock.stop());
 }
 
-// Holds every quit back until the data is saved and locked, then quits for real.
-function lockBeforeQuitting(vault: Vault, open: () => void) {
+// Holds every quit back until the data is saved, locked and backed up, then quits for real.
+function lockBeforeQuitting(vault: Vault, open: () => void, finishBackups: () => Promise<void>) {
+  const lockAndBackUp = async () => {
+    if (!(await lockVault(vault))) {
+      quitting = false;
+      open();
+      return;
+    }
+    // The page still shows what was open before the lock, so it may not stay long.
+    const hide = setTimeout(() => mainWindow && hideWindow(mainWindow), HIDE_AFTER_MS);
+    const limit = testHooks?.backupLimitMs ?? BACKUP_LIMIT_MS;
+    const finished = await atMost(limit, finishBackups()).catch((error) => {
+      console.error('The last backup failed', error);
+      return true;
+    });
+    clearTimeout(hide);
+    if (!finished) {
+      console.error('The backup folder does not answer. Quitting without the last backup.');
+      // A file operation that hangs would also keep the process from ending by itself.
+      app.once('quit', () => process.kill(process.pid, 'SIGKILL'));
+    }
+    readyToQuit = true;
+    app.quit();
+  };
   app.on('before-quit', (event) => {
     if (readyToQuit) return;
     event.preventDefault();
     if (quitting) return;
     quitting = true;
-    void lockVault(vault).then((locked) => {
-      if (locked) {
-        readyToQuit = true;
-        app.quit();
-      } else {
-        quitting = false;
-        open();
-      }
-    });
+    void lockAndBackUp();
   });
 }
 

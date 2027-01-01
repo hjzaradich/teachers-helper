@@ -70,6 +70,9 @@ interface LoadedFile {
 
 type Attempt<T> = { ok: true; value: T } | Extract<UnlockResult, { ok: false }>;
 
+type VaultFiles = Pick<Paths, 'vaultFile' | 'keysFile'>;
+type SecretKind = 'passcode' | 'recovery-code';
+
 /** The encrypted data file and its keys: set up, unlocked, changed, locked and recovered here. */
 export class Vault extends EventEmitter<VaultEvents> {
   private readonly clock: Clock;
@@ -228,6 +231,29 @@ export class Vault extends EventEmitter<VaultEvents> {
     });
   }
 
+  /** Tries a passcode or recovery code on another copy of the two files. Nothing is changed or opened. */
+  async opensWith(files: VaultFiles, secret: string): Promise<Attempt<SecretKind>> {
+    const unwrapped = await attempt(async () => {
+      const keyFile = parseKeyFile((await readOrIntegrityError(files.keysFile)).toString());
+      return unlockWithEither(keyFile, secret);
+    });
+    if (!unwrapped.ok) return unwrapped;
+    const { key, kind } = unwrapped.value;
+    const loaded = await attempt(() => this.openFile(key, files.vaultFile));
+    key.fill(0);
+    if (!loaded.ok) return loaded;
+    loaded.value.db.close();
+    return { ok: true, value: kind };
+  }
+
+  /** Runs a step that replaces the vault's files. Nothing can unlock the vault until it has ended. */
+  whileLocked<T>(step: () => Promise<T>): Promise<T> {
+    return this.inTurn(async () => {
+      if (this.session) throw new Error('Lock the vault before replacing its files');
+      return step();
+    });
+  }
+
   /** Runs one step at a time, so that two can never each open a database. */
   private inTurn<T>(step: () => Promise<T>): Promise<T> {
     // A lock asked for after this step must lock again, not share one from before it.
@@ -287,17 +313,18 @@ export class Vault extends EventEmitter<VaultEvents> {
   private load(key: Buffer, path = this.paths.vaultFile): Promise<Attempt<LoadedFile>> {
     return attempt(async () => {
       await this.cleanStaleTemps();
-      const encrypted = await readFile(path).catch((error: NodeJS.ErrnoException) => {
-        if (error.code !== 'ENOENT') throw error;
-        throw new IntegrityError('The data file is missing', { cause: error });
-      });
-      const db = await Db.open(decryptBytes(key, encrypted, LABEL));
-      if (db.userVersion() > latestVersion(this.migrations)) {
-        db.close();
-        throw new NewerVersionError('The data was saved by a newer version of the app');
-      }
-      return { db, encrypted };
+      return this.openFile(key, path);
     });
+  }
+
+  private async openFile(key: Buffer, path: string): Promise<LoadedFile> {
+    const encrypted = await readOrIntegrityError(path);
+    const db = await Db.open(decryptBytes(key, encrypted, LABEL));
+    if (db.userVersion() > latestVersion(this.migrations)) {
+      db.close();
+      throw new NewerVersionError('The data was saved by a newer version of the app');
+    }
+    return { db, encrypted };
   }
 
   /** `beforeOpen` runs once nothing about the data can fail any more. */
@@ -417,6 +444,25 @@ function keyOrNothing(keyFile: KeyFile, passcode: string): Buffer | undefined {
   } catch (error) {
     if (error instanceof WrongSecretError) return undefined;
     throw error;
+  }
+}
+
+function unlockWithEither(keyFile: KeyFile, secret: string): { key: Buffer; kind: SecretKind } {
+  try {
+    return { key: unlockWithPasscode(keyFile, secret), kind: 'passcode' };
+  } catch (error) {
+    const maybeCode = RECOVERY_CODE_PATTERN.test(normalizeRecoveryCode(secret));
+    if (!(error instanceof WrongSecretError) || !maybeCode) throw error;
+    return { key: unlockWithRecoveryCode(keyFile, secret), kind: 'recovery-code' };
+  }
+}
+
+async function readOrIntegrityError(path: string): Promise<Buffer> {
+  try {
+    return await readFile(path);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    throw new IntegrityError('A data file is missing', { cause: error });
   }
 }
 

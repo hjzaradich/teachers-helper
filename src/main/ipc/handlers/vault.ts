@@ -31,6 +31,17 @@ export function registerVaultHandlers(vault: Vault, lock: () => Promise<void>): 
     ({ recoveryCode, newPasscode }) => vault.unlockWithRecovery(recoveryCode, newPasscode),
   );
   handle('vault:lock', z.void(), () => lock());
+  handle('vault:recoverOptions', z.void(), async () =>
+    (await vault.recoverOptions()).map(({ id, takenAt }) => ({ id, takenAt: takenAt.toISOString() })),
+  );
+  handle('vault:recoverFrom', z.strictObject({ id: z.string(), passcode: z.string() }), async ({ id, passcode }) => {
+    try {
+      return await vault.recoverFrom(id, passcode);
+    } catch (error) {
+      console.error('A snapshot could not be restored', error);
+      throw new PlainError('That copy could not be restored. Please try again, or choose another one.');
+    }
+  });
   handle('print:window', z.void(), (_req, event) => printPage(event.sender));
 }
 

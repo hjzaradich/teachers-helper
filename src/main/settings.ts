@@ -3,12 +3,12 @@ import { dirname, isAbsolute } from 'node:path';
 import { z } from 'zod';
 import type { Settings } from '../shared/types';
 
-const folder = z.string().refine((path) => isAbsolute(path));
+export const folderSchema = z.string().refine((path) => isAbsolute(path));
 
 const fields = {
-  libraryDir: folder,
-  backupDir: folder,
-  handoffDir: folder,
+  libraryDir: folderSchema,
+  backupDir: folderSchema,
+  handoffDir: folderSchema,
   autoLockMinutes: z.number(),
   shortcut: z.string().min(1),
   windowBounds: z.object({ x: z.number(), y: z.number(), width: z.number(), height: z.number() }).nullable(),

@@ -2,6 +2,7 @@ import { BrowserWindow, dialog, type OpenDialogOptions, type WebContents } from 
 import { constants } from 'node:fs';
 import { access, mkdir } from 'node:fs/promises';
 import { z } from 'zod';
+import type { Settings } from '../../../shared/types';
 import { PlainError } from '../../plain-error';
 import { settingsPatchSchema, type SettingsStore } from '../../settings';
 import { testHooks } from '../../test-hooks';
@@ -25,6 +26,12 @@ export function registerSettingsHandlers(settings: SettingsStore): void {
     z.strictObject({ title: z.string(), defaultPath: z.string().optional() }),
     ({ title, defaultPath }, event) => pickFolder(event.sender, title, defaultPath),
   );
+}
+
+/** Creates the three folders. One that cannot be made is only logged: she can choose another later. */
+export async function makeFolders({ libraryDir, backupDir, handoffDir }: Settings): Promise<void> {
+  // A failure has been logged by makeUsable.
+  for (const dir of [libraryDir, backupDir, handoffDir]) await makeUsable(dir).catch(() => {});
 }
 
 /** Creates the folder if it is missing, and checks that files can be put in it. */

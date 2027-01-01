@@ -1,15 +1,17 @@
 import { useEffect, useState } from 'react';
-import type { IpcInvoke } from '../../../shared/ipc-contract';
+import type { IpcEvents, IpcInvoke } from '../../../shared/ipc-contract';
 import { invoke, messageOf, on } from '../api';
 
 /**
- * Asks the main process for something, and asks again whenever one of `tables` changes.
+ * Asks the main process for something, and asks again whenever one of `tables` changes, and after
+ * every `alsoOn` event, for what is not in a table.
  * If that fails, the last answer stays and `error` says what went wrong.
  */
 export function useQuery<K extends keyof IpcInvoke>(
   channel: K,
   req: IpcInvoke[K][0],
   tables: string[],
+  alsoOn?: keyof IpcEvents,
 ): { data: IpcInvoke[K][1] | undefined; error: string | null } {
   // Compared by content, so that a request or list written inline is not a new one at every render.
   const question = JSON.stringify([channel, req]);
@@ -44,12 +46,14 @@ export function useQuery<K extends keyof IpcInvoke>(
     const stopListening = on('data:changed', (change) => {
       if (change.tables.some((table) => tables.includes(table))) ask();
     });
+    const stopListeningToo = alsoOn && on(alsoOn, ask);
     ask();
     return () => {
       stopped = true;
       stopListening();
+      stopListeningToo?.();
     };
-  }, [question, tableList]);
+  }, [question, tableList, alsoOn]);
 
   // The answer to another question, such as about another student, must not pass for this one's.
   return {

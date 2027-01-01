@@ -1,4 +1,4 @@
-import type { Settings, Task, UnlockResult, VaultStatus } from './types';
+import type { BackupInfo, BackupStatus, Settings, Task, UnlockResult, VaultStatus } from './types';
 
 /** What a window can ask of the main process: channel → [request, response]. */
 export interface IpcInvoke {
@@ -9,6 +9,14 @@ export interface IpcInvoke {
   'vault:unlock': [{ passcode: string }, UnlockResult];
   'vault:unlockWithRecovery': [{ recoveryCode: string; newPasscode: string }, UnlockResult];
   'vault:lock': [void, void];
+  'vault:recoverOptions': [void, { id: string; takenAt: string }[]];
+  'vault:recoverFrom': [{ id: string; passcode: string }, UnlockResult];
+  /** Without `dir`, the backup folder in the settings. */
+  'backup:list': [{ dir?: string }, BackupInfo[]];
+  'backup:runNow': [void, { ok: boolean; error?: string }];
+  /** `passcode` can also be the recovery code: the data is then back, but still locked. */
+  'backup:restore': [{ id: string; dir?: string; passcode: string }, UnlockResult];
+  'backup:status': [void, BackupStatus];
   'settings:get': [void, Settings];
   'settings:update': [Partial<Settings>, Settings];
   'dialog:pickFolder': [{ title: string; defaultPath?: string }, string | null];
@@ -25,6 +33,9 @@ export interface IpcEvents {
   'data:changed': { tables: string[] };
   'save:error': { message: string };
   'save:ok': null;
+  'backup:error': { message: string };
+  /** After every backup, whether it worked or not. */
+  'backup:changed': null;
 }
 
 // The preload refuses any channel not listed here. The types make a missing one a compile error.
@@ -35,6 +46,12 @@ export const INVOKE_CHANNELS: Record<keyof IpcInvoke, true> = {
   'vault:unlock': true,
   'vault:unlockWithRecovery': true,
   'vault:lock': true,
+  'vault:recoverOptions': true,
+  'vault:recoverFrom': true,
+  'backup:list': true,
+  'backup:runNow': true,
+  'backup:restore': true,
+  'backup:status': true,
   'settings:get': true,
   'settings:update': true,
   'dialog:pickFolder': true,
@@ -50,6 +67,8 @@ export const EVENT_CHANNELS: Record<keyof IpcEvents, true> = {
   'data:changed': true,
   'save:error': true,
   'save:ok': true,
+  'backup:error': true,
+  'backup:changed': true,
 };
 
 /** How an answer travels. An error is only a sentence for the person, never a stack trace. */
