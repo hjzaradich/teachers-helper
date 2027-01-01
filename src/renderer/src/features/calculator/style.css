@@ -1,1 +1,79 @@
 /* Loaded after base.css, so a rule here wins over an equal one there. */
+
+.calculator,
+.recipe {
+  max-width: 520px;
+}
+
+.calculator {
+  margin-top: var(--space-4);
+}
+
+.calculator fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  border: 0;
+}
+
+.calculator legend {
+  margin-bottom: var(--space-1);
+  padding: 0;
+  font-weight: 500;
+}
+
+.calculator fieldset label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.calculator fieldset input {
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+/* Two fields side by side, their boxes level even when one label takes two lines. */
+.calculator .pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: var(--space-4);
+  align-items: end;
+}
+
+.recipe {
+  margin-top: var(--space-5);
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  user-select: text;
+}
+
+.recipe .warning {
+  margin-bottom: var(--space-4);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius);
+  background: var(--notice);
+  color: var(--on-notice);
+}
+
+.recipe .warning p {
+  margin: 0;
+}
+
+.recipe h3 {
+  margin: var(--space-4) 0 0;
+  font-size: var(--text);
+}
+
+.recipe .help {
+  margin: 0 0 var(--space-2);
+}
+
+.recipe ol {
+  margin: 0;
+  padding-left: var(--space-5);
+}

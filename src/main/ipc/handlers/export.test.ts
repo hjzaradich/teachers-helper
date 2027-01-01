@@ -7,12 +7,15 @@ import { resolvePaths } from '../../paths';
 import { Vault } from '../../vault/vault';
 import { configureIpc } from '../register';
 import { registerExportHandlers } from './export';
+import { registerVaultHandlers } from './vault';
 
 type Listener = (event: unknown, payload: unknown) => Promise<unknown>;
 const { listeners } = vi.hoisted(() => ({ listeners: new Map<string, Listener>() }));
 
 vi.mock('electron', () => ({
   app: { isPackaged: true, getVersion: () => '0.1.0' },
+  BrowserWindow: {},
+  dialog: {},
   ipcMain: { handle: (channel: string, listener: Listener) => listeners.set(channel, listener) },
   shell: {},
 }));
@@ -35,18 +38,19 @@ beforeEach(async () => {
     held.push(work);
     return work;
   });
+  registerVaultHandlers(vault, () => vault.lock());
   await vault.create('correct horse', generateRecoveryCode());
 });
 afterEach(() => rmSync(root, { recursive: true, force: true }));
 
 it('says whether the passcode is right', async () => {
-  expect(await ask('export:checkPasscode', { passcode: 'correct horse' })).toEqual({ ok: true, value: { ok: true } });
-  expect(await ask('export:checkPasscode', { passcode: 'wrong horse' })).toEqual({ ok: true, value: { ok: false } });
+  expect(await ask('vault:checkPasscode', { passcode: 'correct horse' })).toEqual({ ok: true, value: { ok: true } });
+  expect(await ask('vault:checkPasscode', { passcode: 'wrong horse' })).toEqual({ ok: true, value: { ok: false } });
 });
 
 it('checking the passcode while a lock is under way does not open the vault again', async () => {
   const locking = vault.lock();
-  const check = ask('export:checkPasscode', { passcode: 'correct horse' });
+  const check = ask('vault:checkPasscode', { passcode: 'correct horse' });
   await Promise.all([locking, check]);
   expect(vault.state()).toBe('locked');
 });

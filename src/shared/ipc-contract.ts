@@ -37,7 +37,6 @@ export interface IpcInvoke extends TodayInvoke, LibraryInvoke, LabsInvoke, Hando
   'print:window': [void, void];
   'app:version': [void, string];
   /** Only checks. Unlike vault:unlock it can never open the vault. */
-  'export:checkPasscode': [{ passcode: string }, { ok: boolean }];
   /** Writes everything, unencrypted, into a new folder in `targetDir`. */
   'export:all': [
     { passcode: string; targetDir: string },
@@ -90,7 +89,6 @@ export const INVOKE_CHANNELS: Record<keyof IpcInvoke, true> = {
   'dialog:pickFolder': true,
   'print:window': true,
   'app:version': true,
-  'export:checkPasscode': true,
   'export:all': true,
   'export:reveal': true,
   'tasks:list': true,

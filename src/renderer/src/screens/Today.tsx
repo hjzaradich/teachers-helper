@@ -93,9 +93,10 @@ function NewTask({ field }: { field: RefObject<HTMLInputElement | null> }) {
 
 function Lists({ view, newTask }: { view: TodayView; newTask: RefObject<HTMLInputElement | null> }) {
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
-  const [opening, setOpening] = useState<string | null>(null);
+  // A new object each time, so that asking twice in one moment still counts as asking again.
+  const [opening, setOpening] = useState<{ id: string } | null>(null);
   const [showDone, setShowDone] = useState(false);
-  const focused = useCallback(() => setOpening(null), []);
+  const focused = useCallback((asked: object) => setOpening((now) => (now === asked ? null : now)), []);
   const { today, topThree, due, prep, later, done, checklists, school, drafts: fromClaude } = view;
 
   const setDraft = (id: string, draft: Draft | null) =>
@@ -121,13 +122,13 @@ function Lists({ view, newTask }: { view: TodayView; newTask: RefObject<HTMLInpu
               const close = draft !== undefined && !isChanged(draft);
               if (close) setDraft(task.id, null);
               else if (!draft) setDraft(task.id, draftOf(task));
-              setOpening(close ? null : task.id); // opened or not, focus goes into it
+              setOpening(close ? null : { id: task.id }); // opened or not, focus goes into it
             }}
             editor={
               draft && (
                 <TaskEditor
                   draft={draft}
-                  takeFocus={opening === task.id}
+                  takeFocus={opening?.id === task.id ? opening : null}
                   onFocused={focused}
                   onChange={(next) => setDraft(task.id, next)}
                   onClose={() => setDraft(task.id, null)}

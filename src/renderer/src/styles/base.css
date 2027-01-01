@@ -417,29 +417,12 @@ kbd {
   gap: var(--space-4);
 }
 
-.task label {
-  display: flex;
-  flex: 1;
-  gap: var(--space-3);
-  align-items: baseline;
-  min-width: 0;
-}
-
-.task label span {
-  overflow-wrap: anywhere;
-}
-
 .task input {
   flex: none;
   position: relative;
   top: 2px; /* level with the middle of the first line */
   margin: 0;
   accent-color: var(--accent);
-}
-
-.task .done {
-  color: var(--ink-quiet);
-  text-decoration: line-through;
 }
 
 .due {
