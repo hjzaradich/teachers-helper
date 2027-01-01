@@ -33,8 +33,8 @@ export const nameBefore = (folder: string): string => folder.split('/')[0];
 /** What Finder shows for a folder or file: the disk keeps a typed slash as a colon. */
 export const shownName = (name: string): string => name.replaceAll(':', '/');
 
-/** What a course or unit name becomes on disk. Throws a PlainError if nothing is left, or a Mac would show a document. */
-export function folderName(name: string): string {
+/** A typed name as it can be on disk. Throws a PlainError if nothing is left. */
+export function safeName(name: string): string {
   const cleaned = name
     .normalize('NFC')
     .replace(/[/\\:*?"<>|\p{Cc}\p{Cs}]/gu, '')
@@ -47,6 +47,12 @@ export function folderName(name: string): string {
   }
   folder = folder.trim();
   if (folder === '') throw new PlainError('Type a name with letters or numbers in it.');
+  return folder;
+}
+
+/** What a course or unit name becomes on disk. Throws a PlainError if nothing is left, or a Mac would show a document. */
+export function folderName(name: string): string {
+  const folder = safeName(name);
   if (isPackage(folder)) {
     throw new PlainError(`A name cannot end in ${folder.slice(folder.lastIndexOf('.'))}, because a Mac would show the folder as a document.`);
   }

@@ -4,6 +4,8 @@ import type { Unit } from '../../../../shared/contract/library';
 import { invoke } from '../../api';
 import { ErrorText } from '../../components/ErrorText';
 import { useAction } from '../../hooks/useAction';
+import { AskLinks } from '../handoff/ask/AskLinks';
+import { PlansPanel } from '../plans/PlansPanel';
 import { addToUnit } from './adding';
 import { AddingText } from './AddingText';
 import { FileRow } from './FileRow';
@@ -78,6 +80,8 @@ function OneUnit({ courseName, unit, available }: { courseName: string; unit: Un
           </ul>
         </>
       )}
+      <PlansPanel unitId={unit.id} />
+      <AskLinks unitId={unit.id} />
       {isOver && hasFolder && (
         <div className="drop-ready">
           <p>Drop to add to {unit.name}</p>

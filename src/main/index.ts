@@ -6,6 +6,7 @@ import { DayWatch } from './day';
 import type { FeatureContext } from './features/context';
 import { registerHandoff } from './features/handoff';
 import { registerLabs } from './features/labs';
+import { addClaudeLab } from './features/labs/labs';
 import { registerLibrary } from './features/library';
 import { registerPlans } from './features/plans';
 import { registerToday } from './features/today';
@@ -147,9 +148,9 @@ function start() {
     openMainWindow: open,
   };
   registerToday(features);
-  registerLibrary(features);
+  const files = registerLibrary(features);
   registerLabs(features);
-  registerHandoff(features);
+  registerHandoff(features, { files, addClaudeLab });
   registerPlans(features);
   tellWindows(vault, days, saveStatus, safeQuit);
   days.start();

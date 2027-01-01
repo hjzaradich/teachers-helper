@@ -10,7 +10,8 @@ import { rubricDraftInputSchema } from '../../handoff/rubric-draft';
 import { slideDeckInputSchema } from '../../handoff/slide-deck';
 import { handle } from '../../ipc/register';
 import { PlainError } from '../../plain-error';
-import type { FeatureContext } from '../context';
+import type { FeatureContext, TeachingFiles } from '../context';
+import type { addClaudeLab } from '../labs/labs';
 import { getDraft, getJob, handoffLists, jobOfDraft, listDrafts } from './store';
 
 const UNLOCKED = { requiresUnlocked: true };
@@ -49,8 +50,15 @@ const askSchema: z.ZodType<Ask> = z.discriminatedUnion('type', [
   }),
 ]);
 
+/** What the hand-off uses of other features. */
+export interface HandoffParts {
+  files: TeachingFiles;
+  addClaudeLab: typeof addClaudeLab;
+}
+
 /** Called once, at start-up. */
-export function registerHandoff({ vault, settings }: FeatureContext): void {
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+export function registerHandoff({ vault, settings }: FeatureContext, _parts: HandoffParts): void {
   handle(
     'handoff:get',
     z.void(),

@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { constants } from 'node:fs';
-import { copyFile, cp, link, lstat, mkdir, open, readdir, realpath, rename, rm, rmdir, stat, utimes } from 'node:fs/promises';
+import { copyFile, cp, link, lstat, mkdir, open, readdir, realpath, rename, rm, rmdir, stat, utimes, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join } from 'node:path';
+import { PlainError } from '../../plain-error';
 import { isAlias } from './alias';
-import { isPackage, sameOnDisk, shownName } from './folders';
+import { isPackage, safeName, sameOnDisk, shownName } from './folders';
 import { isHidden } from './scan';
 
 // A Mac's own disk makes such a copy at once and without using more space.
@@ -43,6 +44,36 @@ export async function addFiles(unitDir: string, sources: string[], signal?: Abor
     }
   }
   return result;
+}
+
+/**
+ * Writes a file that the app made into a unit's folder, in the same way: under a hidden name first, and never over
+ * another file. Returns where it is. Throws a PlainError if it could not be written.
+ */
+export async function addBytes(unitDir: string, name: string, bytes: Uint8Array, signal?: AbortSignal): Promise<string> {
+  const safe = safeFileName(name);
+  const hidden = join(unitDir, `.adding-${randomUUID()}`);
+  try {
+    signal?.throwIfAborted();
+    await unlessStopped(writeFile(hidden, bytes, { flag: 'wx', flush: true }), signal);
+    return await putInPlace(hidden, unitDir, safe, false);
+  } catch (error) {
+    logFailure(error);
+    throw new PlainError(
+      codeOf(error) === 'ENOSPC'
+        ? 'The disk is full, so the file was not added to the unit. Make some room, then try again.'
+        : 'The file could not be added to the unit. Check that you can save files in its folder, then try again.',
+    );
+  } finally {
+    await rm(hidden, { force: true, maxRetries: 3 }).catch(logFailure);
+  }
+}
+
+/** Its ending stays, and the rest becomes what a unit's name would. Throws a PlainError if nothing is left of that. */
+function safeFileName(name: string): string {
+  const extension = /\.[a-z\d]{1,10}$/i.exec(name)?.[0] ?? '';
+  const start = safeName(name.slice(0, name.length - extension.length));
+  return `${isHidden(start) ? '_' : ''}${start}${extension}`;
 }
 
 /** Returns the parts of a folder that could not be copied. Throws if nothing was added. */
@@ -149,15 +180,15 @@ function unlessStopped<T>(work: Promise<T>, signal?: AbortSignal): Promise<T> {
   });
 }
 
-/** Gives a finished copy its real name, or the first one with a number that is free. */
-async function putInPlace(hidden: string, dir: string, name: string, isFolder: boolean): Promise<void> {
+/** Gives a finished copy its real name, or the first one with a number that is free. Returns where it then is. */
+async function putInPlace(hidden: string, dir: string, name: string, isFolder: boolean): Promise<string> {
   const taken = new Set<string>();
   for (let tries = 0; tries < MAX_TRIES; tries++) {
     for (const other of await readdir(dir)) taken.add(sameOnDisk(other));
     let number = 1;
     while (taken.has(sameOnDisk(numbered(name, number, isFolder)))) number++;
     const free = numbered(name, number, isFolder);
-    if (await (isFolder ? placeFolder : placeFile)(hidden, join(dir, free))) return;
+    if (await (isFolder ? placeFolder : placeFile)(hidden, join(dir, free))) return join(dir, free);
     taken.add(sameOnDisk(free));
   }
   throw new Error('No name was free');

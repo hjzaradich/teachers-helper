@@ -7,7 +7,7 @@ import { starterLabs } from '../../content';
 import { addTask, listTasks } from '../../repos/tasks';
 import { Db } from '../../vault/db';
 import { migrate } from '../../vault/migrations';
-import { deleteLab, getLab, listLabs, saveLab, seedLabs, setLabVerified, unseeded } from './labs';
+import { addClaudeLab, deleteLab, getLab, listLabs, saveLab, seedLabs, setLabVerified, unseeded } from './labs';
 import { confirmSafety } from './safety';
 
 const now = new Date('2027-01-08T15:00:00Z');
@@ -288,4 +288,42 @@ it('takes planned dates and their prep along when a lab is deleted, and keeps he
   expect(listLabs(db)).toEqual([]);
   expect(listTasks(db)).toMatchObject([{ title: 'Ask about goggles', link: null }]);
   expect(db.all('SELECT * FROM lab_safety')).toEqual([]);
+});
+
+describe('addClaudeLab', () => {
+  const UNDONE = { sds: null, risks: null, actions: null, 'trial-run': null };
+
+  it('adds a lab that is from Claude, not verified, and with no safety step done', () => {
+    addUnit();
+    const id = addClaudeLab(db, enzymes.lab, 'u', now);
+    expect(getLab(db, id)).toEqual({
+      id, content: enzymes.lab, unitId: 'u', source: 'claude', verified: false, safety: UNDONE, runs: [],
+    });
+  });
+
+  it('is listed as any other lab is', () => {
+    const own = addLab(db);
+    const id = addClaudeLab(db, enzymes.lab, null, now);
+    const [first, second] = listLabs(db);
+    expect([first!.id, second!.id]).toEqual([own, id]);
+    expect(second).toEqual({ ...first, id, verified: false });
+  });
+
+  it('takes nothing from Claude but what is in a lab', () => {
+    for (const more of [{ source: 'own' }, { verified: true }, { verified_at: now.toISOString() }, { safety: { sds: 'x' } }, { id: 'x' }]) {
+      expect(() => addClaudeLab(db, { ...enzymes.lab, ...more }, null, now), JSON.stringify(more)).toThrow();
+    }
+    expect(listLabs(db)).toEqual([]);
+  });
+
+  it('stays from Claude and not verified after she edits it', () => {
+    const id = addClaudeLab(db, enzymes.lab, null, now);
+    saveLab(db, { id, content: { ...enzymes.lab, title: 'Mine' }, unitId: null }, later);
+    expect(getLab(db, id)).toMatchObject({ source: 'claude', verified: false, safety: UNDONE });
+  });
+
+  it('says so when the unit is gone, and adds nothing', () => {
+    expect(() => addClaudeLab(db, enzymes.lab, 'gone', now)).toThrow('That unit is no longer there.');
+    expect(listLabs(db)).toEqual([]);
+  });
 });

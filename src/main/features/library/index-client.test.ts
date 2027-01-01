@@ -2,7 +2,7 @@ import { appendFileSync, closeSync, existsSync, mkdirSync, mkdtempSync, openSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { UtilityProcess } from 'electron';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeProcess } from './fake-index-process';
 import { LibraryIndex, type IndexedFile } from './index-client';
 import type { ToWorker } from './index-worker';
@@ -514,4 +514,90 @@ it('reads what it never tried before it tries slow downloads again, and tries th
   // Each is the wait, the half minute it took, and the time until the next update.
   expect(waits).toEqual([2, 3, 5, 9, 17, 33, 61, 61, 61, 61]);
   expect(started).toHaveLength(tries.length + 1);
+});
+
+describe('textOf', () => {
+  it('gives the text of a file as it was written, before all others are read', async () => {
+    const files = Array.from({ length: 20 }, (_, i) => put(`${i}.txt`, 'osmosis'));
+    const wanted = put('wanted.txt', 'Le caf\u00e9\u2019s \u201cOsmosis\u201d\n\n  Step 1:\tMIX');
+    open().update([...files, wanted]);
+    expect(await index!.textOf('wanted.txt', 100)).toEqual({ text: 'Le caf\u00e9\u2019s \u201cOsmosis\u201d\n\n  Step 1:\tMIX', complete: true });
+    expect(reads().indexOf('wanted.txt')).toBeLessThan(2);
+    await allRead(index!);
+  });
+
+  it('gives the beginning of a long one', async () => {
+    open().update([put('long.txt', 'word '.repeat(10_000))]);
+    const answer = await index!.textOf('long.txt', 20_000);
+    expect(answer).toMatchObject({ complete: false });
+    expect((answer as { text: string }).text.length).toBeLessThanOrEqual(20_000);
+    expect((answer as { text: string }).text.length).toBeGreaterThan(19_990);
+  });
+
+  it('gives null for what has no text: a locked PDF, a picture, an empty file, and one that ends the process', async () => {
+    writeFileSync(join(root, 'locked.pdf'), readFileSync(join(__dirname, 'samples', 'locked.pdf')));
+    const files = [asListed('locked.pdf'), put('a.png', 'x'), put('empty.txt', ' \n'), put('ends.txt', 'x')];
+    open((message, self) => {
+      if (message.do === 'read' && message.file.key === 'ends.txt') setImmediate(() => self.exit());
+    }).update(files);
+    for (const { key } of files) expect(await index!.textOf(key, 100), key).toBeNull();
+  });
+
+  it('says that it is too early when the disk does not give the file, and asks the disk again each time', async () => {
+    const file = put('a.txt', 'osmosis');
+    rmSync(file.path);
+    open().update([file]);
+    expect(await index!.textOf('a.txt', 100)).toBe('notYet');
+    writeFileSync(file.path, 'osmosis');
+    expect(await index!.textOf('a.txt', 100)).toEqual({ text: 'osmosis', complete: true });
+  });
+
+  it('waits only so long, and the file is still read', async () => {
+    let go = () => {};
+    open((message, self) => {
+      if (message.do !== 'load') return;
+      go = () => self.say({ is: 'file', key: 'a.txt', result: 'unread' });
+      return 'hold';
+    }).update([put('a.txt', 'osmosis')]);
+    expect(await index!.textOf('a.txt', 100, 50)).toBe('notYet');
+    await vi.waitFor(() => expect(started[0].asked.some((m) => m.do === 'load')).toBe(true));
+    go();
+    expect(await index!.textOf('a.txt', 100)).toEqual({ text: 'osmosis', complete: true });
+  });
+
+  it('asks again after the process ended before it could answer', async () => {
+    open((message, self) => {
+      if (message.do === 'text' && started.length === 1) return void setImmediate(() => self.exit());
+    }).update([put('a.txt', 'osmosis')]);
+    await allRead(index!);
+    started[0].postMessage = (message) => {
+      started[0].asked.push(message);
+      if (message.do === 'text') setImmediate(() => started[0].exit());
+    };
+    expect(await index!.textOf('a.txt', 100)).toEqual({ text: 'osmosis', complete: true });
+    expect(started).toHaveLength(2);
+  });
+
+  it('answers at once for a file it does not know, once it is stopped, and when the process is given up', async () => {
+    const file = put('a.txt', 'osmosis');
+    open().update([file]);
+    expect(await index!.textOf('no', 100)).toBe('notYet');
+    const waiting = index!.textOf('a.txt', 100);
+    index!.stop();
+    expect(await waiting).toBe('notYet');
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    open((_, self) => void setImmediate(() => self.exit())).update([file]);
+    expect(await index!.textOf('a.txt', 100)).toBe('notYet');
+    expect(index!.isDown()).toBe(true);
+  });
+
+  it('knows whether what it was told of a file still holds', () => {
+    const file = put('a.txt', 'osmosis');
+    open().update([file]);
+    expect(index!.isUpToDate(file)).toBe(true);
+    expect(index!.isUpToDate({ ...file, bytes: 1 })).toBe(false);
+    expect(index!.isUpToDate({ ...file, key: 'no' })).toBe(false);
+    index!.update([{ ...file, missing: true }]);
+    expect(index!.isUpToDate(file)).toBe(false);
+  });
 });

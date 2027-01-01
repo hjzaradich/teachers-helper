@@ -61,6 +61,23 @@ export async function whyNotOpen(path: string): Promise<'program' | 'alias' | 'a
   }
 }
 
+/**
+ * The size and time of a file that is to be read as a whole. Throws a PlainError if it is gone, still has to be
+ * downloaded, or is no file of its own. What is away is not looked into, for the same reason as above.
+ */
+export async function readyToRead(path: string): Promise<{ bytes: number; modifiedMs: number }> {
+  try {
+    const file = await stat(path);
+    if (!file.isFile()) throw new PlainError('This document is made of several files, so it cannot be used here. Save it as a PDF and use that.');
+    // Elsewhere a very small file can look the same.
+    if (isMac && isAway(file)) throw new PlainError('This file is still in iCloud. Open it once so that it downloads, then try again.');
+    if (await isAlias(path)) throw new PlainError('This is an alias, which leads to something else. Use the file itself.');
+    return { bytes: file.size, modifiedMs: Math.trunc(file.mtimeMs) };
+  } catch (error) {
+    throw saysGone(error) ? new PlainError(GONE) : error;
+  }
+}
+
 const saysGone = (error: unknown): boolean =>
   ['ENOENT', 'ENOTDIR'].includes((error as NodeJS.ErrnoException).code ?? '');
 

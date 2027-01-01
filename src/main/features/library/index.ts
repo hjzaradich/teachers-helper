@@ -8,17 +8,18 @@ import { broadcast, handle } from '../../ipc/register';
 import { PlainError } from '../../plain-error';
 import { isMac } from '../../platform';
 import { testHooks } from '../../test-hooks';
-import type { FeatureContext } from '../context';
-import { addFiles } from './add-files';
+import type { FeatureContext, TeachingFiles } from '../context';
+import { addBytes, addFiles } from './add-files';
+import { canRead } from './extract';
 import { findOnDisk, folderName, makeFolder } from './folders';
 import { LibraryIndex } from './index-client';
 import { forkIndexWorker } from './index-process';
 import { LibraryFolder } from './library-folder';
 import {
-  courseFolder, deleteUnit, listCourses, listForIndex, materialPlace, saveCourse, saveUnit, searchHits, setKind, unitPlace,
+  courseFolder, deleteUnit, fileName, listCourses, listForIndex, materialPlace, saveCourse, saveUnit, searchHits, setKind, unitPlace,
   type UnitPlace,
 } from './library';
-import { insideLibrary, materialPath, whyNotOpen } from './open';
+import { insideLibrary, materialPath, readyToRead, whyNotOpen } from './open';
 import type { Found } from './scan';
 
 const NO_LIBRARY =
@@ -31,6 +32,8 @@ const NOT_OPENED = {
   away: 'This file still has to be downloaded, and its name does not say what it is. It is shown in Finder instead.',
 };
 const NOT_HERE_YET = 'This file cannot be read yet. It may still have to be downloaded, such as from iCloud. Try again in a while.';
+const NO_READER = "The text in your files cannot be read just now. Quit and reopen Teacher's Helper, then try again.";
+const LOCKED = "Teacher's Helper is locked.";
 
 // How long a quit waits while a half-made copy is taken away.
 const CLEAN_UP_MS = 2000;
@@ -43,7 +46,7 @@ const unlocked = { requiresUnlocked: true };
 export function registerLibrary(
   { vault, settings, paths, onDay, mainWindow }: FeatureContext,
   { settleMs }: { settleMs?: number } = {},
-): void {
+): TeachingFiles {
   const libraryDir = () => settings.get().libraryDir;
   // Not a table: whether the folder is there, how many files are in no unit, and that files are being read.
   const tell = () => broadcast('data:changed', { tables: ['library'] });
@@ -107,6 +110,19 @@ export function registerLibrary(
       folder.rescanSoon(); // the list can be behind
       throw error;
     }
+  };
+
+  /** For something that is to be added to a unit: finds its folder, now and again when its turn comes. */
+  const folderForAdding = (unitId: string) => {
+    const place = vault.read((db) => unitPlace(db, unitId));
+    if (!place) throw new PlainError('That unit is no longer there, so nothing was added.');
+    const dir = libraryDir();
+    return async () => {
+      const found = await folder.answer(inLibrary(dir, () => insideLibrary(dir, [place.courseFolder, place.unitFolder])));
+      if (found !== null) return found;
+      folder.rescanSoon();
+      throw new PlainError('The folder for this unit cannot be found, so nothing was added. Put it back in Finder first.');
+    };
   };
 
   const show = (path: string) => {
@@ -213,15 +229,7 @@ export function registerLibrary(
     'library:addFiles',
     z.strictObject({ unitId: z.string(), paths: z.array(z.string().refine(isAbsolute)).min(1) }),
     async ({ unitId, paths }) => {
-      const place = vault.read((db) => unitPlace(db, unitId));
-      if (!place) throw new PlainError('That unit is no longer there, so nothing was added.');
-      const dir = libraryDir();
-      const findFolder = async () => {
-        const found = await folder.answer(inLibrary(dir, () => insideLibrary(dir, [place.courseFolder, place.unitFolder])));
-        if (found !== null) return found;
-        folder.rescanSoon();
-        throw new PlainError('The folder for this unit cannot be found, so nothing was added. Put it back in Finder first.');
-      };
+      const findFolder = folderForAdding(unitId);
       await findFolder(); // says at once if nothing can be added
       // Once more in its turn: it can have waited for minutes.
       const result = await inTurn(async () => addFiles(await findFolder(), paths, quitting.signal));
@@ -282,7 +290,7 @@ export function registerLibrary(
       // The first scan can take long, or never end. What was read earlier is found without it.
       if (!indexed) updateIndex(libraryDir(), null);
       const { hits, incomplete } = await index.search(text, MOST_HITS + 1);
-      if (vault.state() !== 'unlocked') throw new PlainError("Teacher's Helper is locked.");
+      if (vault.state() !== 'unlocked') throw new PlainError(LOCKED);
       return {
         hits: vault.read((db) => searchHits(db, hits.slice(0, MOST_HITS))),
         more: hits.length > MOST_HITS,
@@ -295,6 +303,35 @@ export function registerLibrary(
     },
     unlocked,
   );
+
+  const ready = (path: string) => folder.answer(inLibrary(libraryDir(), () => readyToRead(path)), NOT_HERE_YET);
+
+  return {
+    async textOf(materialId, max) {
+      const path = await findMaterial(materialId);
+      if (!canRead(path)) return null;
+      const now = await ready(path);
+      // The index reads what the last look at the disk gave it.
+      if (!index.isUpToDate({ key: materialId, path, ...now })) await folder.answer(folder.rescan(), NOT_HERE_YET);
+      const text = await index.textOf(materialId, max);
+      if (vault.state() !== 'unlocked') throw new PlainError(LOCKED);
+      if (text === 'notYet') throw new PlainError(index.isDown() ? NO_READER : NOT_HERE_YET);
+      return text;
+    },
+    async pathOf(materialId) {
+      const name = fileName(placeOf(materialId).path);
+      const path = await findMaterial(materialId);
+      const { bytes } = await ready(path);
+      return { path, name, bytes };
+    },
+    async addFile(unitId, name, bytes) {
+      const findFolder = folderForAdding(unitId);
+      await findFolder(); // as for files she adds
+      const path = await inTurn(async () => addBytes(await findFolder(), name, bytes, quitting.signal));
+      if (!quitting.signal.aborted) folder.edited();
+      return { path };
+    },
+  };
 }
 
 /** What she typed, on one line. */

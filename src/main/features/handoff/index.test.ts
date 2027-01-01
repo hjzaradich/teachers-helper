@@ -12,7 +12,7 @@ import { resolvePaths } from '../../paths';
 import { Vault } from '../../vault/vault';
 import type { FeatureContext } from '../context';
 import { addDraft, addJob, makeBatch, markJob, newJobId, saveDraft } from './store';
-import { registerHandoff } from '.';
+import { registerHandoff, type HandoffParts } from '.';
 
 type Listener = (event: unknown, payload: unknown) => Promise<unknown>;
 const { listeners } = vi.hoisted(() => ({ listeners: new Map<string, Listener>() }));
@@ -55,7 +55,7 @@ beforeEach(async () => {
     vault,
     settings: { get: () => ({ handoffDir }) } as unknown as FeatureContext['settings'],
   };
-  registerHandoff(context as FeatureContext);
+  registerHandoff(context as FeatureContext, {} as HandoffParts);
   await vault.create('correct horse', generateRecoveryCode());
 });
 afterEach(async () => {

@@ -80,6 +80,23 @@ test('the lab list leads by keyboard to asking Claude for a lab', async ({ launc
   await expect(page.getByRole('heading', { level: 1, name: 'Ask Claude for a lab' })).toBeFocused();
 });
 
+test('the page of a unit has a place for its plans, and leads to asking Claude for a lab for it', async ({ launchApp }) => {
+  const ctx = await launchApp(); await completeFirstRun(ctx, PASSCODE);
+  const { page } = ctx;
+  await goTo(page, 'Teaching');
+  for (const [field, name] of [['New course', 'Biology'], ['New unit in Biology', 'Enzymes']]) {
+    await page.getByLabel(field).fill(name);
+    await page.getByLabel(field).press('Enter');
+  }
+  await page.getByRole('link', { name: 'Enzymes', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Enzymes' })).toBeVisible();
+  const unitId = new URL(page.url()).hash.split('/').at(-1)!;
+  await expect(page.getByRole('region', { name: 'Outlines and questions' })).toBeVisible();
+  await page.getByRole('link', { name: 'Ask Claude for a lab' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Ask Claude for a lab' })).toBeFocused();
+  expect(new URL(page.url()).hash).toBe(`#/claude-drafts/ask/lab-draft?unit=${unitId}`);
+});
+
 test('Today and the sidebar show the drafts that wait, and only those', async ({ launchApp, relaunch, appProcess, userDataDir, documentsDir }) => {
   const first = await launchApp(); await completeFirstRun(first, PASSCODE);
   await expect(sidebarLink(first.page)).toHaveText('Claude drafts');

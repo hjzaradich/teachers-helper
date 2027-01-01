@@ -6,7 +6,8 @@ import { join } from 'node:path';
 import { find, prepare, type Doc } from '../../../shared/library/match';
 import { writeFileAtomic } from '../../vault/atomic-write';
 import { isAway } from './away';
-import { canRead, extractText } from './extract';
+import { cut, type Beginning } from './cut';
+import { canRead, extractText, MAX_TEXT } from './extract';
 
 /** Larger files are found by name only. */
 export const MAX_BYTES = 200 * 1024 * 1024;
@@ -34,7 +35,9 @@ export type ToWorker =
   | { do: 'read'; file: FileToRead }
   /** Keeps in mind that this file cannot be read. */
   | { do: 'giveUp'; file: FileToRead }
-  | { do: 'search'; id: number; query: string; limit: number };
+  | { do: 'search'; id: number; query: string; limit: number }
+  /** Asks for the text of a file that has been loaded or read. */
+  | { do: 'text'; id: number; key: string; max: number };
 
 export type FromWorker =
   | { is: 'ready' }
@@ -45,7 +48,9 @@ export type FromWorker =
    * `unreachable`: the disk did not give the file, which says nothing about what is in it.
    */
   | { is: 'file'; key: string; result: 'unread' | 'done' | 'unreachable'; saveError?: string }
-  | { is: 'hits'; id: number; hits: { key: string; snippet: string | null }[] };
+  | { is: 'hits'; id: number; hits: { key: string; snippet: string | null }[] }
+  /** As it was written. Null if there is none. */
+  | { is: 'text'; id: number; text: Beginning | null };
 
 export interface Port {
   on(event: 'message', listener: (event: { data: ToWorker }) => void): unknown;
@@ -156,8 +161,17 @@ export function serve(port: Port): void {
       case 'search':
         port.postMessage({ is: 'hits', id: message.id, hits: find([...docs.values()], message.query, message.limit) });
         break;
+      case 'text':
+        port.postMessage({ is: 'text', id: message.id, text: beginning(docs.get(message.key)?.text ?? '', message.max) });
+        break;
     }
   });
+}
+
+/** Of a file with more text than is kept, even all that is kept is only the beginning. */
+function beginning(text: string, max: number): Beginning | null {
+  const start = cut(text, max);
+  return start && { ...start, complete: start.complete && text.length < MAX_TEXT };
 }
 
 const remove = (path: string) => rm(path, { force: true }).catch(() => {});

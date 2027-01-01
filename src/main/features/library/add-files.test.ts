@@ -6,7 +6,8 @@ import * as fsp from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { addFiles } from './add-files';
+import { PlainError } from '../../plain-error';
+import { addBytes, addFiles } from './add-files';
 import { scanLibrary } from './scan';
 
 // What happens in place of a step on the disk, by the name of the step.
@@ -29,6 +30,7 @@ vi.mock('node:fs/promises', async (original) => {
     open: wrap('open', real.open),
     readdir: wrap('readdir', real.readdir),
     rename: wrap('rename', real.rename),
+    writeFile: wrap('writeFile', real.writeFile),
   };
 });
 const failWith = (code: string) => () => {
@@ -305,4 +307,54 @@ it('copies a file that may not be changed', async () => {
   write(src, 'notes.pdf');
   chmodSync(join(src, 'notes.pdf'), 0o444);
   expect(await addFiles(unitDir, [join(src, 'notes.pdf')])).toEqual({ added: 1, refused: [] });
+});
+
+const bytes = (text: string) => new TextEncoder().encode(text);
+
+it('writes a new file, and never over another', async () => {
+  const paths = [];
+  for (const text of ['one', 'two']) paths.push(await addBytes(unitDir, 'Enzymes.pptx', bytes(text)));
+  expect(paths).toEqual([join(unitDir, 'Enzymes.pptx'), join(unitDir, 'Enzymes (2).pptx')]);
+  expect([read(unitDir, 'Enzymes.pptx'), read(unitDir, 'Enzymes (2).pptx')]).toEqual(['one', 'two']);
+  expect(inUnit()).toHaveLength(2);
+});
+
+it.each([
+  ['a way out of the folder', '../../Cells: what/why?.pptx', 'Cells whatwhy.pptx'],
+  ['a name that would be hidden', '.~$Cells.pptx', '_~$Cells.pptx'],
+  ['a dot that is no ending', '1. Cells and membranes', '1. Cells and membranes'],
+  ['a name that a Mac takes for a document before the ending', 'Notes.key.pptx', 'Notes.key.pptx'],
+  ['a long title', `${'é'.repeat(300)}.pptx`, `${'é'.repeat(80)}.pptx`],
+])('makes the name of a new file safe: %s', async (_, wanted, name) => {
+  expect(await addBytes(unitDir, wanted, bytes('x'))).toBe(join(unitDir, name));
+  expect(inUnit()).toEqual([name]);
+});
+
+it('asks for another name if nothing is left of it', async () => {
+  await expect(addBytes(unitDir, '???.pptx', bytes('x'))).rejects.toBeInstanceOf(PlainError);
+  expect(inUnit()).toEqual([]);
+});
+
+it('leaves no half file when the disk is full, and says so without logging the name', async () => {
+  instead.set('writeFile', (to) => {
+    writeFileSync(to, 'ha');
+    failWith('ENOSPC')();
+  });
+  const adding = addBytes(unitDir, 'Enzymes.pptx', bytes('half'));
+  await expect(adding).rejects.toBeInstanceOf(PlainError);
+  await expect(adding).rejects.toThrow('disk is full');
+  expect(inUnit()).toEqual([]);
+  expect(JSON.stringify(vi.mocked(console.error).mock.calls)).toContain('ENOSPC');
+  expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain('Enzymes');
+});
+
+it('stops writing a new file when the app quits', async () => {
+  const quit = new AbortController();
+  instead.set('writeFile', (to) => {
+    writeFileSync(to, 'ha');
+    quit.abort();
+    return new Promise(() => {});
+  });
+  await expect(addBytes(unitDir, 'Enzymes.pptx', bytes('half'), quit.signal)).rejects.toBeInstanceOf(PlainError);
+  expect(inUnit()).toEqual([]);
 });
