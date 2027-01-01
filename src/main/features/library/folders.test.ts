@@ -16,6 +16,7 @@ it.each([
   [' . .hidden', 'hidden'],
   ['a/b\\c:d*e?f"g<h>i|j', 'abcdefghij'],
   ['Line\nbreak\u0000', 'Linebreak'],
+  ['Gel\u0378run', 'Gelrun'], // a character that does not exist
   ['Ge\u0301ne\u0301tique', 'G\u00e9n\u00e9tique'],
   ['x'.repeat(300), 'x'.repeat(80)],
   [`${'x'.repeat(79)} y`, 'x'.repeat(79)],
