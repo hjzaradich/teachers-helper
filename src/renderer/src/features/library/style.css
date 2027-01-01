@@ -1,1 +1,138 @@
 /* Loaded after base.css, so a rule here wins over an equal one there. */
+
+.library .row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-4);
+}
+
+.library .row > :first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.library h1,
+.library h2 {
+  overflow-wrap: anywhere;
+}
+
+.library .row > button,
+.library .row > .quiet {
+  flex: none;
+}
+
+.library .quiet {
+  color: var(--ink-quiet);
+}
+
+.library .back {
+  margin-bottom: var(--space-2);
+}
+
+.library .rows {
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
+}
+
+.library .rows > li {
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.library .loose,
+.library .no-library {
+  margin: var(--space-4) 0 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius);
+  background: var(--notice);
+  color: var(--on-notice);
+}
+
+.library .no-library h2 {
+  margin-bottom: var(--space-1);
+}
+
+.library .no-library p {
+  margin-bottom: var(--space-3);
+}
+
+/* Both on the left: one is not about the other. */
+.library .no-library .row {
+  justify-content: flex-start;
+}
+
+.library .no-library button {
+  color: var(--ink);
+}
+
+.library .no-library a,
+.library .no-library [role='alert'] {
+  color: inherit;
+}
+
+.library .no-library [role='alert'] {
+  margin: var(--space-3) 0 0;
+}
+
+.library .start {
+  margin-top: var(--space-5);
+  padding: var(--space-5);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+.library .add {
+  max-width: 440px;
+}
+
+.library .add-line {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+
+.library .add-line .field {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+
+/* As high as the field beside it. */
+.library .add-line button {
+  padding-block: calc(var(--space-2) - 1px);
+}
+
+.library .add [role='alert'] {
+  margin: var(--space-2) 0 0;
+}
+
+.library .missing {
+  margin-top: var(--space-1);
+}
+
+.library .missing .row > span {
+  color: var(--ink-quiet);
+}
+
+.library .asking {
+  margin: var(--space-3) 0 var(--space-2);
+}
+
+.library .asking p {
+  margin: 0;
+}
+
+.library .asking .actions {
+  flex-wrap: wrap;
+  margin-top: var(--space-3);
+}
+
+.library .asking button {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
