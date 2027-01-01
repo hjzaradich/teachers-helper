@@ -49,3 +49,6 @@ Each task against itself: arithmetic in A1, A2, B1, C3 worked by hand, agrees. T
 - Task F2: Ruling: `createHashRouter` in place of `<HashRouter>`, so that C1 can ask before changes are lost — costs nothing if wrong.
 - Tracks: search box labels must be unique, so name the course, "unit" or "lab". A task finished under version 1 has no finish time: sort those last. Nothing announces a new library folder: compare it at `library:get` and on window focus. New handlers must pass `requiresUnlocked: true`. `setNow` stops the clock.
 - Task F2: minor (carried to F3): a stray duplicate comment above `App()`; the rest of the suite plus the packaged app run in F3.
+- Milestone 0 merged up to its final review fixes (d0de41a).
+- Task F3: review of b6509f6..c146095 approved, six minors. Ruling: fix them in one round, since the tracks cannot edit these files — costs one short round.
+- Ruling: two things Milestone 0's final review left are added here as F4 (split `src/main/index.ts`: backup timing, lock before quit) and F5 (`Make a new recovery code` in Settings). Neither touches a track's files, so they run beside the tracks — costs nothing if wrong.
