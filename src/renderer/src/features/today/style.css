@@ -1,1 +1,105 @@
-/* Loaded after base.css, so a rule here wins over an equal one there. */
+/* The Today screen */
+
+.backup-warning {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius);
+  background: var(--notice);
+}
+
+.backup-warning a {
+  color: var(--on-notice);
+}
+
+.today-section {
+  margin-top: var(--space-5);
+}
+
+.today-section h2 button {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: inherit;
+}
+
+.task .task-title {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.task.done .task-title {
+  color: var(--ink-quiet);
+  text-decoration: line-through;
+}
+
+.task .weekday {
+  flex: none;
+  width: 2.5em;
+  color: var(--ink-quiet);
+}
+
+.task .star {
+  padding: 0 var(--space-1);
+  border: 0;
+  background: none;
+  color: var(--ink-quiet);
+  font-size: var(--text-heading);
+  line-height: 1;
+}
+
+.task .star[aria-pressed='true'] {
+  color: var(--accent);
+}
+
+.task-editor {
+  max-width: 460px;
+  padding: var(--space-3) 0 var(--space-2) var(--space-5);
+}
+
+.task-editor textarea,
+.task-editor select {
+  width: 100%;
+  padding: var(--space-2);
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius);
+  background: var(--field);
+  color: inherit;
+  font: inherit;
+}
+
+.task-editor textarea {
+  resize: vertical;
+}
+
+.task-editor .actions {
+  margin-top: var(--space-3);
+}
+
+.progress {
+  max-width: 360px;
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  list-style: none;
+}
+
+.progress a {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-1) 0;
+  text-decoration: none;
+}
+
+.progress a span:first-child {
+  text-decoration: underline;
+}
+
+.progress .count {
+  color: var(--ink-quiet);
+  white-space: nowrap;
+}

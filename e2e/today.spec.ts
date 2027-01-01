@@ -1,7 +1,12 @@
-import type { ElectronApplication } from '@playwright/test';
-import { addTask, completeFirstRun, expect, failWith, test } from './fixtures';
+import type { ElectronApplication, Page } from '@playwright/test';
+import { addTask, completeFirstRun, expect, failWith, setNow, test, unlock } from './fixtures';
 
 const SORRY = 'Something went wrong. Please try again.';
+
+const section = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+const addWith = (page: Page, task: object) =>
+  page.evaluate((t) => (window as any).th.invoke('tasks:add', t).then(() => 'added', (e: Error) => e.message), task);
 
 const announceChange = (app: ElectronApplication) =>
   app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send('data:changed', { tables: ['task'] }));
@@ -26,9 +31,12 @@ test('tasks are added with Enter, ticked and deleted', async ({ launchApp }) => 
   await expect(page.getByRole('checkbox')).toHaveCount(2);
   await expect(page.getByRole('alert')).toHaveCount(0);
 
-  await page.getByRole('checkbox', { name: 'Order yeast' }).check();
+  await page.getByRole('checkbox', { name: 'Order yeast' }).click();
+  await expect(button(page, 'Done')).toBeFocused(); // the task went in there, and it is closed
+  await expect(page.getByRole('checkbox', { name: 'Order yeast' })).toHaveCount(0);
+  await button(page, 'Done').click();
+  await expect(page.getByRole('checkbox', { name: 'Order yeast' })).toBeChecked();
   await expect(page.getByRole('listitem')).toContainText(['Label the beakers', 'Order yeast']); // done goes last
-  await expect(page.getByRole('checkbox', { name: 'Order yeast' })).toBeFocused();
 
   const remove = page.getByRole('button', { name: 'Delete Order yeast' });
   await expect(remove).toHaveText('Delete');
@@ -41,10 +49,9 @@ test('a due date is shown, and an unusable task is refused in a plain sentence',
   const ctx = await launchApp();
   const { page } = ctx;
   await completeFirstRun(ctx, 'correct horse');
-  const add = (task: object) =>
-    page.evaluate((t) => (window as any).th.invoke('tasks:add', t).then(() => 'added', (e: Error) => e.message), task);
+  const add = (task: object) => addWith(page, task);
   expect(await add({ title: 'Return the quizzes', dueDate: '2031-01-09' })).toBe('added');
-  await expect(page.getByRole('listitem')).toContainText('Due Jan 9, 2031');
+  await expect(page.getByRole('listitem').filter({ hasText: 'Return the quizzes' })).toContainText('Due Jan 9, 2031');
   await expect(page.getByRole('checkbox', { name: 'Return the quizzes', exact: true })).toBeVisible();
   expect(await add({ title: 'x', dueDate: '2027-02-30' })).toBe('That due date is not a real date.');
 
@@ -75,7 +82,7 @@ test('a list that cannot be read again keeps the last one on screen', async ({ l
   const { app, page } = ctx;
   await completeFirstRun(ctx, 'correct horse');
   await addTask(page, 'Order yeast');
-  await failWith(app, 'tasks:list', SORRY);
+  await failWith(app, 'today:get', SORRY);
   await announceChange(app);
   await expect(page.getByRole('alert')).toHaveText(SORRY);
   await expect(page.getByRole('checkbox', { name: 'Order yeast' })).toBeVisible();
@@ -85,15 +92,19 @@ test('an older answer never replaces a newer one, and the list is read only when
   const ctx = await launchApp();
   const { app, page } = ctx;
   await completeFirstRun(ctx, 'correct horse');
+  // The first backup also asks for the list again, so it has to be over before the asks are counted.
+  await expect.poll(() => page.evaluate(async () => (await (window as any).th.invoke('backup:status')).lastOkAt)).not.toBeNull();
   await app.evaluate(({ ipcMain }) => {
     let calls = 0;
     (globalThis as any).listCalls = () => calls;
-    ipcMain.removeHandler('tasks:list');
-    ipcMain.handle('tasks:list', async () => {
+    ipcMain.removeHandler('today:get');
+    ipcMain.handle('today:get', async () => {
       const call = ++calls;
       if (call === 1) await new Promise((done) => setTimeout(done, 600));
       const title = call === 1 ? 'older' : 'newer';
-      return { ok: true, value: [{ id: title, title, dueDate: null, done: false, createdAt: '' }] };
+      const task = { id: title, title, dueDate: null, done: false, doneAt: null, createdAt: '', notes: '', starred: false, source: 'own', link: null };
+      const empty = { topThree: [], due: [], prep: [], done: [], checklists: [], school: { answered: 0, total: 0 }, backup: null };
+      return { ok: true, value: { ...empty, later: [task] } };
     });
   });
   await announceChange(app);
@@ -117,4 +128,135 @@ test('the date moves on at midnight and when she comes back to the window', asyn
   await page.clock.setSystemTime(new Date(2027, 0, 11, 7)); // the Mac slept, so no timer ran
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   await expect(page.getByText('Monday, January 11')).toBeVisible();
+});
+
+test('a task edited and starred is under Top three, also after a lock', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  const { page } = ctx;
+  await completeFirstRun(ctx, 'correct horse');
+  await expect(section(page, 'Top three')).toContainText('Star a task to keep it here.');
+  await addTask(page, 'Order yeast');
+  await expect(section(page, 'All other tasks').getByRole('checkbox', { name: 'Order yeast' })).toBeVisible();
+
+  await button(page, 'Order yeast').click();
+  await expect(page.getByLabel('Title')).toBeFocused();
+  await page.getByLabel('Due date').fill('2031-01-09');
+  await page.getByLabel('Notes').fill('Two packets');
+  await button(page, 'Save').click();
+  await expect(page.getByLabel('Notes')).toHaveCount(0);
+  await expect(button(page, 'Order yeast')).toBeFocused();
+  await expect(page.getByRole('listitem').filter({ hasText: 'Order yeast' })).toContainText('Due Jan 9, 2031');
+
+  const star = button(page, 'Star Order yeast');
+  await expect(star).toHaveAttribute('aria-pressed', 'false');
+  await star.press('Enter');
+  await expect(section(page, 'Top three').getByRole('checkbox', { name: 'Order yeast' })).toBeVisible();
+  await expect(star).toBeFocused();
+  await expect(star).toHaveAttribute('aria-pressed', 'true');
+  await expect(section(page, 'All other tasks')).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Lock', exact: true }).click();
+  await unlock(page, 'correct horse');
+  await expect(section(page, 'Top three').getByRole('checkbox', { name: 'Order yeast' })).toBeVisible();
+  await button(page, 'Order yeast').click();
+  await expect(page.getByLabel('Due date')).toHaveValue('2031-01-09');
+  await expect(page.getByLabel('Notes')).toHaveValue('Two packets');
+  await page.keyboard.press('Escape');
+  await expect(page.getByLabel('Notes')).toHaveCount(0);
+  await expect(button(page, 'Order yeast')).toBeFocused();
+});
+
+test('at midnight a task moves up, and what she is typing in it stays', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  const { app, page } = ctx;
+  await setNow(app, '2027-01-08T23:58');
+  await completeFirstRun(ctx, 'correct horse');
+  expect(await addWith(page, { title: 'Order yeast', dueDate: '2027-01-09' })).toBe('added');
+  await expect(section(page, 'All other tasks').getByRole('checkbox', { name: 'Order yeast' })).toBeVisible();
+
+  await button(page, 'Order yeast').click();
+  await page.getByLabel('Notes').pressSequentially('Two packets');
+  await page.keyboard.press('ArrowLeft');
+  await setNow(app, '2027-01-09T00:01');
+  await expect(section(page, 'Top three').getByRole('checkbox', { name: 'Order yeast' })).toBeVisible();
+  await expect(page.getByLabel('Notes')).toBeFocused();
+  await page.keyboard.type('!');
+  await expect(page.getByLabel('Notes')).toHaveValue('Two packet!s');
+});
+
+test('a task can be linked to a unit or a lab, and the link is not lost without the lists', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  const { app, page } = ctx;
+  await completeFirstRun(ctx, 'correct horse');
+  await addTask(page, 'Order yeast');
+
+  // Neither list can be had yet. The editor still works, with nothing to link to.
+  await button(page, 'Order yeast').click();
+  const link = page.getByLabel('Unit or lab');
+  await expect(link.getByRole('option')).toHaveText(['None']);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await button(page, 'Cancel').click();
+
+  await app.evaluate(({ ipcMain }) => {
+    const unit = { id: 'u1', courseId: 'c1', name: 'Enzymes', missing: false, materials: [] };
+    const courses = [{ id: 'c1', name: 'Biology', units: [unit] }];
+    ipcMain.handle('library:get', () => ({ ok: true, value: { available: true, courses, looseFiles: 0 } }));
+    ipcMain.handle('labs:list', () => ({ ok: true, value: [{ id: 'l1', title: 'Gel run' }] }));
+  });
+  await button(page, 'Order yeast').click();
+  await expect(link.getByRole('option')).toHaveText(['None', 'Biology: Enzymes', 'Gel run']);
+  await link.selectOption({ label: 'Gel run' });
+  await expect(link).toHaveValue('lab:l1');
+
+  // The lab is not in the data, so saving is refused, and what she chose stays on screen.
+  await button(page, 'Save').click();
+  await expect(page.getByRole('alert')).toHaveText('The unit or lab for this task is no longer there.');
+  await expect(link).toHaveValue('lab:l1');
+  await link.selectOption({ label: 'None' });
+  await page.getByLabel('Title').fill('Order more yeast');
+  await page.getByLabel('Title').press('Enter');
+  await expect(button(page, 'Order more yeast')).toBeFocused();
+});
+
+test('the other lists, checklists, school setup and the backup warning are shown', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  const { app, page } = ctx;
+  await completeFirstRun(ctx, 'correct horse');
+  const warning = page.getByRole('link', { name: 'The last backup is more than three days old.' });
+  await expect(section(page, 'Checklists').getByRole('link', { name: 'All checklists' })).toBeVisible();
+
+  await app.evaluate(({ ipcMain, BrowserWindow }) => {
+    const task = (title: string, more: object) => ({
+      id: title, title, dueDate: '2027-01-14', done: false, doneAt: null, createdAt: '', notes: '', starred: false,
+      source: 'own', link: null, ...more,
+    });
+    const value = {
+      topThree: [],
+      due: [task('Grade the quiz', {})],
+      prep: [task('Mix 3% peroxide', { source: 'lab-prep', link: { kind: 'lab', id: 'l1', title: 'Enzymes' } })],
+      later: [],
+      done: [],
+      checklists: [{ id: 'w', title: 'Weekly', done: 3, total: 7 }],
+      school: { answered: 5, total: 14 },
+      backup: { lastOkAt: null },
+    };
+    ipcMain.removeHandler('today:get');
+    ipcMain.handle('today:get', () => ({ ok: true, value }));
+    BrowserWindow.getAllWindows()[0].webContents.send('data:changed', { tables: ['task'] });
+  });
+  await expect(section(page, 'Due')).toContainText('Grade the quiz');
+  await expect(section(page, 'Lab prep').getByRole('listitem')).toContainText('Thu');
+  await expect(section(page, 'Lab prep')).toContainText('Enzymes: Mix 3% peroxide');
+  await expect(section(page, 'Checklists').getByRole('listitem')).toHaveText([/Weekly\s*3 of 7/, /New school\s*5 of 14/]);
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Top three', 'Due', 'Lab prep', 'Checklists']);
+  await page.screenshot({ path: process.env.TH_SHOT ?? test.info().outputPath('today.png'), scale: 'css' });
+
+  await section(page, 'Checklists').getByRole('link', { name: /^New school/ }).click();
+  await expect(page.getByRole('heading', { name: 'School setup' })).toBeVisible();
+  await page.goBack();
+  await section(page, 'Checklists').getByRole('link', { name: /^Weekly/ }).click();
+  await expect(page.getByRole('heading', { name: 'Checklists' })).toBeVisible();
+  await page.goBack();
+  await warning.click();
+  await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
 });

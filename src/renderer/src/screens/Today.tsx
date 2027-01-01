@@ -1,13 +1,22 @@
-import { useEffect, useId, useRef, useState, type FormEvent, type RefObject } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react';
+import { Link } from 'react-router';
+import type { TodayView } from '../../../shared/contract/today';
 import type { Task } from '../../../shared/types';
 import { invoke } from '../api';
 import { ErrorText } from '../components/ErrorText';
 import { Field } from '../components/Field';
+import { KeepFocus } from '../features/today/KeepFocus';
+import { draftOf, TaskEditor, type Draft } from '../features/today/TaskEditor';
+import { TaskRow } from '../features/today/TaskRow';
 import { useAction } from '../hooks/useAction';
 import { useQuery } from '../hooks/useQuery';
+import '../features/today/style.css';
+
+// 'day' is announced when the date changes. A backup is in no table, so it has an event of its own.
+const TABLES = ['task', 'lab', 'unit', 'checklist', 'school_answer', 'day'];
 
 export function Today() {
-  const tasks = useQuery('tasks:list', undefined, ['task']);
+  const { data: view, error } = useQuery('today:get', undefined, TABLES, 'backup:changed');
   const newTask = useRef<HTMLInputElement>(null);
   const today = useToday();
 
@@ -15,17 +24,14 @@ export function Today() {
     <main className="screen">
       <h1>Today</h1>
       <p className="date">{today}</p>
-      <NewTask field={newTask} />
-      <ErrorText text={tasks.error} />
-      {tasks.data?.length === 0 && <p className="help">No tasks yet. Type one above and press Enter.</p>}
-      {tasks.data && tasks.data.length > 0 && (
-        <ul className="tasks">
-          {tasks.data.map((task) => (
-            // The Delete button goes with its task, so focus needs somewhere to go.
-            <TaskRow key={task.id} task={task} onDeleted={() => newTask.current?.focus()} />
-          ))}
-        </ul>
+      {view?.backup && (
+        <p className="backup-warning">
+          <Link to="/settings">The last backup is more than three days old.</Link>
+        </p>
       )}
+      <NewTask field={newTask} />
+      <ErrorText text={error} />
+      {view && <Lists view={view} newTask={newTask} />}
     </main>
   );
 }
@@ -82,65 +88,112 @@ function NewTask({ field }: { field: RefObject<HTMLInputElement | null> }) {
   );
 }
 
-function TaskRow({ task, onDeleted }: { task: Task; onDeleted(): void }) {
-  // What she just chose, shown until the list says the same.
-  const [chosen, setChosen] = useState<boolean | null>(null);
-  const { error, run } = useAction();
-  const dueId = useId();
-  const done = chosen ?? task.done;
+function Lists({ view, newTask }: { view: TodayView; newTask: RefObject<HTMLInputElement | null> }) {
+  const [drafts, setDrafts] = useState<Record<string, Draft>>({});
+  const [opening, setOpening] = useState<string | null>(null);
+  const [showDone, setShowDone] = useState(false);
+  const focused = useCallback(() => setOpening(null), []);
+  const { topThree, due, prep, later, done, checklists, school } = view;
 
-  useEffect(() => setChosen((current) => (current === task.done ? null : current)), [task]);
-
-  const setDone = (next: boolean) =>
-    run(async () => {
-      setChosen(next);
-      try {
-        await invoke('tasks:setDone', { id: task.id, done: next });
-      } catch (thrown) {
-        setChosen(null);
-        throw thrown;
-      }
+  const setDraft = (id: string, draft: Draft | null) =>
+    setDrafts((all) => {
+      const next = { ...all };
+      if (draft) next[id] = draft;
+      else delete next[id];
+      return next;
     });
 
-  const remove = () =>
-    run(async () => {
-      await invoke('tasks:delete', { id: task.id });
-      onDeleted();
-    });
+  const rows = (tasks: Task[], isPrep = false) => (
+    <ul className="tasks">
+      {tasks.map((task) => {
+        const draft = drafts[task.id];
+        return (
+          <TaskRow
+            key={task.id}
+            task={task}
+            prep={isPrep}
+            onToggleEditor={() => {
+              setDraft(task.id, draft ? null : draftOf(task));
+              setOpening(draft ? null : task.id);
+            }}
+            editor={
+              draft && (
+                <TaskEditor
+                  draft={draft}
+                  takeFocus={opening === task.id}
+                  onFocused={focused}
+                  onChange={(next) => setDraft(task.id, next)}
+                  onClose={() => setDraft(task.id, null)}
+                />
+              )
+            }
+          />
+        );
+      })}
+    </ul>
+  );
+
+  const none = [topThree, due, prep, later, done].every((tasks) => tasks.length === 0);
 
   return (
-    <li>
-      <div className="task">
-        <label className={done ? 'done' : undefined}>
-          <input
-            type="checkbox"
-            checked={done}
-            aria-describedby={task.dueDate ? dueId : undefined}
-            onChange={(event) => void setDone(event.target.checked)}
-          />
-          <span>{task.title}</span>
-        </label>
-        {task.dueDate && (
-          <span className="due" id={dueId}>
-            Due {shortDate(task.dueDate)}
-          </span>
+    <KeepFocus done={done.map((task) => task.id)} otherwise={newTask}>
+      <>
+        {none && <p className="help">No tasks yet. Type one above and press Enter.</p>}
+        <Section title="Top three">
+          {topThree.length > 0 ? rows(topThree) : <p className="help">Star a task to keep it here.</p>}
+        </Section>
+        {due.length > 0 && <Section title="Due">{rows(due)}</Section>}
+        {prep.length > 0 && <Section title="Lab prep">{rows(prep, true)}</Section>}
+        <Checklists checklists={checklists} school={school} />
+        {later.length > 0 && <Section title="All other tasks">{rows(later)}</Section>}
+        {done.length > 0 && (
+          <section className="today-section" aria-label="Done">
+            <h2>
+              <button type="button" data-control="done-toggle" aria-expanded={showDone} onClick={() => setShowDone(!showDone)}>
+                <span aria-hidden="true">{showDone ? '▾' : '▸'}</span> Done
+              </button>
+            </h2>
+            {showDone && rows(done)}
+          </section>
         )}
-        <button type="button" aria-label={`Delete ${task.title}`} onClick={() => void remove()}>
-          Delete
-        </button>
-      </div>
-      <ErrorText text={error} />
-    </li>
+      </>
+    </KeepFocus>
   );
 }
 
-/** "Jan 9", with the year if it is not this one. */
-function shortDate(date: string): string {
-  const thisYear = date.startsWith(`${new Date().getFullYear()}-`);
-  return new Date(`${date}T00:00:00Z`).toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: thisYear ? undefined : 'numeric',
-    timeZone: 'UTC', // the date has no time, so no time zone may move it
-  });
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  const id = useId();
+  return (
+    <section className="today-section" aria-labelledby={id}>
+      <h2 id={id}>{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+// Always there, as the way to the checklists screen.
+function Checklists({ checklists, school }: Pick<TodayView, 'checklists' | 'school'>) {
+  const rows = checklists.map((list) => ({ ...list, to: '/today/checklists' }));
+  if (school.answered < school.total) {
+    rows.push({ id: 'school', title: 'New school', done: school.answered, total: school.total, to: '/school-setup' });
+  }
+  return (
+    <Section title="Checklists">
+      {rows.length > 0 && (
+        <ul className="progress">
+          {rows.map(({ id, to, title, done, total }) => (
+            <li key={id}>
+              <Link to={to}>
+                <span>{title}</span>{' '}
+                <span className="count">
+                  {done} of {total}
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+      <Link to="/today/checklists">All checklists</Link>
+    </Section>
+  );
 }
