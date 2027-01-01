@@ -207,8 +207,6 @@ Copied from the milestone's ledger when it ended on 2027-01-01. The ledger itsel
 
 First in Milestone 1, before it builds on them:
 
-- Split `src/main/index.ts`: the backup timing, and lock-before-quit with the save-status flags, each into a module, with no change in behaviour.
-- A way to make a new recovery code from Settings, behind the passcode. Old backups still need the old code, and the screen must say so.
 
 ### Rulings
 
