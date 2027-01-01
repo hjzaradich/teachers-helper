@@ -68,3 +68,7 @@ Each task against itself: N3's sums, N4's group sizes, N5's dates and heights an
 - Task F6: Ruling: keys that are not needed after a cut-short change are renamed to `vault.keys.interrupted-*`, not deleted; `Vault.removeSetAside()` deletes those, the copies from before a restore and damaged data files. For P5: call it too.
 - Task F6: Ruling: with "Someone may know my passcode" the new passcode must differ from the current one — the same one would protect nothing.
 - Task F6: minor (deferred): `vault.ts` is long; what reads, mends and replaces the keys files could move to a file of its own.
+- Task F4: fix rounds 1 to 4 of 5 (5c0f917, e5ebcc7, 3cb8b41, 537910f, e2e1e72), re-reviews approved; the last two small items read by the managing session. Task F4: complete
+- Task F6: fix round 1/5 (9de45b4, ac8bef6), re-review approved; its one new minor (kept keys go into the copy aside) fixed at the merge, with a test. Task F6: complete
+- For P5: `Vault.removeSetAside()`, `Vault.renewSnapshots()`, `Backups.removeAll()` (can throw), and `attachments/owed.json` must go too.
+- Merged Milestone 1 at version 0.2.0: 1527 unit tests, the whole end-to-end suite and the packaged run pass.
