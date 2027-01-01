@@ -74,3 +74,4 @@ Each task against itself: arithmetic in A1, A2, B1, C3 worked by hand, agrees. T
 - J1: Checklists in the search box; consider a task's unit or lab on every row; the shared `folderName`.
 - J2, for the Mac checklist, from Track A: is the data-handling summary one page; does the notification appear in an unsigned build, and does a click open the app; does locking take a notification that names a task away; if the permission question swallowed the first reminder, try the next day.
 - The Mac run at ec31221 (Join 1) is green.
+- When Milestone 1 is on `main`, tell the threads "Build the students milestone" and "Prepare the other Claude drafts" (early Milestone 3 pieces, `claude/project-thread-s839ru`, kept out of this milestone; `v0.2.0` ships without the Claude skill).
