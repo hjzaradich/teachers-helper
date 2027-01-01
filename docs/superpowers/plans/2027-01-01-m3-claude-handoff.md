@@ -357,7 +357,7 @@ interface PlanInfo { id: string; unitId: string | null; title: string; updatedAt
 | `DraftViews: Record<JobTypeName, { View: ComponentType<{ content; leftOut; onChange: ((next: { content; leftOut }) => void) \| null }>; approveLabel: string; needsUnit: boolean }>` | lab and rubric; the other three | B; C |
 | `/teaching/outlines/:id`, `/teaching/questions/:id`, and `PlansPanel({ unitId })` on a unit page | `features/plans/…` | C |
 
-This task also puts `AskLinks` and `PlansPanel` in their places on the unit page and the lab list (Rubrics follows in F4), and uses Milestone 2's hook for saving while she types, `useAutoSave({ value, save })` in `src/renderer/src/hooks/useAutoSave.ts`, which returns `{ text, setText, error }`. It saves within 800 ms, when a field is left and when it goes off the page. If this task comes first, it makes the same hook and drops it when Milestone 2's arrives.
+This task also puts `AskLinks` and `PlansPanel` in their places on the unit page and the lab list (Rubrics follows in F4), and takes over Milestone 2's hook for saving while she types, `useAutoSave` in `src/renderer/src/hooks/`.
 
 The sidebar shows the number of waiting drafts beside `Claude drafts`, and Today one line, `2 drafts from Claude are waiting`, that leads there.
 
@@ -438,6 +438,17 @@ it('keeps the draft when its unit is gone', () => { db.run('DELETE FROM unit'); 
 - [ ] Put `AskLinks` on Rubrics. Add `addClaudeRubric(db, content: RubricDraft, now): string` in `features/grading/rubrics.ts`: sorts levels from most to fewest points, drops `basis`, and refuses two levels with equal points with `Two levels of “…” are worth the same points. Change one first.`
 - [ ] **The no-student-data test,** `src/main/features/handoff/no-student-data.test.ts`. Load the practice class, add a unit, files and comments, and ask for every job type with everything ticked; until A4 is there, the rubric job is made with `rubricDraftJob` directly. Look at all bytes that `send` writes: no full name, no code, and no preferred name as a whole word, apart from words that are in the fixed instructions themselves. A second test takes from the schema every table with a foreign key that leads to `student`, except `task`, and fails if `features/handoff/**` or `features/plans/**` has one of them after `FROM`, `JOIN`, `INTO`, `UPDATE` or `DELETE FROM`, or imports anything from the features people, capture, grading, samples or conference. The one import allowed is `addClaudeRubric` in `approve-rubric.ts`. `topic-labels.ts` may read `topic`, `kind` and `unit` of `comment`.
 - [ ] Run the whole suite and the packaged app. Push `m3-claude-handoff` and `mac-test/m3`, and expect both runs green. Tell A4 and B3 to start.
+
+### What the foundation leaves for the tracks
+
+F1 to F3 were built and reviewed on 2027-01-01, on `claude/project-thread-s839ru`. Each track makes its own branch from it (a name without `m3-`), and merges it in again before it reports. Where this part and the tasks differ, this part is right.
+
+- **Names.** The table of drafts is `claude_draft`. The migration is version 5 and is changed only by the joining session.
+- **All.** `ask.ts` and `drafts.ts` register their own channels, and `index.ts` stays as it is. Screens that read `handoff:get` ask again when the table `handoff` changes, too. Names in tests: `HandoffEngine` takes `folderAt(dir)`, and a stub of the settings needs `onChange`.
+- **Saving while she types:** `useAutoSave` in `src/renderer/src/hooks/`, taken over unchanged from Milestone 2. It holds one text. For a whole draft, give it the content as JSON, with the draft's id as `target`, or use `autoSaver` from `auto-save.ts`. Do not change either file; ask for what is missing.
+- **A:** each kind is a function in `BUILDERS` in `ask.ts`. `textOf` and `pathOf` throw a sentence she can read when a file is in iCloud, gone, a link, or could not be read. Null from `textOf` means that it has no readable text. `AskLinks` on the lab list has no unit; if it needs to know where it is, add a property and ask for the mounting.
+- **B:** `engine.onArrival` is there for the notification. A draft that was replaced can be read and carries `newerId`. An approver's `missing(content)` names what is missing in an unfit draft; `content` can hold anything.
+- **C:** the three approvers go into `src/main/features/plans/approve.ts`. `takeBack(prepared)` is called when a file was written and the approval then did not happen. It deletes exactly the path that `addFile` gave, and cannot use the vault, which may be locked. If `prepare` fails it cleans up after itself. `outlineDoc`, `questionsDoc` and the Markdown versions are in `documents.ts`, and `buildSlides` in `src/main/handoff/slides/build.ts`.
 
 ---
 
