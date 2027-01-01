@@ -1,0 +1,37 @@
+import { expect, it } from 'vitest';
+import { amountText, costText, daysBeforeText, labLabels, periodsText } from './words';
+
+it('writes amounts the way they are read', () => {
+  const text = (amount: number, unit: Parameters<typeof amountText>[0]['unit']) => amountText({ amount, unit });
+  expect(text(30, 'mL')).toBe('30 mL');
+  expect(text(5, 'each')).toBe('5');
+  expect(text(5, 'drop')).toBe('5 drops');
+  expect(text(1, 'drop')).toBe('1 drop');
+  expect(text(0.5, 'cup')).toBe('0.5 cup');
+  expect(text(2, 'cup')).toBe('2 cups');
+});
+
+it('writes class periods, costs and lead times', () => {
+  expect(periodsText({ min: 1, max: 1 })).toBe('1 class period');
+  expect(periodsText({ min: 3, max: 3 })).toBe('3 class periods');
+  expect(periodsText({ min: 1, max: 2 })).toBe('1 to 2 class periods');
+  expect(costText(0.75)).toBe('$0.75');
+  expect(costText(4)).toBe('$4.00');
+  expect(costText(null)).toBe('not known');
+  expect([0, 1, 7].map(daysBeforeText)).toEqual(['On the day', '1 day before', '7 days before']);
+});
+
+it('gives every lab a label of its own, also with equal titles', () => {
+  const labels = labLabels([
+    { id: 'a', title: 'Osmosis' },
+    { id: 'b', title: 'Osmosis (2)' },
+    { id: 'c', title: 'osmosis' },
+    { id: 'd', title: 'Osmosis' },
+  ]);
+  expect([...labels]).toEqual([
+    ['a', 'Open lab: Osmosis'],
+    ['b', 'Open lab: Osmosis (2)'],
+    ['c', 'Open lab: osmosis (3)'],
+    ['d', 'Open lab: Osmosis (4)'],
+  ]);
+});
