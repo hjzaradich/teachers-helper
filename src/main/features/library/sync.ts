@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { guessKind } from '../../../shared/library/kinds';
 import type { Db, SqlValue } from '../../vault/db';
-import { sameOnDisk, shownName } from './folders';
-import type { Found, FoundCourse, FoundFile, FoundUnit } from './scan';
+import { nameBefore, sameOnDisk, shownName, withoutPlace } from './folders';
+import { groupBy, isUnreadable, matchFolders, onlyMatches, without, type FoundFolder, type KnownFolder } from './match-folders';
+import type { Found, FoundCourse, FoundUnit } from './scan';
 
 /** One step that makes the database say what the disk says. */
 export interface Change {
@@ -35,9 +36,14 @@ interface KnownCourse {
   units: KnownUnit[];
 }
 
+interface SyncOptions {
+  /** True while the same library folder has been followed without a break, so that what vanished did so just now. */
+  followEmpty?: boolean;
+}
+
 /** True if anything changed. To write nothing at all when nothing did, look at `planSync` first. */
-export function syncLibrary(db: Db, found: Found): boolean {
-  const changes = planSync(db, found);
+export function syncLibrary(db: Db, found: Found, options?: SyncOptions): boolean {
+  const changes = planSync(db, found, options);
   applyChanges(db, changes);
   return changes.length > 0;
 }
@@ -47,56 +53,51 @@ export function applyChanges(db: Db, changes: Change[]): void {
 }
 
 /** Only reads. Units are never removed here: one whose folder is gone is marked as missing. */
-export function planSync(db: Db, found: Found): Change[] {
+export function planSync(db: Db, found: Found, { followEmpty = false }: SyncOptions = {}): Change[] {
   const changes: Change[] = [];
   const change = (table: Change['table'], sql: string, params: SqlValue[]) => void changes.push({ table, sql, params });
   const known = readKnown(db);
 
-  const courses = pairUp(known, found.courses, sameCourse);
-  for (const [course, { folder }] of courses.pairs) {
-    if (course.folder === folder) continue;
-    change('course', 'UPDATE course SET name = ?, folder = ? WHERE id = ?', [shownName(folder), folder, course.id]);
-  }
-  for (const course of courses.gone) {
-    if (course.units.length === 0) change('course', 'DELETE FROM course WHERE id = ?', [course.id]);
-  }
-  let coursePosition = lastPosition(known);
-  const added = courses.fresh
-    .filter((course) => !course.unreadable)
-    .map((course): [KnownCourse, FoundCourse] => {
-      const { folder } = course;
-      const row = { id: randomUUID(), folder, position: ++coursePosition, units: [] };
-      change('course', 'INSERT INTO course(id, name, folder, position) VALUES(?, ?, ?, ?)', [
-        row.id, shownName(folder), folder, row.position,
-      ]);
-      return [row, course];
-    });
+  const courses = matchFolders(known.map(knownCourse), found.courses.map(foundCourse), followEmpty);
+  const pairs = courses.pairs.map(([{ row }, { onDisk }]): [KnownCourse, FoundCourse] => [row, onDisk]);
+  const gone = courses.gone.map(({ row }) => row);
+  const empty = gone.filter((course) => course.units.length === 0);
+  for (const { id } of empty) change('course', 'DELETE FROM course WHERE id = ?', [id]);
+  planNames('course', pairs, without(gone, empty), change);
 
-  for (const [course, onDisk] of [...courses.pairs, ...added]) {
-    if (!onDisk.unreadable) planUnits(course, onDisk.units, change);
+  let position = lastPosition(known);
+  for (const { onDisk } of courses.fresh) {
+    const { folder } = onDisk;
+    const row: KnownCourse = { id: randomUUID(), folder, position: ++position, units: [] };
+    change('course', 'INSERT INTO course(id, name, folder, position) VALUES(?, ?, ?, ?)', [
+      row.id, shownName(folder), folder, row.position,
+    ]);
+    pairs.push([row, onDisk]);
   }
-  for (const course of courses.gone) planUnits(course, [], change);
+
+  for (const [course, onDisk] of pairs) {
+    if (!onDisk.unreadable) planUnits(course, onDisk.units, followEmpty, change);
+  }
+  for (const course of gone) planUnits(course, [], followEmpty, change);
   return changes;
 }
 
 type AddChange = (table: Change['table'], sql: string, params: SqlValue[]) => void;
 
-function planUnits(course: KnownCourse, found: FoundUnit[], change: AddChange): void {
-  const units = pairUp(course.units, found, sameUnit);
-  for (const [unit, onDisk] of units.pairs) {
-    if (unit.folder !== onDisk.folder) {
-      change('unit', 'UPDATE unit SET name = ?, folder = ? WHERE id = ?', [shownName(onDisk.folder), onDisk.folder, unit.id]);
-    }
+function planUnits(course: KnownCourse, found: FoundUnit[], followEmpty: boolean, change: AddChange): void {
+  const units = matchFolders(course.units.map(knownUnit), found.map(foundUnit), followEmpty);
+  const pairs = units.pairs.map(([{ row }, { onDisk }]): [KnownUnit, FoundUnit] => [row, onDisk]);
+  const gone = units.gone.map(({ row }) => row);
+  planNames('unit', pairs, gone, change);
+  for (const [unit, onDisk] of pairs) {
     if (unit.missing) change('unit', 'UPDATE unit SET missing = 0 WHERE id = ?', [unit.id]);
     planFiles(unit.id, unit.files, onDisk, change);
   }
-  for (const unit of units.gone) {
+  for (const unit of gone) {
     if (!unit.missing) change('unit', 'UPDATE unit SET missing = 1 WHERE id = ?', [unit.id]);
   }
   let position = lastPosition(course.units);
-  for (const onDisk of units.fresh) {
-    // Until it can be read, nobody can say whether it is a unit she has already, under a new name.
-    if (onDisk.unreadable?.includes('')) continue;
+  for (const { onDisk } of units.fresh) {
     const id = randomUUID();
     change('unit', 'INSERT INTO unit(id, course_id, name, folder, position) VALUES(?, ?, ?, ?, ?)', [
       id, course.id, shownName(onDisk.folder), onDisk.folder, ++position,
@@ -105,110 +106,105 @@ function planUnits(course: KnownCourse, found: FoundUnit[], change: AddChange): 
   }
 }
 
+/**
+ * Gives each its folder as it is now. Names can have moved around in a circle, and no two may be the same
+ * at any moment, so whoever holds a name that another gets lets go of it first. One that is gone stays like that.
+ */
+function planNames(
+  table: 'course' | 'unit',
+  pairs: [{ id: string; folder: string }, { folder: string }][],
+  gone: { id: string; folder: string }[],
+  change: AddChange,
+): void {
+  const renamed = pairs.filter(([row, { folder }]) => row.folder !== folder);
+  const wanted = new Set(renamed.map(([, { folder }]) => folder));
+  for (const { id, folder } of [...renamed.map(([row]) => row), ...gone]) {
+    if (wanted.has(folder)) change(table, `UPDATE ${table} SET folder = ? WHERE id = ?`, [withoutPlace(folder, id), id]);
+  }
+  for (const [row, { folder }] of renamed) {
+    change(table, `UPDATE ${table} SET folder = ? WHERE id = ?`, [folder, row.id]);
+    // One that gets its own folder back keeps the name she typed.
+    if (nameBefore(row.folder) !== folder) {
+      change(table, `UPDATE ${table} SET name = ? WHERE id = ?`, [shownName(folder), row.id]);
+    }
+  }
+}
+
+const knownUnit = (row: KnownUnit): KnownFolder & { row: KnownUnit } => ({
+  row,
+  folder: row.folder,
+  files: row.files,
+  emptyLook: row.missing ? null : '',
+});
+
+const foundUnit = (onDisk: FoundUnit): FoundFolder & { onDisk: FoundUnit } => ({
+  onDisk,
+  folder: onDisk.folder,
+  files: onDisk.files,
+  unreadable: onDisk.unreadable ?? [],
+  emptyLook: '',
+});
+
+function knownCourse(row: KnownCourse): KnownFolder & { row: KnownCourse } {
+  // A unit that was missing already is no longer in the course's folder, wherever that is now.
+  const there = row.units.filter((unit) => !unit.missing);
+  const units = there.length > 0 ? there : row.units;
+  const vanishedNow = there.length > 0 || row.units.length === 0;
+  return { row, folder: row.folder, files: filesOf(units), emptyLook: vanishedNow ? namesOf(units) : null };
+}
+
+function foundCourse(onDisk: FoundCourse): FoundFolder & { onDisk: FoundCourse } {
+  const inUnits = onDisk.units.flatMap(({ folder, unreadable = [] }) =>
+    unreadable.map((path) => (path === '' ? folder : `${folder}/${path}`)),
+  );
+  return {
+    onDisk,
+    folder: onDisk.folder,
+    files: filesOf(onDisk.units),
+    unreadable: onDisk.unreadable ? [''] : inUnits,
+    emptyLook: namesOf(onDisk.units),
+  };
+}
+
+/** The files of all units, each path with its unit in front. */
+const filesOf = (units: { folder: string; files: { path: string; bytes: number }[] }[]) =>
+  units.flatMap(({ folder, files }) =>
+    files.map(({ path, bytes }) => ({ path: `${nameBefore(folder)}/${path}`, bytes })),
+  );
+
+const namesOf = (units: { folder: string }[]) => JSON.stringify(units.map(({ folder }) => sameOnDisk(folder)).sort());
+
 function planFiles(unitId: string, known: KnownFile[], { files, unreadable = [] }: FoundUnit, change: AddChange): void {
   const byPath = new Map(files.map((file) => [file.path, file]));
-  const cannotSay = (path: string) => unreadable.some((at) => at === '' || path === at || path.startsWith(`${at}/`));
-  const gone = known.filter(({ path }) => !byPath.has(path) && !cannotSay(path));
   const knownPaths = new Set(known.map(({ path }) => path));
+  const gone = known.filter(({ path }) => !byPath.has(path) && !isUnreadable(path, unreadable));
   const fresh = files.filter(({ path }) => !knownPaths.has(path));
+
+  const sameName = onlyMatches(gone, fresh, (file) => sameOnDisk(file.path), (file) => sameOnDisk(file.path));
+  const sameFile = onlyMatches(
+    without(gone, sameName.map(([file]) => file)),
+    without(fresh, sameName.map(([, file]) => file)),
+    (file) => `${file.bytes} ${file.modified_ms}`,
+    (file) => `${file.bytes} ${file.modifiedMs}`,
+  );
+  const renamed = [...sameName, ...sameFile];
 
   for (const { id, path, bytes, modified_ms } of known) {
     const file = byPath.get(path);
     if (!file || (file.bytes === bytes && file.modifiedMs === modified_ms)) continue;
     change('material', 'UPDATE material SET bytes = ?, modified_ms = ? WHERE id = ?', [file.bytes, file.modifiedMs, id]);
   }
-  const renamed = onlyMatches(
-    gone,
-    fresh,
-    (file) => `${file.bytes} ${file.modified_ms}`,
-    (file) => `${file.bytes} ${file.modifiedMs}`,
-  );
-  for (const [{ id }, { path }] of renamed) change('material', 'UPDATE material SET path = ? WHERE id = ?', [path, id]);
-  for (const file of without(gone, renamed.map(([a]) => a))) {
-    change('material', 'DELETE FROM material WHERE id = ?', [file.id]);
+  for (const [{ id }, { path, bytes, modifiedMs }] of renamed) {
+    change('material', 'UPDATE material SET path = ?, bytes = ?, modified_ms = ? WHERE id = ?', [path, bytes, modifiedMs, id]);
   }
-  for (const { path, bytes, modifiedMs } of without(fresh, renamed.map(([, b]) => b))) {
+  for (const { id } of without(gone, renamed.map(([file]) => file))) {
+    change('material', 'DELETE FROM material WHERE id = ?', [id]);
+  }
+  for (const { path, bytes, modifiedMs } of without(fresh, renamed.map(([, file]) => file))) {
     change('material', 'INSERT INTO material(id, unit_id, path, kind, bytes, modified_ms) VALUES(?, ?, ?, ?, ?, ?)', [
       randomUUID(), unitId, path, guessKind(path.slice(path.lastIndexOf('/') + 1)), bytes, modifiedMs,
     ]);
   }
-}
-
-interface Same<K, F> {
-  known(known: K): string | null;
-  found(found: F): string | null;
-}
-
-const contents = (files: (KnownFile | FoundFile)[]) => files.map(({ path, bytes }) => `${path} ${bytes}`).sort();
-
-/** The same files, by name and size. Null is never the same as anything. */
-const sameUnit: Same<KnownUnit, FoundUnit> = {
-  // An empty folder looks like any other. It counts only if the unit vanished just now.
-  known: ({ files, missing }) => (missing && files.length === 0 ? null : JSON.stringify(contents(files))),
-  found: ({ files, unreadable }) => (unreadable ? null : JSON.stringify(contents(files))),
-};
-
-const unitsText = (units: { folder: string; files: (KnownFile | FoundFile)[] }[]) =>
-  JSON.stringify(units.map(({ folder, files }) => [folder, ...contents(files)]).sort((a, b) => (a[0] < b[0] ? -1 : 1)));
-
-/** The same units with the same files. */
-const sameCourse: Same<KnownCourse, FoundCourse> = {
-  known: ({ units }) => {
-    // One that was missing before the course was renamed is not in the renamed folder either.
-    const there = units.filter((unit) => !unit.missing);
-    return unitsText(there.length > 0 ? there : units);
-  },
-  found: ({ units, unreadable }) =>
-    unreadable || units.some((unit) => unit.unreadable) ? null : unitsText(units),
-};
-
-/** Ties what is known to what is on the disk: by name, then ignoring capitals, then by what is inside. */
-function pairUp<K extends { folder: string }, F extends { folder: string }>(known: K[], found: F[], same: Same<K, F>) {
-  const pairs: [K, F][] = [];
-  let gone = known;
-  let fresh = found;
-  const pair = (more: [K, F][]) => {
-    pairs.push(...more);
-    gone = without(gone, more.map(([k]) => k));
-    fresh = without(fresh, more.map(([, f]) => f));
-  };
-  const folder = (of: { folder: string }) => of.folder;
-  const loosely = (of: { folder: string }) => sameOnDisk(of.folder);
-  pair(onlyMatches(gone, fresh, folder, folder));
-  pair(onlyMatches(gone, fresh, loosely, loosely));
-  pair(onlyMatches(gone, fresh, same.known, same.found));
-  return { pairs, gone, fresh };
-}
-
-/** The pairs with the same key that nothing else, on either side, has as well. */
-function onlyMatches<A, B>(
-  as: A[],
-  bs: B[],
-  keyOfA: (a: A) => string | null,
-  keyOfB: (b: B) => string | null,
-): [A, B][] {
-  const inA = groupBy(as, keyOfA);
-  const inB = groupBy(bs, keyOfB);
-  return [...inA].flatMap(([key, a]): [A, B][] => {
-    const b = inB.get(key);
-    return key !== null && a.length === 1 && b?.length === 1 ? [[a[0], b[0]]] : [];
-  });
-}
-
-function without<T>(all: T[], some: T[]): T[] {
-  const left = new Set(some);
-  return all.filter((item) => !left.has(item));
-}
-
-function groupBy<T, K>(all: T[], keyOf: (item: T) => K): Map<K, T[]> {
-  const groups = new Map<K, T[]>();
-  for (const item of all) {
-    const key = keyOf(item);
-    const group = groups.get(key);
-    if (group) group.push(item);
-    else groups.set(key, [item]);
-  }
-  return groups;
 }
 
 const lastPosition = (rows: { position: number }[]) => Math.max(-1, ...rows.map((row) => row.position));

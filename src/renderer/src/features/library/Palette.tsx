@@ -11,9 +11,10 @@ export function Palette() {
     useMemo(
       () =>
         (courses ?? []).flatMap((course) =>
-          course.units.map(({ id, name }) => ({
+          course.units.map(({ id, name, missing }) => ({
             id: `unit ${id}`,
-            label: `Unit: ${name} (${course.name})`,
+            // One that is gone can have the same name as the unit that took its place.
+            label: `Unit: ${name} (${course.name})${missing ? ', folder missing' : ''}`,
             run: () => void navigate(`/teaching/units/${id}`),
           })),
         ),

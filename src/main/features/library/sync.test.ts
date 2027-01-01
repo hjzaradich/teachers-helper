@@ -25,6 +25,10 @@ const tree = (courses: Record<string, Record<string, Files>>): Found => ({
   looseFiles: 0,
 });
 const sync = (courses: Parameters<typeof tree>[0]) => syncLibrary(db, tree(courses));
+/** As the app does while it goes on following one library folder. */
+const syncLive = (courses: Parameters<typeof tree>[0]) => syncLibrary(db, tree(courses), { followEmpty: true });
+/** Which id has which folder. */
+const ids = () => Object.fromEntries(units().map((u) => [u.folder, u.id]));
 
 interface UnitRow { id: string; name: string; folder: string; missing: number; course_id: string }
 const courses = () => db.all<{ id: string; name: string; folder: string }>('SELECT * FROM course ORDER BY position');
@@ -114,11 +118,17 @@ it('does not guess when two units or two folders could be the one', () => {
 it('follows an empty unit renamed just now, but gives a long missing one to no empty folder', () => {
   sync({ Biology: { Enzymes: [] } });
   const [{ id }] = units();
-  sync({ Biology: { Proteins: [] } });
+  syncLive({ Biology: { Proteins: [] } });
   expect(units()).toMatchObject([{ id, folder: 'Proteins' }]);
-  sync({ Biology: {} });
-  sync({ Biology: { 'untitled folder': [] } });
+  syncLive({ Biology: {} });
+  syncLive({ Biology: { 'untitled folder': [] } });
   expect(units()).toMatchObject([{ id, folder: 'Proteins', missing: 1 }, { folder: 'untitled folder', missing: 0 }]);
+});
+
+it('takes an empty folder for no other while it was not looking', () => {
+  sync({ Biology: { Enzymes: [] } });
+  sync({ Biology: { Proteins: [] } });
+  expect(units()).toMatchObject([{ folder: 'Enzymes', missing: 1 }, { folder: 'Proteins', missing: 0 }]);
 });
 
 it('follows a renamed course with everything in it', () => {
@@ -210,4 +220,187 @@ it('waits to add a folder until it can be read, so that a renamed one is still f
   expect(units()).toMatchObject([{ id, folder: 'Enzymes', missing: 1 }]);
   sync({ Biology: { Proteins: ['notes.pdf'] } });
   expect(units()).toMatchObject([{ id, folder: 'Proteins', missing: 0 }]);
+});
+
+it('follows units renumbered in one go', () => {
+  sync({ Biology: { 'Unit 3': ['a.pdf', 'b.pdf'], 'Unit 4': ['c.pdf'] } });
+  const before = ids();
+  setKind('c.pdf', 'reading');
+  sync({ Biology: { 'Unit 4': ['a.pdf', 'b.pdf'], 'Unit 5': ['c.pdf'] } });
+  expect(ids()).toEqual({ 'Unit 4': before['Unit 3'], 'Unit 5': before['Unit 4'] });
+  expect(units().map((u) => u.name)).toEqual(['Unit 4', 'Unit 5']);
+  expect(kind('c.pdf')).toBe('reading');
+});
+
+it('follows two units, and two courses, that swapped names', () => {
+  sync({ Biology: { A: ['a.pdf'], B: ['bb.pdf'] }, Art: { Color: ['ccc.pdf'] } });
+  const before = ids();
+  const [biology, art] = courses();
+  sync({ Biology: { A: ['bb.pdf'], B: ['a.pdf'] }, Art: { Color: ['ccc.pdf'] } });
+  expect(ids()).toMatchObject({ A: before.B, B: before.A });
+  const swapped = { Art: { A: ['bb.pdf'], B: ['a.pdf'] }, Biology: { Color: ['ccc.pdf'] } };
+  sync(swapped);
+  expect(courses()).toMatchObject([{ id: biology.id, folder: 'Art' }, { id: art.id, folder: 'Biology' }]);
+  expect(ids()).toMatchObject({ A: before.B, B: before.A, Color: before.Color });
+  expect(sync(swapped)).toBe(false);
+});
+
+it('follows a renamed unit, and a renamed course, with a file added or edited', () => {
+  sync({ Biology: { Enzymes: ['a.pdf', 'b.pdf', 'c.pdf'] } });
+  const before = ids();
+  const [{ id }] = courses();
+  sync({ Biology: { Proteins: ['a.pdf', 'b.pdf', file('c.pdf', 999), 'new.pdf'] } });
+  expect(ids()).toEqual({ Proteins: before.Enzymes });
+  sync({ Bio: { Proteins: ['a.pdf', 'b.pdf', file('c.pdf', 999), file('new.pdf', 888), 'newer.pdf'] } });
+  expect(courses()).toMatchObject([{ id, folder: 'Bio' }]);
+  expect(ids()).toEqual({ Proteins: before.Enzymes });
+});
+
+it('never moves an id for an edit under the same name', () => {
+  sync({ Biology: { Enzymes: ['a.pdf', 'b.pdf'], Cells: ['c.pdf'], Empty: [] } });
+  const before = ids();
+  const [{ id }] = courses();
+  sync({ Biology: { Enzymes: [file('a.pdf', 99), 'z.pdf'], Cells: [file('c.pdf', 77)], Empty: [] } });
+  expect(ids()).toEqual(before);
+  expect(courses()).toMatchObject([{ id }]);
+  // A copy does not take the id from the original.
+  sync({ Biology: { Enzymes: [file('a.pdf', 99), 'z.pdf'], 'Enzymes copy': [file('a.pdf', 99), 'z.pdf'], Cells: [], Empty: [] } });
+  expect(ids()).toMatchObject(before);
+  // All files of one unit moved into an empty one: both keep their ids.
+  sync({ Biology: { Enzymes: [], 'Enzymes copy': [], Cells: [], Empty: [file('a.pdf', 99), 'z.pdf'] } });
+  expect(ids()).toMatchObject(before);
+});
+
+it('keeps a unit whose folder is gone when another has taken its name', () => {
+  sync({ Biology: { 'Unit 3': ['a.pdf'], 'Unit 4': ['bb.pdf'] } });
+  const before = ids();
+  const taken = { Biology: { 'Unit 4': ['a.pdf'] } };
+  sync(taken);
+  expect(units()).toMatchObject([
+    { id: before['Unit 3'], name: 'Unit 4', folder: 'Unit 4', missing: 0 },
+    { id: before['Unit 4'], name: 'Unit 4', missing: 1 },
+  ]);
+  expect(sync(taken)).toBe(false);
+  sync({ Biology: { 'Unit 3': ['a.pdf'], 'Unit 4': ['bb.pdf'] } });
+  expect(ids()).toEqual(before);
+  expect(units().map((u) => [u.name, u.missing])).toEqual([['Unit 3', 0], ['Unit 4', 0]]);
+});
+
+it('takes no unrelated course for one that had only empty units', () => {
+  sync({ Biology: { 'Unit 1': [] } });
+  const [biology] = courses();
+  const [{ id }] = units();
+  syncLive({});
+  syncLive({ Chemistry: { 'Unit 1': [] } });
+  expect(courses()).toMatchObject([biology, { folder: 'Chemistry' }]);
+  expect(units()).toMatchObject([{ id, missing: 1 }, { missing: 0 }]);
+});
+
+it('gives all ids back after another library folder with the same empty units', () => {
+  const biology = { Biology: { 'Unit 1': [], 'Unit 2': [] } };
+  sync(biology);
+  const before = [courses(), units()];
+  sync({ Chemistry: { 'Unit 1': [], 'Unit 2': [] } });
+  expect(courses().map((c) => c.folder)).toEqual(['Biology', 'Chemistry']);
+  sync(biology);
+  expect(courses()).toContainEqual(before[0][0]);
+  expect(units()).toEqual(expect.arrayContaining(before[1]));
+});
+
+it('follows a course with empty units that was renamed just now', () => {
+  sync({ Biology: { 'Unit 1': [], 'Unit 2': [] } });
+  const before = { id: courses()[0].id, units: units() };
+  syncLive({ Bio: { 'Unit 1': [], 'Unit 2': [] } });
+  expect(courses()).toMatchObject([{ id: before.id, folder: 'Bio' }]);
+  expect(units()).toEqual(before.units);
+});
+
+it('follows a renamed unit by the part that can be read', () => {
+  sync({ Biology: { Enzymes: ['a.pdf', 'week 2/b.pdf', 'week 2/c.pdf'] } });
+  const before = [ids().Enzymes, materials()];
+  syncLibrary(db, {
+    courses: [{ folder: 'Biology', units: [{ folder: 'Proteins', files: [file('a.pdf')], unreadable: ['week 2'] }] }],
+    looseFiles: 0,
+  });
+  expect([ids().Proteins, materials()]).toEqual(before);
+});
+
+it('waits with a partly unreadable unit that could be one that vanished, until it can be read', () => {
+  sync({ Biology: { Enzymes: ['a.pdf', 'week 2/b.pdf', 'week 2/c.pdf'] } });
+  const [{ id }] = units();
+  const partly = (folder: string, files: FoundFile[], unreadable: string[]): Found => ({
+    courses: [{ folder: 'Biology', units: [{ folder, files, unreadable }] }],
+    looseFiles: 0,
+  });
+  syncLibrary(db, partly('Proteins', [file('a.pdf', 99)], ['week 2']));
+  expect(units()).toMatchObject([{ id, folder: 'Enzymes', missing: 1 }]);
+  sync({ Biology: { Proteins: [file('a.pdf', 99), 'week 2/b.pdf', 'week 2/c.pdf'] } });
+  expect(units()).toMatchObject([{ id, folder: 'Proteins', missing: 0 }]);
+  // One that cannot be it is simply new.
+  sync({ Biology: {} });
+  syncLibrary(db, partly('Cells', [file('z.pdf')], ['locked.pdf']));
+  expect(units()).toMatchObject([{ id, missing: 1 }, { folder: 'Cells', missing: 0 }]);
+});
+
+it('follows a renamed course with a folder that cannot be read, and adds no unit twice', () => {
+  sync({ Biology: { Enzymes: ['a.pdf'], Cells: ['c.pdf', 'd.pdf'] } });
+  const before = [courses()[0].id, units()];
+  const found: Found = tree({ Bio: { Enzymes: ['a.pdf'] } });
+  found.courses[0].units.push({ folder: 'Cells', files: [], unreadable: [''] });
+  syncLibrary(db, found);
+  expect(courses()).toMatchObject([{ id: before[0], folder: 'Bio' }]);
+  expect([courses()[0].id, units()]).toEqual(before);
+});
+
+it('waits with an unreadable course that could be one that vanished, until it can be read', () => {
+  sync({ Biology: { Enzymes: ['a.pdf'], Cells: ['c.pdf', 'd.pdf'] } });
+  const before = [courses()[0].id, units()];
+  for (const found of [
+    { folder: 'Bio', units: [], unreadable: true as const },
+    { folder: 'Bio', units: [{ folder: 'Enzymes', files: [file('a.pdf', 99)] }, { folder: 'Cells', files: [], unreadable: [''] }] },
+  ]) {
+    syncLibrary(db, { courses: [found], looseFiles: 0 });
+    expect(courses()).toMatchObject([{ id: before[0], folder: 'Biology' }]);
+    expect(units()).toHaveLength(2);
+  }
+  sync({ Bio: { Enzymes: ['a.pdf'], Cells: ['c.pdf', 'd.pdf'] } });
+  expect(courses()).toMatchObject([{ folder: 'Bio' }]);
+  expect([courses()[0].id, units()]).toEqual(before);
+});
+
+it('keeps the id and kind of files when only capitals in their names change', () => {
+  sync({ Biology: { Enzymes: [file('week 2/a.pdf', 5, 5), file('week 2/b.pdf', 5, 5)] } });
+  setKind('week 2/a.pdf', 'reading');
+  const before = materials();
+  sync({ Biology: { Enzymes: [file('Week 2/A.pdf', 5, 5), file('Week 2/b.pdf', 6, 6)] } });
+  expect(materials()).toEqual([{ ...before[0], path: 'Week 2/A.pdf' }, { ...before[1], path: 'Week 2/b.pdf' }]);
+  expect(db.all('SELECT bytes FROM material ORDER BY path')).toEqual([{ bytes: 5 }, { bytes: 6 }]);
+});
+
+it('keeps every folder name its own, and comes to rest, whatever moves', () => {
+  let seed = 7;
+  const below = (n: number) => (seed = (seed * 16807) % 2147483647) % n;
+  const some = <T>(all: T[]) => all.filter(() => below(2) === 0);
+  for (let round = 0; round < 400; round++) {
+    if (round % 8 === 0) db.run('DELETE FROM course');
+    const found: Found = {
+      courses: some(['A', 'a', 'B', 'C']).map((folder) => ({
+        folder,
+        units: some(['1', '2', '3', 'x', 'X']).map((unit): FoundUnit => {
+          const files = some(['p', 'qq', 'rrr', 's/t']).map((f) => file(f));
+          if (below(6) > 0) return { folder: unit, files };
+          if (below(2) === 0) return { folder: unit, files: [], unreadable: [''] };
+          return { folder: unit, files: files.filter(({ path }) => path !== 's/t'), unreadable: ['s'] };
+        }),
+        ...(below(12) === 0 && { units: [], unreadable: true as const }),
+      })),
+      looseFiles: 0,
+    };
+    const had = units().map((u) => u.id);
+    syncLibrary(db, found, { followEmpty: below(2) === 0 }); // throws if two ever have one name
+    expect(units().map((u) => u.id)).toEqual(expect.arrayContaining(had));
+    // What is settled now can leave no doubt about a folder that had to wait, so a few more can be needed.
+    for (let again = 0; again < 4; again++) syncLibrary(db, found);
+    expect(planSync(db, found), `round ${round}`).toEqual([]);
+  }
 });

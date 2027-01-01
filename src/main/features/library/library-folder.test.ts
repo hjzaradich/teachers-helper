@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import type * as fs from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -185,4 +185,53 @@ it('makes no folder by itself', async () => {
   rmSync(dir, { recursive: true });
   expect(await folder.look()).toEqual({ available: false, looseFiles: 0 });
   expect(existsSync(dir)).toBe(false);
+});
+
+it('sees what was put in during the first scan, and then rests', async () => {
+  put('Biology/Enzymes/notes.pdf');
+  const { letGo, spy } = holdScan();
+  const first = folder.rescan();
+  await vi.waitFor(() => expect(spy).toHaveBeenCalledTimes(1));
+  put('Biology/Enzymes/more.pdf');
+  letGo();
+  await first;
+  expect(courses()[0].units[0].materials).toHaveLength(2);
+  expect(spy).toHaveBeenCalledTimes(2);
+  await folder.rescan();
+  expect(spy).toHaveBeenCalledTimes(3);
+});
+
+it('follows a renamed empty unit only while it goes on following one folder', async () => {
+  const emptyUnit = (name: string) => mkdirSync(join(dir, 'Biology', name), { recursive: true });
+  const rename = (from: string, to: string) => renameSync(join(dir, 'Biology', from), join(dir, 'Biology', to));
+  emptyUnit('One');
+  await folder.rescan();
+  rename('One', 'Two');
+  await folder.rescan();
+  expect(unitNames()).toEqual(['Two']);
+
+  await vault.lock();
+  rename('Two', 'Three');
+  await vault.unlock('correct horse');
+  await folder.rescan();
+  expect(unitNames()).toEqual(['Two', 'Three']);
+
+  dir = join(root, 'Other');
+  emptyUnit('Four');
+  await folder.rescan();
+  expect(courses()[0].units.map((u) => [u.name, u.missing])).toEqual([['Two', true], ['Three', true], ['Four', false]]);
+});
+
+it('does not say that a folder is silent when only the scan takes long', async () => {
+  rmSync(dir, { recursive: true });
+  await folder.retry();
+  expect(await folder.look()).toMatchObject({ available: false });
+  put('Biology/Enzymes/notes.pdf');
+  const { letGo } = holdScan();
+  told.mockClear();
+  await folder.retry();
+  expect(await folder.look()).toMatchObject({ available: true });
+  expect(told).toHaveBeenCalled();
+  letGo();
+  await vi.waitFor(() => expect(unitNames()).toEqual(['Enzymes']));
 });

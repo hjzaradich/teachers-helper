@@ -45,7 +45,7 @@ export function registerLibrary({ vault, settings, onDay }: FeatureContext): voi
     'library:rescan',
     z.void(),
     async () => {
-      await folder.answer(folder.rescan());
+      await folder.retry();
       if (!(await folder.look()).available) throw new PlainError('Your library folder still cannot be opened.');
     },
     unlocked,

@@ -150,3 +150,14 @@ it('says null if the drive is pulled out halfway, rather than that everything wa
   refuse.set(join(dir, 'Biology', 'Cells'), () => rmSync(dir, { recursive: true }));
   expect(await scanLibrary(dir)).toBeNull();
 });
+
+it('keeps a document that is a folder when a file inside it vanishes', async () => {
+  put('Biology/Cells/Mitosis.key/Index.zip', 'four');
+  put('Biology/Cells/Mitosis.key/Data/1.jpg');
+  put('Biology/Cells/Mitosis.key/old/2.jpg');
+  refuse.set(join(dir, 'Biology/Cells/Mitosis.key/Data/1.jpg'), 'ENOENT');
+  refuse.set(join(dir, 'Biology/Cells/Mitosis.key/old'), 'ENOENT');
+  expect((await unitsOf())[0].files).toMatchObject([{ path: 'Mitosis.key', bytes: 4 }]);
+  refuse.set(join(dir, 'Biology/Cells/Mitosis.key'), 'ENOENT');
+  expect((await unitsOf())[0].files).toEqual([]);
+});

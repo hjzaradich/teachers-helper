@@ -14,6 +14,15 @@ export const isPackage = (name: string): boolean => PACKAGE.test(name);
 /** Two names with the same answer are one name to a Mac's disk, which ignores capitals and how accents are stored. */
 export const sameOnDisk = (name: string): string => name.normalize('NFC').toLowerCase();
 
+/**
+ * What to keep as the folder of a unit or course that is gone when another has taken its name. A slash can be
+ * in no real name, so nothing on the disk is ever taken for it.
+ */
+export const withoutPlace = (folder: string, id: string): string => `${nameBefore(folder)}/${id}`;
+
+/** The name that a folder had before `withoutPlace`. Any other folder is its own. */
+export const nameBefore = (folder: string): string => folder.split('/')[0];
+
 /** What Finder shows for a folder or file: the disk keeps a typed slash as a colon. */
 export const shownName = (name: string): string => name.replaceAll(':', '/');
 

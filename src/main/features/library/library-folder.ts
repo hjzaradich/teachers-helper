@@ -10,6 +10,8 @@ import { applyChanges, planSync } from './sync';
 const ANSWER_MS = 2000;
 const SETTLE_MS = 500;
 
+const NO_ANSWER = 'The disk with your library folder does not answer. Check the drive, then try again.';
+
 interface LibraryFolderOptions {
   vault: Vault;
   /** The folder in the settings. It can change at any time. */
@@ -32,6 +34,8 @@ interface Run {
   again: boolean;
   /** True once the folder itself has opened. */
   opened: boolean;
+  /** True once it has scanned again because the watch was new. */
+  rechecked: boolean;
   done: Promise<void>;
 }
 
@@ -40,6 +44,8 @@ export class LibraryFolder {
   private readonly answerMs: number;
   private run: Run | undefined;
   private seen: (Seen & { dir: string }) | undefined;
+  /** The folder that the last sync was of, unless something has come between. */
+  private followed: string | undefined;
   private edits = 0;
   private watching: { dir: string; watcher: FSWatcher } | undefined;
   private settling: NodeJS.Timeout | undefined;
@@ -48,6 +54,8 @@ export class LibraryFolder {
 
   constructor(private readonly options: LibraryFolderOptions) {
     this.answerMs = options.answerMs ?? ANSWER_MS;
+    // While locked nothing is followed, and a restore can put other data in place.
+    options.vault.on('state', () => (this.followed = undefined));
   }
 
   /** What is known about the folder in the settings. Scans first if that is a new one, but waits only so long. */
@@ -71,8 +79,9 @@ export class LibraryFolder {
       return this.run.done;
     }
     // A run for another folder is left behind, because it may never end. What it finds is not used.
-    const run: Run = { dir, again: false, opened: false, done: Promise.resolve() };
+    const run: Run = { dir, again: false, opened: false, rechecked: false, done: Promise.resolve() };
     this.run = run;
+    if (this.followed !== dir) this.followed = undefined;
     run.done = this.track(
       this.scan(run)
         .catch((error) => {
@@ -84,6 +93,13 @@ export class LibraryFolder {
         }),
     );
     return run.done;
+  }
+
+  /** As `rescan`, for when she waits for it. Throws a PlainError if the folder does not answer in time. */
+  async retry(): Promise<void> {
+    const ended = await atMost(this.answerMs, this.rescan());
+    // A folder that has opened answers. What is in it follows when the scan ends.
+    if (!ended && !this.run?.opened) throw new PlainError(NO_ANSWER);
   }
 
   /** As `rescan`, for when nobody waits for it. */
@@ -100,7 +116,7 @@ export class LibraryFolder {
   /** Waits for work on the disk, but not forever. Throws a PlainError if the disk does not answer. */
   async answer<T>(work: Promise<T>): Promise<T> {
     if (!(await atMost(this.answerMs, this.track(work)))) {
-      throw new PlainError('The disk with your library folder does not answer. Check the drive, then try again.');
+      throw new PlainError(NO_ANSWER);
     }
     return work;
   }
@@ -118,22 +134,34 @@ export class LibraryFolder {
   private async scan(run: Run): Promise<void> {
     do {
       run.again = false;
+      run.opened = false;
       const { edits } = this;
       run.opened = await opens(run.dir);
+      if (run.opened && this.run === run) this.isBack(run.dir);
       const found = run.opened ? await scanLibrary(run.dir) : null;
       // Anything can have happened meanwhile.
       if (this.run !== run || !this.isUnlocked()) return;
-      if (edits === this.edits) this.sync(run.dir, found);
+      if (edits === this.edits) this.sync(run, found);
       else run.again = true;
     } while (run.again);
   }
 
-  private sync(dir: string, found: Found | null): void {
+  /** Windows need not wait for the scan to hear that the folder is there again. */
+  private isBack(dir: string): void {
+    if (this.seen?.dir !== dir || this.seen.available) return;
+    this.seen.available = true;
+    this.options.tell();
+  }
+
+  private sync(run: Run, found: Found | null): void {
+    const { dir } = run;
     const { vault, tell } = this.options;
     const before = this.seen?.dir === dir ? this.seen : undefined;
     // Before any window hears of a change, and asks.
     this.seen = { dir, available: found !== null, looseFiles: found?.looseFiles ?? before?.looseFiles ?? 0 };
-    const changes = found ? vault.read((db) => planSync(db, found)) : [];
+    const followEmpty = this.followed === dir;
+    this.followed = undefined;
+    const changes = found ? vault.read((db) => planSync(db, found, { followEmpty })) : [];
     if (changes.length > 0) {
       const tables = new Set<string>(changes.map((change) => change.table));
       // Tasks and labs show the name of their unit.
@@ -142,13 +170,19 @@ export class LibraryFolder {
     }
     if (before?.available !== this.seen.available || before.looseFiles !== this.seen.looseFiles) tell();
     if (!found) return this.stopWatching();
-    this.watch(dir);
+    this.followed = dir;
+    if (this.watch(dir) && !run.rechecked) {
+      // For what was put in after the scan had passed and before the watch began.
+      run.rechecked = true;
+      run.again = true;
+    }
     // A sync has ended here: the vault lists the files as they are on the disk.
   }
 
-  // The other reasons to scan still work without it, so a failure is only logged. The next scan tries again.
-  private watch(dir: string): void {
-    if (this.watching?.dir === dir) return;
+  // True if a watch has begun. The other reasons to scan still work without one, so a failure is only
+  // logged, and the next scan tries again.
+  private watch(dir: string): boolean {
+    if (this.watching?.dir === dir) return false;
     this.stopWatching();
     try {
       const watcher = watch(dir, { recursive: true }, () => this.settle());
@@ -157,8 +191,10 @@ export class LibraryFolder {
         logWatch(error);
         if (this.watching?.watcher === watcher) this.stopWatching();
       });
+      return true;
     } catch (error) {
       logWatch(error);
+      return false;
     }
   }
 

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { LibraryView, Material, Unit } from '../../../shared/contract/library';
 import type { Db } from '../../vault/db';
-import { sameOnDisk, shownName } from './folders';
+import { nameBefore, sameOnDisk, shownName } from './folders';
 import { byName } from './scan';
 
 // What the database holds about the library. Nothing here looks at the disk.
@@ -84,6 +84,9 @@ export function deleteUnit(db: Db, id: string): void {
 }
 
 function sameFolder(rows: { id: string; folder: string }[], folder: string): string | undefined {
-  const match = rows.find((row) => row.folder === folder) ?? rows.find((row) => sameOnDisk(row.folder) === sameOnDisk(folder));
+  const match =
+    rows.find((row) => row.folder === folder) ??
+    rows.find((row) => sameOnDisk(row.folder) === sameOnDisk(folder)) ??
+    rows.find((row) => sameOnDisk(nameBefore(row.folder)) === sameOnDisk(folder));
   return match?.id;
 }

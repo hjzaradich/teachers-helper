@@ -108,11 +108,14 @@ async function measure(path: string, entry: Dirent): Promise<Size> {
   const own = await lstat(path);
   if (!entry.isDirectory()) return { bytes: own.size, modifiedMs: Math.trunc(own.mtimeMs) };
   const total: Size = { bytes: 0, modifiedMs: 0 };
+  // What vanishes inside it is left out. An app that saves a document replaces the files in it.
   const add = async (dir: string): Promise<void> => {
-    for (const child of await readdir(dir, { withFileTypes: true })) {
+    const children = await unlessGone(readdir(dir, { withFileTypes: true }));
+    for (const child of children ?? []) {
       if (child.isDirectory()) await add(join(dir, child.name));
-      if (!child.isFile()) continue;
-      const { size, mtimeMs } = await lstat(join(dir, child.name));
+      const file = child.isFile() && (await unlessGone(lstat(join(dir, child.name))));
+      if (!file) continue;
+      const { size, mtimeMs } = file;
       total.bytes += size;
       total.modifiedMs = Math.max(total.modifiedMs, Math.trunc(mtimeMs));
     }
@@ -141,8 +144,19 @@ async function orUnreadable<T>(read: () => Promise<T>): Promise<T | 'gone' | 'un
   try {
     return await read();
   } catch (error) {
-    const { code } = error as NodeJS.ErrnoException;
-    if (code === undefined) throw error;
-    return code === 'ENOENT' || code === 'ENOTDIR' ? 'gone' : 'unreadable';
+    if ((error as NodeJS.ErrnoException).code === undefined) throw error;
+    return saysGone(error) ? 'gone' : 'unreadable';
   }
 }
+
+async function unlessGone<T>(reading: Promise<T>): Promise<T | null> {
+  try {
+    return await reading;
+  } catch (error) {
+    if (saysGone(error)) return null;
+    throw error;
+  }
+}
+
+const saysGone = (error: unknown): boolean =>
+  ['ENOENT', 'ENOTDIR'].includes((error as NodeJS.ErrnoException).code ?? '');
