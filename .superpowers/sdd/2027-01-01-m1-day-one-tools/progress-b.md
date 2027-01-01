@@ -57,3 +57,7 @@ Spec: docs/superpowers/specs/2027-01-01-teachers-helper-design.md (read). Branch
 - Task B4: Ruling: the quick minors go into the same round (stored zip entries, stray quotes in HTML, superscript minus, slow patterns, a version in the cache).
 - Task B4: minor (deferred): about 6 MB of memory for each file of 2 million characters while the app runs; ordinary files are far smaller.
 - Task B2: known limits: a unit that leaves a course while another takes its exact name there in the same sync is not followed; nothing has run on a Mac.
+- Task B2: fix round 1/5 (9 addressed, 1 open — names that shift onto a folder that cannot be read at that moment cut a unit off; commits 823d7c3..f93ec52)
+- Task B2: minor (deferred): an empty course renamed while it cannot be read is added twice; a unit moved out of a course that cannot be read gets a new id.
+- Task B3: Ruling: `added` counts what she dropped, a folder as one; `.webloc` and `.url` are shown in Finder, not opened, because they can point at a program; Quick Look may show any file, since it runs nothing — costs a line each if wrong.
+- Task B3: known limits: a crash during a copy leaves a hidden file that is never listed; a source disk that hangs holds up later drops until a restart; for the Mac checklist: Quick Look, drags from Finder, choosing a folder-type `.key` with Add files.
