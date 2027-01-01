@@ -1,10 +1,12 @@
 // The channels, with a real database and the window stood in for.
 import { beforeEach, expect, it, vi } from 'vitest';
 import { PLANS_CHANNELS } from '../../../shared/contract/plans';
+import type { LessonOutline } from '../../../shared/draft-formats';
 import { sampleAnswer } from '../../handoff/samples';
 import { configureIpc } from '../../ipc/register';
 import { Db } from '../../vault/db';
 import { migrate } from '../../vault/migrations';
+import type { PrintDoc } from '../../printing/printer';
 import type { FeatureContext } from '../context';
 import { registerPlans } from '.';
 
@@ -22,6 +24,9 @@ const REFUSED = { ok: false, message: 'That could not be done.' };
 
 let db: Db;
 let unlocked: boolean;
+/** True while the vault is being read: a save window may not hold that up. */
+let reading: boolean;
+let printed: { title: string; text: string; to: string }[];
 const ask = (channel: string, payload?: unknown) =>
   listeners.get(channel)!({ senderFrame: { url: 'app://bundle/index.html' } }, payload);
 
@@ -31,7 +36,29 @@ beforeEach(async () => {
   migrate(db);
   unlocked = true;
   configureIpc({ isUnlocked: () => unlocked });
-  registerPlans({ vault: { read: (fn: (d: Db) => unknown) => fn(db) } } as unknown as FeatureContext);
+  reading = false;
+  printed = [];
+  registerPlans({
+    vault: {
+      read: (fn: (d: Db) => unknown) => {
+        reading = true;
+        try {
+          return fn(db);
+        } finally {
+          reading = false;
+        }
+      },
+      write: (fn: (d: Db) => unknown) => db.transaction(() => fn(db)),
+    },
+    clock: { now: () => new Date('2027-01-06T08:00:00Z') },
+    printer: {
+      output: async (doc: PrintDoc, to: string) => {
+        expect(reading).toBe(false);
+        printed.push({ title: doc.title, text: doc.body.text, to });
+        return { savedAs: to === 'file' ? '/Lessons/Osmosis.pdf' : null };
+      },
+    },
+  } as unknown as FeatureContext);
   return () => vi.restoreAllMocks();
 });
 
@@ -57,10 +84,34 @@ it.each([
   expect(await ask(`${name}:get`, { id: '2' })).toEqual({ ok: true, value: { ...cells, content, unfinished: null, ...minutes } });
   expect(await ask(`${name}:get`, { id: '3' })).toEqual({ ok: false, message: gone });
 
-  expect(await ask(`${name}:save`, { id: '2', unitId: null, content })).toEqual(NOT_READY);
   expect(await ask(`${name}:save`, { id: '2', unitId: 7, content })).toEqual(REFUSED);
-  expect(await ask(`${name}:delete`, { id: '2' })).toEqual(NOT_READY);
+  expect(await ask(`${name}:save`, { id: '2', unitId: null })).toEqual(REFUSED);
   const print = name === 'questions' ? { id: '2', answers: true, to: 'file' } : { id: '2', to: 'file' };
-  expect(await ask(`${name}:print`, print)).toEqual(NOT_READY);
   expect(await ask(`${name}:print`, { ...print, to: 'screen' })).toEqual(REFUSED);
+});
+
+it('saves, prints and deletes outlines, and prints the last whole version', async () => {
+  const [job] = sampleAnswer('lesson-outline')!.jobs;
+  const content = (job.status === 'done' ? job.output : null) as LessonOutline;
+  db.run("INSERT INTO lesson_outline(id, title, content, created_at, updated_at) VALUES('1', 'Old', ?, 'then', 'now')", [JSON.stringify(content)]);
+  const save = (next: unknown) => ask('outlines:save', { id: '1', unitId: null, content: next });
+  expect(await save({ ...content, title: 'Water' })).toEqual({ ok: true, value: { missing: null } });
+  expect(await save({ ...content, title: '', topic: 'Unfinished' })).toEqual({ ok: true, value: { missing: 'The outline needs a title.' } });
+
+  expect(await ask('outlines:print', { id: '1', to: 'printer' })).toEqual({ ok: true, value: { savedAs: null } });
+  expect(await ask('outlines:print', { id: '1', to: 'file' })).toEqual({ ok: true, value: { savedAs: '/Lessons/Osmosis.pdf' } });
+  expect(printed).toMatchObject([{ title: 'Water', to: 'printer' }, { title: 'Water', to: 'file' }]);
+  expect(printed[0]!.text).not.toContain('Unfinished');
+
+  expect(await ask('outlines:delete', { id: '1' })).toEqual({ ok: true, value: undefined });
+  const gone = { ok: false, message: 'That outline is no longer there.' };
+  for (const [channel, more] of [['get', {}], ['delete', {}], ['print', { to: 'file' }], ['save', { unitId: null, content }]] as const) {
+    expect(await ask(`outlines:${channel}`, { id: '1', ...more }), channel).toEqual(gone);
+  }
+});
+
+it('has nothing behind the rest of the question sets yet', async () => {
+  expect(await ask('questions:save', { id: '2', unitId: null, content: {} })).toEqual(NOT_READY);
+  expect(await ask('questions:delete', { id: '2' })).toEqual(NOT_READY);
+  expect(await ask('questions:print', { id: '2', answers: true, to: 'file' })).toEqual(NOT_READY);
 });

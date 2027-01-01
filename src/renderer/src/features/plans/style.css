@@ -1,1 +1,171 @@
 /* Lesson outlines, question sets and slides. Loaded after base.css, and for every screen, so the names start with "plan". */
+
+/* What is written in lines and paragraphs. */
+.plan-written {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.plan h1,
+.plan-text :is(h2, h3, p, li) {
+  overflow-wrap: anywhere;
+}
+
+/* A draft, to be read */
+
+.plan-text ul {
+  margin: 0;
+  padding-left: var(--space-5);
+}
+
+.plan-part {
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line);
+}
+
+.plan-part :is(h3, p) {
+  margin-bottom: var(--space-2);
+}
+
+.plan-check-in {
+  margin-bottom: var(--space-3);
+  padding-left: var(--space-3);
+  border-left: 3px solid var(--line);
+}
+
+/* A saved one */
+
+.plan-unit {
+  margin-top: var(--space-4);
+}
+
+.plan-unit select {
+  max-width: 100%;
+}
+
+.plan-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-3);
+}
+
+.plan-actions > * {
+  margin-top: var(--space-2);
+}
+
+/* What the buttons have to say gets a line of its own under them. */
+.plan-actions > :is(p, .question) {
+  flex: 1 0 100%;
+  order: 1;
+  margin-bottom: 0;
+}
+
+.plan-actions > :empty {
+  margin: 0;
+}
+
+.plan-state {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+}
+
+.plan-state p {
+  margin: var(--space-4) 0 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius);
+  background: var(--notice);
+  color: var(--on-notice);
+}
+
+/* The rows of the editor: days, their parts, and the check-ins of a part */
+
+.plan-rows {
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+
+.plan-rows > li {
+  margin-bottom: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.plan-rows-2 > li {
+  margin-bottom: var(--space-5);
+  padding: 0;
+  border: 0;
+}
+
+.plan-row-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-4);
+  margin-bottom: var(--space-2);
+}
+
+.plan-row-head :is(h2, h3, h4, p) {
+  margin: 0;
+}
+
+.plan-row-head h4 {
+  font-size: var(--text);
+  font-weight: 600;
+}
+
+.plan-row-head p {
+  color: var(--ink-quiet);
+}
+
+/* The sum of a day stays in sight while she changes the minutes of its parts. */
+.plan-rows-2 > li > div > .plan-row-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--line);
+  background: var(--background);
+}
+
+.plan-rows-2 > li > div > .plan-row-head p {
+  color: inherit;
+  font-weight: 600;
+}
+
+.plan-row-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+/* They are in every row, so they are quieter than the other buttons. */
+.plan-row-buttons > :not([data-does='remove']) {
+  padding-inline: var(--space-2);
+  border-color: transparent;
+  background: none;
+  color: var(--ink-quiet);
+}
+
+.plan-row-buttons > :not([data-does='remove'], :disabled):hover {
+  background: var(--hover);
+}
+
+/* Their words line up with the fields above. */
+.plan-row-buttons > :first-child {
+  margin-left: calc(-1 * var(--space-2));
+}
+
+.plan-rows .question {
+  margin-block: var(--space-3) 0;
+}
+
+/* So that a field that gets the focus is not behind what stays in sight. */
+.plan-editor :is(input, textarea, select, button) {
+  scroll-margin-block: 64px 80px;
+}
