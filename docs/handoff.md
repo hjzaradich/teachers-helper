@@ -5,16 +5,17 @@
 | Milestone | Plan | Branch | State |
 |---|---|---|---|
 | 0. An app that installs | `docs/superpowers/plans/2027-01-01-m0-installable-shell.md` | `m0-installable-shell` | Finished 2027-01-01, on `main`. Not published on its own: see "Handed to the teacher" |
-| 1. Day-one tools | `docs/superpowers/plans/2027-01-01-m1-day-one-tools.md` | `m1-day-one-tools` | In progress since 2027-01-01: shared start done, three tracks run side by side |
+| 1. Day-one tools | `docs/superpowers/plans/2027-01-01-m1-day-one-tools.md` | `m1-day-one-tools` | Finished 2027-01-01, on `main`. To be published as `v0.2.0` |
 | 2. Students, on a practice class | Not written yet | | Waits for Milestone 1 |
 | 3. Claude hand-off | Not written yet | | Waits for Milestone 2 |
 
-Last change: 2027-01-01. Milestone 0 is finished. What was decided and put off is under "Milestone 0: decisions and deferred items" at the end of this file.
+Last change: 2027-01-01. Milestone 1 is finished. What was decided and put off is in `docs/m1-decisions.md` for Milestone 1, and under "Milestone 0: decisions and deferred items" at the end of this file for Milestone 0.
 
 The task-by-task record of a running milestone is its ledger, `.superpowers/sdd/<plan name>/progress.md`.
 
 ## Waiting on the project owner
 
+- 2027-01-01: try the day-one tools in the Windows test copy, then publish `v0.2.0` from `main` (steps under "Publishing a build").
 - Optional: the branch `mac-test/v0.0.1` can be deleted now that the release exists.
 - 2027-01-01, optional: the branch `mac-test/probe` is left over from a push test before hand-over. It holds nothing of its own and can be deleted from the repository's Branches page. Sessions cannot delete branches.
 
@@ -105,7 +106,7 @@ Then the session gives the project owner two links to pass on: the release's pag
 
 ## Finishing a milestone
 
-1. Every task is complete and the whole-branch review is clean, or its findings are ruled on in the ledger. Copy the ledger's rulings and deferred items into this file under a heading for the milestone, because the skill removes its workspace once the review is clean. Commit that removal.
+1. Every task is complete and the whole-branch review is clean, or its findings are ruled on in the ledger. Copy the ledger's rulings and deferred items into this file under a heading for the milestone, because the skill removes its workspace once the review is clean. A long list gets a file of its own, like `docs/m1-decisions.md`. Commit that removal.
 2. Push the branch. Push it to `mac-test/<name>` too and wait for a green Mac run.
 3. Merge the branch into `main` with a merge commit, push `main`, and wait for its run. The project owner approved merging finished work on 2027-01-01, so there is no need to ask:
 

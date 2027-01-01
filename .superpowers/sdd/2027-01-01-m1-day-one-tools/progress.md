@@ -97,3 +97,13 @@ Each task against itself: arithmetic in A1, A2, B1, C3 worked by hand, agrees. T
 - Join 7: steadier library tests (2e3c719), tests only. The run at 37bc30b failed on two of them in its Linux part; its Mac part is green.
 - Task J1b: complete (commits 58b6e69..226dd38 and 35d6763; the fix diff read by the managing session)
 - Task J2: `docs/mac-checklist-m1.md` checked label by label against the code and given the tracks' items (26 items now), iCloud and macOS 14 in `docs/install.md`, version 0.2.0. Next: the whole-branch review.
+- Final review of 59e14ee..20e251e by two reviewers: nothing Critical, seven Important. Full run at 20e251e: 1118 unit, 198 end-to-end, 4 packaged, all passed. One fix wave.
+- Ruling: a reminder time that is changed counts anew that day; otherwise one a day — "one notification a day at a time she sets" is about the settled time, and a new time that stays silent looks broken — costs a second notification on a day she changes the time.
+- Ruling: the first commit, made on GitHub, carries the owner's account name as author. Left alone: rewriting published history is the owner's choice.
+- Ruling: `secure_delete` goes on now, with one VACUUM for older data — deleted text must not go out in an export, and Milestone 2 depends on it — costs a little time at a save.
+- Final fix wave: 67ef032..c260ae9, all eight points addressed, re-review clean, four minors. Ruling: the one-line minor (a `VACUUM` before each export) is taken at once, because `secure_delete` alone left 3 of 4,359 deleted texts behind in a test — costs a moment at each export.
+- minor (deferred): the limit on hung disk work does not count folder scans, the trial of a new folder in Settings, or backups, so several at once on a dead drive could still hold up a save.
+- minor (deferred): with three healthy pieces of library work under way, a click is told after 2 seconds that the disk does not answer.
+- minor (deferred): "Only labs I have the equipment for" hides the natural selection lab until the sets of beans and kernels are checked off too.
+- minor (deferred): allowing the Documents folder during setup means quitting, which starts setup over with a new recovery code. `docs/install.md` says so; the app does not.
+- minor (deferred): data made with a version before the final fixes, as on the Windows test copy, keeps the old starter lab contents.
