@@ -82,13 +82,15 @@ async function foldersUpFrom(path: string): Promise<string[]> {
 
 /** Returns the names of what could not be copied inside a folder, each with its own folder in front. */
 async function copy(from: string, to: string, isFolder: boolean, signal?: AbortSignal): Promise<string[]> {
+  // On a disk that ignores capitals, two names can be one. What is there is then another file, to be left alone.
+  if (await lstat(to).then(() => true, () => false)) throw new Error('The name is taken');
   if (!isFolder) {
     try {
       await copyFile(from, to, COPY);
       const { atime, mtime } = await stat(from);
       await utimes(to, atime, mtime).catch(logFailure); // nice to have
     } catch (error) {
-      // If the name was taken, what is there is another file.
+      // The same if it has appeared just now.
       if (codeOf(error) !== 'EEXIST') await takeAway(to);
       throw error;
     }

@@ -3,6 +3,7 @@ import { extname, isAbsolute, relative, sep } from 'node:path';
 import { PlainError } from '../../plain-error';
 import { isMac } from '../../platform';
 import { isAlias } from './alias';
+import { isAway } from './away';
 import { findOnDisk } from './folders';
 import type { MaterialPlace } from './library';
 
@@ -43,10 +44,17 @@ export async function materialPath(libraryDir: string, m: MaterialPlace): Promis
   return path;
 }
 
-/** Why a file is shown in Finder rather than opened, or null if it may be opened. Throws a PlainError if it is gone. */
-export async function whyNotOpen(path: string): Promise<'program' | 'alias' | null> {
+/**
+ * Why a file is shown in Finder rather than opened, or null if it may be opened. Throws a PlainError if it is
+ * gone. A file that is away is not read: that would hold one of the app's few file threads until it is here.
+ */
+export async function whyNotOpen(path: string): Promise<'program' | 'alias' | 'away' | null> {
   try {
     if (!mayOpen(path, await isExecutable(path))) return 'program';
+    const file = await stat(path);
+    if (!file.isFile()) return null; // a document that is a folder
+    // The Mac downloads a document when it opens it. Without such a name it could be an alias, or anything.
+    if (isAway(file)) return DOCUMENTS.has(extensionOf(path)) ? null : 'away';
     return (await isAlias(path)) ? 'alias' : null;
   } catch (error) {
     throw saysGone(error) ? new PlainError(GONE) : error;
@@ -74,9 +82,12 @@ const DOCUMENTS = extensions(`
   mp4 m4v mov avi mkv webm mpg mpeg wmv mp3 m4a wav aif aiff
 `);
 
+/** In small letters. Windows ignores dots and spaces at the end of a name. */
+const extensionOf = (path: string) => extname(path.replace(/[. ]+$/, '')).toLowerCase();
+
 /** False for what would run on her computer, rather than be shown. `executable` is what `isExecutable` says. */
 export function mayOpen(path: string, executable = false): boolean {
-  const extension = extname(path.replace(/[. ]+$/, '')).toLowerCase(); // Windows ignores dots and spaces at the end
+  const extension = extensionOf(path);
   return !PROGRAMS.has(extension) && (!executable || DOCUMENTS.has(extension));
 }
 

@@ -5,6 +5,7 @@ import { mkdir, readdir, readFile, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { find, prepare, type Doc } from '../../../shared/library/match';
 import { writeFileAtomic } from '../../vault/atomic-write';
+import { isAway } from './away';
 import { canRead, extractText } from './extract';
 
 /** Larger files are found by name only. */
@@ -105,8 +106,7 @@ export function serve(port: Port): void {
   const read = async ({ key, path, stamp }: FileToRead) => {
     let text: string | null = null;
     try {
-      const { size, blocks } = await stat(path);
-      port.postMessage({ is: 'reading', key, away: size > 0 && blocks === 0 });
+      port.postMessage({ is: 'reading', key, away: isAway(await stat(path)) });
       text = await extractText(path);
     } catch (error) {
       // Only an error from the disk names the call that failed.

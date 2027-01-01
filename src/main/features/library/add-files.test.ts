@@ -26,6 +26,7 @@ vi.mock('node:fs/promises', async (original) => {
     cp: wrap('cp', real.cp),
     link: wrap('link', real.link),
     mkdir: wrap('mkdir', real.mkdir),
+    open: wrap('open', real.open),
     readdir: wrap('readdir', real.readdir),
     rename: wrap('rename', real.rename),
   };
@@ -179,6 +180,14 @@ it('keeps the first of two that the disk takes for one name', async () => {
   const { added, refused } = await addFiles(unitDir, [join(src, 'Week 2')]);
   expect([added, refused.sort()]).toEqual([1, ['Week 2 › Deck.key', 'Week 2 › notes.pdf']]);
   expect(readdirSync(join(unitDir, 'Week 2', 'Deck.key'))).toEqual(['first']);
+  expect(read(unitDir, 'Week 2/notes.pdf')).toBe('first');
+});
+
+it('keeps the first of two with one name also when the second cannot be read', async () => {
+  write(src, 'Week 2/notes.pdf', 'second');
+  instead.set('open', (from) => void (from.endsWith('notes.pdf') && write(join(unitDir, inUnit()[0]), 'notes.pdf', 'first')));
+  instead.set('copyFile', failWith('EIO'));
+  expect(await addFiles(unitDir, [join(src, 'Week 2')])).toEqual({ added: 1, refused: ['Week 2 › notes.pdf'] });
   expect(read(unitDir, 'Week 2/notes.pdf')).toBe('first');
 });
 

@@ -1,13 +1,23 @@
-import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs';
+import type * as fsp from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { PlainError } from '../../plain-error';
 import { isAlias } from './alias';
-import { isExecutable, materialPath, mayOpen } from './open';
+import { isExecutable, materialPath, mayOpen, whyNotOpen } from './open';
 
 const platform = vi.hoisted(() => ({ isMac: true }));
 vi.mock('../../platform', () => platform);
+const reads = vi.hoisted((): string[] => []);
+vi.mock('node:fs/promises', async (original) => {
+  const real = await original<typeof fsp>();
+  const open: typeof real.open = (...args) => {
+    reads.push(String(args[0]));
+    return real.open(...args);
+  };
+  return { ...real, open };
+});
 
 let root: string;
 let libraryDir: string;
@@ -20,6 +30,7 @@ const put = (path: string) => {
 
 beforeEach(() => {
   platform.isMac = true;
+  reads.length = 0;
   root = realpathSync(mkdtempSync(join(tmpdir(), 'th-open-')));
   libraryDir = join(root, 'Library');
   unitDir = join(libraryDir, 'Biology', 'Enzymes');
@@ -96,6 +107,26 @@ it('knows a Finder alias by how it starts', async () => {
   expect(await isAlias(join(unitDir, 'alias.pdf'))).toBe(true);
   expect(await isAlias(join(unitDir, 'notes.pdf'))).toBe(false);
   expect(await isAlias(join(unitDir, 'Deck.key'))).toBe(false);
+});
+
+it('reads nothing of a file that still has to be downloaded', async () => {
+  // A file with a size and nothing on the disk looks the same.
+  const away = (name: string) => {
+    put(name);
+    truncateSync(join(unitDir, name), 0);
+    truncateSync(join(unitDir, name), 5000);
+    return join(unitDir, name);
+  };
+  expect(await whyNotOpen(away('notes.PDF'))).toBeNull();
+  expect(await whyNotOpen(away('notes'))).toBe('away');
+  expect(await whyNotOpen(away('notes.thing'))).toBe('away');
+  expect(await whyNotOpen(away('setup.command'))).toBe('program');
+  expect(reads).toEqual([]);
+  put('Deck.key/Index.zip');
+  put('other.thing');
+  expect(await whyNotOpen(join(unitDir, 'Deck.key'))).toBeNull();
+  expect(await whyNotOpen(join(unitDir, 'other.thing'))).toBeNull();
+  expect(reads).toEqual([join(unitDir, 'other.thing')]);
 });
 
 it('looks for that mark on a Mac only, and not on folders', async () => {

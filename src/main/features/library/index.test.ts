@@ -400,12 +400,29 @@ it('shows an alias in Finder, and says so plainly if a file goes at the last mom
   expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain('notes');
 });
 
-it('says that a file has not been downloaded yet', async () => {
+it('looks into one file at a time, so that files that do not come leave room to save', async () => {
   const { materialId } = await withFile();
-  // Only this one: the data file is read and written meanwhile.
-  system.reading = (path) => path.endsWith('notes.pdf') && new Promise(() => {});
-  expect(await ask('library:open', { materialId })).toMatchObject({ ok: false, message: /downloaded/ });
-  expect(opened).toEqual([]);
+  let looks = 0;
+  let come = () => {};
+  system.reading = (path) => {
+    if (!path.endsWith('notes.pdf')) return; // the data file
+    looks++;
+    return new Promise<void>((resolve) => (come = resolve));
+  };
+  const first = ask('library:open', { materialId });
+  await vi.waitFor(() => expect(looks).toBe(1));
+  const started = Date.now();
+  const notYet = { ok: false, message: expect.stringMatching(/downloaded/) };
+  for (let i = 0; i < 4; i++) expect(await ask('library:open', { materialId })).toEqual(notYet);
+  expect(Date.now() - started).toBeLessThan(1000);
+  expect(await first).toEqual(notYet);
+  expect(await ask('library:open', { materialId })).toEqual(notYet);
+  expect([looks, opened]).toEqual([1, []]);
+
+  come();
+  system.reading = null;
+  await vi.waitFor(async () => expect(await ask('library:open', { materialId })).toMatchObject({ ok: true }));
+  expect(opened).toHaveLength(1);
 });
 
 it('answers nothing while locked, and takes no field it does not know', async () => {

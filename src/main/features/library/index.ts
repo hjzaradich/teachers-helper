@@ -27,6 +27,7 @@ const NO_LIBRARY =
 const NOT_OPENED = {
   program: 'This kind of file can start a program, so it is not opened from here. It is shown in Finder instead.',
   alias: 'This is an alias, which leads to something else, so it is not opened from here. It is shown in Finder instead.',
+  away: 'This file still has to be downloaded, and its name does not say what it is. It is shown in Finder instead.',
 };
 const NOT_HERE_YET = 'This file cannot be read yet. It may still have to be downloaded, such as from iCloud. Try again in a while.';
 
@@ -109,8 +110,13 @@ export function registerLibrary({ vault, settings, paths, onDay, mainWindow }: F
     else shell.showItemInFolder(path);
   };
 
+  // A look into a file can go on long after she has her answer, and holds a thread that saving needs too.
+  let looking = false;
   const open = async (path: string) => {
-    const reason = await folder.answer(inLibrary(libraryDir(), () => whyNotOpen(path)), NOT_HERE_YET);
+    if (looking) throw new PlainError(NOT_HERE_YET);
+    looking = true;
+    const look = inLibrary(libraryDir(), () => whyNotOpen(path)).finally(() => (looking = false));
+    const reason = await folder.answer(look, NOT_HERE_YET);
     if (reason) {
       show(path);
       throw new PlainError(NOT_OPENED[reason]);

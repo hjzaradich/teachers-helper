@@ -5,7 +5,7 @@ const START = Buffer.from('book\0\0\0\0mark\0\0\0\0');
 
 /**
  * True for an alias made in Finder. To every step on the disk it is an ordinary file, but a Mac that opens it
- * goes to where it leads. Reading a file that is only in iCloud downloads it first, which can take long.
+ * goes to where it leads. This reads the file, so one that `isAway` is downloaded first, which can take long.
  */
 export async function isAlias(path: string): Promise<boolean> {
   const file = await open(path, 'r');
