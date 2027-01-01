@@ -72,7 +72,7 @@ test('the search box works from the keyboard and gives focus back', async ({ lau
   await page.keyboard.press('ControlOrMeta+K');
   await expect(palette(page).getByRole('combobox', { name: 'Search' })).toBeFocused();
   // Each once and in this order. What the features add is for their own tests.
-  const own = ['Today', 'Classes', 'Grading', 'Teaching', 'Claude drafts', 'School setup', 'Settings', 'Lock', 'Back up now', 'Export everything'];
+  const own = ['Today', 'Classes', 'Grading', 'Teaching', 'Claude drafts', 'School setup', 'Settings', 'Units', 'Labs', 'Solution calculator', 'Lock', 'Back up now', 'Export everything'];
   await expect.poll(async () => (await palette(page).getByRole('option').allInnerTexts()).filter((label) => own.includes(label))).toEqual(own);
   await page.keyboard.type('zzz');
   await expect(palette(page).getByText('Nothing matches that.')).toBeVisible();
@@ -87,6 +87,20 @@ test('the search box works from the keyboard and gives focus back', async ({ lau
   await expect(page.getByRole('heading', { name: 'Classes' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Classes' })).toHaveAttribute('aria-current', 'page');
   await expect(search).toBeFocused();
+});
+
+test('the search box opens each place in Teaching', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  const { page } = ctx;
+  await completeFirstRun(ctx, 'correct horse');
+  for (const [label, address] of [['Solution calculator', 'calculator'], ['Labs', 'labs'], ['Units', 'units']]) {
+    await page.keyboard.press('ControlOrMeta+K');
+    await page.keyboard.type(label);
+    await palette(page).getByRole('option', { name: label, exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`#/teaching/${address}$`));
+    const place = page.getByRole('navigation', { name: 'Teaching' }).getByRole('link', { name: label, exact: true });
+    await expect(place).toHaveAttribute('aria-current', 'page');
+  }
 });
 
 test('what the search box would open is in sight once she has typed', async ({ launchApp }) => {

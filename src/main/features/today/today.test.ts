@@ -74,17 +74,22 @@ it('lists the twenty finished last, those without a time at the end', () => {
 });
 
 it('lists open checklists that have something left to do', () => {
-  const list = (id: string, closedAt: string | null, doneAt: (string | null)[]) => {
-    db.run('INSERT INTO checklist(id, title, started_on, closed_at) VALUES(?, ?, ?, ?)', [id, `List ${id}`, '2027-01-04', closedAt]);
+  db.run("INSERT INTO checklist_template(id, title, repeat, draft, created_at) VALUES('t', 'Mondays', '{}', 0, '')");
+  const list = (id: string, closedAt: string | null, doneAt: (string | null)[], templateId: string | null = null) => {
+    db.run('INSERT INTO checklist(id, template_id, title, started_on, closed_at) VALUES(?, ?, ?, ?, ?)', [id, templateId, `List ${id}`, '2027-01-04', closedAt]);
     doneAt.forEach((done, i) =>
       db.run('INSERT INTO checklist_item(id, checklist_id, text, position, done_at) VALUES(?, ?, ?, ?, ?)', [`${id}${i}`, id, 'x', i, done]),
     );
   };
-  list('open', null, ['then', null, null]);
+  list('open', null, ['then', null, null], 't');
+  list('left over', null, [null]);
   list('finished', null, ['then']);
   list('closed', 'then', [null]);
   list('empty', null, []);
-  expect(view().checklists).toEqual([{ id: 'open', title: 'List open', done: 1, total: 3 }]);
+  expect(view().checklists).toEqual([
+    { id: 'open', templateId: 't', title: 'List open', done: 1, total: 3 },
+    { id: 'left over', templateId: null, title: 'List left over', done: 0, total: 1 },
+  ]);
 });
 
 it('counts the school questions that have an answer', () => {
