@@ -32,6 +32,7 @@ export function buildToday(db: Db, o: { today: string; now: Date; lastBackupOkAt
   const rest = notOnTop.filter((task) => !prep.includes(task));
 
   return {
+    today: o.today,
     topThree,
     due: rest.filter(isDue),
     prep,

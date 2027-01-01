@@ -281,3 +281,83 @@ it('has something to do at a first unlock and in a new week, and otherwise nothi
   expect(needed(10)).toBe(false);
   expect(needed(11)).toBe(true);
 });
+
+const againOf = (id: string, today: string) => all(today).templates.find((t) => t.id === id)!.again;
+const nextOn = (next: string) => ({ next, atNextUnlock: false });
+const NEEDS_DATES = { next: null, atNextUnlock: false };
+
+it('keeps a weekly one begun on Sunday when Monday comes, and starts the Monday after', () => {
+  activate(weeklyOnMonday, '2027-01-10'); tickFirstItem();
+  expect(againOf(weeklyOnMonday, '2027-01-10')).toEqual(nextOn('2027-01-18'));
+  expect(startDueChecklists(db, '2027-01-11', now)).toBe(0);
+  expect(startDueChecklists(db, '2027-01-17', now)).toBe(0);
+  expect(ticked()).toEqual([true, false]);
+  expect(startDueChecklists(db, '2027-01-18', now)).toBe(1);
+  expect(startedOn()).toEqual(['2027-01-18']);
+});
+
+it.each([['2027-01-08', 0], ['2027-01-07', 1]])('counts one begun by hand on %s as the one for Monday or not', (day, started) => {
+  activate(weeklyOnMonday, '2027-01-04');
+  startNow(db, weeklyOnMonday, day, now);
+  expect(againOf(weeklyOnMonday, day)).toEqual(nextOn(started ? '2027-01-11' : '2027-01-18'));
+  expect(startDueChecklists(db, '2027-01-11', now)).toBe(started);
+});
+
+it('keeps a monthly one begun on January 31 when February comes', () => {
+  const id = saveAs({ kind: 'monthly', day: 1 });
+  activate(id, '2027-01-31'); tickFirstItem();
+  expect(againOf(id, '2027-01-31')).toEqual(nextOn('2027-03-01'));
+  expect(startDueChecklists(db, '2027-02-01', now)).toBe(0);
+  expect(ticked()).toEqual([true, false]);
+  expect(startDueChecklists(db, '2027-03-01', now)).toBe(1);
+});
+
+it('keeps the ticks of a Sunday list when it is turned off and on again on Monday', () => {
+  activate(weeklyOnMonday, '2027-01-10'); tickFirstItem();
+  setActive(db, weeklyOnMonday, false, '2027-01-11', now);
+  activate(weeklyOnMonday, '2027-01-11');
+  expect(startDueChecklists(db, '2027-01-11', now)).toBe(0);
+  expect(ticked()).toEqual([true, false]);
+  expect(startDueChecklists(db, '2027-01-18', now)).toBe(1);
+});
+
+it('starts on its date after the repeat changes from weekly to the end of the year', () => {
+  setDates({ lastDay: '2027-02-05' }, '2027-01-04');
+  activate(weeklyOnMonday, '2027-01-04');
+  const yearEnd = { ...weekly, id: weeklyOnMonday, repeat: { kind: 'year-end' as const }, items: ['one'] };
+  saveTemplate(db, yearEnd, new Date(2027, 0, 6, 9));
+  expect(againOf(weeklyOnMonday, '2027-01-06')).toEqual(nextOn('2027-01-22'));
+  expect(startDueChecklists(db, '2027-01-21', now)).toBe(0);
+  expect(startDueChecklists(db, '2027-01-22', now)).toBe(1);
+  expect(againOf(weeklyOnMonday, '2027-01-22')).toEqual(NEEDS_DATES);
+});
+
+it('says when one in use starts again only while it is on and in use', () => {
+  expect(againOf(weeklyOnMonday, '2027-01-06')).toBeNull(); // off
+  activate(weeklyOnMonday, '2027-01-06');
+  expect(againOf(weeklyOnMonday, '2027-01-06')).toEqual(nextOn('2027-01-11'));
+  setActive(db, weeklyOnMonday, false, '2027-01-06', now);
+  expect(againOf(weeklyOnMonday, '2027-01-06')).toBeNull();
+  const waits = saveAs({ kind: 'year-end' });
+  activate(waits, '2027-01-06');
+  expect(againOf(waits, '2027-01-06')).toBeNull();
+});
+
+it('passes over a date that the one in use counts for', () => {
+  setDates({ gradingPeriods: ['2027-01-25', '2027-03-29'] }, '2027-01-06');
+  const id = saveAs({ kind: 'grading-period' });
+  activate(id, '2027-01-06');
+  startNow(db, id, '2027-01-20', now);
+  expect(againOf(id, '2027-01-20')).toEqual(nextOn('2027-03-29'));
+  setDates({ gradingPeriods: ['2027-01-25'] }, '2027-01-20');
+  expect(againOf(id, '2027-01-20')).toEqual(NEEDS_DATES);
+});
+
+it('says so when the next one comes at the next unlock', () => {
+  activate(weeklyOnMonday, '2027-01-04');
+  // On a Wednesday, to Wednesdays.
+  const wednesday = { ...weekly, id: weeklyOnMonday, repeat: { kind: 'weekly' as const, weekday: 3 }, items: ['one'] };
+  saveTemplate(db, wednesday, new Date(2027, 0, 6, 9));
+  expect(againOf(weeklyOnMonday, '2027-01-06')).toEqual({ next: null, atNextUnlock: true });
+  expect(startDueChecklists(db, '2027-01-06', now)).toBe(1);
+});

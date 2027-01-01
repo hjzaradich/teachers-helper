@@ -4,6 +4,8 @@ import type { Task } from '../types';
 
 /** Every open task is in exactly one of the lists. */
 export interface TodayView {
+  /** The day the lists are for, as YYYY-MM-DD. */
+  today: string;
   topThree: Task[];
   due: Task[];
   prep: Task[];
@@ -28,6 +30,11 @@ export interface ChecklistTemplate {
    * dates do not say; `passed` then tells whether the date they do give is over.
    */
   waiting: { next: string | null; passed: boolean } | null;
+  /**
+   * Set while it is on and one is in use. `next` is the day a new one takes its place, or null if the
+   * school dates do not say. `atNextUnlock` is true when that day has come already.
+   */
+  again: { next: string | null; atNextUnlock: boolean } | null;
 }
 
 /** One that was started from a template. It keeps its own title and items. */

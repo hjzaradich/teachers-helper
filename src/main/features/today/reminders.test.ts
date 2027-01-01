@@ -235,6 +235,13 @@ describe('what is due', () => {
     expect(dueOn(db, '2027-01-07')).toEqual({ count: 0, first: null });
   });
 
+  it('does not count the Monday that a list begun on Sunday is for', () => {
+    setActive(db, template('Mondays'), true, '2027-01-10', stamp);
+    expect(dueOn(db, '2027-01-11')).toEqual({ count: 0, first: null });
+    expect(dueOn(db, '2027-01-18')).toEqual({ count: 1, first: 'Mondays' });
+    expect([...dueDates(db, '2027-01-10', 9)]).toEqual(['2027-01-10', '2027-01-18']);
+  });
+
   it('holds the days with something due, and nothing else', () => {
     task('Order yeast', '2027-01-04');
     task('Copy handouts', '2027-03-04');

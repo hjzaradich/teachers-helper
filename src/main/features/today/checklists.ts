@@ -1,6 +1,6 @@
 // Templates of checklists, and the checklists that are started from them.
 import { randomUUID } from 'node:crypto';
-import type { Checklist, ChecklistTemplate } from '../../../shared/contract/today';
+import type { Checklist, ChecklistTemplate, SchoolDates } from '../../../shared/contract/today';
 import { starterChecklistSchema, type RepeatRule, type StarterChecklist } from '../../../shared/content-formats';
 import { addDays, localDate } from '../../../shared/dates';
 import { latestStart, nextStart } from '../../../shared/today/repeat';
@@ -11,10 +11,13 @@ import type { Db } from '../../vault/db';
 import { getSchoolDates } from './school-dates';
 
 /**
- * A start by a school date this soon after the newest one is the same one, with its date corrected or
- * begun early by hand. A new one would take the ticks out of use.
+ * A start this soon after the newest one is the same one: begun a little early, or with its school date
+ * corrected. A new one would take the ticks out of use.
  */
-const SAME_START_DAYS: Partial<Record<RepeatRule['kind'], number>> = {
+const SAME_START_DAYS: Record<RepeatRule['kind'], number> = {
+  manual: 0, // never starts by itself
+  weekly: 3,
+  monthly: 7,
   'grading-period': 21,
   'year-start': 180,
   'year-end': 180,
@@ -32,9 +35,12 @@ interface TemplateRow {
 export function listChecklists(db: Db, today: string): { templates: ChecklistTemplate[]; open: Checklist[] } {
   const dates = getSchoolDates(db);
   const open = readChecklists(db, 'closed_at IS NULL ORDER BY started_on, rowid');
+  const active = activeTemplates(db);
   const templates = db.all<TemplateRow>('SELECT * FROM checklist_template ORDER BY created_at, rowid').map((row) => {
     const repeat = JSON.parse(row.repeat) as RepeatRule;
-    const waits = row.active_since !== null && !open.some((list) => list.templateId === row.id);
+    const on = active.find(({ id }) => id === row.id);
+    const inUse = open.some((list) => list.templateId === row.id);
+    const waits = on && !inUse;
     const next = waits ? nextStart(repeat, today, dates) : null;
     return {
       id: row.id,
@@ -44,9 +50,19 @@ export function listChecklists(db: Db, today: string): { templates: ChecklistTem
       draft: row.draft !== 0,
       active: row.active_since !== null,
       waiting: waits ? { next, passed: next === null && latestStart(repeat, today, dates) !== null } : null,
+      again: on && inUse ? startsAgain(on, today, dates) : null,
     };
   });
   return { templates, open };
+}
+
+/** When the one in use makes way for the next, by the rule that will start it. */
+function startsAgain(template: ActiveTemplate, today: string, dates: SchoolDates): ChecklistTemplate['again'] {
+  const latest = latestStart(template.rule, today, dates);
+  if (latest !== null && isNewStart(template, latest)) return { next: null, atNextUnlock: true };
+  let next = nextStart(template.rule, today, dates);
+  while (next !== null && !isNewStart(template, next)) next = nextStart(template.rule, next, dates);
+  return { next, atNextUnlock: false };
 }
 
 /** The ones from a template that have been closed, newest first. */
@@ -123,11 +139,13 @@ function startOnTurningOn(db: Db, id: string, rule: RepeatRule, today: string, n
     return;
   }
   const periodStart = latestStart(rule, today, getSchoolDates(db))!;
-  const inUse = db.get('SELECT 1 FROM checklist WHERE template_id = ? AND closed_at IS NULL AND started_on >= ?', [
-    id,
-    periodStart,
-  ]);
-  if (!inUse) startNow(db, id, today, now);
+  const inUse = db.get<{ started_on: string }>(
+    'SELECT started_on FROM checklist WHERE template_id = ? AND closed_at IS NULL AND started_on >= ?',
+    [id, addDays(periodStart, -SAME_START_DAYS[rule.kind])],
+  );
+  // One that stays counts as begun since it was turned on, or the next unlock could replace it.
+  if (inUse) db.run('UPDATE checklist_template SET active_since = ? WHERE id = ?', [inUse.started_on, id]);
+  else startNow(db, id, today, now);
 }
 
 /** Starts one from the template, and closes the one before it, done or not. */
@@ -196,23 +214,40 @@ export function dueStarts(db: Db, today: string): { templateId: string; start: s
 /** Reads what starting goes by, once, and then answers `dueStarts` for any number of days. */
 export function startRule(db: Db): (day: string) => { templateId: string; start: string }[] {
   const dates = getSchoolDates(db);
-  const templates = db
-    .all<{ id: string; repeat: string; active_since: string; newest: string | null }>(
-      `SELECT id, repeat, active_since,
+  const templates = activeTemplates(db);
+  return (day) =>
+    templates.flatMap((template) => {
+      const start = latestStart(template.rule, day, dates);
+      return start !== null && isNewStart(template, start) ? [{ templateId: template.id, start }] : [];
+    });
+}
+
+interface ActiveTemplate {
+  id: string;
+  rule: RepeatRule;
+  activeSince: string;
+  /** The day the newest one from it was begun. */
+  newest: string | null;
+}
+
+/** The templates that are turned on, in the order they were added. */
+function activeTemplates(db: Db): ActiveTemplate[] {
+  return db
+    .all<Omit<ActiveTemplate, 'rule'> & { repeat: string }>(
+      `SELECT id, repeat, active_since AS activeSince,
          (SELECT max(started_on) FROM checklist WHERE template_id = checklist_template.id) AS newest
        FROM checklist_template WHERE active_since IS NOT NULL ORDER BY created_at, rowid`,
     )
     .map(({ repeat, ...template }) => ({ ...template, rule: JSON.parse(repeat) as RepeatRule }));
-  return (day) =>
-    templates.flatMap(({ id, rule, active_since, newest }) => {
-      const start = latestStart(rule, day, dates);
-      // Nothing is started for the time before it was turned on, or while it was off.
-      const due =
-        start !== null &&
-        start >= active_since &&
-        (newest === null || start > addDays(newest, SAME_START_DAYS[rule.kind] ?? 0));
-      return due ? [{ templateId: id, start }] : [];
-    });
+}
+
+/** True if a start on that day is not the one that the newest was begun for. */
+function isNewStart({ rule, activeSince, newest }: ActiveTemplate, start: string): boolean {
+  // Nothing is started for the time before it was turned on, or while it was off.
+  if (start < activeSince) return false;
+  // One begun before that, as under another repeat, was not for this start.
+  if (newest === null || newest < activeSince) return true;
+  return start > addDays(newest, SAME_START_DAYS[rule.kind]);
 }
 
 /** Only one for each template, however long the app was closed. Says how many. */
