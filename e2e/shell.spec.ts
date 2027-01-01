@@ -89,6 +89,25 @@ test('the search box works from the keyboard and gives focus back', async ({ lau
   await expect(search).toBeFocused();
 });
 
+test('what the search box would open is in sight once she has typed', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  const { page } = ctx;
+  await completeFirstRun(ctx, 'correct horse');
+  // A label of two lines among many that match, which once left the list scrolled past its start.
+  await page.evaluate(async () => {
+    const { invoke } = (window as any).th;
+    const course = await invoke('library:addCourse', { name: 'Environmental science, second semester' });
+    await invoke('library:addUnit', { courseId: course.id, name: 'Ecosystems of the schoolyard' });
+  });
+  await page.keyboard.press('ControlOrMeta+K');
+  await expect(palette(page).getByRole('option', { name: /^Unit: Ecosystems/ })).toBeAttached();
+  await page.keyboard.type('en');
+  const first = palette(page).getByRole('option').first();
+  await expect(first).toHaveText('Checklist: End of the week');
+  await expect(first).toHaveAttribute('aria-selected', 'true');
+  await expect(first).toBeInViewport({ ratio: 1 });
+});
+
 const isVisible = (app: ElectronApplication) =>
   app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isVisible());
 
