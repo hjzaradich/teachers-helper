@@ -1,21 +1,120 @@
-/* eslint-disable @typescript-eslint/no-unused-vars -- nothing is built yet */
-import type { SafeHtml } from './html';
+import { BrowserWindow, dialog, type SaveDialogOptions, type WebContents, type WebContentsPrintOptions } from 'electron';
+import { PlainError } from '../plain-error';
+import { addPrintPage } from '../security/app-protocol';
+import { installNavigationGuard } from '../security/navigation-guard';
+import { testHooks } from '../test-hooks';
+import { writeFileAtomic } from '../vault/atomic-write';
+import { breakLongRuns, html, styles, type SafeHtml } from './html';
 
 export interface PrintDoc {
-  /** Also the file name that is suggested for a PDF. */
+  /** The name of the PDF, and of the file that is suggested for it. It is not printed: put a heading in `body`. */
   title: string;
+  /** See `html.ts` for the building blocks. */
   body: SafeHtml;
   landscape?: boolean;
 }
 
-/** Turns documents into paper or PDF. */
+interface PrinterOptions {
+  mainWindow(): BrowserWindow | null;
+  /** Keeps a quit waiting until the work has ended. */
+  holdQuit<T>(work: Promise<T>): Promise<T>;
+}
+
+// File systems allow 255 bytes. This leaves room for what is added while writing, and for " (2)".
+const MAX_NAME_BYTES = 240;
+
+/**
+ * Turns documents into paper or PDF. Build the document inside `vault.read`, but call these outside
+ * it: a save window can stay open for hours, and a lock waits for reads.
+ */
 export class Printer {
-  async pdf(_doc: PrintDoc): Promise<Buffer> {
-    throw new Error('not built yet');
+  constructor(private readonly options: PrinterOptions) {}
+
+  async pdf(doc: PrintDoc): Promise<Buffer> {
+    return inHiddenWindow(doc, (page) => page.printToPDF({ preferCSSPageSize: true }));
   }
 
   /** `savedAs` is null if it was printed, or if she closed the window without saving. */
-  async output(_doc: PrintDoc, _to: 'printer' | 'file'): Promise<{ savedAs: string | null }> {
-    throw new Error('not built yet');
+  async output(doc: PrintDoc, to: 'printer' | 'file'): Promise<{ savedAs: string | null }> {
+    if (testHooks) {
+      testHooks.pdfs.push({ title: doc.title, base64: (await this.pdf(doc)).toString('base64'), to });
+      return { savedAs: null };
+    }
+    if (to === 'file') return { savedAs: await this.save(doc) };
+    await inHiddenWindow(doc, async (page) => {
+      const problem = await askToPrint(page, { pageSize: 'Letter', landscape: doc.landscape });
+      if (problem !== null) throw new Error(problem);
+    });
+    return { savedAs: null };
   }
+
+  private async save(doc: PrintDoc): Promise<string | null> {
+    const options: SaveDialogOptions = {
+      defaultPath: pdfName(doc.title),
+      filters: [{ name: 'PDF', extensions: ['pdf'] }],
+    };
+    const win = this.options.mainWindow();
+    const { canceled, filePath } = await (win
+      ? dialog.showSaveDialog(win, options)
+      : dialog.showSaveDialog(options));
+    if (canceled || !filePath) return null;
+    const bytes = await this.pdf(doc);
+    try {
+      // Others may need to read this one, unlike the app's own files.
+      await this.options.holdQuit(writeFileAtomic(filePath, bytes, 0o666));
+    } catch (error) {
+      console.error('A PDF could not be saved', error);
+      throw new PlainError('The PDF could not be saved. Choose another folder, or try again.');
+    }
+    return filePath;
+  }
+}
+
+/** Opens the print window for a page. The answer is what went wrong, or null. Closing it is not a failure. */
+export async function askToPrint(page: WebContents, options: WebContentsPrintOptions = {}): Promise<string | null> {
+  const problem = await new Promise<string | null>((done) =>
+    page.print(options, (printed, reason) => done(printed ? null : reason)),
+  );
+  return problem !== null && /cancel/i.test(problem) ? null : problem;
+}
+
+// Nothing waits for this window: a lock goes on without it, and a quit closes it.
+async function inHiddenWindow<T>(doc: PrintDoc, use: (page: WebContents) => Promise<T>): Promise<T> {
+  const served = addPrintPage(
+    html`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${doc.title}</title>${styles(doc.landscape ?? false)}</head><body>${breakLongRuns(doc.body)}</body></html>`
+      .text,
+  );
+  const win = new BrowserWindow({
+    show: false,
+    webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, javascript: false },
+  });
+  try {
+    installNavigationGuard(win, () => {});
+    await win.loadURL(served.url);
+    return await use(win.webContents);
+  } catch (error) {
+    // The title stays out of the log.
+    console.error('Printing failed', error);
+    throw new PlainError('Printing did not work. Please try again.');
+  } finally {
+    served.remove();
+    win.destroy();
+  }
+}
+
+/** A file name for a document, without what a Mac or Windows refuses in one. */
+export function pdfName(title: string): string {
+  const clean = title
+    // eslint-disable-next-line no-control-regex -- these are what has to go
+    .replace(/[\u0000-\u001f\u007f/\\:*?"<>|]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    // A dot in front hides the file, and Windows drops one at the end.
+    .replace(/^[. ]+|[. ]+$/g, '');
+  let name = '';
+  // By whole characters as she sees them, so that an accent or emoji is not cut in two.
+  for (const { segment } of new Intl.Segmenter().segment(clean)) {
+    if (Buffer.byteLength(`${name}${segment}.pdf`) > MAX_NAME_BYTES) break;
+    name += segment;
+  }
+  return `${name.trim() || 'Document'}.pdf`;
 }

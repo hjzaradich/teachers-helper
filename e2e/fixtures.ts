@@ -142,6 +142,18 @@ export async function addTask(page: Page, title: string): Promise<void> {
 export const setNow = (app: ElectronApplication, iso: string | null): Promise<void> =>
   app.evaluate((_, time) => (globalThis as any).__thTest.setNow(time), iso);
 
+/** The text of the PDF that was printed or saved last. */
+export async function lastPdfText(app: ElectronApplication): Promise<string> {
+  const base64: string = await app.evaluate(() => {
+    const last = (globalThis as any).__thTest.pdfs.at(-1);
+    if (!last) throw new Error('Nothing has been printed');
+    return last.base64;
+  });
+  const { extractText } = await import('unpdf');
+  const { text } = await extractText(new Uint8Array(Buffer.from(base64, 'base64')), { mergePages: true });
+  return text;
+}
+
 /** Makes the main process answer a channel with an error. */
 export const failWith = (app: ElectronApplication, channel: string, message: string) =>
   app.evaluate(({ ipcMain }, [name, text]) => {

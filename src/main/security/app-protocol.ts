@@ -1,4 +1,5 @@
 import { protocol } from 'electron';
+import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
@@ -7,6 +8,9 @@ export const APP_ORIGIN = 'app://bundle/';
 const CONTENT_SECURITY_POLICY =
   "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; " +
   "connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'";
+
+// A printed page needs nothing but itself.
+const PRINT_POLICY = "default-src 'none'; style-src 'unsafe-inline'; img-src data:";
 
 // A script or style sheet served without its type is refused by the page.
 const CONTENT_TYPES: Record<string, string> = {
@@ -44,8 +48,25 @@ export function resolveBundleFile(rendererDir: string, url: string): string | nu
   return outside ? null : file;
 }
 
+// Pages waiting to be printed, by address.
+const printPages = new Map<string, string>();
+
+/** Gives a page an address that answers once. Call `remove` when done, in case it was never asked for. */
+export function addPrintPage(page: string): { url: string; remove(): void } {
+  const url = `${APP_ORIGIN}print/${randomUUID()}`;
+  printPages.set(url, page);
+  return { url, remove: () => void printPages.delete(url) };
+}
+
 export function serveAppBundle(rendererDir: string): void {
   protocol.handle('app', async (request) => {
+    const page = printPages.get(request.url);
+    if (page !== undefined) {
+      printPages.delete(request.url);
+      return new Response(page, {
+        headers: { 'Content-Security-Policy': PRINT_POLICY, 'Content-Type': CONTENT_TYPES['.html'] },
+      });
+    }
     const headers = { 'Content-Security-Policy': CONTENT_SECURITY_POLICY };
     const file = resolveBundleFile(rendererDir, request.url);
     const body = file && (await readFile(file).catch(() => null));

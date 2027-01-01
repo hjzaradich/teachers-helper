@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { open } from 'node:fs/promises';
@@ -28,6 +28,12 @@ describe('writeFileAtomic', () => {
     mkdirSync(p + '.tmp');                                   // makes the temp write fail
     await expect(writeFileAtomic(p, Buffer.from('two'))).rejects.toThrow();
     expect(readFileSync(p, 'utf8')).toBe('one');
+  });
+
+  it('keeps a file private unless told otherwise', async () => {
+    const mode = () => statSync(p).mode & 0o777;
+    await writeFileAtomic(p, Buffer.from('one')); expect(mode()).toBe(0o600);
+    await writeFileAtomic(p, Buffer.from('two'), 0o644); expect(mode()).toBe(0o644 & ~process.umask());
   });
 
   it('removes its temp file when the rename fails', async () => {

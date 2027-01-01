@@ -19,7 +19,6 @@ import { Teaching } from './screens/Teaching';
 import { Today } from './screens/Today';
 import { Unlock } from './screens/Unlock';
 
-// Not <HashRouter>: with that, a screen could not use useBlocker to ask before changes are lost.
 export function App() {
   const status = useVaultStatus();
   const state = status === 'unknown' ? undefined : status?.state;

@@ -1,8 +1,9 @@
 import path from 'node:path';
-import { describe, expect, it, vi } from 'vitest';
-import { resolveBundleFile } from './app-protocol';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { addPrintPage, resolveBundleFile, serveAppBundle } from './app-protocol';
 
-vi.mock('electron', () => ({ protocol: {} }));
+const protocol = vi.hoisted(() => ({ handle: vi.fn<(scheme: string, answer: (r: Request) => Promise<Response>) => void>() }));
+vi.mock('electron', () => ({ protocol }));
 
 const root = path.resolve('renderer');
 
@@ -24,5 +25,28 @@ describe('resolveBundleFile', () => {
     'app://elsewhere/index.html',
   ])('refuses %s', (url) => {
     expect(resolveBundleFile(root, url)).toBeNull();
+  });
+});
+
+describe('print pages', () => {
+  const get = (url: string) => protocol.handle.mock.calls[0][1]({ url } as Request);
+  beforeEach(() => serveAppBundle(root));
+
+  it('serves a print page once and under its own policy', async () => {
+    const { url } = addPrintPage('<p>Café</p>');
+    expect(url).toMatch(/^app:\/\/bundle\/print\/[\w-]{36}$/);
+    const first = await get(url);
+    expect(await first.text()).toBe('<p>Café</p>');
+    expect(first.headers.get('Content-Type')).toBe('text/html; charset=utf-8');
+    expect(first.headers.get('Content-Security-Policy')).toBe(
+      "default-src 'none'; style-src 'unsafe-inline'; img-src data:",
+    );
+    expect((await get(url)).status).toBe(404);
+  });
+
+  it('forgets a page that was never asked for', async () => {
+    const page = addPrintPage('<p>x</p>');
+    page.remove();
+    expect((await get(page.url)).status).toBe(404);
   });
 });

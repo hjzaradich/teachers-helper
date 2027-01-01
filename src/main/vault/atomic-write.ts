@@ -7,11 +7,12 @@ const tempPath = (path: string): string => `${path}.tmp`;
 /**
  * Replaces the file in one step: after a crash it holds either the old bytes or the new ones.
  * Calls for the same path must not overlap, because they share a temp file.
+ * Only this account can read the file, unless `mode` says otherwise.
  */
-export async function writeFileAtomic(path: string, bytes: Uint8Array): Promise<void> {
+export async function writeFileAtomic(path: string, bytes: Uint8Array, mode = 0o600): Promise<void> {
   const temp = tempPath(path);
   try {
-    const file = await open(temp, 'w', 0o600);
+    const file = await open(temp, 'w', mode);
     try {
       await file.writeFile(bytes);
       await file.sync();

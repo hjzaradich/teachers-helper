@@ -18,7 +18,7 @@ import { registerAppScheme, serveAppBundle } from './security/app-protocol';
 import { AutoLock } from './security/auto-lock';
 import { installNetworkBlock, restrictChromiumNetworking } from './security/network-block';
 import { SettingsStore } from './settings';
-import { idleSecondsOverride, nowOverride, onSetNow, testHooks, testMigrations } from './test-hooks';
+import { idleSecondsOverride, nowOverride, onPrintSample, onSetNow, testHooks, testMigrations } from './test-hooks';
 import { BACKUP_LIMIT_MS, Backups, type BackupReason, type BackupResult } from './vault/backup';
 import { Vault } from './vault/vault';
 import { buildAppMenu } from './windows/app-menu';
@@ -125,12 +125,14 @@ function start() {
     isQuitting: () => quitting,
     holdQuit,
   });
+  const printer = new Printer({ mainWindow: () => mainWindow, holdQuit });
+  onPrintSample((doc) => printer.output(doc, 'file'));
   const features: FeatureContext = {
     vault,
     settings,
     clock,
     paths,
-    printer: new Printer(),
+    printer,
     backups,
     onDay: (fn) => days.onDay(fn),
     mainWindow: () => mainWindow,

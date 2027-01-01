@@ -1,4 +1,6 @@
 import { app } from 'electron';
+import type { PrintDoc } from './printing/printer';
+import { samplePrintDoc } from './printing/sample';
 import { latestVersion, MIGRATIONS, type Migration } from './vault/migrations';
 
 // What end-to-end tests can read and set, as globalThis.__thTest.
@@ -17,6 +19,8 @@ type TestHooks = {
   previewedPaths: string[];
   pdfs: { title: string; base64: string; to: 'printer' | 'file' }[];
   notifications: { title: string; body: string }[];
+  /** Makes a PDF of a document with every building block, and adds it to `pdfs`. */
+  printSample(landscape?: boolean): Promise<unknown>;
 };
 
 // Zero until a test says otherwise, so that an untouched test machine never locks the app by itself.
@@ -24,6 +28,7 @@ let idleSeconds = 0;
 
 let stoppedAt: number | null = null;
 let afterSetNow = () => {};
+let print: (doc: PrintDoc) => Promise<unknown> = async () => {};
 
 /** Null except in an unpackaged app started by the tests. */
 export const testHooks: TestHooks | null =
@@ -45,6 +50,7 @@ export const testHooks: TestHooks | null =
         previewedPaths: [],
         pdfs: [],
         notifications: [],
+        printSample: (landscape) => print({ ...samplePrintDoc(), landscape }),
       }
     : null;
 
@@ -58,6 +64,9 @@ export const nowOverride = (): Date | null => (stoppedAt === null ? null : new D
 
 /** Calls `fn` whenever a test has set the time. */
 export const onSetNow = (fn: () => void): void => void (afterSetNow = fn);
+
+/** What `printSample` prints with. */
+export const onPrintSample = (fn: typeof print): void => void (print = fn);
 
 /** With TH_TEST_EXTRA_MIGRATION=1, one migration more than this version has, to make data from a "newer" one. */
 export function testMigrations(): Migration[] | undefined {
