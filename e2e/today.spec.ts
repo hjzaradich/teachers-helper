@@ -345,7 +345,7 @@ test('a first backup that has never worked is not called an old one', async ({ l
     ipcMain.handle('today:get', () => ({ ok: true, value }));
     BrowserWindow.getAllWindows()[0].webContents.send('data:changed', { tables: ['task'] });
   });
-  await expect(page.getByRole('link', { name: 'There is no backup yet that worked.' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'The last backup did not work.' })).toBeVisible();
   await expect(page.getByText('more than three days old')).toHaveCount(0);
 });
 

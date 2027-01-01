@@ -76,3 +76,8 @@ Branch: `claude/project-thread-2jpna3`, from `m1-day-one-tools` at 0dff59e. The 
 - Final fix wave: 28b729c..5021160, in re-review. Ruling: turning a weekly or monthly list off and on again keeps one begun just before the period — no ticks lost — costs nothing if wrong.
 - For J1: `features/labs/Question.tsx` is now used by `features/today` too and could move to `components`.
 - Minor (accepted): a list begun and then changed to a school-date rule on the same day still counts as that start; the screen says what will happen. Text left in `New task` or a date under `Make a task` is not asked about.
+- Final fix wave: re-review of 3dcb94e..5021160: all findings addressed, nothing new above minor. Complete.
+- School dates got the year hint (4e14f2a). On the merged state: 714 unit and 144 end-to-end tests passed.
+- Ruling: with no backup known and an error, Today says "The last backup did not work.", which is also true when the backup folder is only out of reach — costs nothing if wrong.
+- Minor (parked): a repeat changed while the list is off, and then turned on, can count the old list as the new rule's start and pass over one date. Minor (parked): a school-date list begun early by hand, then turned off and on again, is replaced on its date. In both the screen says truly when it starts again, `Start now` works, and ticks stay under `Earlier`.
+- Track A is ready to join.

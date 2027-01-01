@@ -28,7 +28,7 @@ export function Today() {
       {view?.backup && (
         <p className="backup-warning">
           <Link to="/settings">
-            {view.backup.lastOkAt ? 'The last backup is more than three days old.' : 'There is no backup yet that worked.'}
+            {view.backup.lastOkAt ? 'The last backup is more than three days old.' : 'The last backup did not work.'}
           </Link>
         </p>
       )}
