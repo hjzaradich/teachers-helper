@@ -90,6 +90,18 @@ describe('refuses what cannot be made', () => {
     expect(dilution(12, 6, batch, 'M').lines[0]).toBe('Measure 1.1 L of the 12 M stock.');
   });
 
+  it('an amount that two decimals would put more than 5% out', () => {
+    // In 100 mL the grams are the percent.
+    const hundred = { mlPerGroup: 100, groups: 1, sections: 1, sparePercent: 0 };
+    const grams = (value: number) => percentWeight(value, hundred).lines[0];
+    expect(grams(0.0953)).toBe('Weigh 0.1 g of the solid.'); // 4.9% over
+    expect(() => grams(0.0952)).toThrow('too small to measure'); // 5.04% over
+    expect(grams(0.0944)).toBe('Weigh 0.09 g of the solid.'); // 4.7% under
+    expect(() => grams(0.0949)).toThrow('too small to measure'); // 5.2% under
+    expect(() => grams(0.005)).toThrow('too small to measure');
+    expect(() => grams(0.0149)).toThrow('too small to measure');
+  });
+
   it('an amount that would be written as 0', () => {
     const one = { mlPerGroup: 1, groups: 1, sections: 1, sparePercent: 0 };
     const small = 'too small to measure';

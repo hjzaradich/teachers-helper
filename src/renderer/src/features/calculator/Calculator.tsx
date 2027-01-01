@@ -40,16 +40,16 @@ type Values = typeof EMPTY;
 
 interface Result {
   kind: Kind;
-  /** A stock that is not simply used as it is. */
+  /** A liquid is measured out and water goes with it, so the order matters if it is an acid. */
   pours: boolean;
   batch: Batch;
   all: Recipe;
-  /** With no spare. A sentence if that little cannot be measured. */
-  one: Recipe | string;
+  /** With no spare. Null if that little cannot be measured. */
+  one: Recipe | null;
 }
 
-// Number('') is 0, which would pass for a spare of nothing.
-const numberIn = (text: string) => (text.trim() === '' ? NaN : Number(text));
+// Number() alone reads '' as 0, which would pass for a spare of nothing, and '0x10' as 16.
+const numberIn = (text: string) => (/^[+-]?(\d+(\.\d*)?|\.\d+)$/.test(text.trim()) ? Number(text) : NaN);
 
 const sentence = (thrown: unknown) => (thrown as Error).message;
 
@@ -74,13 +74,16 @@ function calculate(kind: Kind, unit: DilutionUnit, values: Values): Result {
     sparePercent: number('sparePercent'),
   };
   const all = make(batch);
-  let one: Recipe | string;
+  let one: Recipe | null;
   try {
     one = make({ ...batch, groups: 1, sections: 1, sparePercent: 0 });
-  } catch (thrown) {
-    one = sentence(thrown);
+  } catch {
+    one = null; // the numbers passed for everyone, so this is only too little to measure
   }
-  return { kind, pours: kind === 'dilution' && number('target') < number('stock'), batch, all, one };
+  const pours =
+    (kind === 'dilution' && number('target') < number('stock')) ||
+    (kind === 'volume' && number('volumePercent') < 100);
+  return { kind, pours, batch, all, one };
 }
 
 export function Calculator() {
@@ -185,8 +188,14 @@ function RecipeCard({ result: { kind, pours, batch, all, one } }: { result: Resu
         <p>
           <strong>Add acid to water, never water to acid.</strong>
         </p>
-        {kind === 'dilution' && pours && (
+        {pours && kind === 'dilution' && (
           <p>If the stock is an acid, measure the water first, then pour the stock into it.</p>
+        )}
+        {pours && kind === 'volume' && (
+          <p>
+            If the liquid is an acid, put some of the water in the container first, pour the acid into it, then add water
+            up to the final volume.
+          </p>
         )}
       </div>
       <Amounts
@@ -194,19 +203,24 @@ function RecipeCard({ result: { kind, pours, batch, all, one } }: { result: Resu
         note={`${groups} ${groups === 1 ? 'group' : 'groups'}, with ${batch.sparePercent}% spare.`}
         recipe={all}
       />
-      <Amounts title={`For one group: ${amount(batch.mlPerGroup, 'mL')}`} note="With no spare." recipe={one} />
+      <Amounts
+        // The volume is left out with the rest, for it may be too small to write.
+        title={one ? `For one group: ${amount(one.totalMl, 'mL')}` : 'For one group'}
+        note="With no spare."
+        recipe={one}
+      />
     </section>
   );
 }
 
-function Amounts({ title, note, recipe }: { title: string; note: string; recipe: Recipe | string }) {
+function Amounts({ title, note, recipe }: { title: string; note: string; recipe: Recipe | null }) {
   const headingId = useId();
   return (
     <>
       <h3 id={headingId}>{title}</h3>
       <p className="help">{note}</p>
-      {typeof recipe === 'string' ? (
-        <p>{recipe}</p>
+      {recipe === null ? (
+        <p>Too small to measure for one group. Make it for everyone at once.</p>
       ) : (
         <ol aria-labelledby={headingId}>
           {recipe.lines.map((line) => (

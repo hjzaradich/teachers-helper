@@ -73,6 +73,18 @@ test('the other three kinds, and a blank field', async ({ launchApp }) => {
   await show.click();
   await expect(steps(page, /For all groups/).first()).toHaveText('Measure 1.54 L of the liquid.');
   await expect(recipe(page)).toContainText(WARNING);
+  await expect(recipe(page)).toContainText(
+    'If the liquid is an acid, put some of the water in the container first, pour the acid into it, then add water up to the final volume.',
+  );
+  await page.getByLabel('Percent of the volume that is the liquid').fill('100');
+  await show.click();
+  await expect(recipe(page)).toContainText('add no water');
+  await expect(recipe(page)).not.toContainText('If the liquid is an acid');
+
+  // Only plain decimal numbers, though JavaScript would read this as 16.
+  await page.getByLabel('Percent of the volume that is the liquid').fill('0x10');
+  await show.click();
+  await expect(page.getByRole('alert')).toHaveText('Fill in the percent with a number.');
 
   await page.getByRole('radio', { name: 'Molar solution' }).check();
   await page.getByLabel('Molarity (M)').fill('1');
@@ -82,8 +94,15 @@ test('the other three kinds, and a blank field', async ({ launchApp }) => {
   await expect(recipe(page)).toContainText(WARNING);
 
   // Too little for one group to measure does not take away the recipe for all.
+  await page.getByLabel('Molarity (M)').fill('0.001');
+  await show.click();
+  await expect(recipe(page)).toContainText('Too small to measure for one group. Make it for everyone at once.');
+  await expect(steps(page, /For one group/)).toHaveCount(0);
+  await expect(steps(page, /For all groups/).first()).toHaveText('Weigh 0.13 g of the solid.');
+
+  // 0.0064 g for everyone would be written as 0.01 g.
   await page.getByLabel('Molarity (M)').fill('0.00005');
   await show.click();
-  await expect(recipe(page)).toContainText('too small to measure');
-  await expect(steps(page, /For all groups/).first()).toHaveText('Weigh 0.01 g of the solid.');
+  await expect(page.getByRole('alert')).toContainText('too small to measure');
+  await expect(recipe(page)).toHaveCount(0);
 });

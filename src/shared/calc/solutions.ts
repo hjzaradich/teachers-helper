@@ -22,10 +22,12 @@ export function amount(value: number, unit: 'mL' | 'g'): string {
   return `${twoDecimals(round(value / 1000))} ${unit === 'mL' ? 'L' : 'kg'}`;
 }
 
-/** An amount in a recipe. "Weigh 0 g" would be a wrong recipe. */
+/** An amount in a recipe. One that two decimals would put more than 5% out is refused. */
 function measured(value: number, unit: 'mL' | 'g'): string {
   if (!Number.isFinite(value)) throw new Error('These numbers are too large to work with.');
-  if (twoDecimals(round(value)) === 0) throw new Error(TOO_SMALL);
+  const small = twoDecimals(round(value));
+  const printed = small < 1000 ? small : twoDecimals(round(value / 1000)) * 1000;
+  if (printed === 0 || Math.abs(printed - value) > value * 0.05) throw new Error(TOO_SMALL);
   return amount(value, unit);
 }
 
