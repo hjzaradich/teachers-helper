@@ -6,7 +6,7 @@ Everything stays in one encrypted file on her Mac. The app makes no network conn
 
 ## Status
 
-The design and the build plans are written. Milestone 0, an app that installs and keeps a small task list safely, is being built. See `docs/handoff.md` for where things stand.
+Milestone 0, an app that installs and keeps a small task list safely, is built. See `docs/handoff.md` for where things stand.
 
 ## Install
 

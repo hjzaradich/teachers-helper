@@ -68,6 +68,13 @@ Try this:
 
 If it still does not open, ask the person who helps you with this app to put a copy on a USB stick. Then drag the app from the stick into your **Applications** folder.
 
+## The first time it opens
+
+1. Choose a passcode of at least 6 characters, type it again and click **Continue**.
+2. The app shows your **recovery code**. Click **Print**, or write the code down, and keep it somewhere safe. If you forget your passcode, this code is the only way back to your data.
+3. Tick **I have printed or written down this code** and click **Continue**.
+4. Check the folders the app will use, then click **Finish**.
+
 ## The Documents question
 
 Your Mac may ask if Teacher's Helper can use your **Documents** folder. Choose **Allow**. The app keeps its backup copies there.
@@ -88,8 +95,6 @@ Your data stays on your Mac. It is not inside the app, so replacing the app keep
 
 - The main data file is in your Library folder, at `Library/Application Support/Teacher's Helper`.
 - Backup copies and other files are in **Documents**, in the folder **Teacher's Helper**.
-
-Early test versions (numbers that start with 0.0) may show an almost empty window and may not create these folders yet.
 
 ## Removing the app
 
