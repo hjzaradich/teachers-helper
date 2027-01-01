@@ -1,9 +1,10 @@
 import { BrowserWindow, dialog, type SaveDialogOptions, type WebContents, type WebContentsPrintOptions } from 'electron';
+import { access } from 'node:fs/promises';
 import { PlainError } from '../plain-error';
 import { addPrintPage } from '../security/app-protocol';
 import { installNavigationGuard } from '../security/navigation-guard';
 import { testHooks } from '../test-hooks';
-import { writeFileAtomic } from '../vault/atomic-write';
+import { writeChosenFile } from '../vault/atomic-write';
 import { breakLongRuns, html, styles, type SafeHtml } from './html';
 
 export interface PrintDoc {
@@ -20,7 +21,7 @@ interface PrinterOptions {
   holdQuit<T>(work: Promise<T>): Promise<T>;
 }
 
-// File systems allow 255 bytes. This leaves room for what is added while writing, and for " (2)".
+// File systems allow 255 bytes. This leaves room for " (2)".
 const MAX_NAME_BYTES = 240;
 
 /**
@@ -58,16 +59,30 @@ export class Printer {
       ? dialog.showSaveDialog(win, options)
       : dialog.showSaveDialog(options));
     if (canceled || !filePath) return null;
+    const path = await withExtension(filePath);
+    // All of it, so that a quit right after Save does not lose the file.
+    await this.options.holdQuit(this.writePdf(doc, path));
+    return path;
+  }
+
+  private async writePdf(doc: PrintDoc, path: string): Promise<void> {
     const bytes = await this.pdf(doc);
     try {
-      // Others may need to read this one, unlike the app's own files.
-      await this.options.holdQuit(writeFileAtomic(filePath, bytes, 0o666));
+      await writeChosenFile(path, bytes);
     } catch (error) {
-      console.error('A PDF could not be saved', error);
+      // Only the code: the message holds the title and her home folder.
+      console.error('A PDF could not be saved:', (error as NodeJS.ErrnoException).code);
       throw new PlainError('The PDF could not be saved. Choose another folder, or try again.');
     }
-    return filePath;
   }
+}
+
+/** Adds the .pdf that a save window on Linux leaves out, unless that would replace a file she was not asked about. */
+async function withExtension(path: string): Promise<string> {
+  if (/\.pdf$/i.test(path)) return path;
+  const named = `${path}.pdf`;
+  const taken = await access(named).then(() => true, () => false);
+  return taken ? path : named;
 }
 
 /** Opens the print window for a page. The answer is what went wrong, or null. Closing it is not a failure. */

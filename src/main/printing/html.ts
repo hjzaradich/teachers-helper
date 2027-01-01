@@ -47,7 +47,7 @@ const TAG_OR_LONG_RUN = /<[^>]*>|(?:&[^;\s]*;|[^\s<&]){30,}/gu;
  */
 export const breakLongRuns = (markup: SafeHtml): SafeHtml =>
   new SafeHtml(
-    markup.text.replace(TAG_OR_LONG_RUN, (found) =>
+    toMarkup(markup).replace(TAG_OR_LONG_RUN, (found) =>
       found.startsWith('<') ? found : found.replace(/(?:&[^;]*;|[^&]){10}(?!\p{M})/gu, '$&<wbr>'),
     ),
   );

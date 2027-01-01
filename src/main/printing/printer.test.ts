@@ -1,5 +1,6 @@
 import type { BrowserWindow } from 'electron';
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { rename } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -11,7 +12,13 @@ const electron = vi.hoisted(() => ({
   load: async () => {},
   printed: [true, ''] as [boolean, string],
   save: vi.fn(),
+  print: vi.fn(),
 }));
+
+vi.mock('node:fs/promises', async (original) => {
+  const real = await original<typeof import('node:fs/promises')>();
+  return { ...real, rename: vi.fn(real.rename) };
+});
 
 vi.mock('electron', () => ({
   app: { isPackaged: true },
@@ -23,7 +30,10 @@ vi.mock('electron', () => ({
       on() {},
       setWindowOpenHandler() {},
       printToPDF: async () => Buffer.from('%PDF'),
-      print: (_options: unknown, done: (...result: [boolean, string]) => void) => done(...electron.printed),
+      print: (options: unknown, done: (...result: [boolean, string]) => void) => {
+        electron.print(options);
+        done(...electron.printed);
+      },
     };
     constructor(readonly options: { show: boolean }) {
       electron.windows.push(this);
@@ -50,6 +60,7 @@ beforeEach(() => {
   electron.load = async () => {};
   electron.printed = [true, ''];
   electron.save.mockReset();
+  electron.print.mockReset();
   held.length = 0;
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
@@ -64,6 +75,11 @@ it('prints from a hidden window, which is gone afterwards', async () => {
   await expect(printer.output(doc, 'printer')).resolves.toEqual({ savedAs: null });
   expect(electron.windows.map((win) => win.options.show)).toEqual([false]);
   expect(allDestroyed()).toBe(true);
+});
+
+it('tells the print window about the paper', async () => {
+  await printer.output({ ...doc, landscape: true }, 'printer');
+  expect(electron.print).toHaveBeenCalledWith({ pageSize: 'Letter', landscape: true });
 });
 
 it('does not call it a failure when she closes the print window', async () => {
@@ -98,14 +114,48 @@ describe('saving as PDF', () => {
     expect(held).toEqual([]);
   });
 
-  it('leaves a good file alone when the new one cannot be written', async () => {
+  it('holds up a quit from the moment she has chosen until the file is there', async () => {
     const filePath = path.join(dir, 'mine.pdf');
+    electron.save.mockResolvedValue({ canceled: false, filePath });
+    let loaded = () => {};
+    electron.load = () => new Promise<void>((done) => (loaded = done));
+    const saving = printer.output(doc, 'file');
+    await vi.waitFor(() => expect(electron.windows).toHaveLength(1));
+    expect(held).toHaveLength(1);
+    loaded();
+    await held[0];
+    expect(readFileSync(filePath, 'utf8')).toBe('%PDF');
+    await saving;
+  });
+
+  it('leaves a good file alone when the new one cannot be written, and logs no name', async () => {
+    const filePath = path.join(dir, 'Enzyme lab.pdf');
     writeFileSync(filePath, 'good');
-    mkdirSync(`${filePath}.tmp`); // makes the write fail
+    vi.mocked(rename).mockRejectedValueOnce(
+      Object.assign(new Error(`EACCES: permission denied, rename '${filePath}'`), { code: 'EACCES', dest: filePath }),
+    );
     electron.save.mockResolvedValue({ canceled: false, filePath });
     await expect(printer.output(doc, 'file')).rejects.toThrow('The PDF could not be saved. Choose another folder, or try again.');
     expect(readFileSync(filePath, 'utf8')).toBe('good');
-    expect(readdirSync(dir)).toContain('mine.pdf');
+    expect(readdirSync(dir)).toEqual(['Enzyme lab.pdf']);
+    expect(vi.mocked(console.error).mock.calls).toEqual([['A PDF could not be saved:', 'EACCES']]);
+  });
+
+  it.each([
+    ['notes', 'notes.pdf'],
+    ['v1.2', 'v1.2.pdf'],
+    ['Notes.PDF', 'Notes.PDF'],
+  ])('saves %s as %s', async (typed, name) => {
+    electron.save.mockResolvedValue({ canceled: false, filePath: path.join(dir, typed) });
+    await expect(printer.output(doc, 'file')).resolves.toEqual({ savedAs: path.join(dir, name) });
+    expect(readdirSync(dir)).toEqual([name]);
+  });
+
+  it('does not add .pdf where that would replace a file she was not asked about', async () => {
+    writeFileSync(path.join(dir, 'notes.pdf'), 'hers');
+    electron.save.mockResolvedValue({ canceled: false, filePath: path.join(dir, 'notes') });
+    await expect(printer.output(doc, 'file')).resolves.toEqual({ savedAs: path.join(dir, 'notes') });
+    expect(readFileSync(path.join(dir, 'notes.pdf'), 'utf8')).toBe('hers');
   });
 });
 

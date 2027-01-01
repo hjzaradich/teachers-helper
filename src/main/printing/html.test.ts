@@ -14,6 +14,7 @@ describe('html', () => {
   it('escapes what only looks like markup of its own', () => {
     const fake = { text: '<script>' } as unknown as SafeHtml;
     expect(html`${fake}${[fake]}`.text).not.toContain('<');
+    expect(breakLongRuns(fake).text).not.toContain('<');
   });
 });
 
