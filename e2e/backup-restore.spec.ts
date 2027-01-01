@@ -7,7 +7,7 @@ test('a backup brings the data back after the data files are lost', async ({ lau
   const ctx = await launchApp(); await completeFirstRun(ctx, 'correct horse'); await addTask(ctx.page, 'Order yeast');
   await ctx.page.getByRole('link', { name: 'Settings' }).click(); await ctx.page.getByRole('button', { name: 'Back up now' }).click();
   await expect(ctx.page.getByRole('button', { name: 'Restore…' })).toHaveCount(2);   // the first-unlock backup, then this one with the task in it
-  await ctx.app.close(); rmSync(`${userDataDir}/vault.thdb`); rmSync(`${userDataDir}/vault.keys.json`);
+  await ctx.app.close(); rmSync(`${userDataDir}/vault.thdb`); rmSync(`${userDataDir}/vault.keys.json`); rmSync(`${userDataDir}/vault.keys.copy.json`);
   const { page } = await relaunch();
   await page.getByRole('link', { name: 'Restore from a backup' }).click();
   await page.getByRole('button', { name: 'Restore…' }).first().click();
@@ -31,6 +31,8 @@ test('an unusable backup folder shows a warning and the app keeps working', asyn
   rmSync(backups, { recursive: true }); writeFileSync(backups, 'not a folder');
   await ctx.page.getByRole('button', { name: 'Back up now' }).click();
   await expect(ctx.page.getByText('The backup did not work. Check the backup folder in Settings.')).toBeVisible();
+  await expect(ctx.page.getByText('The backup folder cannot be used.')).toBeVisible();
+  await expect(ctx.page.getByText(/Last backup that worked: /)).toBeVisible();
   await ctx.page.getByRole('link', { name: 'Today' }).click(); await addTask(ctx.page, 'Still works');
 });
 
@@ -165,14 +167,14 @@ test('files damaged on disk while the app is open are repaired before they are b
     writeFileSync(`${userDataDir}/${file}`, 'THV1' + 'x'.repeat(500));
     await page.getByRole('link', { name: 'Settings' }).click();
     await page.getByRole('button', { name: 'Back up now' }).click();
-    await expect(restoreButtons(page)).toHaveCount(i + 2);
+    await expect(restoreButtons(page)).toHaveCount(2 * i + 2); // each restore makes one as well
     await restoreButtons(page).first().click();
     await giveSecret(page, 'correct horse');
     await expect(page.getByRole('checkbox', { name: 'Order yeast' })).toBeVisible();
   }
 });
 
-test('a restore stuck behind a hung backup does not keep the app from quitting', async ({ launchApp, relaunch, documentsDir }) => {
+for (const open of [true, false]) test(`a restore over ${open ? 'open' : 'locked'} data stuck behind a hung backup does not keep the app from quitting`, async ({ launchApp, relaunch, documentsDir }) => {
   test.skip(process.platform === 'win32', 'needs a named pipe');
   const ctx = await launchApp(); await completeFirstRun(ctx, 'correct horse');
   const { app, page } = ctx;
@@ -184,12 +186,15 @@ test('a restore stuck behind a hung backup does not keep the app from quitting',
   mkdirSync(elsewhere); renameSync(`${dir}/${id}`, `${elsewhere}/${id}`);
   mkdirSync(`${dir}/stuck`); execFileSync('mkfifo', [`${dir}/stuck/manifest.json`]);
   await app.evaluate(() => { (globalThis as any).__thTest.backupLimitMs = 1000; });
-  await page.evaluate(([from, name]) => {
+  await page.evaluate(async ([from, name, stayOpen]) => {
     const { th } = window as any;
     void th.invoke('backup:runNow').catch(() => {});
-    setTimeout(() => void th.invoke('backup:restore', { id: name, dir: from, passcode: 'correct horse' }).catch(() => {}), 300);
-  }, [elsewhere, id]);
-  await expect(page.getByRole('heading', { name: "Teacher's Helper is locked" })).toBeVisible(); // the restore has its turn
+    await new Promise((done) => setTimeout(done, 300));
+    if (!stayOpen) await th.invoke('vault:lock');
+    void th.invoke('backup:restore', { id: name, dir: from, passcode: 'correct horse' }).catch(() => {});
+  }, [elsewhere, id, open] as const);
+  await page.waitForTimeout(1000); // the check of the passcode is over, and the restore waits
+  await expect(page.getByRole('heading', { name: open ? 'Today' : "Teacher's Helper is locked" })).toBeVisible();
   const started = Date.now();
   const exited = new Promise((done) => app.process().once('exit', done));
   await app.evaluate(({ app }) => void setTimeout(() => app.quit()));
@@ -198,6 +203,86 @@ test('a restore stuck behind a hung backup does not keep the app from quitting',
   rmSync(`${dir}/stuck`, { recursive: true });
   const again = await relaunch(); await unlock(again.page, 'correct horse');
   await expect(again.page.getByRole('checkbox', { name: 'Order yeast' })).toBeVisible();
+});
+
+test('work that a restore from Settings replaced is the newest copy in the list, and comes back from there', async ({ launchApp }) => {
+  const ctx = await launchApp(); await completeFirstRun(ctx, 'correct horse');
+  const { page } = ctx;
+  const openSettings = () => page.getByRole('link', { name: 'Settings' }).click();
+  await addTask(page, 'morning');
+  await openSettings();
+  await expect(restoreButtons(page)).toHaveCount(1);
+  await page.getByRole('button', { name: 'Back up now' }).click();
+  await expect(restoreButtons(page)).toHaveCount(2);
+  await expect(page.getByText('What is in the app now is backed up first')).toBeVisible();
+  await page.getByRole('link', { name: 'Today' }).click(); await addTask(page, 'afternoon work');
+
+  await openSettings();
+  await restoreButtons(page).first().click();
+  await giveSecret(page, 'correct horse');
+  await expect(page.getByRole('checkbox', { name: 'morning' })).toBeVisible();
+  await expect(page.getByRole('checkbox')).toHaveCount(1);
+
+  await openSettings();
+  await expect(restoreButtons(page)).toHaveCount(3);
+  await restoreButtons(page).first().click();
+  await giveSecret(page, 'correct horse');
+  await expect(page.getByRole('checkbox', { name: 'afternoon work' })).toBeVisible();
+  await expect(page.getByRole('checkbox')).toHaveCount(2);
+});
+
+test('a restore from Settings changes nothing if the backup folder cannot take a copy first', async ({ launchApp, documentsDir }) => {
+  const ctx = await launchApp(); await completeFirstRun(ctx, 'correct horse');
+  const { page } = ctx;
+  const dir = backupFolder(documentsDir);
+  await expect.poll(() => backupsIn(dir)).toHaveLength(1);
+  await addTask(page, 'Order yeast');
+  const [id] = backupsIn(dir);
+  const moved = `${documentsDir}/Moved`;
+  renameSync(dir, moved); writeFileSync(dir, 'not a folder');
+  const answer = await page.evaluate(
+    ([from, name]) =>
+      (window as any).th.invoke('backup:restore', { id: name, dir: from, passcode: 'correct horse' }).catch((e: Error) => e.message),
+    [moved, id],
+  );
+  expect(answer).toMatch(/^Nothing was restored, .* The backup folder cannot be used\./);
+  await expect(page.getByRole('checkbox', { name: 'Order yeast' })).toBeVisible();
+});
+
+const KEYS_UNUSABLE = 'The file that unlocks your data is missing or damaged.';
+
+test('one lost keys file is put back from its copy, and without both she is led to a backup', async ({ launchApp, relaunch, userDataDir }) => {
+  const ctx = await launchApp(); const { recoveryCode } = await completeFirstRun(ctx, 'correct horse');
+  await addTask(ctx.page, 'Order yeast');
+  await ctx.app.close();
+  const keys = `${userDataDir}/vault.keys.json`;
+  const copy = `${userDataDir}/vault.keys.copy.json`;
+  writeFileSync(keys, 'garbage');
+  const again = await relaunch(); await unlock(again.page, 'correct horse');
+  await expect(again.page.getByRole('checkbox', { name: 'Order yeast' })).toBeVisible();
+  expect(readFileSync(keys, 'utf8')).toBe(readFileSync(copy, 'utf8'));
+  await again.app.close();
+
+  rmSync(keys); writeFileSync(copy, 'garbage');
+  const { page } = await relaunch();
+  await page.getByLabel('Passcode', { exact: true }).fill('correct horse'); await page.getByRole('button', { name: 'Unlock' }).click();
+  await expect(page.getByRole('alert')).toContainText(KEYS_UNUSABLE);
+  await expect(page.getByText('Your data file is damaged')).toHaveCount(0);
+  await expect(restoreButtons(page).first()).toBeVisible();
+  await expect(page.getByText('Automatic copy')).toHaveCount(0);
+
+  // The recovery code leads to the same place, and opens the backup too.
+  await page.getByRole('link', { name: 'Go back' }).click();
+  await page.getByRole('link', { name: 'Use my recovery code' }).click();
+  await page.getByLabel('Recovery code').fill(recoveryCode);
+  await page.getByLabel('New passcode').fill('battery staple'); await page.getByLabel('Type it again').fill('battery staple');
+  await page.getByRole('button', { name: 'Set passcode and unlock' }).click();
+  await expect(page.getByRole('alert')).toContainText(KEYS_UNUSABLE);
+  await restoreButtons(page).first().click();
+  await expect(page.getByText('Your data is restored.')).toBeVisible();
+  await page.getByRole('link', { name: 'Use my passcode' }).click();
+  await unlock(page, 'correct horse');
+  await expect(page.getByRole('checkbox', { name: 'Order yeast' })).toBeVisible();
 });
 
 const UPGRADE = { env: { TH_TEST_EXTRA_MIGRATION: '1' } };

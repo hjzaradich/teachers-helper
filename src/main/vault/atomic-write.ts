@@ -27,12 +27,18 @@ export async function writeFileAtomic(path: string, bytes: Uint8Array): Promise<
   await syncFolder(dirname(path));
 }
 
+/** Deletes the file, if there is one, so that it stays deleted after a power loss. */
+export async function removeFile(path: string): Promise<void> {
+  await rm(path, { force: true });
+  await syncFolder(dirname(path));
+}
+
 /** Deletes the half-written file that a crash during a save can leave behind. */
 export async function cleanStaleTemp(path: string): Promise<void> {
   await rm(tempPath(path), { force: true });
 }
 
-// Makes the rename itself survive a power loss.
+// Makes a rename or delete survive a power loss.
 async function syncFolder(path: string): Promise<void> {
   // Windows (win32) cannot flush a folder.
   if (isWindows) return;

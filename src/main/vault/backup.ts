@@ -8,7 +8,7 @@ import { IntegrityError } from '../crypto/errors';
 import { parseKeyFile } from '../crypto/keyfile';
 import type { Paths } from '../paths';
 import { PlainError } from '../plain-error';
-import { writeFileAtomic } from './atomic-write';
+import { removeFile, writeFileAtomic } from './atomic-write';
 import type { Clock } from './snapshots';
 
 export type BackupReason = 'daily' | 'quit' | 'manual' | 'pre-migration';
@@ -16,6 +16,7 @@ export type BackupResult = { ok: true; info: BackupInfo } | { ok: false; error: 
 
 const VAULT = 'vault.thdb';
 const KEYS = 'vault.keys.json';
+const KEYS_COPY = 'vault.keys.copy.json'; // only ever in a copy aside, never in a backup
 const ATTACHMENTS = 'attachments';
 const MANIFEST = 'manifest.json';
 
@@ -48,6 +49,9 @@ export class Backups {
   private lastError: string | null = null;
   private lastStep: Promise<unknown> = Promise.resolve();
   private replacing: Promise<unknown> = Promise.resolve();
+
+  /** Backups that are being restored, by id. */
+  private readonly inUse = new Set<string>();
 
   constructor(private readonly options: BackupsOptions) {}
 
@@ -100,7 +104,7 @@ export class Backups {
       months.add(month);
     }
     for (const info of own) {
-      if (keep.has(info)) continue;
+      if (keep.has(info) || this.inUse.has(info.id)) continue;
       try {
         // The manifest goes first, so that a delete cut short leaves nothing that looks like a whole backup.
         await rm(join(dir, info.id, MANIFEST), { force: true });
@@ -108,6 +112,16 @@ export class Backups {
       } catch (error) {
         console.error('An old backup could not be removed', error);
       }
+    }
+  }
+
+  /** Until `work` has ended, no new backup makes this one too old to keep. */
+  async whileKeeping<T>(id: string, work: () => Promise<T>): Promise<T> {
+    this.inUse.add(id);
+    try {
+      return await work();
+    } finally {
+      this.inUse.delete(id);
     }
   }
 
@@ -211,11 +225,13 @@ export class Backups {
     keys: Buffer,
     attachments: Map<string, Buffer>,
   ): Promise<{ movedAsideTo: string }> {
-    const { userData, vaultFile, keysFile, attachmentsDir } = this.options.paths;
+    const { vaultFile, keysFile, keysCopyFile, attachmentsDir } = this.options.paths;
     const movedAsideTo = await this.copyAside().catch(stopped);
     // The vault file goes last: until then, putting the others back is enough to undo it all.
-    const files = [
+    // The copy of the keys goes before the new keys come, so that no crash leaves old keys beside new data.
+    const files: { path: string; bytes: Buffer | null }[] = [
       ...[...attachments].map(([name, bytes]) => ({ path: join(attachmentsDir, name), bytes })),
+      { path: keysCopyFile, bytes: null },
       { path: keysFile, bytes: keys },
       { path: vaultFile, bytes: vault },
     ];
@@ -224,25 +240,30 @@ export class Backups {
       for (const { path, bytes } of files) {
         await mkdir(dirname(path), { recursive: true });
         begun.push(path); // first, because a write can fail after it has replaced the file
-        await writeFileAtomic(path, bytes);
+        await (bytes ? writeFileAtomic(path, bytes) : removeFile(path));
       }
     } catch (error) {
       console.error('A restore stopped halfway', error);
-      const undone = await putBack(begun.reverse(), userData, movedAsideTo);
+      const undone = await putBack(begun.reverse(), this.options.paths, movedAsideTo);
       throw new PlainError(
         undone
           ? `The backup could not be put in place, so your data is as it was. There is also a copy of it in ${movedAsideTo}`
           : `The backup could not be put in place. Please try again. The data you had is kept in ${movedAsideTo}`,
       );
     }
+    // Without it all is well too: the next unlock makes one.
+    await writeFileAtomic(keysCopyFile, keys).catch((error) =>
+      console.error('The copy of the keys file could not be written', error),
+    );
     return { movedAsideTo };
   }
 
   private async copyAside(): Promise<string> {
-    const { userData, vaultFile, keysFile, attachmentsDir } = this.options.paths;
+    const { userData, vaultFile, keysFile, keysCopyFile, attachmentsDir } = this.options.paths;
     const aside = await makeFolder(userData, `pre-restore-${timestamp(this.options.clock.now())}`);
     await copyIfThere(vaultFile, join(aside, VAULT));
     await copyIfThere(keysFile, join(aside, KEYS));
+    await copyIfThere(keysCopyFile, join(aside, KEYS_COPY)); // it can be the only good one
     await copyFolder(attachmentsDir, join(aside, ATTACHMENTS));
     await flushFolder(aside);
     await flushFolder(userData);
@@ -272,7 +293,7 @@ function explain(error: unknown): string {
     return 'There was no backup, because your data file is damaged. Lock the app and unlock it to choose a copy to restore.';
   }
   if (codeOf(error) === 'ENOSPC') return 'There was no backup, because the disk is full.';
-  return 'The backup folder cannot be used. Check that it is still there and that its disk is connected.';
+  return 'The backup folder cannot be used. Check that it is still there and that its disk is connected, or choose another folder.';
 }
 
 function newestFirst(a: BackupInfo, b: BackupInfo): number {
@@ -364,9 +385,11 @@ async function copyIfThere(from: string, to: string): Promise<number> {
 }
 
 /** Returns files to how they are in the copy aside, where one that did not exist is missing. False if any could not be. */
-async function putBack(paths: string[], userData: string, aside: string): Promise<boolean> {
+async function putBack(changed: string[], { userData, keysCopyFile }: Paths, aside: string): Promise<boolean> {
   let allBack = true;
-  for (const path of paths) {
+  for (const path of changed) {
+    // The vault and keys files come before it. If they are not both back, it may not belong to them.
+    if (path === keysCopyFile && !allBack) continue;
     try {
       const before = await readIfThere(join(aside, relative(userData, path)));
       const now = await readIfThere(path);

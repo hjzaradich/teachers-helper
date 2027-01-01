@@ -1,8 +1,11 @@
 export type VaultState = 'none' | 'locked' | 'unlocked';
 
+/** 'keys-unusable': both copies of the file that holds the wrapped data key are missing or damaged. */
+export type UnlockFailure = 'wrong-passcode' | 'corrupt' | 'keys-unusable' | 'newer-version';
+
 export type UnlockResult =
   | { ok: true }
-  | { ok: false; reason: 'wrong-passcode' | 'corrupt' | 'newer-version' };
+  | { ok: false; reason: UnlockFailure };
 
 export interface VaultStatus {
   state: VaultState;

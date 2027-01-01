@@ -1,7 +1,7 @@
 import { app, Menu, powerMonitor, session, type BrowserWindow } from 'electron';
 import path from 'node:path';
 import { atMost } from './at-most';
-import { registerBackupHandlers } from './ipc/handlers/backup';
+import { registerBackupHandlers, type BackUpNowResult } from './ipc/handlers/backup';
 import { registerExportHandlers } from './ipc/handlers/export';
 import { registerSettingsHandlers } from './ipc/handlers/settings';
 import { registerTaskHandlers } from './ipc/handlers/tasks';
@@ -13,13 +13,15 @@ import { AutoLock } from './security/auto-lock';
 import { installNetworkBlock, restrictChromiumNetworking } from './security/network-block';
 import { SettingsStore } from './settings';
 import { idleSecondsOverride, testHooks, testMigrations } from './test-hooks';
-import { BACKUP_LIMIT_MS, Backups, type BackupReason, type BackupResult } from './vault/backup';
+import { BACKUP_LIMIT_MS, Backups, type BackupReason } from './vault/backup';
 import { Vault } from './vault/vault';
 import { buildAppMenu } from './windows/app-menu';
 import { bringForward, createMainWindow, hideWindow } from './windows/main-window';
 import { createTray } from './windows/tray';
 
 const NOT_SAVED = "Your latest changes are not saved yet. Teacher's Helper will keep trying.";
+const NOT_LOCKED = 'It did not lock, so your data is still open.';
+const NOT_CLOSED = 'It did not close, so that nothing is lost.';
 const CANNOT_SAVE = 'There was no backup, because your data could not be saved on this computer first.';
 const NO_BACKUP = 'The backup did not work. Check the backup folder in Settings.';
 
@@ -39,6 +41,9 @@ let saveError: Error | null = null;
 
 // True from a lock that failed for another reason, such as the keys file, until a lock works.
 let lockFailed = false;
+
+// What she asked for that did not happen because of it, until everything is saved.
+let refused: string | null = null;
 
 // Both must happen before the app is ready.
 registerAppScheme();
@@ -87,7 +92,7 @@ function start() {
     // A snapshot is taken as well, so a backup that fails or hangs does not stop the upgrade.
     beforeMigrate: async () => void (await atMost(BACKUP_LIMIT_MS, backUp('pre-migration'))),
   });
-  const { backUp, backupDirChosen, finishBackups, holdQuit } = keepBackups(vault, backups);
+  const { backUp, hasNewChanges, backupDirChosen, finishBackups, holdQuit } = keepBackups(vault, backups);
 
   const open = () => {
     // Locked for a quit: the window still shows what was open, and is about to go.
@@ -110,6 +115,7 @@ function start() {
     backups,
     settings,
     backUpNow: () => backUp('manual'),
+    hasNewChanges,
     lock: () => lockVault(vault),
     isQuitting: () => quitting,
     holdQuit,
@@ -155,8 +161,12 @@ function tellWindows(vault: Vault) {
 }
 
 function tellSaveStatus() {
-  if (saveError || lockFailed) broadcast('save:error', { message: NOT_SAVED });
-  else broadcast('save:ok', null);
+  if (saveError || lockFailed) {
+    broadcast('save:error', { message: refused ? `${NOT_SAVED} ${refused}` : NOT_SAVED });
+  } else {
+    refused = null;
+    broadcast('save:ok', null);
+  }
 }
 
 const tellBackupFailed = () => broadcast('backup:error', { message: NO_BACKUP });
@@ -167,7 +177,7 @@ function keepBackups(vault: Vault, backups: Backups) {
   let daily: Promise<void> = Promise.resolve();
   let held: Promise<unknown> = Promise.resolve();
 
-  const backUp = async (reason: BackupReason): Promise<BackupResult> => {
+  const backUp = async (reason: BackupReason): Promise<BackUpNowResult> => {
     const hadChanges = changedSinceBackup;
     // Before the copy starts, so that a change made during it counts for the next one.
     changedSinceBackup = false;
@@ -177,8 +187,9 @@ function keepBackups(vault: Vault, backups: Backups) {
     if (files !== 'saved' || (hadChanges && !result.ok)) changedSinceBackup = true;
     broadcast('backup:changed', null);
     if (!result.ok) tellBackupFailed();
-    return result;
+    return { ...result, lacksLatest: files === 'behind' };
   };
+  const hasNewChanges = () => changedSinceBackup;
 
   // One after another, and a quit waits for them.
   const backUpIfNeeded = (needed: () => boolean | Promise<boolean>) => {
@@ -213,7 +224,7 @@ function keepBackups(vault: Vault, backups: Backups) {
     held = Promise.allSettled([held, work]);
     return work;
   };
-  return { backUp, backupDirChosen, finishBackups, holdQuit };
+  return { backUp, hasNewChanges, backupDirChosen, finishBackups, holdQuit };
 }
 
 /** Every lock goes through here. False if something could not be saved: the vault then stays unlocked. */
@@ -225,6 +236,7 @@ async function lockVault(vault: Vault): Promise<boolean> {
     console.error('Not locked, because the data could not be saved', error);
     // The data file has been reported already, and the next save puts that right. Nothing else has.
     if (error !== saveError) lockFailed = true;
+    refused = quitting ? NOT_CLOSED : NOT_LOCKED;
     tellSaveStatus();
     return false;
   }

@@ -35,6 +35,16 @@ describe('Db', () => {
     expect(taskCount(db)).toBe(1);
   });
 
+  it.each([
+    ['resolves', async () => {}],
+    ['rejects', async () => { throw new Error('later'); }],
+  ])('refuses a function whose promise %s, and rolls back', async (_name, work) => {
+    const db = await Db.create(); migrate(db);
+    expect(() => db.transaction(() => { addTask(db, '1'); return work(); })).toThrow('promise');
+    expect(taskCount(db)).toBe(0);
+    db.transaction(() => addTask(db, '2')); expect(taskCount(db)).toBe(1);
+  });
+
   it('refuses to export inside a transaction', async () => {
     const db = await Db.create(); migrate(db);
     expect(() => db.transaction(() => db.export())).toThrow('Cannot export inside a transaction');
