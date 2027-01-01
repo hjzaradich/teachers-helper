@@ -13,6 +13,8 @@ export interface TodayView {
   done: Task[];
   checklists: { id: string; title: string; done: number; total: number }[];
   school: { answered: number; total: number };
+  /** How many drafts from Claude wait for her. */
+  drafts: number;
   /** Null when there is nothing to warn about. */
   backup: { lastOkAt: string | null } | null;
 }

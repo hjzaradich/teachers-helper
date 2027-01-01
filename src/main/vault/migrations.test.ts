@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { Db } from './db';
-import { latestVersion, migrate, NewerVersionError, type Migration } from './migrations';
+import { latestVersion, migrate, MIGRATIONS, NewerVersionError, type Migration } from './migrations';
 
 describe('migrate', () => {
   it('migrates a new database to the latest version, once', async () => {
     const db = await Db.create();
-    expect(migrate(db)).toEqual({ from: 0, to: 3 });
-    expect(migrate(db)).toEqual({ from: 3, to: 3 });
+    expect(migrate(db)).toEqual({ from: 0, to: 5 });
+    expect(migrate(db)).toEqual({ from: 5, to: 5 });
     expect(db.all<{ name: string }>("SELECT name FROM sqlite_master WHERE type='table'").map((r) => r.name)).toContain('task');
   });
 
@@ -32,6 +32,17 @@ describe('migrate', () => {
     expect(db.userVersion()).toBe(0);
     expect(db.all('SELECT name FROM sqlite_master')).toEqual([]);
     expect(latestVersion([step(2), step(1)])).toBe(2);
+  });
+
+  it('adds the tables of the Claude hand-off to data in format 3, and keeps the unfinished edits', async () => {
+    const db = await Db.create();
+    migrate(db, MIGRATIONS.filter(({ version }) => version <= 3));
+    db.run("INSERT INTO draft(key, content, updated_at) VALUES('lab:1', 'mine', '')");
+    expect(migrate(db)).toEqual({ from: 3, to: 5 });
+    expect(db.all('SELECT key, content FROM draft')).toEqual([{ key: 'lab:1', content: 'mine' }]);
+    for (const table of ['handoff_batch', 'handoff_job', 'claude_draft', 'lesson_outline', 'question_set']) {
+      expect(db.all(`SELECT * FROM ${table}`)).toEqual([]);
+    }
   });
 
   it('takes along what belongs to a row that is deleted, and only unlinks the rest', async () => {

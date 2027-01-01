@@ -189,7 +189,7 @@ describe('what was typed', () => {
     const o = outlineOf({ summary: '# not a heading', objectives: ['- not *a* list\n1. nor this'] });
     const markdown = outlineMarkdown(o);
     expect(markdown).toContain('\n\\# not a heading\n');
-    expect(markdown).toContain('- \\- not \\*a\\* list  \n  1\\. nor this');
+    expect(markdown).toContain('- - not \\*a\\* list\n\n  1\\. nor this');
   });
 
   it('comes out as typed on paper', () => {

@@ -4,6 +4,7 @@ import type { Task } from '../../../shared/types';
 import { schoolQuestions } from '../../content';
 import { listTasks } from '../../repos/tasks';
 import type { Db } from '../../vault/db';
+import { waitingDrafts } from '../handoff/store';
 
 const TOP = 3;
 const PREP_SHOWN = 5;
@@ -44,6 +45,7 @@ export function buildToday(db: Db, o: { today: string; now: Date; lastBackupOkAt
       .slice(0, DONE_SHOWN),
     checklists: openChecklists(db),
     school: schoolProgress(db),
+    drafts: waitingDrafts(db),
     backup:
       o.lastBackupOkAt === null || o.now.getTime() - Date.parse(o.lastBackupOkAt) > BACKUP_OLD_MS
         ? { lastOkAt: o.lastBackupOkAt }

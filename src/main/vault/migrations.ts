@@ -68,6 +68,25 @@ export const MIGRATIONS: Migration[] = [
       db.run('CREATE TABLE draft(key TEXT PRIMARY KEY, content TEXT NOT NULL, updated_at TEXT NOT NULL)');
     },
   },
+  // Version 4 is kept for classes and grading.
+  {
+    version: 5,
+    name: 'claude-handoff',
+    up(db) {
+      // A draft from Claude is a claude_draft, because draft holds unfinished edits.
+      db.run(`
+        CREATE TABLE handoff_batch(id TEXT PRIMARY KEY, sent_at TEXT NOT NULL, written_at TEXT, read_sha TEXT, cleared_at TEXT);
+        CREATE TABLE handoff_job(id TEXT PRIMARY KEY, batch_id TEXT REFERENCES handoff_batch(id) ON DELETE SET NULL, type TEXT NOT NULL, title TEXT NOT NULL,
+          unit_id TEXT REFERENCES unit(id) ON DELETE SET NULL, ask TEXT NOT NULL, job TEXT NOT NULL, files TEXT NOT NULL DEFAULT '[]',
+          state TEXT NOT NULL CHECK(state IN ('outbox','sent','answered','failed','closed')), reason TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL);
+        CREATE TABLE claude_draft(id TEXT PRIMARY KEY, job_id TEXT NOT NULL REFERENCES handoff_job(id), type TEXT NOT NULL, unit_id TEXT REFERENCES unit(id) ON DELETE SET NULL,
+          title TEXT NOT NULL, received TEXT NOT NULL, content TEXT NOT NULL, note TEXT NOT NULL, left_out TEXT NOT NULL DEFAULT '[]',
+          state TEXT NOT NULL CHECK(state IN ('waiting','approved','discarded','replaced')), received_at TEXT NOT NULL, decided_at TEXT, became_id TEXT);
+        CREATE TABLE lesson_outline(id TEXT PRIMARY KEY, unit_id TEXT REFERENCES unit(id) ON DELETE SET NULL, title TEXT NOT NULL, content TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+        CREATE TABLE question_set(id TEXT PRIMARY KEY, unit_id TEXT REFERENCES unit(id) ON DELETE SET NULL, title TEXT NOT NULL, content TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+      `);
+    },
+  },
 ];
 
 export function latestVersion(migrations: Migration[] = MIGRATIONS): number {

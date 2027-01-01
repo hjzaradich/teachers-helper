@@ -11,8 +11,9 @@ import { migrate } from './migrations';
 const now = new Date(2027, 0, 4, 15, 5);
 const NAME = "Teacher's Helper export 2027-01-04 1505";
 const TABLES = [
-  'checklist', 'checklist_item', 'checklist_template', 'checklist_template_item', 'course', 'draft', 'lab', 'lab_run',
-  'lab_safety', 'material', 'owned_equipment', 'school_answer', 'school_date', 'starter_seed', 'task', 'unit',
+  'checklist', 'checklist_item', 'checklist_template', 'checklist_template_item', 'claude_draft', 'course', 'draft',
+  'handoff_batch', 'handoff_job', 'lab', 'lab_run', 'lab_safety', 'lesson_outline', 'question_set',
+  'material', 'owned_equipment', 'school_answer', 'school_date', 'starter_seed', 'task', 'unit',
 ];
 
 let tmp: string;

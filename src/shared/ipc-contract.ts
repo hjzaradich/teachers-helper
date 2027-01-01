@@ -1,13 +1,15 @@
+import { HANDOFF_CHANNELS, type HandoffInvoke } from './contract/handoff';
 import { LABS_CHANNELS, type LabsInvoke } from './contract/labs';
 import { LIBRARY_CHANNELS, type LibraryInvoke } from './contract/library';
+import { PLANS_CHANNELS, type PlansInvoke } from './contract/plans';
 import { TODAY_CHANNELS, type TodayInvoke } from './contract/today';
 import type { BackupInfo, BackupStatus, Settings, Task, TaskLink, UnlockResult, VaultStatus } from './types';
 
 /**
  * What a window can ask of the main process: channel → [request, response].
- * The channels of the day-one tools are in `contract/`.
+ * The channels of the features are in `contract/`.
  */
-export interface IpcInvoke extends TodayInvoke, LibraryInvoke, LabsInvoke {
+export interface IpcInvoke extends TodayInvoke, LibraryInvoke, LabsInvoke, HandoffInvoke, PlansInvoke {
   'vault:status': [void, VaultStatus];
   /** Makes up a code. Nothing is stored until vault:create or vault:changeRecoveryCode. */
   'vault:newRecoveryCode': [void, { recoveryCode: string }];
@@ -100,6 +102,8 @@ export const INVOKE_CHANNELS: Record<keyof IpcInvoke, true> = {
   ...TODAY_CHANNELS,
   ...LIBRARY_CHANNELS,
   ...LABS_CHANNELS,
+  ...HANDOFF_CHANNELS,
+  ...PLANS_CHANNELS,
 };
 
 export const EVENT_CHANNELS: Record<keyof IpcEvents, true> = {

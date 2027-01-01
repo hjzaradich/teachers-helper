@@ -6,6 +6,7 @@ import { CommandPalette, isPaletteShortcut, PALETTE_SHORTCUT } from './component
 import { ErrorText } from './components/ErrorText';
 import { SHOW_EXPORT } from './components/ExportPanel';
 import { Sidebar } from './components/Sidebar';
+import { ClaudeDrafts } from './features/handoff/ClaudeDrafts';
 import { Palette as LabsPalette } from './features/labs/Palette';
 import { Palette as LibraryPalette } from './features/library/Palette';
 import { Checklists } from './features/today/Checklists';
@@ -52,6 +53,7 @@ export function App() {
 const SCREENS: Record<string, ReactElement> = {
   '/today': <Today />,
   '/teaching': <Teaching />,
+  '/claude-drafts': <ClaudeDrafts />,
   '/school-setup': <SchoolSetup />,
   '/settings': <Settings />,
 };

@@ -1,6 +1,7 @@
 // Outlines and question sets on paper and as Markdown. Each of these takes a draft she has approved.
 import type { LessonOutline, QuestionSet } from '../../../shared/draft-formats';
 import { SEGMENT_WORDS, startTimes } from '../../../shared/plans/words';
+import { bullets, heading, pageOf, part, typed } from '../../markdown-text';
 import { html, lines, type SafeHtml } from '../../printing/html';
 import type { PrintDoc } from '../../printing/printer';
 
@@ -149,12 +150,12 @@ export function outlineMarkdown(outline: LessonOutline): string {
       ]),
     ];
   });
-  return page([
+  return pageOf([
     `# ${heading(outline.title)}`,
     typed(`Topic: ${outline.topic}`),
     typed(outline.summary),
-    ...part('Students will be able to', list(outline.objectives)),
-    ...part('To prepare', list(toPrepare(outline))),
+    ...part('Students will be able to', bullets(outline.objectives)),
+    ...part('To prepare', bullets(toPrepare(outline))),
     ...days,
   ]);
 }
@@ -170,64 +171,14 @@ export function questionsMarkdown(set: QuestionSet): string {
   const checkIns = set.checkIns.flatMap((checkIn, i) => [
     `### ${heading(`Check-in ${i + 1}`)}`,
     typed(checkIn.question),
-    ...list(checkIn.choices.map(lettered)),
+    ...bullets(checkIn.choices.map(lettered)),
     typed(`Answer: ${answerText(checkIn)}`),
     typed(`Why: ${checkIn.explanation}`),
   ]);
-  return page([
+  return pageOf([
     `# ${heading(set.title)}`,
     TEACHER_ONLY,
     ...part('Opening questions', hooks),
     ...part('Check-in questions', checkIns),
   ]);
-}
-
-const page = (blocks: string[]): string => `${blocks.join('\n\n')}\n`;
-
-/** A heading with what is under it, or nothing at all. */
-const part = (title: string, content: string[]): string[] => (content.length > 0 ? [`## ${title}`, ...content] : []);
-
-// Lines that are not as far in as the text of the item would end the list.
-const list = (items: string[]): string[] =>
-  items.length > 0 ? [items.map((item) => `- ${typed(item).replace(/\n(?=[^\n])/g, '\n  ')}`).join('\n')] : [];
-
-// The escaping follows the Markdown export of labs.
-
-/** On one line. A # at the end would be taken for the end of the heading. */
-const heading = (text: string): string => escaped(linesOf(text).join(' ')).replace(/(?<=^| )#+$/, '\\$&');
-
-/** Keeps the lines and the empty lines between them. Two spaces at the end of a line are a line break. */
-const typed = (text: string): string =>
-  linesOf(text)
-    .map(escapedLine)
-    .join('  \n')
-    .replace(/ {2}\n(?: {2}\n)+/g, '\n\n');
-
-const linesOf = (text: string): string[] =>
-  text
-    .replaceAll('\0', '')
-    .trim()
-    .split(/\r\n|[\n\r\v\f\u0085\u2028\u2029]/)
-    .map((line) => line.trim());
-
-/** What only has a meaning at the start of a line: headings, lists, quotes, rules, and the line under a heading or in a table. */
-const LINE_START = /^(?:#{1,6}(?=\s|$)|[-+*](?=\s|$)|>|=+$|[-:|\s]*-[-:|\s]*$|[*_][*_\s]*$)/;
-
-const escapedLine = (line: string): string =>
-  LINE_START.test(line) && !escaped(line).startsWith('\\')
-    ? `\\${escaped(line)}`
-    : escaped(line).replace(/^(\d{1,9})(?=[.)](?:\s|$))/, '$1\\');
-
-/** Puts a backslash only where Markdown would see something else than was typed, to keep it readable as plain text. */
-function escaped(line: string): string {
-  return line.replace(/[\\`[]|<(?=[a-z/!?]|\S*@)|&(?=#?\w+;)|\*+|_+|~+/gi, (found, at: number) => {
-    const before = line.slice(0, at);
-    const after = line.slice(at + found.length);
-    const plain =
-      (/[*_]/.test(found) && /(?:^|\s)$/.test(before) && /^(?:\s|$)/.test(after)) ||
-      (found.startsWith('_') && /[\p{L}\p{N}]$/u.test(before) && /^[\p{L}\p{N}]/u.test(after)) ||
-      // About, as in "~5 mL". Only one that ends a word can strike something out, and three start a block of code.
-      (/^~~?$/.test(found) && /(?:^|\s)$/.test(before));
-    return plain ? found : found.replace(/./g, '\\$&');
-  });
 }

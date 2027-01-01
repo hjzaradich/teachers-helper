@@ -25,6 +25,7 @@ import {
   writtenPrepSteps,
 } from '../../../shared/labs/words';
 import { safetySteps } from '../../content';
+import { bullets, heading, numbered, pageOf, paragraphs, part, table } from '../../markdown-text';
 
 /** Two labs can have the same file name. What is empty is left out, with its heading. */
 export function labMarkdown(lab: Lab): { fileName: string; text: string } {
@@ -59,13 +60,10 @@ export function unreadableLab(title: string, stored: string): { fileName: string
   ]);
 }
 
-function page(title: string, blocks: string[]): { fileName: string; text: string } {
-  const apart = blocks.flatMap((block, i) =>
-    // Two lists with nothing between them would be read as one.
-    block.startsWith('- ') && /^- /m.test(blocks[i - 1] ?? '') ? ['<!-- -->', block] : [block],
-  );
-  return { fileName: `${fileBase(title)}.md`, text: `${apart.join('\n\n')}\n` };
-}
+const page = (title: string, blocks: string[]): { fileName: string; text: string } => ({
+  fileName: `${fileBase(title)}.md`,
+  text: pageOf(blocks),
+});
 
 const facts = ({ topic, periods, studentsPerGroup, costPerGroup }: LabContent): string[] => [
   ...(isWritten(topic) ? [`Topic: ${topic}`] : []),
@@ -118,103 +116,6 @@ const runText = ({ date, sections, groupsPerSection, sparePercent }: LabRun): st
 
 /** Those that say something, each on a line of its own. */
 const written = (...texts: (string | false)[]): string => texts.filter((text) => text && isWritten(text)).join('\n');
-
-// From here on: Markdown. Each of these takes texts as they were typed.
-
-/** A heading with what is under it, or nothing at all. */
-const part = (title: string, content: string[], level: 2 | 3 = 2): string[] =>
-  content.length > 0 ? [`${'#'.repeat(level)} ${title}`, ...content] : [];
-
-const paragraphs = (...texts: string[]): string[] => texts.filter(isWritten).map(typed);
-
-const bullets = (texts: string[]): string[] => list(texts, () => '- ');
-
-const numbered = (texts: string[]): string[] => list(texts, (i) => `${i + 1}. `);
-
-function list(texts: string[], marker: (i: number) => string): string[] {
-  const items = texts.filter(isWritten).map((text, i) => {
-    // Lines that are not as far in as the text of the item would end the list.
-    const indent = ' '.repeat(marker(i).length);
-    return marker(i) + typed(text).replace(/\n(?=[^\n])/g, `\n${indent}`);
-  });
-  return items.length > 0 ? [items.join('\n')] : [];
-}
-
-/** The first row holds the headings. The columns line up in plain text too. */
-function table(rows: string[][]): string {
-  const cells = rows.map((row) =>
-    row.map((cell) => linesOf(cell).map(escaped).join(' <br> ').replaceAll('|', '\\|')),
-  );
-  const widths = cells[0]!.map((_, column) => Math.max(3, ...cells.map((row) => row[column]!.length)));
-  const [head, ...body] = cells.map((row) => `| ${row.map((cell, i) => cell.padEnd(widths[i]!)).join(' | ')} |`);
-  return [head, `| ${widths.map((width) => '-'.repeat(width)).join(' | ')} |`, ...body].join('\n');
-}
-
-/** On one line. A # at the end would be taken for the end of the heading. */
-const heading = (text: string): string => escaped(linesOf(text).join(' ')).replace(/(?<=^| )#+$/, '\\$&');
-
-/** A line that is meant as an item of a list. One with nothing but marks is not. */
-const LIST_ITEM = /^-\s+(.*[^-:|\s].*)$/;
-
-/**
- * Keeps the lines, the empty lines between them, and lists with "- ", also one inside another.
- * Two spaces at the end of a line are a line break.
- */
-function typed(text: string): string {
-  let out = '';
-  // How far in she typed each list item that the line before is part of, the outermost first.
-  const items: number[] = [];
-  let emptyBefore = false;
-  for (const raw of rawLinesOf(text)) {
-    const line = raw.trim();
-    if (!line) {
-      emptyBefore = true;
-      continue;
-    }
-    const indent = /^\s*/.exec(raw)![0].replaceAll('\t', '    ').length;
-    const depthBefore = items.length;
-    while (items.length > 0 && items.at(-1)! >= indent) items.pop();
-    const [, item] = LIST_ITEM.exec(line) ?? [];
-    // Without an empty line, a line after a list would be read as part of its last item.
-    const apart = emptyBefore || (item === undefined && items.length < depthBefore);
-    if (out) out += apart ? '\n\n' : item === undefined ? '  \n' : '\n';
-    out += '  '.repeat(items.length) + (item === undefined ? escapedLine(line) : `- ${escapedLine(item)}`);
-    if (item !== undefined) items.push(indent);
-    emptyBefore = false;
-  }
-  return out;
-}
-
-const rawLinesOf = (text: string): string[] =>
-  text
-    .replaceAll('\0', '')
-    .trim()
-    .split(/\r\n|[\n\r\v\f\u0085\u2028\u2029]/);
-
-const linesOf = (text: string): string[] => rawLinesOf(text).map((line) => line.trim());
-
-/** What only has a meaning at the start of a line: headings, lists, quotes, rules, and the line under a heading or in a table. */
-const LINE_START = /^(?:#{1,6}(?=\s|$)|[-+*](?=\s|$)|>|=+$|[-:|\s]*-[-:|\s]*$|[*_][*_\s]*$)/;
-
-const escapedLine = (line: string): string =>
-  LINE_START.test(line) && !escaped(line).startsWith('\\')
-    ? `\\${escaped(line)}`
-    : escaped(line).replace(/^(\d{1,9})(?=[.)](?:\s|$))/, '$1\\');
-
-/** Puts a backslash only where Markdown would see something else than she typed, to keep it readable as plain text. */
-function escaped(line: string): string {
-  return line
-    .replace(/[\\`[]|<(?=[a-z/!?]|\S*@)|&(?=#?\w+;)|\*+|_+|~+/gi, (found, at: number) => {
-      const before = line.slice(0, at);
-      const after = line.slice(at + found.length);
-      const asTyped =
-        (/[*_]/.test(found) && /(?:^|\s)$/.test(before) && /^(?:\s|$)/.test(after)) ||
-        (found.startsWith('_') && /[\p{L}\p{N}]$/u.test(before) && /^[\p{L}\p{N}]/u.test(after)) ||
-        // About, as in "~5 mL". Only one that ends a word can strike something out, and three start a block of code.
-        (/^~~?$/.test(found) && /(?:^|\s)$/.test(before));
-      return asTyped ? found : found.replace(/./g, '\\$&');
-    });
-}
 
 // Without the ending and the number that one of two equal names gets. File systems allow 255, but Windows
 // limits the whole path too, and she may choose a folder deep inside others.

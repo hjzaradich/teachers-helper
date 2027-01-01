@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Navigate, Route, Routes, useNavigate } from 'react-router';
 import { ErrorText } from '../../components/ErrorText';
 import { useQuery } from '../../hooks/useQuery';
+import { AskLinks } from '../handoff/ask/AskLinks';
 import { Equipment } from './Equipment';
 import { Finder, NO_FILTERS, type Filters } from './Finder';
 import { EditLab, NewLab } from './LabEditor';
@@ -41,6 +42,7 @@ function LabList({ filters, onFilters }: { filters: Filters; onFilters(filters: 
           </button>
         </div>
       </div>
+      <AskLinks unitId={null} />
       <ErrorText text={labs.error ?? equipment.error} />
       {labs.data?.length === 0 && <p className="help">No labs yet. Choose New lab to write one.</p>}
       {labs.data && labs.data.length > 0 && equipmentAnswered && (

@@ -177,6 +177,11 @@ button:disabled {
   font-weight: 600;
 }
 
+.sidebar .count {
+  float: right;
+  color: var(--ink-quiet);
+}
+
 .top-bar {
   display: flex;
   justify-content: flex-end;
