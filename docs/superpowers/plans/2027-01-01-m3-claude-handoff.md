@@ -83,7 +83,7 @@ A track edits only its own row. Anything else goes to the joining session as a r
 
 ### Database migrations
 
-F1 adds one version with every table of this milestone, with the next free number. Milestone 2 adds one too, so until F4 this version may be renumbered and edited. After F4 it is never edited.
+F1 adds version 4, with every table of this milestone. Version 3 belongs to Milestone 2. The gap does no harm while Milestone 2 is not on `main`, because nobody's data meets version 4 before F4. Until F4 this version may be renumbered and edited. After F4 it is never edited.
 
 ### Joining, and the ledgers
 
@@ -98,7 +98,7 @@ src/shared/
   plans/words.ts                     kinds of lesson segment in words
 src/main/handoff/                    exists: formats, jobs, job-types. No Electron and no database in here.
   read-result.ts                     bytes -> checked answers
-  slides/base.pptx, build.ts         a deck as a PowerPoint file
+  slides/base.ts, build.ts           a deck as a PowerPoint file
 src/main/features/handoff/
   store.ts                           tables: batches, jobs, drafts
   folder.ts                          the folder: write a batch, look for results, clear
@@ -213,7 +213,7 @@ The first test also asserts that no entry of `seen` names a batch without its `r
 
 ### Task N3: Slides as a PowerPoint file
 
-**Files:** Create `src/main/handoff/slides/base.pptx`, `build.ts`. Test: `build.test.ts`. Use `scripts/make-slide-base.py`.
+**Files:** Create `src/main/handoff/slides/base.ts`, `build.ts`. Test: `build.test.ts`. Use `scripts/make-slide-base.py`, which writes `base.ts`: the base file as base64 in an ordinary module.
 
 **Interfaces:** Produces `function buildSlides(deck: SlideDeck): Uint8Array`.
 
@@ -243,7 +243,7 @@ it('survives what people and Claude type', () => { const read = open(deckOf({ ti
 Also: every part named in a relationship exists, and every part has a content type; the largest deck the schema allows (40 slides, 6 bullets of 200 characters and a table of 5 by 7); the sample deck has 12 slides and 12 notes. A script run by hand here, not in the suite, opens the sample and the largest deck with python-pptx and turns them into pictures with LibreOffice: look at each. Nothing may run off a slide that keeps to the instructions: 5 bullets of 15 words, or 2 bullets and a table of 5 by 7 with a few words in each cell. Beyond that the text may run off the bottom, since `lookAtSlides` already says `a lot of text for a slide`, but the file must still open.
 
 - [ ] **Step 2: Run to see them fail.** Expected: FAIL.
-- [ ] **Step 3: Implement.** Load the base with `?asset` or as base64 at build time, whichever also works in the packaged app; prove it there.
+- [ ] **Step 3: Implement.** The base is a module, so it needs no file at run time and the packaged app needs nothing special.
 - [ ] **Step 4: Run to see them pass.** Expected: all passed.
 - [ ] **Step 5: Commit** with the message `Slide files from a deck`. Put the sample file where the project owner can get it and ask them to open it in PowerPoint if the trial file was not opened yet.
 
@@ -434,7 +434,7 @@ it('keeps the draft when its unit is gone', () => { db.run('DELETE FROM unit'); 
 
 ### Task F4: Open the milestone branch (after Milestone 2 is on `main` and A1 to A3 are joined)
 
-- [ ] Merge `origin/main`, and give the migration the next free number. Read this plan against what Milestones 1 and 2 changed while being joined, and correct it in the same commit.
+- [ ] Merge `origin/main`, and check that version 4 follows Milestone 2's last version; renumber it if not. Read this plan against what Milestones 1 and 2 changed while being joined, and correct it in the same commit.
 - [ ] Put `AskLinks` on Rubrics. Add `addClaudeRubric(db, content: RubricDraft, now): string` in `features/grading/rubrics.ts`: sorts levels from most to fewest points, drops `basis`, and refuses two levels with equal points with `Two levels of “…” are worth the same points. Change one first.`
 - [ ] **The no-student-data test,** `src/main/features/handoff/no-student-data.test.ts`. Load the practice class, add a unit, files and comments, and ask for every job type with everything ticked; until A4 is there, the rubric job is made with `rubricDraftJob` directly. Look at all bytes that `send` writes: no full name, no code, and no preferred name as a whole word, apart from words that are in the fixed instructions themselves. A second test takes from the schema every table with a foreign key that leads to `student`, except `task`, and fails if `features/handoff/**` or `features/plans/**` has one of them after `FROM`, `JOIN`, `INTO`, `UPDATE` or `DELETE FROM`, or imports anything from the features people, capture, grading, samples or conference. The one import allowed is `addClaudeRubric` in `approve-rubric.ts`. `topic-labels.ts` may read `topic`, `kind` and `unit` of `comment`.
 - [ ] Run the whole suite and the packaged app. Push `m3-claude-handoff` and `mac-test/m3`, and expect both runs green. Tell A4 and B3 to start.
