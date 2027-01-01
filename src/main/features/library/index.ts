@@ -273,12 +273,16 @@ export function registerLibrary({ vault, settings, paths, onDay, mainWindow }: F
     async ({ text }) => {
       // The first scan can take long, or never end. What was read earlier is found without it.
       if (!indexed) updateIndex(libraryDir(), null);
-      const found = await index.search(text, MOST_HITS + 1);
+      const { hits, incomplete } = await index.search(text, MOST_HITS + 1);
       if (vault.state() !== 'unlocked') throw new PlainError("Teacher's Helper is locked.");
       return {
-        hits: vault.read((db) => searchHits(db, found.slice(0, MOST_HITS))),
-        more: found.length > MOST_HITS,
+        hits: vault.read((db) => searchHits(db, hits.slice(0, MOST_HITS))),
+        more: hits.length > MOST_HITS,
+        incomplete,
+        looking: !folder.hasLooked(),
         stillReading: index.remaining(),
+        readerDown: index.isDown(),
+        notRead: index.notRead(),
       };
     },
     unlocked,

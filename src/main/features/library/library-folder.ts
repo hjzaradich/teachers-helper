@@ -75,6 +75,11 @@ export class LibraryFolder {
     return { available: this.run?.dir === dir && this.run.opened, looseFiles: 0 };
   }
 
+  /** True once the folder in the settings has been looked through, or found to be gone. */
+  hasLooked(): boolean {
+    return this.seen?.dir === this.options.dir();
+  }
+
   /** Resolves once the vault says what the disk said after this call, or the vault is locked. */
   rescan(): Promise<void> {
     const dir = this.options.dir();

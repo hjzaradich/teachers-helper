@@ -233,12 +233,12 @@
 }
 
 .library .search-files + [role='status'],
-.library [role='status'] + .quiet {
+.library [role='status'] ~ .quiet {
   margin: 0;
 }
 
 /* The unit of a file that was found. A long name leaves room for that of the file. */
-.library .files .row > a {
+.library .files .place {
   flex: 0 1 auto;
   max-width: 40%;
   overflow-wrap: anywhere;

@@ -22,6 +22,12 @@ interface Hit {
   snippet: string | null;
 }
 
+interface Answer {
+  hits: Hit[];
+  /** True if text that was read could not be searched just now. Asking again later gives more. */
+  incomplete: boolean;
+}
+
 /** For one file, and for the start of the process. */
 const TIMEOUT_MS = 30_000;
 /** After this a search is answered from the names, because the process is busy with a file. */
@@ -47,6 +53,8 @@ interface Entry {
   file: FileToRead;
   state: State;
   missing: boolean;
+  /** True if its text was there for searching before the process was last started. */
+  wasDone: boolean;
   /** When it was last asked for with `read`. 0: never. */
   triedAt: number;
   /** How often that took too long because it had to be downloaded. */
@@ -92,7 +100,7 @@ export class LibraryIndex {
       // The type decides how a file is read, so a new one counts as a change.
       const file = { key, path, bytes, stamp: `${FORMAT} ${bytes} ${modifiedMs} ${extname(path).toLowerCase()}` };
       if (before?.file.stamp !== file.stamp) {
-        this.entries.set(key, { doc: { key, name, text: '' }, file, state: 'new', missing, triedAt: 0, timeouts: 0 });
+        this.entries.set(key, { doc: { key, name, text: '' }, file, state: 'new', missing, wasDone: false, triedAt: 0, timeouts: 0 });
       } else {
         const elsewhere = before.file.path !== path || before.missing;
         if (before.state === 'unreachable' && (elsewhere || Date.now() - before.triedAt >= retryAfter(before))) before.state = 'unread';
@@ -107,7 +115,7 @@ export class LibraryIndex {
   }
 
   /** Always answers, and within two seconds. By name only if the process cannot answer. */
-  search(query: string, limit: number): Promise<Hit[]> {
+  search(query: string, limit: number): Promise<Answer> {
     if (!this.worker?.ready) return Promise.resolve(this.byName(query, limit));
     const id = ++this.searchId;
     return new Promise((resolve) => {
@@ -115,7 +123,8 @@ export class LibraryIndex {
         clearTimeout(timer);
         this.searches.delete(id);
         // The process may not have heard yet that a file is gone.
-        resolve(hits?.filter(({ key }) => this.entries.has(key)) ?? this.byName(query, limit));
+        if (!hits) return resolve(this.byName(query, limit));
+        resolve({ hits: hits.filter(({ key }) => this.entries.has(key)), incomplete: this.isComingBack() });
       };
       const timer = setTimeout(() => answer(null), SEARCH_MS);
       this.searches.set(id, answer);
@@ -129,18 +138,31 @@ export class LibraryIndex {
     return [...this.entries.values()].filter((entry) => entry.state === 'new' || isToRead(entry)).length;
   }
 
+  /** How many files are found by name only because the disk did not give them. Zero if nothing is read at all. */
+  notRead(): number {
+    if (this.stopped || this.isDown()) return 0;
+    return [...this.entries.values()].filter((entry) => entry.state === 'unreachable' || (entry.state === 'unread' && entry.missing)).length;
+  }
+
+  /** True if the process has been given up, so that files are found by name only. */
+  isDown(): boolean {
+    return this.ends >= MAX_ENDS;
+  }
+
   /** Ends the process. After this, files are found by name only. */
   stop(): void {
     this.stopped = true;
     this.release()?.child.kill();
   }
 
-  private byName(query: string, limit: number): Hit[] {
-    return find([...this.entries.values()].map(({ doc }) => doc), query, limit);
+  private byName(query: string, limit: number): Answer {
+    const hits = find([...this.entries.values()].map(({ doc }) => doc), query, limit);
+    return { hits, incomplete: this.entries.size > 0 && !this.stopped && !this.isDown() };
   }
 
-  private isDown(): boolean {
-    return this.ends >= MAX_ENDS;
+  /** True while text that could be searched before a restart of the process has not all been loaded again. */
+  private isComingBack(): boolean {
+    return [...this.entries.values()].some((entry) => entry.wasDone && (entry.state === 'new' || isToRead(entry)));
   }
 
   private send(message: ToWorker): void {
@@ -181,7 +203,9 @@ export class LibraryIndex {
     // Without a listener this would be thrown in the app. 'exit' follows.
     child.on('error', () => {});
     // A new process knows no text, so what was read has to be loaded again.
-    for (const entry of this.entries.values()) if (entry.state === 'done') entry.state = 'new';
+    for (const entry of this.entries.values()) {
+      if (entry.state === 'done') Object.assign(entry, { state: 'new', wasDone: true });
+    }
     this.startClock();
     this.send({ do: 'start', dir: this.options.dir, files: [...this.entries.values()].map(({ doc }) => ({ key: doc.key, name: doc.name })) });
   }

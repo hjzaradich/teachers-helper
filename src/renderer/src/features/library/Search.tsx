@@ -1,17 +1,17 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { useLocation } from 'react-router';
 import { MAX_SEARCH } from '../../../../shared/contract/library';
 import { ErrorText } from '../../components/ErrorText';
 import { Field } from '../../components/Field';
 import { SearchResults } from './SearchResults';
-import { useSearch } from './useSearch';
+import { useSearch, useSearchText } from './useSearch';
 
 /** Navigating to all units with this state puts the focus in the field. */
 export const SEARCH_FILES = { show: 'search' };
 
 /** The field, and below it what was found. With an empty field, `children` is there instead. */
 export function Search({ children }: { children: ReactNode }) {
-  const [text, setText] = useState('');
+  const [text, setText] = useSearchText();
   const { found, error } = useSearch(text);
   const field = useFocusOnRequest();
   const results = useRef<HTMLUListElement>(null);
@@ -39,7 +39,7 @@ export function Search({ children }: { children: ReactNode }) {
         />
         <ErrorText text={error} id={errorId} />
       </div>
-      {found && <SearchResults {...found} list={results} onLeave={() => field.current?.focus()} />}
+      {found && <SearchResults found={found} list={results} onLeave={() => field.current?.focus()} />}
       {/* Only out of sight, so that a name she has half typed there stays. */}
       <div hidden={found !== null}>{children}</div>
     </>

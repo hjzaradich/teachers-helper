@@ -13,6 +13,19 @@ const calls = (app: ElectronApplication, name: 'openedPaths' | 'previewedPaths' 
 const indexProcesses = (app: ElectronApplication) =>
   app.evaluate(({ app: electron }) => electron.getAppMetrics().filter(({ name }) => name === 'Library index').length);
 
+type Answer = { names?: string[]; error?: string; incomplete?: boolean; looking?: boolean; stillReading?: number; readerDown?: boolean; notRead?: number };
+/** From now on every search gets this answer. */
+const answerWith = (app: ElectronApplication, { names = [], error, ...rest }: Answer) =>
+  app.evaluate(({ ipcMain }, { names, error, rest }) => {
+    const hits = names.map((name) => ({ materialId: name, unitId: 'u', name, unitName: 'Enzymes', courseName: 'Biology', snippet: null }));
+    const value = { hits, more: false, incomplete: false, looking: false, stillReading: 0, readerDown: false, notRead: 0, ...rest };
+    ipcMain.removeHandler('library:search');
+    ipcMain.handle('library:search', () => (error ? { ok: false, message: error } : { ok: true, value }));
+  }, { names, error, rest });
+/** As when something in the library changed. */
+const changeLibrary = (app: ElectronApplication) =>
+  app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send('data:changed', { tables: ['material'] }));
+
 /** The folder of the course, with each file in its unit. */
 async function fill(documentsDir: string, files: Record<string, string | { sample: string }>): Promise<string> {
   const course = path.join(documentsDir, "Teacher's Helper", 'Library', 'Biology');
@@ -40,6 +53,7 @@ test('finds a phrase inside a file, opens it, and follows what changes on the di
   await field(page).fill('a note on Aquaporins');
   await expect(found(page)).toHaveCount(1);
   await expect(found(page)).toContainText('Transport notes.docx');
+  await expect(found(page)).toContainText('Biology');
   await expect(found(page).locator('mark')).toHaveText('A note on aquaporins');
   await expect(page.getByRole('link', { name: 'Enzymes', exact: true })).toHaveCount(0);
   expect(page.url()).not.toMatch(/aquaporins/i);
@@ -124,10 +138,11 @@ test('says how many files are still being read, and asks again by itself until t
     const state = Object.assign(globalThis, { asked: [] as string[], left: 12, late: null as null | (() => void) });
     ipcMain.removeHandler('library:search');
     ipcMain.handle('library:search', async (_, { text }: { text: string }) => {
+      const CALM = { incomplete: false, looking: false, readerDown: false, notRead: 0 };
       state.asked.push(text);
       if (text === 'slow') await new Promise<void>((resolve) => (state.late = resolve));
-      const hits = state.left > 0 && text !== 'slow' ? [] : [{ materialId: text, unitId: 'u', name: `${text}.txt`, unitName: 'Enzymes', snippet: null }];
-      return { ok: true, value: { hits, more: text === 'many', stillReading: state.left } };
+      const hits = state.left > 0 && text !== 'slow' ? [] : [{ materialId: text, unitId: 'u', name: `${text}.txt`, unitName: 'Enzymes', courseName: 'Biology', snippet: null }];
+      return { ok: true, value: { ...CALM, hits, more: text === 'many', stillReading: state.left } };
     });
   });
   const set = (left: number) => app.evaluate((_, n) => void ((globalThis as any).left = n), left);
@@ -178,4 +193,101 @@ test('finds what was read earlier after a restart without the library', async ({
   await expect(found(page).locator('mark')).toHaveText('catalase');
   await found(page).press('Enter');
   await expect(page.getByRole('alert')).toContainText('Your library folder cannot be opened.');
+});
+
+test('keeps what was found while the contents cannot be searched, and the focus when a file goes', async ({ launchApp, documentsDir }) => {
+  const ctx = await launchApp(); await completeFirstRun(ctx, 'correct horse'); const { page, app } = ctx;
+  await fill(documentsDir, { 'Enzymes/a.txt': 'catalase works fast' });
+  await goTo(page, 'Teaching');
+  // The real process is ended while she looks at what it found.
+  await field(page).fill('catalase');
+  await expect(found(page)).toHaveCount(1);
+  await field(page).press('ArrowDown');
+  await found(page).evaluate((li) => void ((window as any).sameRow = li));
+  await app.evaluate(({ app: electron }) => process.kill(electron.getAppMetrics().find(({ name }) => name === 'Library index')!.pid));
+  await changeLibrary(app);
+  await page.waitForTimeout(3000);
+  expect(await found(page).evaluate((li) => li === (window as any).sameRow && li === document.activeElement)).toBe(true);
+
+  await answerWith(app, { names: ['1', '2', '3'] });
+  await changeLibrary(app);
+  await expect(found(page)).toHaveCount(3);
+  await found(page).nth(1).focus();
+  await answerWith(app, { names: ['3'], incomplete: true });
+  await changeLibrary(app);
+  await page.waitForTimeout(500);
+  await expect(found(page)).toHaveCount(3);
+  // It asks again by itself.
+  await answerWith(app, { names: ['1', '3'] });
+  await expect(found(page)).toHaveCount(2);
+  await expect(found(page).nth(1)).toBeFocused();
+  await answerWith(app, { names: ['1'] });
+  await changeLibrary(app);
+  await expect(found(page)).toHaveCount(1);
+  await expect(found(page)).toBeFocused();
+  await answerWith(app, {});
+  await changeLibrary(app);
+  await expect(field(page)).toBeFocused();
+
+  // For a new text, what has such a name, and no claim that this is all.
+  await answerWith(app, { incomplete: true });
+  await field(page).fill('new');
+  await expect(page.getByText('No files found by name yet.')).toBeVisible();
+  await expect(page.getByText('The text inside your files is still being searched. More may turn up.')).toBeVisible();
+  await answerWith(app, { names: ['1'] });
+  await expect(found(page)).toHaveCount(1);
+  await expect(page.getByText('still being searched')).toHaveCount(0);
+});
+
+test('says why files are not found by what is in them, and asks again after a failure', async ({ launchApp, documentsDir }) => {
+  const ctx = await launchApp(); await completeFirstRun(ctx, 'correct horse'); const { page, app } = ctx;
+  await fill(documentsDir, { 'Enzymes/a.txt': 'x' });
+  await goTo(page, 'Teaching');
+  const status = page.getByRole('main').getByRole('status');
+  await answerWith(app, { readerDown: true });
+  await field(page).fill('one');
+  await expect(status).toHaveText('No files found by name.');
+  await expect(page.getByText('Files can only be found by name right now. Quit and reopen the app to search inside them.')).toBeVisible();
+  await answerWith(app, { notRead: 3 });
+  await field(page).fill('two');
+  await expect(page.getByText('3 files could not be read yet, so they can only be found by name.')).toBeVisible();
+  await answerWith(app, { notRead: 1 });
+  await changeLibrary(app);
+  await expect(page.getByText('1 file could not be read yet, so it can only be found by name.')).toBeVisible();
+  await answerWith(app, { looking: true });
+  await field(page).fill('three');
+  await expect(status).toHaveText('Your library is still being looked through. More may turn up.');
+  await answerWith(app, { names: ['a'], stillReading: 2 });
+  await expect(found(page)).toHaveCount(1);
+
+  // A refresh that fails leaves the list, and is tried again.
+  await answerWith(app, { error: 'It did not work.' });
+  await expect(page.getByRole('alert')).toHaveText('It did not work.');
+  await expect(found(page)).toHaveCount(1);
+  await answerWith(app, { names: ['a', 'b'] });
+  await expect(found(page)).toHaveCount(2);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  // A first search that fails does not leave the files of another.
+  await answerWith(app, { error: 'It did not work.' });
+  await field(page).fill('four');
+  await expect(page.getByRole('alert')).toHaveText('It did not work.');
+  await expect(found(page)).toHaveCount(0);
+});
+
+test('keeps the text while she looks at a unit, until a lock', async ({ launchApp, documentsDir }) => {
+  const ctx = await launchApp(); await completeFirstRun(ctx, 'correct horse'); const { page } = ctx;
+  await fill(documentsDir, { 'Enzymes/a.txt': 'catalase' });
+  await goTo(page, 'Teaching');
+  await field(page).fill('catalase');
+  await found(page).getByRole('link', { name: 'Enzymes' }).click();
+  await expect(page.getByRole('heading', { name: 'Enzymes' })).toBeVisible();
+  await page.goBack();
+  await expect(field(page)).toHaveValue('catalase');
+  await expect(found(page)).toHaveCount(1);
+  expect(page.url()).not.toContain('catalase');
+  await page.getByRole('button', { name: 'Lock' }).click();
+  await page.getByLabel('Passcode', { exact: true }).fill('correct horse');
+  await page.getByRole('button', { name: 'Unlock' }).click();
+  await goTo(page, 'Teaching');
+  await expect(field(page)).toHaveValue('');
 });

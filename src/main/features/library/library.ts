@@ -94,12 +94,15 @@ export function listForIndex(db: Db, dir: string, found: Found | null): IndexedF
 /** What the search index found, as the vault knows it now. Files that are no longer in the vault are left out. */
 export function searchHits(db: Db, found: { key: string; snippet: string | null }[]): SearchHit[] {
   return found.flatMap(({ key, snippet }) => {
-    const row = db.get<{ path: string; unitId: string; unitName: string }>(
-      `SELECT material.path, unit.id AS unitId, unit.name AS unitName
-       FROM material JOIN unit ON unit.id = material.unit_id WHERE material.id = ?`,
+    const row = db.get<{ path: string } & Pick<SearchHit, 'unitId' | 'unitName' | 'courseName'>>(
+      `SELECT material.path, unit.id AS unitId, unit.name AS unitName, course.name AS courseName
+       FROM material JOIN unit ON unit.id = material.unit_id JOIN course ON course.id = unit.course_id
+       WHERE material.id = ?`,
       [key],
     );
-    return row ? [{ materialId: key, unitId: row.unitId, name: fileName(row.path), unitName: row.unitName, snippet }] : [];
+    if (!row) return [];
+    const { path, ...place } = row;
+    return [{ materialId: key, name: fileName(path), ...place, snippet }];
   });
 }
 

@@ -35,8 +35,30 @@ export interface SearchHit {
   unitId: string;
   name: string;
   unitName: string;
+  /** Units in two courses can have the same name. */
+  courseName: string;
   /** Null if only the name matched. */
   snippet: string | null;
+}
+
+export interface SearchAnswer {
+  /** At most 50. */
+  hits: SearchHit[];
+  /** True if there are others. */
+  more: boolean;
+  /**
+   * True if text that was read could not be searched just now, such as while the process that does it is busy or
+   * starting again. Files are then missing here that a later answer will have.
+   */
+  incomplete: boolean;
+  /** True until the library folder has been looked through once. */
+  looking: boolean;
+  /** How many files are still to be read, so more may turn up. */
+  stillReading: number;
+  /** True if no file is read or searched inside any more until the app is started again. */
+  readerDown: boolean;
+  /** How many files the disk did not give, such as those still in iCloud. They are not in `stillReading`. */
+  notRead: number;
 }
 
 /** How long a search can be, in characters. */
@@ -56,8 +78,7 @@ export interface LibraryInvoke {
   'library:preview': [{ materialId: string }, void];
   /** Shows a file or a unit's folder in Finder. */
   'library:reveal': [{ materialId: string } | { unitId: string }, void];
-  /** At most 50 files, and `more` if there are others. `stillReading` is how many have not been read yet, so more may turn up. */
-  'library:search': [{ text: string }, { hits: SearchHit[]; more: boolean; stillReading: number }];
+  'library:search': [{ text: string }, SearchAnswer];
 }
 
 export const LIBRARY_CHANNELS: Record<keyof LibraryInvoke, true> = {

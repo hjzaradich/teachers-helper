@@ -3,7 +3,7 @@ import * as fsp from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import type { LibraryView, SearchHit } from '../../../shared/contract/library';
+import type { LibraryView, SearchAnswer } from '../../../shared/contract/library';
 import { generateRecoveryCode } from '../../crypto/recovery-code';
 import { configureIpc } from '../../ipc/register';
 import { resolvePaths } from '../../paths';
@@ -23,7 +23,7 @@ const { listeners, appEvents, shown, opened, previewed, quits, system, workers }
   previewed: [] as string[],
   quits: [] as string[],
   workers: [] as FakeProcess[],
-  system: { isMac: true, busy: false, openError: '', copying: null as (() => Promise<void>) | null, reading: null as ((path: string) => unknown) | null },
+  system: { isMac: true, busy: false, dies: false, openError: '', copying: null as (() => Promise<void>) | null, reading: null as ((path: string) => unknown) | null },
 }));
 
 vi.mock('../../platform', () => ({
@@ -47,7 +47,10 @@ vi.mock('node:fs/promises', async (original) => {
 
 vi.mock('./index-process', () => ({
   forkIndexWorker: () => {
-    const worker = new FakeProcess((message) => (system.busy && message.do === 'search' ? 'hold' : undefined));
+    const worker = new FakeProcess((message, self) => {
+      if (system.dies) setImmediate(() => self.exit());
+      return system.busy && message.do === 'search' ? 'hold' : undefined;
+    });
     workers.push(worker);
     return worker;
   },
@@ -84,7 +87,7 @@ const put = (path: string) => {
 beforeEach(async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
   for (const calls of [shown, opened, previewed, quits, workers]) calls.length = 0;
-  Object.assign(system, { isMac: true, busy: false, openError: '', copying: null, reading: null });
+  Object.assign(system, { isMac: true, busy: false, dies: false, openError: '', copying: null, reading: null });
   root = realpathSync(mkdtempSync(join(tmpdir(), 'th-library-handlers-')));
   dir = join(root, 'Library');
   mkdirSync(dir);
@@ -435,8 +438,8 @@ it('answers nothing while locked, and takes no field it does not know', async ()
   }
 });
 
-type Answer = { hits: SearchHit[]; more: boolean; stillReading: number };
-const search = async (text: string) => (await ask('library:search', { text })).value as Answer;
+const CALM = { more: false, incomplete: false, looking: false, stillReading: 0, readerDown: false, notRead: 0 };
+const search = async (text: string) => (await ask('library:search', { text })).value as SearchAnswer;
 const write = (path: string, text: string) => {
   put(path);
   writeFileSync(join(dir, path), text);
@@ -445,7 +448,7 @@ const allRead = () => vi.waitFor(async () => expect((await search('x')).stillRea
 
 it('starts nothing for an empty library, and finds files by what is in them, however the disk spells them', async () => {
   await get();
-  expect(await search('osmosis')).toEqual({ hits: [], more: false, stillReading: 0 });
+  expect(await search('osmosis')).toEqual({ hits: [], ...CALM });
   expect(workers).toHaveLength(0);
   write('Biology/Ge\u0301ne\u0301tique/Re\u0301sume\u0301.txt', 'Osmosis moves water');
   await ask('library:rescan');
@@ -454,10 +457,9 @@ it('starts nothing for an empty library, and finds files by what is in them, how
   const unit = (await get()).courses[0].units[0];
   expect(await search('moves water')).toEqual({
     hits: [
-      { materialId: unit.materials[0].id, unitId: unit.id, name: 'R\u00e9sum\u00e9.txt', unitName: 'G\u00e9n\u00e9tique', snippet: 'Osmosis moves water' },
+      { materialId: unit.materials[0].id, unitId: unit.id, name: 'R\u00e9sum\u00e9.txt', unitName: 'G\u00e9n\u00e9tique', courseName: 'Biology', snippet: 'Osmosis moves water' },
     ],
-    more: false,
-    stillReading: 0,
+    ...CALM,
   });
   expect(readdirSync(join(root, 'user', 'library-index'))).toHaveLength(1);
   appEvents.get('will-quit')!({});
@@ -493,7 +495,9 @@ it('finds by name before the first look at the disk has ended', async () => {
     const unitId = saveUnit(db, courseId, 'Enzymes', 'Enzymes');
     db.run('INSERT INTO material(id, unit_id, path, kind, bytes, modified_ms) VALUES(?, ?, ?, ?, ?, ?)', ['m', unitId, 'a.txt', 'other', 1, 1]);
   }, ['unit', 'material']);
-  expect((await search('a.txt')).hits).toMatchObject([{ materialId: 'm', snippet: null }]);
+  expect(await search('a.txt')).toMatchObject({ hits: [{ materialId: 'm', snippet: null }], looking: true });
+  await get();
+  expect((await search('a.txt')).looking).toBe(false);
 });
 
 it('gives at most 50 files, and says that there are more', async () => {
@@ -514,4 +518,51 @@ it('answers a search that a lock came in between with that it is locked', async 
   const answer = ask('library:search', { text: 'osmosis' });
   await vault.lock();
   expect(await answer).toEqual({ ok: false, message: "Teacher's Helper is locked." });
+});
+
+it('says when the process is too busy to search, and when it does not run any more', async () => {
+  write('Biology/Enzymes/a.txt', 'osmosis');
+  await get();
+  await allRead();
+  system.busy = true;
+  expect(await search('osmosis')).toMatchObject({ hits: [], incomplete: true, readerDown: false });
+  system.busy = false;
+  expect(await search('osmosis')).toMatchObject({ hits: [{ name: 'a.txt' }], incomplete: false });
+  system.dies = true;
+  workers.at(-1)!.exit();
+  await vi.waitFor(async () => expect((await search('a.txt')).readerDown).toBe(true));
+  expect(await search('a.txt')).toEqual({ ...CALM, hits: [expect.objectContaining({ name: 'a.txt' })], readerDown: true });
+});
+
+it('counts files that could not be read yet apart from those still to be read', async () => {
+  write('Biology/Enzymes/a.txt', 'osmosis');
+  await get();
+  await allRead();
+  vault.write((db) => {
+    const courseId = saveCourse(db, 'Biology', 'Biology');
+    const unitId = saveUnit(db, courseId, 'Cells', 'Cells');
+    for (const name of ['never.txt', 'photo.png']) {
+      db.run('INSERT INTO material(id, unit_id, path, kind, bytes, modified_ms) VALUES(?, ?, ?, ?, ?, ?)', [name, unitId, name, 'other', 1, 1]);
+    }
+  }, ['unit', 'material']);
+  await ask('library:rescan');
+  await vi.waitFor(async () => expect(await search('never')).toMatchObject({ hits: [{ name: 'never.txt' }], stillReading: 0, notRead: 1 }));
+});
+
+it('still finds what it read after another library folder was chosen and then the first one again', async () => {
+  write('Biology/Enzymes/a.txt', 'osmosis');
+  await get();
+  await allRead();
+  const first = dir;
+  dir = join(root, 'Other');
+  write('Chemistry/Atoms/b.txt', 'electrons');
+  await get();
+  await allRead();
+  expect((await search('electrons')).hits).toMatchObject([{ name: 'b.txt', courseName: 'Chemistry' }]);
+  expect((await search('osmosis')).hits).toMatchObject([{ name: 'a.txt' }]);
+  dir = first;
+  await get();
+  await allRead();
+  expect((await search('osmosis')).hits).toMatchObject([{ name: 'a.txt', snippet: 'osmosis' }]);
+  expect(workers.flatMap((worker) => worker.read())).toHaveLength(2);
 });

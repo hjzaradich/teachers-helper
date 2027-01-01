@@ -49,7 +49,7 @@ function asListed(name: string, key = name): IndexedFile {
   return { key, path: join(root, name), name, bytes: size, modifiedMs: Math.trunc(mtimeMs) };
 }
 const allRead = (i: LibraryIndex) => vi.waitFor(() => expect(i.remaining()).toBe(0), { timeout: 3000, interval: 5 });
-const keys = async (i: LibraryIndex, query: string) => (await i.search(query, 99)).map(({ key }) => key);
+const keys = async (i: LibraryIndex, query: string) => (await i.search(query, 99)).hits.map(({ key }) => key);
 const reads = () => started.flatMap((p) => p.read());
 const kept = () => readdirSync(cache);
 
@@ -66,7 +66,7 @@ it('goes on after a file that hangs or ends the process', async () => {
   await allRead(first);
   expect(started).toHaveLength(3);
   expect(started[0].ended).toBe(true);
-  expect(await first.search('osmosis', 9)).toEqual([{ key: '3 fine.txt', snippet: 'osmosis' }]);
+  expect((await first.search('osmosis', 9)).hits).toEqual([{ key: '3 fine.txt', snippet: 'osmosis' }]);
   expect(await keys(first, 'hangs')).toEqual(['1 hangs.txt']);
   await vi.waitFor(() => expect(kept()).toHaveLength(3));
 
@@ -112,14 +112,14 @@ it('finds a renamed file by its new name without reading it again, unless its ty
   index!.update([asListed('new.txt', 'id')]);
   expect(index!.remaining()).toBe(0);
   expect(await keys(index!, 'old')).toEqual([]);
-  expect(await index!.search('new', 9)).toEqual([{ key: 'id', snippet: null }]);
-  expect(await index!.search('osmosis', 9)).toEqual([{ key: 'id', snippet: '<b>osmosis</b>' }]);
+  expect((await index!.search('new', 9)).hits).toEqual([{ key: 'id', snippet: null }]);
+  expect((await index!.search('osmosis', 9)).hits).toEqual([{ key: 'id', snippet: '<b>osmosis</b>' }]);
   expect(reads()).toEqual(['id']);
 
   renameSync(join(root, 'new.txt'), join(root, 'new.html'));
   index!.update([asListed('new.html', 'id')]);
   await allRead(index!);
-  expect(await index!.search('osmosis', 9)).toEqual([{ key: 'id', snippet: 'osmosis' }]);
+  expect((await index!.search('osmosis', 9)).hits).toEqual([{ key: 'id', snippet: 'osmosis' }]);
 });
 
 it('forgets a file that is gone, also one removed while it is being read or while the app was closed', async () => {
@@ -285,9 +285,12 @@ it.each([
   const file = put('a.txt', 'osmosis');
   index.update([file]);
   await allRead(index);
-  expect(await index.search('a.txt', 9)).toEqual([{ key: 'a.txt', snippet: null }]);
+  expect((await index.search('a.txt', 9)).hits).toEqual([{ key: 'a.txt', snippet: null }]);
   index.update([file, put('b.txt', 'osmosis')]);
   expect(index.remaining()).toBe(0);
+  expect(index.isDown()).toBe(true);
+  expect(index.notRead()).toBe(0);
+  expect((await index.search('b', 9)).incomplete).toBe(false);
   expect(await keys(index, 'b')).toEqual(['b.txt']);
   expect(forks).toBe(3);
   expect(log).toHaveBeenCalledTimes(1);
@@ -309,7 +312,7 @@ it('answers every search: by name within two seconds if the process is busy, at 
   const files = [put('a.txt', 'osmosis'), put('osmosis.txt', '')];
   open((message) => (message.do === 'search' ? 'hold' : undefined)).update(files);
   await allRead(index!);
-  const byName = [{ key: 'osmosis.txt', snippet: null }];
+  const byName = { hits: [{ key: 'osmosis.txt', snippet: null }], incomplete: true };
 
   vi.useFakeTimers();
   let answer: unknown;
@@ -326,8 +329,41 @@ it('answers every search: by name within two seconds if the process is busy, at 
   await allRead(index!);
   const whenStopped = index!.search('osmosis', 9);
   index!.stop();
-  expect(await whenStopped).toEqual(byName);
-  expect(await index!.search('osmosis', 9)).toEqual(byName);
+  // Nothing will come of asking again.
+  const last = { ...byName, incomplete: false };
+  expect(await whenStopped).toEqual(last);
+  expect(await index!.search('osmosis', 9)).toEqual(last);
+});
+
+it('says that an answer is incomplete until all text is back after a restart', async () => {
+  let holding = false;
+  open((message) => (holding && message.do === 'load' && message.file.key === 'b.txt' ? 'hold' : undefined));
+  index!.update([put('a.txt', 'osmosis'), put('b.txt', 'osmosis')]);
+  await allRead(index!);
+  expect(await index!.search('osmosis', 9)).toMatchObject({ hits: { length: 2 }, incomplete: false });
+  holding = true;
+  started[0].exit();
+  expect(await index!.search('osmosis', 9)).toEqual({ hits: [], incomplete: true });
+  await vi.waitFor(() => expect(index!.remaining()).toBe(1));
+  expect(await index!.search('osmosis', 9)).toMatchObject({ hits: [{ key: 'a.txt' }], incomplete: true });
+  holding = false;
+  started[1].exit();
+  await allRead(index!);
+  expect(await index!.search('osmosis', 9)).toMatchObject({ hits: { length: 2 }, incomplete: false });
+});
+
+it('counts the files that were never read because the disk did not give them, and no others', async () => {
+  const gone = put('gone.txt', 'osmosis');
+  renameSync(gone.path, join(root, 'away'));
+  const neverThere = { ...put('b.txt', 'x'), missing: true };
+  open().update([gone, neverThere, { ...neverThere, key: 'photo', path: join(root, 'photo.png') }, put('broken.pdf', 'x'), put('a.txt', 'x')]);
+  await allRead(index!);
+  expect(index!.notRead()).toBe(2);
+  renameSync(join(root, 'away'), gone.path);
+  index!.update([{ ...gone, missing: true }]);
+  index!.update([gone]);
+  await allRead(index!);
+  expect(index!.notRead()).toBe(0);
 });
 
 it('ends the process with stop, and starts no other', async () => {
