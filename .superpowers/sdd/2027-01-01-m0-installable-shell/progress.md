@@ -129,3 +129,8 @@ Briefs, reports and review packages sit beside this file and are not versioned.
 - Task 12: Ruling: a hanging backup folder holds a quit for at most 15 seconds — costs one missing backup.
 - Task 12: Ruling: pruning keeps every backup of the current day — "newest per day" taken literally would delete this morning's backup when she presses Back up now, and two listed tests expect both — costs a little disk space.
 - Task 12: review round 1 found two Important: a backup copied a file damaged on disk and could later replace the good one; a restore that failed at the last file left the new keys file beside the old data. Six minors.
+- Task 12: fix round 1/5 (8 addressed, 0 open; commit 3700028)
+- Task 12: complete (commits 034a245..3700028, review clean)
+- Task 12: minor (deferred to the first milestone with attachments): a restore reads all attachments into memory, without a time limit of its own, and a quit deadline that passes during that read could cut the replacement short (the copy aside exists by then).
+- Task 12: for the Mac checklist (Task 15): none beyond the plan's item 12.
+- CI: GitHub had no free Mac machine for the run at d47682f either. Repeated at 3700028.
