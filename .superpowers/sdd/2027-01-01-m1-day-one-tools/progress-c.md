@@ -32,3 +32,10 @@ Branch: `claude/project-thread-63wskd`, from `m1-day-one-tools` at 0dff59e. Befo
 
 ## Tasks
 
+- Task C1: complete (commits b0482eb..14bb2ec, review clean)
+- Task C1: Ruling: three of the review's minors go into C2 as a commit of their own: `safetyReset` only when a confirmation was removed, plain decimals only in number fields, and a way to add a row in the middle of a list — a forgotten step 2 would mean retyping the rest — costs nothing if wrong.
+- Task C1: Ruling: a lock drops unsaved edits in the lab editor, as it does everywhere since Milestone 0 — a lock must never wait for an answer — costs her the unsaved edit; for the joining session to weigh with the same deferred item of Milestone 0.
+- Task C1: minor (deferred): closing the window or quitting with unsaved edits does not ask; the main-process part belongs to the joining session.
+- Task C1: minor (deferred): `LabEditor.tsx` is long; its field layouts could have a file of their own.
+- For J1: try the unit picker and the unit name on the lab page with Track B's `library:get`; its "no handler" line in the log must be gone.
+- For C4: replace the stand-in in `e2e/labs.spec.ts` for the "starts over" sentence with real confirmations; move the reading step out of `LabPage.tsx`.
