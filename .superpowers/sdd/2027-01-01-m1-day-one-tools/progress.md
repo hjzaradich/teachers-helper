@@ -1,0 +1,37 @@
+# SDD ledger — plan: docs/superpowers/plans/2027-01-01-m1-day-one-tools.md
+
+Spec: docs/superpowers/specs/2027-01-01-teachers-helper-design.md (read). This file covers the foundation (F1-F3) and the joins (J1, J2).
+The tracks keep `progress-a.md`, `progress-b.md` and `progress-c.md`. Milestone branch: `m1-day-one-tools`.
+
+## Pre-flight scan
+
+| Tasks | Produced against consumed | Found |
+|---|---|---|
+| M0 14, F1 | `ipc-contract.ts` | F1 waits for M0 Task 14 |
+| M0 13, F1 | Export tests list every table and the `task.csv` header | F1 updates both; listed in its files |
+| F1, F2 | `Task`, `SafetyStep`, `LabContent` used by the contract files | Agree |
+| F1, A1 | Stars, `updateTask`, links | Agree |
+| F1, A2 | `starter_seed`, checklist tables | Agree |
+| F1, C1-C4 | Lab tables, `labRecordSchema`, `safetySteps` | Agree |
+| F1, C3 | `addTask` with `source`, `labRunId`, `prepDaysBefore` | Agree |
+| F2, F3 | `FeatureContext.printer` exists before the printer | Stub in F2, replaced in F3 |
+| F2, A2, C1 | `onDay` must have run before Today is asked for | P1 |
+| F2, A5 | `reminderTime` | Agree |
+| F2, B2 | `pathsOf`, rescans on `onDay` | Agree |
+| F3, A4, C4 | `html`, `Printer.output`, `testHooks.pdfs` | Agree |
+| F3, B4 | `unpdf`, `fflate` in the lock file | F3 adds both |
+| A2, C1 | Both seed at the first unlock, so the first unlock is a change | P2 |
+| B2, C5 | File names made safe twice | On purpose; J1 makes it one |
+| A, B, C | Shared files | None, by the ownership table |
+
+Each task against itself: arithmetic in A1, A2, B1, C3 worked by hand, agrees. Tests given only as a comment in A5, B2, B4 and C1 name their cases and outcomes; the implementer writes them out.
+
+### Rulings
+
+- P1 Ruling: `DayWatch.unlocked()` runs before `vault:state` is broadcast to the windows — otherwise Today could be drawn without the checklist that starts that day — costs nothing if wrong.
+- P2 Ruling: a Milestone 0 test that counts backups or saves after first run may be changed to allow for the starter content being added, but never to check less — costs nothing if wrong.
+- P3 Ruling: `setNow` in the test hooks moves `ctx.clock` only, not timers or auto-lock — costs a test edit if wrong.
+- The plan's section "Choices made where the spec is silent" counts as rulings of this ledger.
+
+## Tasks
+
