@@ -57,3 +57,8 @@ Branch: `claude/project-thread-63wskd`, from `m1-day-one-tools` at 0dff59e. Befo
 - Task C4: minor (deferred): a tick carries no mark of which version of the lab she saw. With one window there is no way to reach this today. Before Claude drafts can change a lab under an open page (Milestone 3): `labs:get` gives a fingerprint of the content, and `labs:confirmSafety` and `labs:setVerified` refuse another one.
 - Task C4: minor (deferred): if `labs:safetySteps` fails, the panel names only part of what is left; the buttons stay off.
 - For J2: the real print and save windows need a Mac.
+- Task C4: fix round 1/5 (6 addressed, 0 open; commit 1be3490). The milestone branch is merged in with the changed notes of 15 starter materials.
+- Task C4: complete (commits 16c7545..1be3490, review clean)
+- Task C4: minor (for the track's review): equipment with a count but no name or note is left out of the prep sheet and the teacher notes, while a material prints as `No name yet`.
+- Task C4: starter labs are added only once, so a data file made before the notes changed keeps the old ones (the Windows test copy).
+- Task C5: Ruling: a line of hers that starts with `- ` is exported as a list item, not as `\-` — she and the starter labs write lists that way, and it reads better both as text and in a viewer — costs nothing if wrong.
