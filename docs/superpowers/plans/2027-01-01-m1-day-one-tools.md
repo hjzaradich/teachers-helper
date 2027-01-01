@@ -48,7 +48,7 @@ Tasks inside a track run in order. Tracks never wait for each other. F1 starts w
 
 - The milestone branch is `m1-day-one-tools`, made from `m0-installable-shell`. The foundation, every join and the last tasks are committed there. It must always start, because the Windows test copy runs it.
 - Each track works on a branch of its own, made from the milestone branch after F3. A track run in its own project thread uses the branch that thread is given. Its name must not start with `m1-`, or the Windows shortcut could open it.
-- Until Milestone 0 is merged, take its fixes with `git merge origin/m0-installable-shell` into the milestone branch. After it is merged, merge `origin/main` instead. Milestone 0 must be merged with a merge commit, not squashed, or this history no longer lines up.
+- Until Milestone 0 is merged, take its fixes with `git merge origin/m0-installable-shell` into the milestone branch. After it is merged, merge `origin/main` instead. Milestone 0 is merged with a merge commit, as `docs/handoff.md` says; a squash would break this history.
 
 ### Who owns which files
 
@@ -56,12 +56,12 @@ A track edits only its own row. Anything else it needs goes to the joining sessi
 
 | Owner | Files |
 |---|---|
-| Foundation, then the joining session | `package.json`, `package-lock.json`, `electron.vite.config.ts`, `tsconfig*.json`, `src/main/index.ts`, `src/main/test-hooks.ts`, `src/main/settings.ts`, `src/main/day.ts`, `src/main/vault/migrations.ts`, `src/main/repos/tasks.ts`, `src/main/content/index.ts`, `src/main/printing/printer.ts`, `src/main/printing/html.ts`, `src/main/security/**`, `src/shared/ipc-contract.ts`, `src/shared/types.ts`, `src/shared/content-formats.ts`, `src/shared/lab-record.ts`, `src/shared/dates.ts`, `src/renderer/src/App.tsx`, `routes.ts`, `screens/Settings.tsx`, `screens/Teaching.tsx`, `styles/base.css`, `styles/tokens.css`, `e2e/fixtures.ts`, `docs/handoff.md` |
+| Foundation, then the joining session | `package.json`, `package-lock.json`, `electron.vite.config.ts`, `tsconfig*.json`, `src/main/index.ts`, `src/main/test-hooks.ts`, `src/main/settings.ts`, `src/main/day.ts`, `src/main/vault/migrations.ts`, `src/main/repos/tasks.ts`, `src/main/content/index.ts`, `src/main/content/index.test.ts`, `src/main/printing/printer.ts`, `src/main/printing/html.ts`, `src/main/security/**`, `src/shared/ipc-contract.ts`, `src/shared/types.ts`, `src/shared/content-formats.ts`, `src/shared/lab-record.ts`, `src/shared/dates.ts`, `src/renderer/src/App.tsx`, `routes.ts`, `screens/Settings.tsx`, `screens/Teaching.tsx`, `styles/base.css`, `styles/tokens.css`, `e2e/fixtures.ts`, `docs/handoff.md` |
 | Track A | `src/shared/today/**`, `src/main/features/today/**`, `src/renderer/src/features/today/**`, `src/renderer/src/screens/Today.tsx`, `e2e/today.spec.ts`, `e2e/checklists.spec.ts`, `e2e/school-setup.spec.ts`, `e2e/reminders.spec.ts` |
 | Track B | `src/shared/library/**`, `src/shared/calc/solutions*.ts`, `src/main/features/library/**`, `src/renderer/src/features/library/**`, `src/renderer/src/features/calculator/**`, `e2e/library*.spec.ts`, `e2e/calculator.spec.ts` |
 | Track C | `src/shared/labs/**`, `src/main/features/labs/**`, `src/renderer/src/features/labs/**`, `src/main/vault/export-all*.ts`, `e2e/labs*.spec.ts` |
-| "Write starter labs and templates" thread | `src/main/content/**` except `index.ts` |
-| "Build Claude hand-off trial kit" thread | `src/main/handoff/`, `skill/`, `trial-kit/`, `scripts/build-trial-kit.js` |
+| "Write starter labs and templates" thread (branch `claude/project-thread-ueocwi`) | `src/main/content/**` except `index.ts` and `index.test.ts` |
+| "Build Claude hand-off trial kit" thread (branch `claude/project-thread-sgx254`) | `src/main/handoff/`, `skill/`, `trial-kit/`, `scripts/build-trial-kit.js` |
 
 ### Database migrations
 
@@ -78,7 +78,7 @@ Each track keeps its own ledger, `.superpowers/sdd/2027-01-01-m1-day-one-tools/p
 
 ### What comes from other threads
 
-- **Starter content.** Files in the shapes of `src/shared/content-formats.ts`: `src/main/content/labs/<key>.json`, `checklists.json`, `school-questions.json`, `safety-check.json`. F1 merges that branch. Tracks use the files as they are and do not write content. Labs that arrive later need no code change.
+- **Starter content.** Files in the shapes of `src/shared/content-formats.ts`: `src/main/content/labs/<key>.json`, `checklists.json`, `school-questions.json`, `safety-check.json`. F1 merges that branch. The first three labs, the checklists, the questions and the safety steps were on it on 2027-01-01. Tracks use the files as they are and do not write content. Labs that arrive later need no code change.
 - **Hand-off trial kit** (build plan item 13). Merged at J1. Nothing in the tracks depends on it.
 
 ## File Structure
@@ -114,8 +114,8 @@ src/renderer/src/features/
 
 **Files:**
 - Create: `src/shared/dates.ts`, `src/shared/lab-record.ts`, `src/main/content/index.ts`
-- Modify: `src/main/vault/migrations.ts`, `src/main/repos/tasks.ts`, `src/main/ipc/handlers/tasks.ts`, `src/shared/types.ts`, `src/shared/ipc-contract.ts`, `tsconfig.json` (`resolveJsonModule`; `vite/client` types for `import.meta.glob`), `src/main/vault/export-all.test.ts` (the `task.csv` header)
-- Test: `src/shared/dates.test.ts`, `src/shared/lab-record.test.ts`, `src/main/content/content.test.ts`, `src/main/repos/tasks.test.ts`, `src/main/vault/migrations.test.ts`
+- Modify: `src/main/vault/migrations.ts`, `src/main/repos/tasks.ts`, `src/main/ipc/handlers/tasks.ts`, `src/shared/types.ts`, `src/shared/ipc-contract.ts`, `tsconfig.json` (`resolveJsonModule`; `vite/client` types for `import.meta.glob`), `src/main/vault/export-all.test.ts` and `e2e/export.spec.ts` (new tables and the `task.csv` header), the latest version number in `migrations.test.ts`
+- Test: `src/shared/dates.test.ts`, `src/shared/lab-record.test.ts`, `src/main/content/index.test.ts` (`content.test.ts` belongs to the starter content), `src/main/repos/tasks.test.ts`, `src/main/vault/migrations.test.ts`
 
 Before the first step: create `m1-day-one-tools` from `m0-installable-shell`, then merge the branch holding this plan and the starter content branch.
 
@@ -261,7 +261,7 @@ class DayWatch { constructor(o: { now(): Date; isUnlocked(): boolean; pollMs?: n
 interface IpcInvoke extends TodayInvoke, LibraryInvoke, LabsInvoke { /* the existing ones */ }   // each contract file also exports its channel list, spread into INVOKE_CHANNELS
 interface ThBridge { /* as before */ pathsOf(files: File[]): string[] }                          // webUtils.getPathForFile, in the preload
 
-// test-hooks.ts gains: setNow(iso: string | null): void; openedPaths: string[]; previewedPaths: string[]; revealedPaths: string[];
+// test-hooks.ts gains: setNow(iso: string | null): void; openedPaths: string[]; previewedPaths: string[];
 //   pdfs: { title: string; base64: string; to: 'printer' | 'file' }[]; notifications: { title: string; body: string }[]
 // e2e/fixtures.ts gains: goTo(page, label: string); setNow(app, iso); lastPdfText(app): Promise<string>   // reads test hook pdfs with unpdf
 // routes.ts gains: usePaletteCommands stays; useAddPaletteCommands(commands: PaletteCommand[]): void registers while mounted
@@ -497,13 +497,11 @@ End to end: turn on a starter, see it on Today with `0 of N`, tick an item, `set
 
 Shows the 14 questions in order, each with `Why it matters`, `What it switches on` and an answer field (up to 5,000 characters). An answer saves when she leaves the field, and 800 ms after she stops typing. A blank answer counts as not answered. The screen says `Write about the school here, not about students.` and shows `5 of 14 answered`.
 
-- [ ] **Step 1: Write the failing tests.** Unit: an unknown key is refused; clearing an answer removes its row; the count ignores spaces. End to end: type an answer, press ⌘L or Ctrl L without leaving the field, unlock, and the answer is there; Today shows `1 of 14`.
+- [ ] **Step 1: Write the failing tests.** Unit: an unknown key is refused; clearing an answer removes its row; the count ignores spaces. End to end: type an answer, press `Lock` at once, unlock, and the answer is there; Today shows `1 of 14`.
 - [ ] **Step 2: Run to see them fail.** Expected: FAIL.
 - [ ] **Step 3: Implement.** To make the lock test hold, the field saves on every pause and the screen sends what is unsaved when it is taken off the page and before `vault:lock` from the window. A lock from the menu can lose at most the last 800 ms of typing; say so in the ledger.
 - [ ] **Step 4: Run to see them pass.** Expected: all passed.
 - [ ] **Step 5: Commit** with the message `School setup checklist`.
-
-The lock test uses the `Lock` button in place of the shortcut if the menu accelerator cannot be driven on Linux.
 
 ### Task A4: Data-handling summary
 
@@ -575,7 +573,7 @@ function molar(molarity: number, gramsPerMole: number, batch: Batch): Recipe;
 function amount(value: number, unit: 'mL' | 'g'): string;                               // at most 2 decimals, L from 1000 mL, kg from 1000 g
 ```
 
-Recipes say to add solvent up to the final volume for the last three, never to add a fixed volume of water. A target above the stock, zero, a negative number or a blank field gives a sentence and no recipe. The screen warns `Add acid to water, never water to acid.` on every recipe, and shows the total for one group as well as for all.
+Recipes say to add solvent up to the final volume for the last three, never to add a fixed volume of water. Round to nine decimals before formatting, so that 2200.0000000000005 is 2200. A target above the stock, zero, a negative number or a blank field gives a sentence and no recipe. The screen warns `Add acid to water, never water to acid.` on every recipe, and shows the total for one group as well as for all.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -667,7 +665,7 @@ it('goes on after one that cannot be copied', async () => { expect(await addFile
 it('will not follow a link out of the library', async () => { symlinkSync('/etc/hosts', join(unitDir, 'x.txt')); await expect(materialPath(libraryDir, at('x.txt'))).rejects.toThrow(); });
 ```
 
-End to end: add two files with `setInputFiles`, change a kind, rescan and see the kind kept; open one and preview one, read from `testHooks`; try a `.command` file and find it in `revealedPaths`, not `openedPaths`.
+End to end: add two files with `setInputFiles`, change a kind, rescan and see the kind kept; open one and preview one, read from `testHooks`; try a `.command` file and find it in `revealCalls` (there since Milestone 0), not `openedPaths`.
 
 - [ ] **Step 2: Run to see them fail.** Expected: FAIL.
 - [ ] **Step 3: Implement.** Copy to a hidden temporary name beside the target, then rename, so that a rescan never lists half a file.
@@ -782,7 +780,7 @@ End to end: the enzyme lab is there and marked as a draft; edit its title and ad
 
 ```ts
 function scaleMaterials(lab: LabContent, run: { sections: number; groupsPerSection: number; sparePercent: number }): { name: string; total: number; text: string; note: string; sds: boolean }[];
-function equipmentFor(lab: LabContent, groupsPerSection: number): { name: string; count: number; note: string }[];   // used again by each section, no spare, rounded up
+function equipmentFor(lab: LabContent, groupsPerSection: number): { name: string; count: number; note: string }[];   // used again by each section, no spare, rounded up once per section, so 0.125 for eight groups is 1
 function planRun(db: Db, input: Omit<LabRun, 'id'>, today: string, now: Date): LabRun;
 function moveRun(db: Db, runId: string, date: string, today: string): void;  function deleteRun(db: Db, runId: string): void;
 ```
@@ -796,6 +794,7 @@ const run = { sections: 5, groupsPerSection: 8, sparePercent: 10 };
 it('scales by group, section and run, with spare', () => {
   expect(texts([m('Peroxide', 50, 'mL', 'group'), m('Potato', 0.25, 'each', 'group'), m('Ice', 500, 'g', 'section'), m('Soap', 30, 'mL', 'run')], run)).toEqual(['2.2 L', '11', '2.75 kg', '33 mL']);
 });
+it('shares equipment within a section', () => { expect(equipmentFor(withEquipment([['Hot plate', 0.125], ['Tray', 1]]), 9).map((e) => e.count)).toEqual([2, 9]); });
 it('does not round up because of how computers add', () => { expect(texts([m('Egg', 1, 'each', 'group')], { sections: 1, groupsPerSection: 20, sparePercent: 10 })).toEqual(['22']); });
 it('dates prep back from the lab, never in the past, and moves what is not done', () => {
   const r = planRun(db, { labId, date: '2027-01-14', sections: 1, groupsPerSection: 8, sparePercent: 10 }, '2027-01-08', now);   // steps 7, 1 and 0 days before
