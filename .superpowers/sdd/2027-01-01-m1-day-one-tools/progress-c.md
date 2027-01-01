@@ -43,3 +43,9 @@ Branch: `claude/project-thread-63wskd`, from `m1-day-one-tools` at 0dff59e. Befo
 - Task C2: minor (deferred): if the equipment list cannot be read while `Only labs I have the equipment for` is on, the list says that no lab fits, under the error.
 - Task C2: minor (deferred): `toText` in `draft.ts` stops at 20 decimal places.
 - For J1: try the unit filter with units from Track B.
+- Task C3: complete (commits 9b5ffd5..ced12ff, review clean; 213,150 amounts compared with exact sums, none wrong)
+- Task C3: Ruling: amounts that are not `each` are shown rounded up to three digits (1,485 mL reads `1.49 L`), and the page and prep sheet say so — nobody weighs 1.485 L, and it is never too little — costs one function if wrong.
+- Task C3: Ruling: two of the review's minors go into C4 as a commit of their own: say that amounts are rounded up, and tell two runs on one day apart — costs nothing if wrong.
+- Task C3: Ruling: moving a run dates every open prep task anew, also one whose date she changed by hand — the plan says so — costs her a changed date if wrong.
+- Task C3: minor (deferred): past runs stay in the list, oldest first; `PlanRun.tsx` holds five components; the size limits are checked in the channel's schema only.
+- For J1: after planning, the page says the prep tasks are on Today. Check with Track A that one due weeks ahead can be found there, or change the sentence.
