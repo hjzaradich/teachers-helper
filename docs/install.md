@@ -115,6 +115,8 @@ At first, your backups are on the same Mac as your data. If the Mac is lost or b
 
 Backups are encrypted, and open only with the passcode or recovery code you had when they were made. Choose a passcode that is hard to guess, and do not use it anywhere else.
 
+If you copy a single backup by hand, a folder whose name starts with `TH-backup`, copy the folder `TH-attachments` beside it too, and keep the two side by side. It holds the pictures and PDFs of student work, and without it they are missing when you restore that backup.
+
 Also check that your Mac encrypts its own disk. This protects everything on it if the Mac is lost:
 
 1. Click the Apple menu and choose **System Settings**.
