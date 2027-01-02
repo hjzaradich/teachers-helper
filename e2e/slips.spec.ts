@@ -102,11 +102,11 @@ test('slips and the scores file wait for Final, and What came up counts students
   expect(lines).toHaveLength(students.length + 2);
   expect(lines[2]).toContain(`${students[1].code},${students[1].name},missing,,`);
 
-  await page.keyboard.press('Control+k');
+  await page.keyboard.press('ControlOrMeta+k');
   await page.getByRole('combobox').fill('Score Gel');
   await page.getByRole('option', { name: `Score ${LAB}, ${className}`, exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: LAB })).toBeVisible();
-  await page.keyboard.press('Control+k');
+  await page.keyboard.press('ControlOrMeta+k');
   await page.getByRole('option', { name: 'Comment bank', exact: true }).click();
   await expect(page).toHaveURL(/grading\/comments/);
   expect(problems.filter((p) => !p.includes(REFUSED))).toEqual([]);
