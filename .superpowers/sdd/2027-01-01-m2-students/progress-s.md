@@ -1,0 +1,29 @@
+# SDD ledger — plan: docs/superpowers/plans/2027-01-01-m2-students.md, track S (sheets and samples)
+
+Branch `claude/project-thread-bxd3l7`, from `m2-students` at 9be20f6. Track review base: 9be20f6.
+
+## Pre-flight
+
+| Tasks | What one makes and the other needs | Found |
+|---|---|---|
+| S1, S2 | `SamplesPanel`, `samples:bytes`; the viewer opens from the panel | agree |
+| S1, S3 | `listSamples`, thumbnails for the sheet | a sample never shown yet has no thumbnail. See rulings |
+| S1, S4 | reading a sample with the key in its row | agree; one shared function in `samples.ts` |
+| S3, S4 | nothing shared but the folder | agree |
+| S1, P3 | the slot on the student page, `Attach work sample` | agree |
+| S4, settings | the export's channel and its panel | shared files: asked of the joining thread |
+
+| Task | Agrees with itself |
+|---|---|
+| S1 | not quite: the contract has `samples:update`, the text a title before attaching. See rulings |
+| S2 | yes |
+| S3 | not quite: no channel for `Bring in the new scores`, and a point taken off by hand would look like changed scores. See rulings |
+| S4 | not quite: the SQLite copy in the export also holds `sample.key`. See rulings |
+
+- Ruling: a file is stored as soon as it is dropped, titled after the file, and its title and assignment are then fields that save by themselves — a lock then loses nothing — costs her a Delete when she dropped the wrong file.
+- Ruling: a sheet keeps, beside its content, the scores and missing work it was drafted from. Changed means different from those, not from what is left on the chart; saving accepts only points and missing work found there — so taking a point off is no change of scores, and no percent can be made up — costs a few bytes per sheet.
+- Ruling: points and missing work are ticked on and off, so that one taken off can be put back — the plan names no way back — costs nothing.
+- Ruling: every change on a sheet saves as she types, without a Save button; there is no kept draft beside it — the sheet is the draft — costs nothing.
+- Ruling: a chosen sample with no thumbnail gets one on the sheet's page before it prints, by the same code as the panel — else the paper would lack a picture — costs a moment.
+- Ruling: the SQLite copy in the export loses the sample keys too — the files are beside it already decrypted, and a key that opens an encrypted file has no place in plain files — the readme then says what was left out.
+- Asked of the joining thread, 2027-01-02: `conference:refresh` and `available` in `contract/conference.ts`; leave to change `ipc/handlers/export.ts`, the export channel's reasons and `ExportPanel.tsx` for S4.
