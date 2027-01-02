@@ -931,11 +931,10 @@ test('after a save the focus is on Add note, and Undo puts the note back in the 
   await expect(entry(page, 'Wired the gel')).toBeVisible();
   await expect(undoOf(page, 'Note saved.')).toBeVisible();
   await expect(button(page, 'Add note')).toBeFocused();
-  // Typing on takes nothing back.
-  await page.keyboard.type('and then');
+  // Typing on takes nothing back. No space, which would press the button and open a form at any moment.
+  await page.keyboard.type('andthen');
   await expect(entries(page)).toHaveCount(1);
 
-  // The typing may have opened the form, as the space bar does on a button.
   await button(page, 'Add note').click();
   await noteField(page).fill('Since then');
   await undoOf(page, 'Note saved.').click();
