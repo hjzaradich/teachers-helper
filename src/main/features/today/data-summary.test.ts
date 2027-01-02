@@ -33,14 +33,13 @@ it('names the build it describes', () => {
 it.each([
   'The data file and the files of student work are encrypted with AES-256-GCM, a widely used encryption standard',
   'no network connections',
-  'their names, classes and seats, the notes the teacher writes, scores and comments, family contacts, conference sheets, and pictures or PDFs of their work',
   'No field is for health, accommodations or discipline',
-  'asks her to leave these out of notes',
+  'asks her to leave these out where she writes a note or a family contact',
   'she has to confirm that her school allows it',
   'The file it was made from stays where it was',
   'the old passcode and recovery code then open only backups and copies made before',
-  'deletes every student, with their notes, scores, family contacts, work and conference sheets, the tasks linked to a student, and the older copies on the Mac',
-  'A task that is not linked to a student stays, even if a name was typed in it',
+  'deletes every student, all that is kept about them, and the older copies on the Mac',
+  'A task not linked to a student stays, even with a name typed in it',
   'Older backups keep the data until they are deleted, unless she ticks that those in the backup folder go too',
   'It holds everything, with the student records and student work',
   'a file of scores she saves for a spreadsheet',
@@ -52,24 +51,24 @@ it.each([
   "the teacher's own Mac",
   'there is no server',
   'encrypted recovery copies beside it',
-  'so that the app can search inside them',
+  'a list of teaching files and the words in them',
   'recovery code',
   'no one can recover the data',
   'opens in her browser',
   'the index of their text',
-  'A small settings file',
+  'a small settings file',
   'An export she makes herself',
   'Claude is an online AI service from the company Anthropic',
   'this version sends it nothing and has no way to',
   'which the teacher hands to Claude herself',
   'what she types or pastes about a lesson',
-  'topic, class length, groups, equipment and budget',
-  'teaching materials and topic labels',
+  'teaching materials, topic labels and',
   'will not put student records in them',
   'This page will be updated',
   'it can show the title of a task or checklist, and the app takes it away when it locks',
   'stays in older backups and recovery copies until those are gone',
   'made before a backup is restored or when the data file was damaged do not go by themselves',
+  '“Delete all student data” clears them, and so does “Someone may know my passcode” with “Delete those backups too” ticked',
   'source code is public',
 ])('says "%s"', (phrase) => expect(text).toContain(phrase));
 
@@ -116,6 +115,54 @@ it('names the buttons as they are on the screen', () => {
     expect(text).toContain(`“${name}” in Settings`);
     expect(settings(file)).toContain(`'${name}'`);
   }
+  expect(settings('components/SecurityPanel.tsx')).toMatch(/^\s+Delete those backups too$/m);
+});
+
+it('names everything that is kept about a student', async () => {
+  const db = await Db.create();
+  migrate(db);
+  const tables = db.all<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table'").map(({ name }) => name);
+  // Also what refers to a student by way of another table, as a seat does.
+  const about = new Set(['student']);
+  for (let before = 0; before < about.size; ) {
+    before = about.size;
+    for (const table of tables) {
+      const parents = db.all<{ table: string }>(`PRAGMA foreign_key_list("${table}")`).map((key) => key.table);
+      if (parents.some((parent) => about.has(parent))) about.add(table);
+    }
+  }
+  const columns = db.all<{ name: string }>('PRAGMA table_info(student)').map(({ name }) => name);
+  db.close();
+
+  // A new table or column about a student fails here until the page names it.
+  const said: Record<string, string> = {
+    student: 'their names',
+    enrolment: 'their classes',
+    seat: 'seats',
+    note: 'the notes the teacher writes',
+    note_draft: 'the notes the teacher writes',
+    score: 'scores',
+    criterion_score: 'scores',
+    comment_use: 'comments',
+    contact: 'family contacts',
+    conference_sheet: 'conference sheets',
+    sample: 'pictures or PDFs of their work',
+    task: 'tasks about them',
+    keep_apart: 'which students to keep apart',
+    group_member: 'the last groups with their roles',
+    picked: 'who has been picked in class',
+  };
+  expect([...about].sort()).toEqual(Object.keys(said).sort());
+  const saidOfColumns: Record<string, string> = {
+    name: 'their names',
+    sort_name: 'their names',
+    preferred_name: 'their names',
+    pronunciation: 'how to say them',
+    code: 'a code for each student',
+  };
+  expect(columns.filter((name) => !['id', 'practice', 'created_at'].includes(name)).sort()).toEqual(Object.keys(saidOfColumns).sort());
+  const stored = /About students: .*?\./.exec(text)![0];
+  for (const phrase of [...Object.values(said), ...Object.values(saidOfColumns)]) expect(stored).toContain(phrase);
 });
 
 it('says that no field is for health, accommodations or discipline, and no column is', async () => {

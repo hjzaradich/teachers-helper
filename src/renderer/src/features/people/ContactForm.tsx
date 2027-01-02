@@ -1,5 +1,6 @@
 import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import type { Contact } from '../../../../shared/contract/people';
+import { LEAVE_OUT } from '../../../../shared/people/leave-out';
 import type { ContactMethod } from '../../../../shared/people/types';
 import { invoke } from '../../api';
 import { ErrorText } from '../../components/ErrorText';
@@ -185,6 +186,7 @@ function ContactFields({ typed, onChange, dayHelp }: ContactFieldsProps): ReactN
         />
       </div>
       <Field label="Day" type="date" help={dayHelp} value={typed.day} onChange={(day) => change({ day })} />
+      <p className="help">{LEAVE_OUT}</p>
     </>
   );
 }

@@ -17,12 +17,13 @@ export function dataSummary({ version, date }: { version: string; date: string }
       <p>Version ${version}, made ${made}. A Mac app for one teacher. Its source code is public.</p>
 
       <h2>What it stores</h2>
-      <p>About students: their names, classes and seats, the notes the teacher writes, scores and comments, family
-        contacts, conference sheets, and pictures or PDFs of their work. No field is for health, accommodations or
-        discipline, and the app asks her to leave these out of notes. Before her first class of real students she has to
-        confirm that her school allows it. Until then she can use a practice class of made-up students.</p>
-      <p>For teaching: tasks, checklists and school dates, notes about the school, labs, rubrics, and a list of teaching
-        files with an index of the words in them, so that the app can search inside them.</p>
+      <p>About students: their names and how to say them, a code for each student, their classes and seats, the notes the
+        teacher writes, scores and comments, family contacts, conference sheets, pictures or PDFs of their work, tasks
+        about them, which students to keep apart, the last groups with their roles, and who has been picked in class. No
+        field is for health, accommodations or discipline, and the app asks her to leave these out where she writes a note
+        or a family contact. Before her first class of real students she has to confirm that her school allows it.</p>
+      <p>For teaching: tasks, checklists, school dates and notes, labs, rubrics, and a list of teaching files and the
+        words in them.</p>
 
       <h2>Where it is kept</h2>
       <p>On the teacher's own Mac; there is no server. The app keeps what she enters in one encrypted file in the
@@ -36,34 +37,29 @@ export function dataSummary({ version, date }: { version: string; date: string }
         <span style="font-variant-ligatures: no-contextual">AES-256-GCM</span>, a widely used encryption standard.
         Opening the app takes a passcode of at least ${MIN_PASSCODE_LENGTH} characters. A recovery code, shown at
         setup and replaceable in Settings, opens it if the passcode is forgotten. Without the passcode or the
-        recovery code, no one can recover the data. If someone else may know the passcode, “Someone may know my passcode”
-        in Settings makes new keys: the old passcode and recovery code then open only backups and copies made before. The
-        app locks when the Mac sleeps or its screen locks, and when the Mac has not been used for a time set in Settings,
-        from 5 to 60 minutes.</p>
+        recovery code, no one can recover the data. “Someone may know my passcode” in Settings makes new keys: the old
+        passcode and recovery code then open only backups and copies made before. The app locks when the Mac sleeps, its screen
+        locks, or it has not been used for 5 to 60 minutes, as she sets.</p>
 
       <h2>Backups</h2>
       <p>Encrypted backups, without the teaching files, go to a folder she chose: on the first unlock of each day,
         and on quitting after a change. The files of student work are in the folder TH-attachments there, once for all
-        backups. The app keeps the last backup from each of the 30 most recent days that have one, and from each of the
-        12 most recent months that have one. An older backup still opens with the passcode or recovery code it was made
-        with.</p>
+        backups. The app keeps the last one from each of the 30 most recent days that have one, and from each of the
+        12 most recent months that have one.</p>
 
       <h2>Deleting</h2>
-      <p>“Delete all student data” in Settings deletes every student, with their notes, scores, family contacts, work and
-        conference sheets, the tasks linked to a student, and the older copies on the Mac. A task that is not linked to a
-        student stays, even if a name was typed in it. Older backups keep the data until they are deleted, unless she ticks
-        that those in the backup folder go too. Anything else she deletes stays in older backups and recovery copies until
-        those are gone. Recovery copies made before a backup is restored or when the data file was damaged do not go by
-        themselves: “Delete all student data” clears them, or someone deletes them by hand.</p>
+      <p>“Delete all student data” in Settings deletes every student, all that is kept about them, and the older copies on
+        the Mac. A task not linked to a student stays, even with a name typed in it. Older backups keep the data until they are deleted, unless she ticks that those in the backup folder go too.
+        Anything else she deletes stays in older backups and recovery copies until those are gone. Recovery copies made
+        before a backup is restored or when the data file was damaged do not go by themselves: “Delete all student data”
+        clears them, and so does “Someone may know my passcode” with “Delete those backups too” ticked.</p>
 
       <h2>What is not encrypted</h2>
       <ul>
         <li>An export she makes herself. It holds everything, with the student records and student work.</li>
         <li>Any page she saves as a PDF or prints, and a file of scores she saves for a spreadsheet.</li>
-        <li>Teaching files, and the index of their text.</li>
-        <li>A small settings file, with such things as folder places, window size and reminder time.</li>
-        <li>The daily reminder. Sent while the app is unlocked, it can show the title of a task or checklist, and
-          the app takes it away when it locks.</li>
+        <li>Teaching files, the index of their text, and a small settings file with folder places, reminder time and the like.</li>
+        <li>The daily reminder: it can show the title of a task or checklist, and the app takes it away when it locks.</li>
       </ul>
 
       <h2>Network and dictation</h2>
@@ -76,9 +72,8 @@ export function dataSummary({ version, date }: { version: string; date: string }
       <h2>Claude</h2>
       <p>Claude is an online AI service from the company Anthropic. No student record goes to it: this version sends it
         nothing and has no way to. A later version is planned to make request files, which the teacher hands to Claude
-        herself. They would hold what she types or pastes about a lesson, such as its topic, class length, groups,
-        equipment and budget, along with teaching materials and topic labels. The app will not put student records in them.
-        This page will be updated when that version comes.</p>
+        herself. They would hold teaching materials, topic labels and what she types or pastes about a lesson. The app will
+        not put student records in them. This page will be updated when that version comes.</p>
     </div>`,
   };
 }

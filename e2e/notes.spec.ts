@@ -184,6 +184,7 @@ test('a family contact is kept as it is typed, and made only when it is saved', 
   const draft = () => invoke(page, 'people:getDraft', { form: 'contact', studentId: ana });
 
   await button(page, 'Add family contact').click();
+  await expect(page.getByText('Leave out health, accommodations and discipline.')).toBeVisible();
   await button(page, 'Save contact').click();
   await expect(page.getByRole('alert')).toHaveText('Say what it was about.');
   await page.getByLabel('How').selectOption('phone');

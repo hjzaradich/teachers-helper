@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import type { Note } from '../../../../shared/contract/people';
+import { LEAVE_OUT } from '../../../../shared/people/leave-out';
 import type { NoteSource } from '../../../../shared/people/types';
 import { invoke } from '../../api';
 import { ErrorText } from '../../components/ErrorText';
@@ -183,7 +184,7 @@ function NoteFields({ typed, onChange }: { typed: Typed; onChange(next: Typed): 
           </button>
         ))}
       </div>
-      <p className="help">Write what you saw. Leave out health, accommodations and discipline.</p>
+      <p className="help">Write what you saw. {LEAVE_OUT}</p>
       <ErrorText text={error} />
     </div>
   );

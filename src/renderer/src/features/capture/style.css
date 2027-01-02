@@ -24,6 +24,10 @@ html {
   margin-bottom: var(--space-3);
 }
 
+.capture .field .help {
+  margin: var(--space-2) 0 0;
+}
+
 .capture h1 {
   font-size: var(--text-heading);
 }

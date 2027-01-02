@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import type { CaptureReading, CaptureStudent } from '../../../../shared/capture/read';
 import type { IpcInvoke } from '../../../../shared/ipc-contract';
+import { LEAVE_OUT } from '../../../../shared/people/leave-out';
 import type { Tag } from '../../../../shared/people/types';
 import { UNDO_MS } from '../../../../shared/people/undo';
 import { invoke, messageOf, on } from '../../api';
@@ -297,6 +298,8 @@ export function CaptureBox({ suggestDictation }: { suggestDictation: boolean }) 
       <h1 className="read-out">Quick capture</h1>
       <Field
         label="Student, tag, note"
+        // Always there, so that the window does not change its height for it.
+        help={LEAVE_OUT}
         type="text"
         ref={field}
         value={line}

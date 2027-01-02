@@ -269,8 +269,11 @@ test('an undo that failed can be tried again', async ({ launchApp }) => {
 
 test('the word contact saves a family contact', async ({ launchApp }) => {
   const { page, box } = await start(launchApp);
+  const leaveOut = box.getByText('Leave out health, accommodations and discipline.');
+  await expect(leaveOut).toBeVisible();
   await field(box).fill('ada contact phoned about the lab');
   await expect(willSave(box)).toHaveText('Ada Lockhart, Period 3 Biology · Family contact · Phoned about the lab');
+  await expect(leaveOut).toBeVisible();
   await field(box).press('Enter');
   await expect(savedLine(box)).toHaveText('Saved for Ada Lockhart');
   const timeline = await invoke(page, 'students:timeline', { id: await idOf(page, 'Ada Lockhart') });
