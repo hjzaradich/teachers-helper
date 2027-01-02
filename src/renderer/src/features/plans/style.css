@@ -171,11 +171,16 @@
 }
 
 /* So that a field that gets the focus is not behind what stays in sight. For a text area the browser goes by the cursor
-   in it and not by a margin, so the room for the headings above is that of the part that scrolls. */
+   in it and not by a margin, so the room for the headings above and the bar below is that of the part that scrolls. */
 .content:has(.plan-editor) {
-  scroll-padding-top: 72px;
+  scroll-padding-block: 72px 120px;
 }
 
 .lab-editor.plan-editor :is(input, textarea, select, button) {
-  scroll-margin-block: 0 120px;
+  scroll-margin-block: 0;
+}
+
+/* The bar is in sight already. Without this, the room kept for it makes the page jump when a button in it gets the focus. */
+.content:has(.plan-editor) .handoff-bar button {
+  scroll-margin-bottom: -120px;
 }

@@ -324,6 +324,32 @@ test('a draft that lacks a title waits until it has one, and nothing on its page
     expect(hidden, `field ${i + 1} back`).toBeLessThanOrEqual(0);
   }
 
+  // Forward through all of it, to the bar: the line with the cursor is the first one of a text area.
+  await titleField(page).focus();
+  const behind: string[] = [];
+  const isInBar = () => page.evaluate(() => document.activeElement!.closest('.handoff-bar') !== null);
+  const scrolled = () => page.evaluate(() => document.querySelector('.content')!.scrollTop);
+  let before = await scrolled();
+  for (let i = 0; i < 400 && !(await isInBar()); i += 1) {
+    before = await scrolled();
+    await page.keyboard.press('Tab');
+    const hidden = await page.evaluate(() => {
+      const field = document.activeElement!;
+      const firstLine = field.getBoundingClientRect().top + 30;
+      return field.tagName === 'TEXTAREA' && firstLine > document.querySelector('.handoff-bar')!.getBoundingClientRect().top;
+    });
+    if (hidden) behind.push(`field ${i + 1}`);
+  }
+  expect(behind).toEqual([]);
+  // The bar is in sight already, so nothing moves when a button in it gets the focus.
+  await expect(button(page, 'Discard')).toBeFocused();
+  expect(await scrolled()).toBe(before);
+  await page.locator('.content').evaluate((element) => element.scrollTo(0, 1000));
+  before = await scrolled();
+  await page.keyboard.press('Tab');
+  await expect(button(page, 'Approve')).toBeFocused();
+  expect(await scrolled()).toBe(before);
+
   await titleField(page).fill('');
   await button(page, 'Approve').click();
   await expect(page.getByRole('alert')).toHaveText('The outline needs a title.');
