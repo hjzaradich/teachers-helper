@@ -157,7 +157,7 @@ test('class view is entered from the sidebar, and asks which class only where it
   await expect(chooser(page).getByRole('listitem')).toHaveText(['Period 1', 'Period 2']);
   await expect(chooser(page).getByText(PRACTICE_LINE)).toHaveCount(0);
   await page.keyboard.press('Escape');
-  await expect(chooser(page)).toHaveCount(0);
+  await expect(page.locator('dialog.class-view-choice')).toHaveCount(0); // gone, and not only closed
   await expect(classView).toBeFocused();
   await page.keyboard.press('Enter');
   await chooser(page).getByRole('button', { name: 'Period 1', exact: true }).click();

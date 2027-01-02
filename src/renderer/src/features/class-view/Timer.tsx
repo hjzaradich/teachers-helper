@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ErrorText } from '../../components/ErrorText';
 import { Field } from '../../components/Field';
 import { useAction } from '../../hooks/useAction';
-import { clockText, goOn, MOST_MINUTES, pause, setSound, start, stop, useSound, useTimer } from './timer';
+import { clockText, goOn, MOST_MINUTES, pause, setSound, start, stop, useSound, useTimer } from './timer-state';
 
 const READY = [1, 3, 5, 10];
 

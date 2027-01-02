@@ -10,7 +10,7 @@ import { Groups } from './Groups';
 import { Picker } from './Picker';
 import { Seats } from './Seats';
 import { Timer } from './Timer';
-import { clockText, useTimer } from './timer';
+import { clockText, useTimer } from './timer-state';
 import { changeVisit, enterClassView, findPlace, leaveClassView, TOOLS, useVisit, type Shown } from './visit';
 import './style.css';
 

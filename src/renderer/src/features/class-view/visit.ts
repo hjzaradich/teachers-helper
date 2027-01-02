@@ -3,7 +3,7 @@
 import type { ClassViewData } from '../../../../shared/contract/class-view';
 import { invoke, messageOf } from '../../api';
 import { makeStore } from './store';
-import { forgetTimer, takeUp } from './timer';
+import { forgetTimer, takeUp } from './timer-state';
 
 export const TOOLS = ['Timer', 'Pick a name', 'Groups', 'Seats'] as const;
 

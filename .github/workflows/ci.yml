@@ -28,7 +28,8 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
-      - run: xvfb-run -a npm run e2e -- --trace off
+      # Without -noreset the display starts anew when its last program ends, and turns away one that starts just then.
+      - run: xvfb-run -a -s '-screen 0 1280x1024x24 -noreset' npm run e2e -- --trace off
       - name: Package and start the packaged app
         run: npm run dist:dir && TH_APP_PATH=dist/linux-unpacked/teachers-helper xvfb-run -a npm run e2e:packaged -- --trace off
       - name: Check that the menu bar icon is in the app
