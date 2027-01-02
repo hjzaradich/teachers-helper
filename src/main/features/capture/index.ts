@@ -1,5 +1,5 @@
 // Quick capture: the channels of the small window.
-import { BrowserWindow } from 'electron';
+import { BrowserWindow, type WebContents } from 'electron';
 import { z } from 'zod';
 import { RECORDING } from '../../../shared/capture/shortcut';
 import { handle } from '../../ipc/register';
@@ -18,10 +18,12 @@ interface CaptureParts {
   shortcut: CaptureShortcut;
   /** Hides the small window. */
   hide(): void;
+  /** Makes the small window as high as its page says. */
+  fit(page: WebContents, height: number): void;
 }
 
 /** Called once, at start-up. */
-export function registerCapture({ vault, clock }: FeatureContext, { shortcut, hide }: CaptureParts): void {
+export function registerCapture({ vault, clock }: FeatureContext, { shortcut, hide, fit }: CaptureParts): void {
   vault.on('state', (state) => {
     if (state !== 'locked') return;
     forgetSaved();
@@ -34,6 +36,7 @@ export function registerCapture({ vault, clock }: FeatureContext, { shortcut, hi
     ...shortcut.state(),
   }));
   handle('capture:close', z.void(), () => hide());
+  handle('capture:fit', z.strictObject({ height: z.number() }), ({ height }, event) => fit(event.sender, height));
   handle(
     'capture:setShortcut',
     z.strictObject({ shortcut: z.string().max(100) }),

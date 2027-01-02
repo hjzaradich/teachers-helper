@@ -1,5 +1,5 @@
 // The small window of quick capture. It waits, hidden, so that it is there at once.
-import { BrowserWindow, screen, type Rectangle } from 'electron';
+import { BrowserWindow, screen, type Rectangle, type WebContents } from 'electron';
 import path from 'node:path';
 import { isMac } from '../platform';
 import { APP_ORIGIN } from '../security/app-protocol';
@@ -7,7 +7,11 @@ import { APP_PARTITION } from '../security/app-session';
 import { installNavigationGuard } from '../security/navigation-guard';
 import { openExternal } from './main-window';
 
-const SIZE = { width: 520, height: 420 };
+const WIDTH = 520;
+// Until the page has said how high it is. About that of an empty box.
+const FIRST_HEIGHT = 120;
+const MIN_HEIGHT = 80;
+const MAX_HEIGHT = 600;
 
 // A page that keeps ending is made again this often in this time, and then only by the shortcut.
 const MAX_REMAKES = 3;
@@ -25,6 +29,7 @@ interface CaptureWindowOptions {
 export class CaptureWindow {
   private win: BrowserWindow | null = null;
   private shown = false;
+  private height = FIRST_HEIGHT;
   private failures: number[] = [];
 
   constructor(private readonly options: CaptureWindowOptions) {}
@@ -40,8 +45,10 @@ export class CaptureWindow {
   /** Makes the window, hidden, if there is none. */
   make(): void {
     if (this.win || this.options.isQuitting()) return;
+    this.height = FIRST_HEIGHT;
     const win = new BrowserWindow({
-      ...SIZE,
+      width: WIDTH,
+      height: FIRST_HEIGHT,
       title: 'Quick capture',
       show: false,
       frame: false,
@@ -67,7 +74,7 @@ export class CaptureWindow {
     if (isMac) win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
     installNavigationGuard(win, openExternal);
     win.on('blur', () => this.hide()); // a click elsewhere
-    win.on('hide', () => (this.shown = false));
+    // Not on `hide`: a Mac sends it too when another window covers this one.
     win.on('close', (event) => {
       if (this.options.mayClose()) return;
       event.preventDefault();
@@ -86,10 +93,21 @@ export class CaptureWindow {
     this.make();
     const { win } = this;
     if (!win) return;
-    win.setBounds(placeBox(screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea));
+    win.setBounds(placeBox(screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea, this.height));
     this.shown = true;
     win.show();
     win.focus();
+  }
+
+  /** Makes the window as high as its page needs, as far as the screen goes. Its top edge stays where it is. */
+  fit(page: WebContents, needed: number): void {
+    const { win } = this;
+    if (page !== win?.webContents) return;
+    this.height = Math.min(MAX_HEIGHT, Math.max(MIN_HEIGHT, Math.ceil(needed)));
+    const bounds = win.getBounds();
+    const { workArea } = screen.getDisplayMatching(bounds);
+    const height = Math.max(MIN_HEIGHT, Math.min(this.height, workArea.y + workArea.height - bounds.y));
+    if (height !== bounds.height) win.setBounds({ ...bounds, height });
   }
 
   /** What is typed stays for the next time, except a passcode. */
@@ -138,10 +156,12 @@ export class CaptureWindow {
   private failed(win: BrowserWindow, reason: string | number): void {
     // Later, as a window may not go in the middle of its own event.
     setImmediate(() => {
-      if (win !== this.win || this.options.isQuitting()) return;
-      console.error('The page of quick capture ended', reason);
+      if (win !== this.win) return;
       const wasShown = this.shown;
       this.drop();
+      // If the quit is called off, the shortcut makes a new one.
+      if (this.options.isQuitting()) return;
+      console.error('The page of quick capture ended', reason);
       const now = Date.now();
       this.failures = [...this.failures.filter((at) => now - at < REMAKES_WITHIN_MS), now];
       if (this.failures.length > MAX_REMAKES) return;
@@ -151,10 +171,14 @@ export class CaptureWindow {
   }
 }
 
-/** In the middle, a third of the way down. */
-export function placeBox(area: Rectangle): Rectangle {
-  const width = Math.min(SIZE.width, area.width);
-  const height = Math.min(SIZE.height, area.height);
-  const y = Math.min(area.y + Math.round(area.height / 3), area.y + area.height - height);
-  return { x: area.x + Math.round((area.width - width) / 2), y, width, height };
+/** In the middle, with its top edge a third of the way down, and no lower than the foot of the screen. */
+export function placeBox(area: Rectangle, needed: number): Rectangle {
+  const width = Math.min(WIDTH, area.width);
+  const down = Math.round(area.height / 3);
+  return {
+    x: area.x + Math.round((area.width - width) / 2),
+    y: area.y + down,
+    width,
+    height: Math.min(needed, area.height - down),
+  };
 }

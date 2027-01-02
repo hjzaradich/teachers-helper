@@ -18,6 +18,7 @@ import { registerCapture } from '.';
 type Listener = (event: unknown, payload: unknown) => Promise<unknown>;
 const { listeners } = vi.hoisted(() => ({ listeners: new Map<string, Listener>() }));
 const hide = vi.fn();
+const fit = vi.fn();
 const shortcut = {
   state: () => ({ shortcut: 'Control+Alt+N', shortcutTaken: true }),
   change: vi.fn(() => false),
@@ -66,6 +67,7 @@ beforeEach(async () => {
   registerCapture({ vault, clock: { now: () => now } } as unknown as FeatureContext, {
     shortcut: shortcut as unknown as CaptureShortcut,
     hide,
+    fit,
   });
   changed = [];
   vault.on('changed', (tables) => void changed.push(tables));
@@ -276,6 +278,15 @@ it('says how things are and closes while locked too', async () => {
   expect(await value('capture:state')).toEqual({ locked: true, ...state });
   await value('capture:close');
   expect(hide).toHaveBeenCalledOnce();
+});
+
+it('passes on the height of the page, while locked too', async () => {
+  await vault.lock();
+  await value('capture:fit', { height: 210 });
+  expect(fit).toHaveBeenCalledExactlyOnceWith('page', 210);
+  for (const height of [NaN, Infinity, '210']) {
+    expect(await ask('capture:fit', { height } as never)).toMatchObject({ ok: false });
+  }
 });
 
 it('changes the shortcut, lets go of it while she records one, and takes it back at a lock', async () => {

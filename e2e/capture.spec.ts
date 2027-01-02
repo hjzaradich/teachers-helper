@@ -212,6 +212,40 @@ test('Escape right after Enter shows whose note it was, if that had not been see
   expect(await captured(page, 'Will Strand')).toEqual([]);
 });
 
+test('the first Escape after such a save keeps it on the screen, also when the save is done', async ({ launchApp }) => {
+  const { app, page, box } = await start(launchApp);
+  const reads = await hold(app, 'capture:read');
+  /** Enter comes before the reading, and the save is done before Escape. */
+  const saveUnseen = async (n: number) => {
+    await field(box).fill('will call home');
+    await field(box).press('Enter');
+    await expect.poll(reads.count).toBe(n + 1);
+    await reads.release(n);
+    await expect(savedLine(box)).toHaveText('Saved for Will Strand');
+    await box.waitForTimeout(100);
+  };
+  await saveUnseen(0);
+  await box.keyboard.press('Escape');
+  await box.waitForTimeout(300);
+  expect(await isShown(app, box)).toBe(true);
+  await expect(undo(box)).toBeVisible();
+  await box.keyboard.press('Escape');
+  await closes(app, box);
+
+  // New typing ends it too: Escape then closes at once.
+  await openCapture(app);
+  await saveUnseen(1);
+  await field(box).pressSequentially('x');
+  await box.keyboard.press('Escape');
+  await closes(app, box);
+
+  // So do the five seconds.
+  await openCapture(app);
+  await saveUnseen(3);
+  await closes(app, box, 8000);
+  expect(await captured(page, 'Will Strand')).toHaveLength(3);
+});
+
 test('an undo that failed can be tried again', async ({ launchApp }) => {
   const { app, page, box } = await start(launchApp);
   await field(box).fill('ada praise helped');
@@ -479,8 +513,8 @@ test('the shortcut shows the box, ready to type in, in under 300 ms, and closes 
     await box.keyboard.press('Escape');
     await closes(app, box);
   }
-  console.log(`from the shortcut to the focus, in ms: ${times.map((ms) => ms.toFixed(1)).join(', ')}`);
-  expect(times.sort((a, b) => a - b)[2]).toBeLessThan(300);
+  const median = times.toSorted((a, b) => a - b)[2];
+  expect(median, `from the shortcut to the focus, in ms: ${times.map((ms) => ms.toFixed(1)).join(', ')}`).toBeLessThan(300);
   expect(app.windows()).toHaveLength(2);
 });
 
@@ -670,7 +704,14 @@ test('a shortcut that another app has is not taken, and said to be taken at the 
   await expect(field(await openCapture(again.app))).toBeFocused(); // New note still works
 });
 
-test('the fullest box fits without scrolling', async ({ launchApp }) => {
+const boundsOf = async (app: ElectronApplication, box: Page) =>
+  (await app.browserWindow(box)).evaluate((win) => win.getBounds());
+/** How far the page is from filling its window: 0 when it just fits. */
+const misfit = (box: Page) =>
+  box.evaluate(() => Math.ceil(document.querySelector('main')!.getBoundingClientRect().height) - innerHeight);
+const fits = (box: Page) => expect.poll(() => misfit(box)).toBe(0);
+
+test('the window is as high as what is in it, and stays where it is', async ({ launchApp }) => {
   const { app, page, box } = await start(launchApp);
   const students = ['Jordan Adams', 'Jordan Bell'].map((name) => ({ name, sortName: name }));
   await invoke(page, 'classes:create', { name: 'Period 9', students, schoolOk: true });
@@ -679,20 +720,61 @@ test('the fullest box fits without scrolling', async ({ launchApp }) => {
     ipcMain.handle('capture:state', () => ({ ok: true, value: { locked: false, suggestDictation: true, shortcut: '' } }));
   });
   await box.reload();
+  const picture = async (name: string) => {
+    if (!process.env.TH_PICTURES) return;
+    for (const colorScheme of ['light', 'dark'] as const) {
+      await box.emulateMedia({ colorScheme });
+      const png = await app.evaluate(() => (globalThis as any).__thTest.capturePicture());
+      writeFileSync(path.join(process.env.TH_PICTURES, `${name}-${colorScheme}.png`), Buffer.from(png, 'base64'));
+    }
+  };
+  await expect(box.getByText('Press the microphone key to speak.')).toBeVisible();
+  await fits(box);
+  const empty = await boundsOf(app, box);
+  await picture('empty');
+
   await field(box).fill('ada praise explained osmosis');
   await field(box).press('Enter');
   await expect(undo(box)).toBeVisible();
   await field(box).fill('jordan praise asked a good question about the lab');
   await expect(box.getByRole('option')).toHaveCount(3);
-  await expect(box.getByText('Press the microphone key to speak.')).toBeVisible();
   await expect(box.getByText(PRACTICE)).toBeVisible();
-  const [needed, has] = await box.evaluate(() => [document.documentElement.scrollHeight, innerHeight]);
-  expect(needed).toBeLessThanOrEqual(has!);
-  if (process.env.TH_PICTURES) {
-    for (const colorScheme of ['light', 'dark'] as const) {
-      await box.emulateMedia({ colorScheme });
-      const picture = await app.evaluate(() => (globalThis as any).__thTest.capturePicture());
-      writeFileSync(path.join(process.env.TH_PICTURES, `${colorScheme}.png`), Buffer.from(picture, 'base64'));
-    }
-  }
+  await fits(box);
+  const full = await boundsOf(app, box);
+  expect(full.height).toBeGreaterThan(empty.height + 100);
+  expect({ ...full, height: 0 }).toEqual({ ...empty, height: 0 });
+  await picture('full');
+  await expect(field(box)).toBeFocused();
+  expect(await isShown(app, box)).toBe(true);
+
+  // Closed with Escape, it is small again before it is next shown.
+  await box.keyboard.press('Escape');
+  await closes(app, box);
+  await expect.poll(async () => (await boundsOf(app, box)).height).toBe(empty.height);
+});
+
+test('the window does not jump at every letter, and fits while locked', async ({ launchApp }) => {
+  const { app, page, box } = await start(launchApp);
+  await fits(box);
+  await (await app.browserWindow(box)).evaluate((win) => {
+    const heights: number[] = ((globalThis as any).heights = []);
+    win.on('resize', () => heights.push(win.getBounds().height));
+  });
+  await field(box).pressSequentially('jordan kim praise good question', { delay: 60 });
+  await expect(willSave(box)).toContainText('Jordan Kim');
+  const heights: number[] = await app.evaluate(() => (globalThis as any).heights);
+  expect(heights.length).toBeGreaterThan(0);
+  expect(heights, 'it only grows while she types').toEqual(heights.toSorted((a, b) => a - b));
+  await fits(box); // and shrinks once she pauses
+
+  await invoke(page, 'vault:lock');
+  const passcode = box.getByLabel('Passcode', { exact: true });
+  await expect(passcode).toBeFocused();
+  await fits(box);
+  await passcode.fill('wrong one');
+  await passcode.press('Enter');
+  await expect(box.getByRole('alert')).toBeVisible();
+  await fits(box);
+  await expect(passcode).toBeFocused();
+  expect(await isShown(app, box)).toBe(true);
 });

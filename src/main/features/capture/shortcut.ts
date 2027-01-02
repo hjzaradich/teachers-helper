@@ -24,7 +24,7 @@ export class CaptureShortcut {
   /** To be called once the app is ready. */
   start(): void {
     const { shortcut } = this.options.settings.get();
-    // The settings can be written without the check in `change`. A plain N would be gone from every app.
+    // The file can be edited by hand. A plain N would be gone from every app.
     if (whyNot(shortcut) === null) this.chosen = shortcut;
     this.hold();
   }

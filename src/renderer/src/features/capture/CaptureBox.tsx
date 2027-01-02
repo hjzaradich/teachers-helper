@@ -7,6 +7,7 @@ import { invoke, messageOf, on } from '../../api';
 import { ErrorText } from '../../components/ErrorText';
 import { Field } from '../../components/Field';
 import { PracticeNote } from '../../components/PracticeNote';
+import { fitWindow } from './fit';
 
 type Reading = CaptureReading<Tag>;
 type SaveInput = IpcInvoke['capture:save'][0];
@@ -35,8 +36,7 @@ interface Pick {
   named: string;
 }
 
-/** How a save or an undo ended. 'unseen': it was saved before the box had shown what Enter would do. */
-type Outcome = 'done' | 'failed' | 'unseen';
+type Outcome = 'done' | 'failed';
 
 /** The student a line goes to. Null while there is none, or she has still to choose. */
 function studentOf({ who }: Reading, picked: Pick | null): CaptureStudent | null {
@@ -74,6 +74,9 @@ export function CaptureBox({ suggestDictation }: { suggestDictation: boolean }) 
   const asked = useRef<Promise<Reading> | null>(null);
   /** What is being saved or undone. */
   const work = useRef<Promise<Outcome> | null>(null);
+  /** True after a save that came before the box had shown whose note it was, until she has had time to see it. */
+  const unseen = useRef(false);
+  const closing = useRef(false);
   /** False once she has typed after a save: the box then stays open. */
   const mayClose = useRef(false);
 
@@ -174,23 +177,29 @@ export function CaptureBox({ suggestDictation }: { suggestDictation: boolean }) 
     mayClose.current = !typed.current;
   };
 
+  const type = (text: string) => {
+    unseen.current = false;
+    change(text);
+  };
+
   /** `seen` is whether the box shows already what the line means. */
   const saveLine = async (asTask: boolean, seen: boolean): Promise<Outcome> => {
     const from = typed.current;
     if (!asked.current) return 'done'; // nothing is typed
-    const outcome = seen ? 'done' : 'unseen';
     const reading = await asked.current;
     const student = studentOf(reading, picked.current);
     if (asTask || reading.who.kind === 'none') {
       await save({ as: 'task', studentId: student?.id ?? null, text: from }, from, student);
-      return outcome;
+      unseen.current = !seen;
+      return 'done';
     }
     if (!student) return 'done'; // she has still to choose
     if (!reading.text.trim()) throw new Error('Type the note after the name.');
     const { text, tag, contact } = reading;
     const input = { as: contact ? 'contact' : 'note', studentId: student.id, tagId: tag?.id ?? null, text } as const;
     await save(input, from, student);
-    return outcome;
+    unseen.current = !seen;
+    return 'done';
   };
 
   const undo = () => {
@@ -198,6 +207,7 @@ export function CaptureBox({ suggestDictation }: { suggestDictation: boolean }) 
     const { undoId, line: from } = done;
     run(async () => {
       setDone(null);
+      unseen.current = false;
       mayClose.current = false;
       field.current?.focus(); // the button is about to go
       try {
@@ -214,9 +224,17 @@ export function CaptureBox({ suggestDictation }: { suggestDictation: boolean }) 
   };
 
   const close = async () => {
+    if (closing.current) return; // still waiting for the save
+    closing.current = true;
+    const outcome = await work.current;
+    closing.current = false;
     // A line that could not be saved is not thrown away unseen. Nor does a note go unseen to a student
-    // she may not have meant: the box then stays up with its Undo.
-    if (work.current && (await work.current) !== 'done') return;
+    // she may not have meant: the first Escape then leaves the box up with its Undo.
+    if (outcome === 'failed') return;
+    if (unseen.current) {
+      unseen.current = false;
+      return;
+    }
     change('');
     setDone(null);
     await invoke('capture:close', undefined);
@@ -226,10 +244,14 @@ export function CaptureBox({ suggestDictation }: { suggestDictation: boolean }) 
     if (!done) return;
     const timer = setTimeout(() => {
       setDone(null);
+      unseen.current = false;
       if (mayClose.current) void invoke('capture:close', undefined);
     }, UNDO_MS);
     return () => clearTimeout(timer);
   }, [done]);
+
+  // At every render, so also when a letter changes nothing else, and while the window is hidden.
+  useEffect(fitWindow);
 
   const reading = answer?.reading;
   const options = reading?.who.kind === 'choose' ? reading.who.options : [];
@@ -250,7 +272,7 @@ export function CaptureBox({ suggestDictation }: { suggestDictation: boolean }) 
       action();
     };
 
-    if (key === 'Escape') return does(() => void close());
+    if (key === 'Escape') return does(() => event.repeat || void close());
     // By the key and not by what it types: ⌥1 is ¡ and ⌥T is † on a Mac.
     if (altKey && !command && !shiftKey) {
       const number = /^(?:Digit|Numpad)([1-3])$/.exec(code);
@@ -278,7 +300,7 @@ export function CaptureBox({ suggestDictation }: { suggestDictation: boolean }) 
         type="text"
         ref={field}
         value={line}
-        onChange={change}
+        onChange={type}
         role="combobox"
         aria-expanded={options.length > 0}
         aria-controls={listId}

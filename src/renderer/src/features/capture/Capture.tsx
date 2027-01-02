@@ -6,6 +6,7 @@ import { Field } from '../../components/Field';
 import { useAction } from '../../hooks/useAction';
 import { onEscape } from '../../on-escape';
 import { CaptureBox } from './CaptureBox';
+import { fitWindow } from './fit';
 
 const WRONG_PASSCODE = 'That passcode is not right.';
 const OPEN_THE_APP =
@@ -20,6 +21,13 @@ function keepFocus(event: MouseEvent) {
 export function Capture() {
   const [state, setState] = useState<IpcInvoke['capture:state'][1]>();
   const [error, setError] = useState<string | null>(null);
+  const content = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    const observer = new ResizeObserver(fitWindow);
+    observer.observe(content.current!);
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     // A change that arrives before the first answer is the newer of the two.
@@ -36,7 +44,7 @@ export function Capture() {
   }, []);
 
   return (
-    <main className="capture" onMouseDown={keepFocus}>
+    <main className="capture" ref={content} onMouseDown={keepFocus}>
       <ErrorText text={error} />
       {state && (state.locked ? <UnlockForm /> : <CaptureBox suggestDictation={state.suggestDictation} />)}
     </main>
