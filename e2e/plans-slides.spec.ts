@@ -1,13 +1,15 @@
 import { readdir, rename } from 'node:fs/promises';
-import { realpathSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import type { ElectronApplication, Locator, Page } from '@playwright/test';
+import { strFromU8, unzipSync } from 'fflate';
 import type { SlideDeck } from '../src/shared/draft-formats';
 import { addDraft, addJob, makeBatch, markJob } from '../src/main/features/handoff/store';
 import { sampleAnswer, sampleRequests } from '../src/main/handoff/samples';
 import { slideDeckJob, type SlideDeckInput } from '../src/main/handoff/slide-deck';
 import { resolvePaths } from '../src/main/paths';
 import { Vault } from '../src/main/vault/vault';
+import { expectOnTop } from './plans-sticky';
 import { completeFirstRun, expect, goTo, test, unlock } from './fixtures';
 
 const PASSCODE = 'correct horse';
@@ -55,6 +57,8 @@ async function withDraft({ launchApp, relaunch, appProcess, userDataDir, documen
 test('slides are shown with what is only in the notes, and become a file that opens', async ({ launchApp, relaunch, appProcess, userDataDir, documentsDir }) => {
   const { app, page, unitDir } = await withDraft({ launchApp, relaunch, appProcess, userDataDir, documentsDir });
   await expect(page.getByText('When you approve these slides, the app makes a PowerPoint file')).toBeVisible();
+  await button(page, 'Approve and make the PowerPoint file').click();
+  await expect(page.getByText('You approved this draft.')).toBeVisible();
   await expect(page.locator('main').getByRole('textbox')).toHaveCount(0);
   await expect(page.locator('.plan-picture')).toHaveCount(deck.slides.length);
   for (const [i, { title, answer: right, notes, pictureIdea }] of deck.slides.entries()) {
@@ -68,8 +72,6 @@ test('slides are shown with what is only in the notes, and become a file that op
   await expect(slide(page, 2).getByRole('heading', { name: 'Only in your notes' })).toBeVisible();
   await expect(slide(page, 4).getByRole('columnheader', { name: 'Right to left' })).toBeVisible();
 
-  await button(page, 'Approve and make the PowerPoint file').click();
-  await expect(page.getByText('You approved this draft.')).toBeVisible();
   const file = path.join(unitDir, 'Osmosis.pptx');
   await button(page, 'Open').click();
   await calls(app, 'openedPaths').toEqual([file]);
@@ -116,11 +118,9 @@ test('slides without a unit, or without the library folder, wait on with the rea
   const { page, unitDir } = await withDraft({ launchApp, relaunch, appProcess, userDataDir, documentsDir }, false);
   const approve = button(page, 'Approve and make the PowerPoint file');
   await approve.click();
-  await expect(page.getByRole('alert')).toHaveText('Choose a unit for these slides first. The PowerPoint file goes into its folder.');
+  await expect(page.getByRole('alert')).toHaveText('Which unit is this for? Choose one first.');
 
-  const { courses } = await invoke<{ courses: { units: { id: string }[] }[] }>(page, 'library:get');
-  const [draft] = await invoke<{ id: string }[]>(page, 'drafts:list');
-  await invoke(page, 'drafts:setUnit', { id: draft!.id, unitId: courses[0]!.units[0]!.id });
+  await page.getByLabel('Unit', { exact: true }).selectOption('Biology: Cell transport');
   const library = path.dirname(path.dirname(unitDir));
   await rename(library, `${library} away`);
   await approve.click();
@@ -129,4 +129,33 @@ test('slides without a unit, or without the library folder, wait on with the rea
   await rename(`${library} away`, library);
   await approve.click();
   await expect(button(page, 'Open')).toBeVisible();
+});
+
+test('slides are changed, moved and removed on the draft page, and the file has it all', async ({ launchApp, relaunch, appProcess, userDataDir, documentsDir }) => {
+  const { page, unitDir } = await withDraft({ launchApp, relaunch, appProcess, userDataDir, documentsDir });
+  const fields = (n: number) => page.getByRole('group', { name: `Slide ${n}`, exact: true });
+  const approve = button(page, 'Approve and make the PowerPoint file');
+  await expectOnTop(approve, page.getByRole('heading', { name: 'Slide 2', exact: true }));
+
+  await fields(2).getByLabel('Title', { exact: true }).fill('Changed here');
+  await button(page, 'Move up slide 3').click();
+  await button(page, 'Remove slide 4').click();
+  await button(page.getByRole('alertdialog'), 'Remove slide 4').click();
+  await expect(fields(deck.slides.length)).toHaveCount(0);
+  const points = fields(2).getByLabel('Text, one point on each line');
+  await points.press('ControlOrMeta+End');
+  await page.keyboard.type(' lastword');
+  await approve.dispatchEvent('click');
+  await expect(page.getByText('You approved this draft.')).toBeVisible();
+
+  const titles = deck.slides.map(({ title }) => title);
+  const expected = [titles[0]!, titles[2]!, 'Changed here', ...titles.slice(4)];
+  const parts = unzipSync(readFileSync(path.join(unitDir, 'Osmosis.pptx')));
+  const texts = expected.map((_, i) =>
+    [...strFromU8(parts[`ppt/slides/slide${i + 1}.xml`]!).matchAll(/<a:t>([^<]*)<\/a:t>/g)].map(([, text]) => text).join(' '),
+  );
+  expect(parts[`ppt/slides/slide${expected.length + 1}.xml`]).toBeUndefined();
+  const plain = (text: string) => text.replace(/&quot;/g, '"').replace(/&apos;|&#39;/g, "'").replace(/&amp;/g, '&');
+  for (const [i, title] of expected.entries()) expect(plain(texts[i]!)).toContain(title);
+  expect(texts[1]).toContain(' lastword');
 });

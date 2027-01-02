@@ -59,6 +59,8 @@ export function fromRows(title: string, { hooks, checkIns }: QuestionRows): { co
   };
 }
 
+export const letterOf = (place: number): string => String.fromCharCode(65 + place);
+
 // A check-in says which choice is right by repeating its text. While she types, two choices can have the same text for
 // a moment, so the editor remembers the place of the right one as well.
 
@@ -79,11 +81,42 @@ export function choicesOf(checkIn: CheckInEdit, right: number | null): Choice[] 
   return checkIn.choices.map((text, i) => ({ text, right: i === place }));
 }
 
-/** The answer follows the right choice. Without one it stays as it was, so that its text is not lost. */
-export function withChoices(checkIn: CheckInEdit, choices: Choice[]): { checkIn: CheckInEdit; right: number | null } {
+/** What the editor of a check-in remembers beside its content. */
+export interface Remembered {
+  /** The place of the right choice. Null until she picks one. */
+  right: number | null;
+  /** The answer that somebody wrote, which is not the text of a choice. Null if there is none. */
+  written: string | null;
+}
+
+export function startOf(checkIn: CheckInEdit): Remembered {
+  const right = rightPlace(checkIn);
+  return { right, written: right === null ? checkIn.answer : null };
+}
+
+/**
+ * The answer follows the right choice. While none is right it stays as it was, and once the last choice goes the
+ * written one comes back.
+ */
+export function withChoices(
+  checkIn: CheckInEdit,
+  choices: Choice[],
+  before: string | null,
+): Remembered & { checkIn: CheckInEdit } {
   const right = choices.findIndex((choice) => choice.right);
+  const written = checkIn.choices.length === 0 ? checkIn.answer : before;
+  const answer = (choices.length === 0 ? written : choices[right]?.text) ?? checkIn.answer;
   return {
-    checkIn: { ...checkIn, choices: choices.map(({ text }) => text), answer: choices[right]?.text ?? checkIn.answer },
+    checkIn: { ...checkIn, choices: choices.map(({ text }) => text), answer },
     right: right < 0 ? null : right,
+    written,
   };
+}
+
+/** Names the first two choices that have the same text, in a sentence. Null if there are none. */
+export function sameChoices({ choices }: CheckInEdit): string | null {
+  const texts = choices.map((text) => text.trim());
+  const second = texts.findIndex((text, i) => text !== '' && texts.indexOf(text) < i);
+  if (second < 0) return null;
+  return `Choices ${letterOf(texts.indexOf(texts[second]!))} and ${letterOf(second)} are the same. Change one of them.`;
 }

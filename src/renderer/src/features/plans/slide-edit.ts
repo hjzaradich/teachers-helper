@@ -39,9 +39,6 @@ export function withCell({ columns, rows }: TableEdit, row: number | null, colum
   };
 }
 
-/** For a field with one point on each line, where a line break inside a point would make two of it. */
-export const onOneLine = (point: string): string => point.replace(/\s*[\n\r\v\f\u0085\u2028\u2029]\s*/g, ' ');
-
 export const isWritten = ({ title, bullets, tables, pictureIdea, answer, notes }: SlideEdit): boolean =>
   bullets.length + tables.length > 0 || [title, pictureIdea, answer, notes].some((text) => text.trim() !== '');
 

@@ -7,6 +7,7 @@ import { lessonOutlineJob, type LessonOutlineInput } from '../src/main/handoff/l
 import { sampleAnswer, sampleRequests } from '../src/main/handoff/samples';
 import { resolvePaths } from '../src/main/paths';
 import { Vault } from '../src/main/vault/vault';
+import { expectOnTop } from './plans-sticky';
 import { completeFirstRun, expect, failWith, goTo, lastPdfText, test, unlock } from './fixtures';
 
 const PASSCODE = 'correct horse';
@@ -80,12 +81,12 @@ test('a draft is approved into its unit, changed, and printed as it was typed', 
   await expect(page.getByText('Lesson outlines and question sets that you approve will be listed here.')).toBeVisible();
   const [draft] = await invoke<{ id: string }[]>(page, 'drafts:list');
   await page.evaluate((id) => { window.location.hash = `/claude-drafts/${id}`; }, draft!.id);
+  await button(page, 'Approve').click();
+  await expect(page.getByText('You approved this draft.')).toBeVisible();
   // To be read: no fields.
   await expect(page.getByText('50 of 50 minutes')).toHaveCount(2);
   await expect(page.getByRole('heading', { name: '5–17 min · Activity · Paper model 1: particles spreading out' })).toBeVisible();
   await expect(page.locator('main').getByRole('textbox')).toHaveCount(0);
-  await button(page, 'Approve').click();
-  await expect(page.getByText('You approved this draft.')).toBeVisible();
 
   await openOutline(page);
   await expect(page.getByLabel('Unit', { exact: true })).toHaveValue(/.+/);
@@ -300,4 +301,42 @@ test('an outline can change its unit, is listed under the units once that is del
   await page.evaluate((to) => { window.location.hash = to; }, address);
   await expect(page.getByRole('heading', { level: 1, name: 'Lesson outline' })).toBeFocused();
   await expect(page.getByRole('alert')).toHaveText('That outline is no longer there.');
+});
+
+test('a draft that lacks a title waits until it has one, and nothing on its page is hidden', async ({ launchApp, relaunch, appProcess, userDataDir, documentsDir }) => {
+  const { page } = await withDraft({ launchApp, relaunch, appProcess, userDataDir, documentsDir });
+  const [draft] = await invoke<{ id: string }[]>(page, 'drafts:list');
+  const openDraft = () => page.evaluate((id) => { window.location.hash = `/claude-drafts/${id}`; }, draft!.id);
+  await openDraft();
+  const heading = (n: number) => page.getByRole('heading', { name: `Day ${n}`, exact: true });
+  await expectOnTop(button(page, 'Approve'), heading(2));
+  // What is off is drawn in a layer of its own, and still goes under the heading of its day.
+  await expectOnTop(page.locator('.plan-rows-2 > li > div > .plan-row-head').first(), button(page, 'Move up part 1 of day 1'));
+
+  await part(page, 1, 4).getByLabel('Students do').focus();
+  for (let i = 0; i < 25; i += 1) {
+    await page.keyboard.press('Shift+Tab');
+    const hidden = await page.evaluate(() => {
+      const focused = document.activeElement!;
+      const over = focused.closest('.plan-rows-2 > li')?.querySelector(':scope > div > .plan-row-head');
+      return over ? over.getBoundingClientRect().bottom - focused.getBoundingClientRect().top : 0;
+    });
+    expect(hidden, `field ${i + 1} back`).toBeLessThanOrEqual(0);
+  }
+
+  await titleField(page).fill('');
+  await button(page, 'Approve').click();
+  await expect(page.getByRole('alert')).toHaveText('The outline needs a title.');
+  await goTo(page, 'Today');
+  await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
+  await openDraft();
+  await expect(titleField(page)).toHaveValue('');
+  await titleField(page).fill('Water on the move');
+  await button(page, 'Approve').click();
+  await expect(page.getByText('You approved this draft.')).toBeVisible();
+
+  await openOutline(page, 'Water on the move');
+  await titleField(page).fill('');
+  await expect(notice(page)).toBeVisible();
+  await expectOnTop(page.locator('.plan-state'), heading(2));
 });

@@ -80,37 +80,54 @@ async function withSet(fixtures: Fixtures): Promise<Ctx> {
   return ctx;
 }
 
-test('a question that is left out is still there after a lock, can be kept again, and only kept ones are saved', async ({ launchApp, relaunch, appProcess, userDataDir, documentsDir }) => {
+test('on the draft page questions are left out, moved and kept again, and only kept ones are saved', async ({ launchApp, relaunch, appProcess, userDataDir, documentsDir }) => {
   const { page } = await withDraft({ launchApp, relaunch, appProcess, userDataDir, documentsDir });
   const id = await openDraft(page);
-  const opening = page.getByRole('region', { name: 'Opening questions' });
-  const checkIns = page.getByRole('region', { name: 'Check-in questions' });
-  await expect(opening.getByRole('heading', { level: 3 })).toHaveText(['Opening question 1', 'Opening question 2', 'Opening question 3']);
-  await expect(page.locator('main').getByRole('textbox')).toHaveCount(0);
-  await expect(page.getByText('Left out')).toHaveCount(0);
-  // The right choice is marked in words.
-  await expect(checkIns.getByRole('listitem').filter({ hasText: 'Right answer' })).toHaveText(
-    questions.checkIns.filter(({ choices }) => choices.length > 0).map((checkIn) => `${checkIn.answer} ✓ Right answer`),
-  );
-
-  await invoke(page, 'drafts:save', { id, content: questions, leftOut: [...LEFT_OUT, 'checkIns.0'] });
-  await expect(page.getByText('Left out', { exact: true })).toHaveCount(3);
+  const opening = (n: number) => group(page, `Opening question ${n}`);
+  const keep = (within: Locator) => within.getByRole('checkbox', { name: 'Keep' });
+  const question = (within: Locator) => within.getByLabel('Question', { exact: true });
+  await keep(opening(3)).uncheck();
+  await button(page, 'Move up opening question 3').click();
+  await button(page, 'Insert below opening question 1').click();
+  const added = { question: 'What is new here?', howToUse: 'In pairs.', listenFor: 'Anything.' };
+  await question(opening(2)).fill(added.question);
+  await opening(2).getByLabel('How to run it').fill(added.howToUse);
+  await opening(2).getByLabel('Listen for').fill(added.listenFor);
   await button(page, 'Lock').click();
   await unlock(page, PASSCODE);
   await openDraft(page);
-  await expect(page.getByText('Left out', { exact: true })).toHaveCount(3);
-  await expect(opening).toContainText(questions.hooks[2]!.question);
-  await invoke(page, 'drafts:save', { id, content: questions, leftOut: LEFT_OUT });
-  await expect(page.getByText('Left out', { exact: true })).toHaveCount(2);
+  await expect(question(opening(3))).toHaveValue(questions.hooks[2]!.question);
+  await expect(keep(opening(3))).not.toBeChecked();
+  await expect(page.getByRole('checkbox', { name: 'Keep', checked: false })).toHaveCount(1);
 
-  await button(page, 'Approve').click();
+  await keep(opening(3)).check();
+  await keep(opening(4)).uncheck();
+  await keep(group(page, 'Check-in 2')).uncheck();
+  const last = group(page, 'Check-in 1').getByLabel('Why', { exact: true });
+  await last.press('ControlOrMeta+End');
+  await page.keyboard.type(' Last');
+  // Pressed without leaving the field, as a screen reader can.
+  await button(page, 'Approve').dispatchEvent('click');
   await expect(page.getByText('You approved this draft.')).toBeVisible();
+
+  const { becameId } = await invoke<{ becameId: string }>(page, 'drafts:get', { id });
+  const { content } = await invoke<{ content: QuestionSet }>(page, 'questions:get', { id: becameId });
+  const checkIns = questions.checkIns.filter((_, i) => i !== 1);
+  expect(content).toEqual({
+    title: questions.title,
+    hooks: [questions.hooks[0], added, questions.hooks[2]],
+    checkIns: [{ ...checkIns[0], explanation: `${checkIns[0]!.explanation} Last` }, ...checkIns.slice(1)],
+  });
+  // Now only to be read, with what was left out and the right choices in words.
+  await expect(page.locator('main').getByRole('textbox')).toHaveCount(0);
+  await expect(page.getByText('Left out', { exact: true })).toHaveCount(2);
+  await expect(page.getByRole('listitem').filter({ hasText: 'Right answer' })).toHaveText(
+    questions.checkIns.filter(({ choices }) => choices.length > 0).map((checkIn) => `${checkIn.answer} ✓ Right answer`),
+  );
+
   await openSet(page);
-  const values = (label: string) =>
-    page.getByLabel(label, { exact: true }).evaluateAll((fields) => fields.map((field) => (field as HTMLTextAreaElement).value));
-  expect(await values('Question')).toEqual([...kept.hooks, ...kept.checkIns].map(({ question }) => question));
   await expect(page.getByRole('checkbox')).toHaveCount(0);
-  for (const [i, { choices, answer: text }] of kept.checkIns.entries()) {
+  for (const [i, { choices, answer: text }] of checkIns.entries()) {
     if (choices.length > 0) await expect(right(page, i + 1, 'ABCD'[choices.indexOf(text)]!)).toBeChecked();
     else await expect(group(page, `Check-in ${i + 1}`).getByLabel('Answer', { exact: true })).toHaveValue(text);
   }
@@ -154,7 +171,11 @@ test('the answer follows its choice, also while two choices are the same', async
   await textOf(page, 1, 'A').fill('Water');
   await textOf(page, 1, 'B').fill('Wat');
   await textOf(page, 1, 'B').press('End');
-  for (const key of 'ers') await page.keyboard.press(key);
+  for (const key of 'er') await page.keyboard.press(key);
+  const same = page.getByText('Choices A and B are the same. Change one of them.');
+  await expect(same).toBeVisible();
+  await page.keyboard.press('s');
+  await expect(same).toHaveCount(0);
   await expect(right(page, 1, 'B')).toBeChecked();
   await expect(textOf(page, 1, 'A')).toHaveValue('Water');
   expect(await printed(ctx, 'Print with answers')).toContain('Answer: B. Waters');
@@ -193,7 +214,7 @@ test('an open question gets choices and loses them by keyboard, with its answer 
   await expect(notice(page)).toContainText('Check-in 3, choice A needs text.');
   await page.keyboard.type('Moths');
   await expect(checkIn.getByText(text)).toBeVisible();
-  await expect(checkIn.getByText('Check-in 3: choose the right answer.')).toBeVisible();
+  await expect(checkIn.getByText('Check-in 3: choose the right answer. Picking one replaces the answer above.')).toBeVisible();
   for (let n = 2; n <= 5; n += 1) {
     await add.focus();
     await page.keyboard.press('Enter');
@@ -201,6 +222,9 @@ test('an open question gets choices and loses them by keyboard, with its answer 
   }
   await expect(add).toBeDisabled();
   await expect(notice(page)).toHaveCount(0);
+  await right(page, 3, 'A').focus();
+  await page.keyboard.press('Space');
+  await expect(checkIn.getByText(text)).toHaveCount(0);
 
   for (let n = 1; n <= 5; n += 1) {
     await button(page, 'Remove choice A of check-in 3').focus();

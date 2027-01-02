@@ -11,6 +11,8 @@ import {
   isWritten,
   rightPlace,
   rowsOf,
+  sameChoices,
+  startOf,
   withChoices,
   type CheckInEdit,
   type Choice,
@@ -89,6 +91,7 @@ function TextSection<T extends HookEdit | CheckInEdit>({ title, name, rows, chil
 function CheckInText({ checkIn, place }: { checkIn: CheckInEdit; place: number }) {
   const choices = choicesOf(checkIn, rightPlace(checkIn));
   const isPicked = choices.some(({ right }) => right);
+  const same = sameChoices(checkIn);
   return (
     <>
       {choices.length > 0 && (
@@ -108,6 +111,7 @@ function CheckInText({ checkIn, place }: { checkIn: CheckInEdit; place: number }
       )}
       {!isPicked && <Written label="Answer" text={checkIn.answer} />}
       {choices.length > 0 && !isPicked && <p className="plan-pick">{pickOne(place)}</p>}
+      {same && <p className="plan-pick">{same}</p>}
       <Written label="Why" text={checkIn.explanation} />
     </>
   );
@@ -216,14 +220,15 @@ const BLANK_CHOICE: Choice = { text: '', right: false };
 
 function CheckInFields({ checkIn, change, place }: { checkIn: CheckInEdit; change(next: CheckInEdit): void; place: number }) {
   const radios = useId();
-  const [right, setRight] = useState(() => rightPlace(checkIn));
-  const choices = choicesOf(checkIn, right);
+  const [remembered, setRemembered] = useState(() => startOf(checkIn));
+  const choices = choicesOf(checkIn, remembered.right);
+  const same = sameChoices(checkIn);
   const isOpen = choices.length === 0;
   const mustPick = !isOpen && !choices.some((choice) => choice.right);
   const changeChoices = (next: Choice[]) => {
-    const changed = withChoices(checkIn, next);
-    setRight(changed.right);
-    change(changed.checkIn);
+    const { checkIn: changed, ...rest } = withChoices(checkIn, next, remembered.written);
+    setRemembered(rest);
+    change(changed);
   };
   return (
     <>
@@ -265,9 +270,13 @@ function CheckInFields({ checkIn, change, place }: { checkIn: CheckInEdit; chang
           {mustPick && (
             <>
               <Written label="Answer" text={checkIn.answer} />
-              <p className="plan-pick">{pickOne(place)}</p>
+              <p className="plan-pick">
+                {pickOne(place)}
+                {checkIn.answer && ' Picking one replaces the answer above.'}
+              </p>
             </>
           )}
+          {same && <p className="plan-pick">{same}</p>}
         </div>
       </div>
       <LongText label="Why" value={checkIn.explanation} onChange={(explanation) => change({ ...checkIn, explanation })} />

@@ -1,6 +1,7 @@
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Question } from '../../components/Question';
 import { moved } from './outline-edit';
+import { letterOf } from './question-edit';
 
 interface PlanRowsProps<T> {
   items: T[];
@@ -26,8 +27,6 @@ type Does = 'up' | 'down' | 'remove';
 
 let keysMade = 0;
 const newKey = () => (keysMade += 1);
-
-const letterOf = (index: number) => String.fromCharCode(65 + index);
 
 /**
  * A list she can add to, remove from and put in another order. Focus goes along with a row that is moved, to the

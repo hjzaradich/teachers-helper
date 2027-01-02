@@ -165,7 +165,17 @@
   margin-block: var(--space-3) 0;
 }
 
-/* So that a field that gets the focus is not behind what stays in sight. */
-.plan-editor :is(input, textarea, select, button) {
-  scroll-margin-block: 64px 80px;
+/* Its headings that stay in sight lie over what scrolls under them, and not over a bar of the page. */
+.plan-editor {
+  isolation: isolate;
+}
+
+/* So that a field that gets the focus is not behind what stays in sight. For a text area the browser goes by the cursor
+   in it and not by a margin, so the room for the headings above is that of the part that scrolls. */
+.content:has(.plan-editor) {
+  scroll-padding-top: 72px;
+}
+
+.lab-editor.plan-editor :is(input, textarea, select, button) {
+  scroll-margin-block: 0 120px;
 }

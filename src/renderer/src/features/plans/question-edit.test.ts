@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { moved } from './outline-edit';
-import { asQuestions, choicesOf, fromRows, isWritten, rightPlace, rowsOf, withChoices, type CheckInEdit, type Choice } from './question-edit';
+import { asQuestions, choicesOf, fromRows, isWritten, rightPlace, rowsOf, sameChoices, startOf, withChoices, type CheckInEdit, type Choice } from './question-edit';
 
 const hook = (question: string) => ({ question, howToUse: 'In pairs.', listenFor: 'Water.' });
 const checkIn = (change: Partial<CheckInEdit> = {}): CheckInEdit => ({
@@ -56,9 +56,9 @@ it('takes the places of questions that are left out along when the list changes'
 
 /** What her typing and pressing does, one step after the other, as the editor does it. */
 function editing(first: CheckInEdit) {
-  let now = { checkIn: first, right: rightPlace(first) };
+  let now = { checkIn: first, ...startOf(first) };
   const change = (next: (choices: Choice[]) => Choice[]) => {
-    now = withChoices(now.checkIn, next(choicesOf(now.checkIn, now.right)));
+    now = withChoices(now.checkIn, next(choicesOf(now.checkIn, now.right)), now.written);
     return now;
   };
   return {
@@ -79,28 +79,28 @@ it('lets the answer follow the text of the right choice, and no other', () => {
 
 it('keeps the mark where it is while two choices have the same text', () => {
   const marked = editing(checkIn({ choices: ['Water', 'Wat'], answer: 'Wat' }));
-  expect(marked.type(1, 'Water')).toEqual({ checkIn: checkIn({ choices: ['Water', 'Water'], answer: 'Water' }), right: 1 });
-  expect(marked.type(1, 'Waters')).toEqual({ checkIn: checkIn({ choices: ['Water', 'Waters'], answer: 'Waters' }), right: 1 });
+  expect(marked.type(1, 'Water')).toMatchObject({ checkIn: checkIn({ choices: ['Water', 'Water'], answer: 'Water' }), right: 1 });
+  expect(marked.type(1, 'Waters')).toMatchObject({ checkIn: checkIn({ choices: ['Water', 'Waters'], answer: 'Waters' }), right: 1 });
 
   const other = editing(checkIn({ choices: ['Wat', 'Water'], answer: 'Water' }));
   expect(other.type(0, 'Water')).toMatchObject({ checkIn: { answer: 'Water' }, right: 1 });
-  expect(other.type(0, 'Waters')).toEqual({ checkIn: checkIn({ choices: ['Waters', 'Water'], answer: 'Water' }), right: 1 });
+  expect(other.type(0, 'Waters')).toMatchObject({ checkIn: checkIn({ choices: ['Waters', 'Water'], answer: 'Water' }), right: 1 });
   // The right one, emptied to be typed again, beside a new one that is empty too.
   other.add();
   other.type(1, '');
-  expect(other.type(1, 'Ice')).toEqual({ checkIn: checkIn({ choices: ['Waters', 'Ice', ''], answer: 'Ice' }), right: 1 });
+  expect(other.type(1, 'Ice')).toMatchObject({ checkIn: checkIn({ choices: ['Waters', 'Ice', ''], answer: 'Ice' }), right: 1 });
 });
 
 it('keeps the mark on a choice that moves', () => {
   const { move, type } = editing(checkIn({ choices: ['Water', 'Salt', 'Water'] }));
-  expect(move(0, 1)).toEqual({ checkIn: checkIn({ choices: ['Salt', 'Water', 'Water'] }), right: 1 });
+  expect(move(0, 1)).toMatchObject({ checkIn: checkIn({ choices: ['Salt', 'Water', 'Water'] }), right: 1 });
   expect(move(2, 0)).toMatchObject({ right: 2 });
   expect(type(2, 'Ice')).toMatchObject({ checkIn: { choices: ['Water', 'Salt', 'Ice'], answer: 'Ice' }, right: 2 });
 });
 
 it('marks none once the right choice is removed, until she picks one', () => {
   const { remove, type, pick } = editing(checkIn());
-  expect(remove(1)).toEqual({ checkIn: checkIn({ choices: ['Salt', 'Sugar'] }), right: null });
+  expect(remove(1)).toMatchObject({ checkIn: checkIn({ choices: ['Salt', 'Sugar'] }), right: null });
   // A text that comes to be the same as the old answer on its way to another one is not a pick.
   expect(type(0, 'Water')).toMatchObject({ right: null });
   expect(type(0, 'Waterfall')).toMatchObject({ checkIn: { choices: ['Waterfall', 'Sugar'], answer: 'Water' }, right: null });
@@ -113,14 +113,33 @@ it('does not take the twin of a right choice for it when that is removed', () =>
 
 it('keeps the text of the answer when an open question gets choices, and when it loses them all', () => {
   const open = editing(checkIn({ choices: [], answer: 'Water, because it is small.' }));
-  expect(open.add()).toEqual({ checkIn: checkIn({ choices: [''], answer: 'Water, because it is small.' }), right: null });
+  expect(open.add()).toMatchObject({ checkIn: checkIn({ choices: [''], answer: 'Water, because it is small.' }), right: null });
   expect(open.type(0, 'Salt')).toMatchObject({ checkIn: { answer: 'Water, because it is small.' }, right: null });
-  expect(open.remove(0)).toEqual({ checkIn: checkIn({ choices: [], answer: 'Water, because it is small.' }), right: null });
+  expect(open.remove(0)).toMatchObject({ checkIn: checkIn({ choices: [], answer: 'Water, because it is small.' }), right: null });
 
   const closed = editing(checkIn());
   closed.remove(1);
   closed.remove(0);
-  expect(closed.remove(0)).toEqual({ checkIn: checkIn({ choices: [], answer: 'Water' }), right: null });
+  expect(closed.remove(0)).toMatchObject({ checkIn: checkIn({ choices: [], answer: 'Water' }), right: null });
+});
+
+it('puts the written answer back once the last choice goes, and not the text of the choice she picked', () => {
+  const answer = 'Water, because it is small.';
+  const { add, type, pick, remove } = editing(checkIn({ choices: [], answer }));
+  add();
+  type(0, 'Water');
+  expect(pick(0)).toMatchObject({ checkIn: { answer: 'Water' } });
+  expect(remove(0)).toMatchObject({ checkIn: { choices: [], answer } });
+  // Also one that had choices already when the page opened, and none of them picked.
+  const reopened = editing(checkIn({ choices: ['Salt'], answer }));
+  reopened.pick(0);
+  expect(reopened.remove(0)).toMatchObject({ checkIn: { answer } });
+});
+
+it('says which two choices are the same', () => {
+  expect(sameChoices(checkIn())).toBeNull();
+  expect(sameChoices(checkIn({ choices: ['', ' ', 'Salt'] }))).toBeNull();
+  expect(sameChoices(checkIn({ choices: ['Salt', 'Water', 'Salt '] }))).toBe('Choices A and C are the same. Change one of them.');
 });
 
 it('finds the right choice by its text, and none for an answer that is not one of them', () => {

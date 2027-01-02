@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import type { LibraryView, Material } from '../../../../shared/contract/library';
-import { asDeck, hasTitleLayout, isWritten, onOneLine, placeOfFile, withCell, type SlideEdit } from './slide-edit';
+import { asDeck, hasTitleLayout, isWritten, placeOfFile, withCell, type SlideEdit } from './slide-edit';
 
 const slide = (change: Partial<SlideEdit> = {}): SlideEdit => ({
   kind: 'content', title: 'Water moves', bullets: ['One', 'Two'], tables: [], pictureIdea: 'A cell', answer: '', notes: 'Say it.', ...change,
@@ -25,13 +25,6 @@ it('changes one cell of a table, or the heading of a column', () => {
   expect(withCell(table, 1, 1, '24')).toEqual({ columns: ['Round', 'Left'], rows: [['Start', '32'], ['1', '24']] });
   expect(withCell(table, null, 0, 'Turn')).toEqual({ columns: ['Turn', 'Left'], rows: table.rows });
   expect(table.rows[1]).toEqual(['1', '']);
-});
-
-it('shows a point with line breaks on one line, so that it stays one point', () => {
-  const breaks = ['Left side:\nplain water', 'a \r\n\r\n b', 'a\u2028b'];
-  expect(breaks.map(onOneLine)).toEqual(['Left side: plain water', 'a b', 'a b']);
-  // As typed, with the space after the last word.
-  expect(onOneLine('Two  spaces ')).toBe('Two  spaces ');
 });
 
 it('asks before a slide goes that has anything in it', () => {
