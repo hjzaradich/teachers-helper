@@ -41,7 +41,7 @@ Branch: `claude/project-thread-7hm1kg`, from `claude/project-thread-s839ru` at 2
 - Task C3: complete (1e83abf, b6f563b; approved). Open minor, to fix: in `LinesField`, editing one point turns a line break inside another point into a space; give each unchanged line its original text back.
 - Task C2: built (e17da38), NOT reviewed yet. By its report lint, type check, 1,599 unit tests and 22 end-to-end tests pass. Its concerns: picking a choice on a question that was open replaces the written answer, with no undo (the brief to its builder said the answer must not be lost when choices are added); of two choices with the same text the first is marked after reopening. It also changed where `PlanRows` sets the focus.
 
-## Paused on 2027-01-02 at 00:05 UTC, to save usage. Resume here:
+## Paused on 2027-01-02 at 00:05 UTC; resumed 10:05 UTC. What was left then:
 
 1. Merge `origin/claude/project-thread-s839ru` (92a4d1a or later): finished Milestone 1, and Track B's B1, where `DraftPage` has a real `onChange`.
 2. Review C2 (diff 5e30e4a..e17da38), with the two concerns above, then its fix round, together with the open minor of C3.
@@ -52,3 +52,15 @@ Branch: `claude/project-thread-7hm1kg`, from `claude/project-thread-s839ru` at 2
 - Task C2 and the whole track reviewed: three important (picking a choice destroys a written answer; sticky day and slide headings cover `Approve` and `Discard`; the margin for a focused field is overruled by the lab editor's). No fault found where the editors meet `DraftPage`: a newer draft has an id of its own, so keying by version is not needed. All go into fix round 1 with two minors (choices that are the same; `LinesField` and line breaks) and the app tests of editing drafts.
 - Ruling: a written answer comes back when the last choice goes, but not after she has left the page, and the page says so — keeping it for good would need a place in the format, which stays at version 1 — costs her a retyped answer in a rare case.
 - For J1 (deferred): `handoff/approve.ts` checks the whole draft, so a question that is left out and lacks something still blocks approving, with a clear sentence; the rule for titles that already say `Day 1` is in both `documents.ts` and `OutlineEditor.tsx`.
+- Task C2: complete (e17da38; fix round 1: 7fc739e, re-reviewed; its last point, fields behind the bottom bar when tabbing forward, fixed in 7dc1350, test seen failing first, as the reviewer asked). 2,781 unit tests passed at 7fc739e; lint, type check and the 16 `plans` app tests passed at 7dc1350, which changed only CSS and a test.
+- `LinesField` and line breaks (C3's open minor): fixed in 7fc739e. Cutting a point and pasting it elsewhere still turns its line break into a space. Accepted.
+
+## Track C is done. For the joining session (J1):
+
+- The library can say that a file is no longer where the app put it while a scan of over 2 seconds still runs: let it say that it is still looking.
+- The picture of a title slide with many points can differ in layout from the file: the measuring in `slides/build.ts` would have to move to `src/shared`, with `hasTitleLayout` used by both.
+- `handoff/approve.ts` checks the whole draft, so a left-out question that lacks something blocks approving, with a clear sentence.
+- The rule for titles that already say `Day 1` is in both `documents.ts` and `OutlineEditor.tsx`; its place is `src/shared/plans/words.ts`.
+- `plans/style.css` allows 120px for `.handoff-bar`; it has to follow if the bar's height changes.
+- `maxRetries` without `recursive` does nothing in `library/add-files.ts` either.
+- The print and save windows, and slide files in Keynote, need a Mac.
