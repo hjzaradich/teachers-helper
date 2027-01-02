@@ -139,7 +139,7 @@ test('Today and the search box say that a made-up student is made up, and only t
   await addAbout('Find the goggles', 'Ada Lockhart');
   await expect(line).toBeVisible();
   // Done ones are folded away, and the name with them.
-  await page.getByRole('checkbox', { name: 'Find the goggles' }).check();
+  await page.getByRole('checkbox', { name: 'Find the goggles' }).click(); // not check(), as it goes at once
   await expect(page.getByRole('link', { name: 'Ada Lockhart' })).toHaveCount(0);
   await expect(line).toHaveCount(0);
   await page.getByRole('button', { name: 'Done' }).click();
