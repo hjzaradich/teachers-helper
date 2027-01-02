@@ -40,3 +40,4 @@ Branch: `claude/project-thread-j8gchd`, from `claude/project-thread-s839ru` (295
 - Picked up again on 2027-01-02. `claude/project-thread-s839ru` (e1518c3: Milestones 1 and 2, Tracks B and C so far) merged in, 58f00bd.
 - Task A2: complete (49258da..30a0c76; fix round 1, re-reviewed). Two minors go along with A3: a text kept from before an earlier change of unit is still taken for typing, and a refusal stays when she comes from another unit.
 - RA11: with the joining session's leave, A3 changes `handoff:getAsk` to `{ ask, files: { materialId, name, complete }[] }`.
+- Task A3: built (fb53fb7..509ecd1), in review. Ruling RA12: its review also looks at how the track's three tasks fit together, instead of a separate review of the whole track — the owner asked to save usage, each task has had its own review, and the milestone has a whole-branch review at the end — costs a finding that comes later.
