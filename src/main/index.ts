@@ -211,7 +211,11 @@ function start() {
   registerLibrary(features);
   registerLabs(features);
   registerPeople(features);
-  registerCapture(features, { shortcut: captureShortcut, hide: () => captureWindow.hide() });
+  registerCapture(features, {
+    shortcut: captureShortcut,
+    hide: () => captureWindow.hide(),
+    fit: (page, height) => captureWindow.fit(page, height),
+  });
   registerClassView(features);
   registerGrading(features);
   registerSamples(features);
