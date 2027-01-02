@@ -5,18 +5,20 @@ import type { JobTypeName } from '../../handoff/job-types';
 import { labDraftInputSchema, labDraftJob } from '../../handoff/lab-draft';
 import { lessonOutlineInputSchema, lessonOutlineJob } from '../../handoff/lesson-outline';
 import { questionSetInputSchema, questionSetJob } from '../../handoff/question-set';
-import { rubricDraftInputSchema } from '../../handoff/rubric-draft';
+import { rubricDraftInputSchema, rubricDraftJob } from '../../handoff/rubric-draft';
 import { slideDeckInputSchema, slideDeckJob } from '../../handoff/slide-deck';
 import { handle } from '../../ipc/register';
 import { PlainError } from '../../plain-error';
+import type { Db } from '../../vault/db';
 import type { FeatureContext } from '../context';
-import { filesBefore, namesBefore, readMaterials } from './ask-materials';
+import { readDirections } from './ask-directions';
+import { filesBefore, formBefore, namesBefore, readMaterials, type KeptRubricAsk } from './ask-materials';
 import { openOwnFile, showFolder, showRequest } from './ask-open';
 import { readOutline } from './ask-outline';
 import { previewOf } from './ask-preview';
 import type { HandoffEngine } from './engine';
-import { notReady } from './not-ready';
 import { addJob, changeJob, getJob, listBatches, markJob, newJobId, removeJob, type NewJob, type StoredJob } from './store';
+import { topicLabels } from './topic-labels';
 import type { HandoffParts } from '.';
 
 // From a form to a job, and everything she does with a job until its answer comes.
@@ -52,13 +54,16 @@ const askSchema: z.ZodType<Ask> = z.discriminatedUnion('type', [
     maxSlides: slideDeckInputSchema.shape.maxSlides,
     notes: slideDeckInputSchema.shape.notes,
   }),
-  z.strictObject({
-    type: z.literal('rubric-draft'),
-    unitId,
-    input: rubricDraftInputSchema,
-    materialId: idSchema.nullable(),
-    sendFile: z.boolean(),
-  }),
+  z
+    .strictObject({
+      type: z.literal('rubric-draft'),
+      unitId,
+      input: rubricDraftInputSchema,
+      materialId: idSchema.nullable(),
+      sendFile: z.boolean(),
+    })
+    // The directions come from one place. That there are none is told in a sentence below.
+    .refine(({ materialId, sendFile, input }) => (materialId === null ? !sendFile : input.directions === '')),
 ]);
 
 /** What a job can be made from, besides the form. */
@@ -77,6 +82,7 @@ type Builders = {
 const BUILDERS: Builders = {
   'lab-draft': (ask, jobId) => ({ ask, job: labDraftJob(jobId, titleFrom(ask.input.idea), ask.input), files: [] }),
   'lesson-outline': async (ask, jobId, { vault, files, before, again }) => {
+    vault.read((db) => checkTopics(db, ask, before));
     const materials = await readMaterials(ask, { vault, files, names: namesBefore(before), again });
     return { ask, job: lessonOutlineJob(jobId, titleFrom(ask.input.topic), { ...ask.input, materials }), files: [] };
   },
@@ -93,8 +99,21 @@ const BUILDERS: Builders = {
     const title = titleFrom(outline.title) + (day === null ? '' : `, day ${day}`);
     return { ask, job: slideDeckJob(jobId, title, { outline, day, maxSlides, notes }), files: [] };
   },
-  'rubric-draft': notReady,
+  'rubric-draft': async (ask, jobId, { vault, files, before, again }) => {
+    const { directions, files: along, file } = await readDirections(ask, { vault, files, names: namesBefore(before), again });
+    const kept: KeptRubricAsk = { ...ask, file };
+    const attachments = along.map(({ name }) => `files/${name}`);
+    return { ask: kept, job: rubricDraftJob(jobId, titleFrom(ask.input.assignment), { ...ask.input, directions }, attachments), files: along };
+  },
 };
+
+/** So that nothing but topics of her comment bank can go as one. Those that are in the request already may be gone from it. */
+function checkTopics(db: Db, { unitId, input }: Extract<Ask, { type: 'lesson-outline' }>, before: StoredJob | undefined): void {
+  const known = new Set(topicLabels(db, unitId));
+  if (before?.ask.type === 'lesson-outline') before.ask.input.misconceptions.forEach((topic) => known.add(topic));
+  const gone = input.misconceptions.find((topic) => !known.has(topic));
+  if (gone !== undefined) throw new PlainError(`“${gone}” is no longer in your comment bank. Take off its tick, and try again.`);
+}
 
 /** Turns a form into a job. Throws a PlainError if something it needs cannot be read. */
 export async function buildJob(ask: Ask, jobId: string, from: Sources): Promise<NewJob> {
@@ -133,7 +152,7 @@ export function registerAsk({ vault, clock, settings }: FeatureContext, { files 
     jobSchema,
     ({ jobId }) => {
       const before = vault.read((db) => getJob(db, jobId));
-      return { ask: before.ask, files: filesBefore(before) };
+      return { ask: formBefore(before), files: filesBefore(before) };
     },
     UNLOCKED,
   );
@@ -198,7 +217,5 @@ export function registerAsk({ vault, clock, settings }: FeatureContext, { files 
     },
     UNLOCKED,
   );
-
-  // Nothing stands behind this yet. What it takes is checked all the same.
-  handle('handoff:topicLabels', z.void(), notReady, UNLOCKED);
+  handle('handoff:topicLabels', z.strictObject({ unitId }), (from) => vault.read((db) => topicLabels(db, from.unitId)), UNLOCKED);
 }

@@ -113,7 +113,8 @@ export interface HandoffInvoke {
     { jobId: string; title: string; told: { label: string; text: string }[]; files: string[]; instructions: string }[],
   ];
   'handoff:openFile': [{ jobId: string; name: string }, void];
-  'handoff:topicLabels': [void, string[]];
+  /** Topics of wrong ideas in the comment bank, each once: first those of the unit, then the others, each part sorted. */
+  'handoff:topicLabels': [{ unitId: string | null }, string[]];
   'handoff:send': [{ jobIds: string[] }, void];
   'handoff:showFolder': [void, void];
   'handoff:showRequest': [{ batchId: string }, void];

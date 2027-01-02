@@ -36,18 +36,8 @@ function AskPage({ type, jobId, ...from }: From & { type: JobTypeName; jobId: st
       <h1 tabIndex={-1} ref={focusHeading}>
         {title}
       </h1>
-      {!formFor(type) ? (
-        <p className="help">The form for this will be here.</p>
-      ) : (
-        <>
-          <p className="help">Claude sees what you type here. Do not put in anything about a student.</p>
-          {jobId === null ? (
-            <Fill type={type} jobId={null} ask={null} files={[]} {...from} />
-          ) : (
-            <Change type={type} jobId={jobId} />
-          )}
-        </>
-      )}
+      <p className="help">Claude sees what you type here. Do not put in anything about a student.</p>
+      {jobId === null ? <Fill type={type} jobId={null} ask={null} files={[]} {...from} /> : <Change type={type} jobId={jobId} />}
     </main>
   );
 }
@@ -75,6 +65,6 @@ function Fill({ type, jobId, ask, files, unitId, outlineId }: FillProps) {
   const units = library.data?.courses.flatMap((course) =>
     course.units.map(({ id, name }) => ({ id, name, label: `${course.name}: ${name}` })),
   );
-  const Form = formFor(type)!;
+  const Form = formFor(type);
   return <Form {...{ jobId, ask, files, outlineId, units }} unit={units?.find(({ id }) => id === unitId) ?? null} />;
 }

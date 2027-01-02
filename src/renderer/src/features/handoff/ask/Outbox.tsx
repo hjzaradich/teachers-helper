@@ -97,11 +97,9 @@ function Waiting({ job, onRemoved }: { job: JobInfo; onRemoved(): void }) {
         <Link to={`/claude-drafts/ask/send?${address}`} aria-describedby={titleId}>
           See what Claude gets
         </Link>
-        {FORM_KINDS.includes(job.type) && (
-          <Link to={`/claude-drafts/ask/${job.type}?${address}`} aria-describedby={titleId}>
-            Change
-          </Link>
-        )}
+        <Link to={`/claude-drafts/ask/${job.type}?${address}`} aria-describedby={titleId}>
+          Change
+        </Link>
         <button type="button" ref={removeButton} aria-describedby={titleId} onClick={() => setAsking(true)}>
           Remove
         </button>

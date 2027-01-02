@@ -1,6 +1,6 @@
 // Nothing about a student goes to Claude. First by looking at every byte of a request made while the practice classes are
 // there, and then by looking at the code: what makes requests may not name the tables, or the features, that know students.
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -9,7 +9,6 @@ import { practiceClasses } from '../../content/practice';
 import { generateRecoveryCode } from '../../crypto/recovery-code';
 import { requestSchema } from '../../handoff/formats';
 import { JOB_TYPES } from '../../handoff/job-types';
-import { rubricDraftJob } from '../../handoff/rubric-draft';
 import { sampleAnswer } from '../../handoff/samples';
 import { resolvePaths } from '../../paths';
 import { Db } from '../../vault/db';
@@ -22,6 +21,7 @@ import { buildJob } from './ask';
 import { HandoffEngine } from './engine';
 import { HandoffFolder } from './folder';
 import { addJob, newJobId } from './store';
+import { topicLabels } from './topic-labels';
 
 vi.mock('electron', () => ({
   app: { isPackaged: true },
@@ -51,7 +51,11 @@ afterEach(async () => {
 
 const files = {
   textOf: async (id: string) => ({ text: `The text of ${id}.`, complete: true }),
-  pathOf: async () => { throw new Error('Not used here.'); },
+  pathOf: async (id: string) => {
+    const path = join(root, `${id}.docx`);
+    writeFileSync(path, `The file ${id} itself.`);
+    return { path, name: `${id}.docx`, bytes: 1 };
+  },
 } as unknown as TeachingFiles;
 
 /** Every way to ask, with all there is to tick. */
@@ -69,10 +73,12 @@ const asks = (): Ask[] => [
   },
   { type: 'question-set', unitId: 'u', input: { unit: UNIT, topic: 'Enzymes', hooks: 3, checkIns: 8, notes: 'Keep it short.' } },
   { type: 'slide-deck', unitId: 'u', outlineId: 'o', day: null, maxSlides: 20, notes: 'Keep it short.' },
+  { type: 'rubric-draft', unitId: 'u', input: rubric(DIRECTIONS), materialId: null, sendFile: false },
+  { type: 'rubric-draft', unitId: 'u', input: rubric(''), materialId: 'm1', sendFile: true },
 ];
+const rubric = (directions: string) => ({ assignment: 'Cell model', directions, levelsPerCriterion: 4, totalPoints: 100, notes: 'Keep it short.' });
 /** What she can tick for an outline: the topics of her comment bank. */
-const misconceptions = () =>
-  vault.read((db) => db.all<{ topic: string }>("SELECT DISTINCT topic FROM comment WHERE kind = 'misconception' ORDER BY topic LIMIT 10")).map(({ topic }) => topic);
+const misconceptions = () => vault.read((db) => topicLabels(db, 'u')).slice(0, 20);
 
 /** All files below a folder, each with its path, as one text. */
 const everythingIn = (folder: string): string =>
@@ -105,10 +111,6 @@ it('no request holds a name or a code of a student', async () => {
     const made = await buildJob(ask, newJobId(), { vault, files });
     ids.push(vault.write((db) => addJob(db, made, now), []));
   }
-  // Until its form is there.
-  const input = { assignment: 'Cell model', directions: DIRECTIONS, levelsPerCriterion: 4, totalPoints: 100, notes: 'Keep it short.' };
-  const rubric: Ask = { type: 'rubric-draft', unitId: 'u', input, materialId: null, sendFile: false };
-  ids.push(vault.write((db) => addJob(db, { ask: rubric, job: rubricDraftJob(newJobId(), 'Cell model', input), files: [] }, now), []));
 
   const engine = new HandoffEngine({
     ctx: { vault, clock: { now: () => now }, settings: { get: () => ({ handoffDir: dir }), onChange: () => {} }, onDay: () => {} } as unknown as FeatureContext,
@@ -120,10 +122,11 @@ it('no request holds a name or a code of a student', async () => {
   const [batch] = readdirSync(join(dir, 'requests'));
   const requestFile = join(dir, 'requests', batch!, 'request.json');
   const { jobs } = requestSchema.parse(JSON.parse(readFileSync(requestFile, 'utf8')));
-  expect(jobs.map(({ type }) => type).sort()).toEqual(Object.keys(JOB_TYPES).sort());
+  expect([...new Set(jobs.map(({ type }) => type))].sort()).toEqual(Object.keys(JOB_TYPES).sort());
 
   const sent = everythingIn(dir);
-  expect(sent).toContain('The text of m2.');
+  expect(jobs.length).toBe(asks().length);
+  for (const text of ['The text of m2.', DIRECTIONS, 'The file m1 itself.', ...misconceptions()]) expect(sent).toContain(text);
   // The fixed words are the same whoever is in her classes.
   const own = jobs.reduce((text, { instructions }) => text.replaceAll(JSON.stringify(instructions).slice(1, -1), ''), sent);
   expect(own.length).toBeLessThan(sent.length);

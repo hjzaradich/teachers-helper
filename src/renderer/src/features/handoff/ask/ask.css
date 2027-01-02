@@ -170,6 +170,54 @@
   margin-top: var(--space-4);
 }
 
+/* The form would be as long as what she pastes. */
+.ask-directions textarea {
+  min-height: 9em;
+  max-height: 24em;
+}
+
+.ask-ways {
+  margin-bottom: var(--space-4);
+}
+
+.ask-ways .check {
+  margin-top: var(--space-2);
+}
+
+/* What she gave for the way that she does not use. */
+.ask-stays {
+  color: var(--ink-quiet);
+}
+
+.ask-too {
+  margin-bottom: var(--space-4);
+}
+
+.ask-too .check {
+  margin: 0;
+}
+
+/* Under the words, beside the box. */
+.ask-too .help {
+  margin: 0 0 0 calc(13px + var(--space-2));
+}
+
+.ask-topics {
+  margin-bottom: var(--space-4);
+}
+
+.ask-topics summary {
+  font-weight: 500;
+}
+
+.ask-topics > fieldset {
+  margin-top: var(--space-2);
+}
+
+.ask-topics p {
+  margin: 0;
+}
+
 /* The outbox */
 
 .ask-refused {

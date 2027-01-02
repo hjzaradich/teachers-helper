@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { labDraftInputSchema } from '../../../../../main/handoff/lab-draft';
 import { lessonOutlineInputSchema } from '../../../../../main/handoff/lesson-outline';
 import { questionSetInputSchema } from '../../../../../main/handoff/question-set';
+import { rubricDraftInputSchema } from '../../../../../main/handoff/rubric-draft';
 import { slideDeckInputSchema } from '../../../../../main/handoff/slide-deck';
 import {
-  EQUIPMENT_LIMITS, FILE_LIMITS, firstProblem, LAB_LIMITS, limitText, OUTLINE_LIMITS, problemWith, QUESTION_LIMITS, SLIDE_LIMITS, type Limit,
+  DIRECTIONS_FILE, EQUIPMENT_LIMITS, FILE_LIMITS, firstProblem, LAB_LIMITS, limitText, MAX_TOPICS, OUTLINE_LIMITS, problemWith, QUESTION_LIMITS,
+  RUBRIC_LIMITS, SLIDE_LIMITS, type Limit,
 } from './limits';
 
 const input = {
@@ -22,6 +24,8 @@ const slides = {
   day: null, maxSlides: null, notes: '',
 };
 const fitsSlides = (patch: object) => slideDeckInputSchema.safeParse({ ...slides, ...patch }).success;
+const rubric = { assignment: 'Cell model', directions: 'Build it.', levelsPerCriterion: 4, totalPoints: null, notes: '' };
+const fitsRubric = (patch: object) => rubricDraftInputSchema.safeParse({ ...rubric, ...patch }).success;
 const long = (length: number) => 'x'.repeat(length);
 
 describe.each([
@@ -29,6 +33,7 @@ describe.each([
   ['outline', OUTLINE_LIMITS, fitsOutline],
   ['questions', QUESTION_LIMITS, fitsQuestions],
   ['slides', SLIDE_LIMITS, fitsSlides],
+  ['rubric', RUBRIC_LIMITS, fitsRubric],
 ] as [string, Record<string, Limit>, typeof fits][])('the limits of the %s form', (_, limits, fits) => {
   it.each(Object.entries(limits))('are those of the job: %s', (field, limit) => {
     const step = 'max' in limit || limit.whole ? 1 : 0.01;
@@ -43,17 +48,23 @@ describe.each([
 });
 
 describe('the limits of the forms', () => {
-  it('cover every field of an outline but the files, which have their own, and the misconceptions', () => {
+  it('cover every field of an outline but the files and the topics, which have their own', () => {
     expect([...Object.keys(OUTLINE_LIMITS), 'materials', 'misconceptions'].sort()).toEqual(Object.keys(lessonOutlineInputSchema.shape).sort());
     const { files, each } = FILE_LIMITS;
     const file = (length = 1) => ({ title: 'Notes.txt', text: long(length), complete: true });
     expect([files, files + 1].map((count) => fitsOutline({ materials: Array(count).fill(file()) }))).toEqual([true, false]);
+    expect([MAX_TOPICS, MAX_TOPICS + 1].map((count) => fitsOutline({ misconceptions: Array(count).fill('Osmosis') }))).toEqual([true, false]);
     expect([each, each + 1].map((length) => fitsOutline({ materials: [file(length)] }))).toEqual([true, false]);
   });
 
   it('cover every field of the questions, and of the slides but what is chosen from a menu', () => {
     expect(Object.keys(QUESTION_LIMITS).sort()).toEqual(Object.keys(questionSetInputSchema.shape).sort());
     expect([...Object.keys(SLIDE_LIMITS), 'outline', 'day'].sort()).toEqual(Object.keys(slideDeckInputSchema.shape).sort());
+  });
+
+  it('cover every field of a rubric, and as much of a file as the directions can hold', () => {
+    expect(Object.keys(RUBRIC_LIMITS).sort()).toEqual(Object.keys(rubricDraftInputSchema.shape).sort());
+    expect(DIRECTIONS_FILE.characters).toBe(RUBRIC_LIMITS.directions.max);
   });
 
   it('cover every field of a lab but the equipment, which has its own', () => {

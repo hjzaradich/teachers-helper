@@ -1,11 +1,13 @@
 import { toNumber } from '../../../../../shared/labs/draft';
 import { numberText } from '../../../../../shared/labs/words';
 import { ErrorText } from '../../../components/ErrorText';
+import { useQuery } from '../../../hooks/useQuery';
 import { useLibrary } from '../../library/useLibrary';
 import { AskForm, UnitMenu, UnitName, unitStillThere } from './AskForm';
 import { AskField } from './fields';
 import { firstProblem, OUTLINE_LIMITS } from './limits';
 import { MaterialPicker, problemWithFiles, type TickedFile } from './MaterialPicker';
+import { problemWithTopics, TopicPicker } from './TopicPicker';
 import { movedTo, useAskForm, type AskFormProps, type UnitTyped } from './useAskForm';
 
 interface OutlineTyped extends UnitTyped {
@@ -16,11 +18,18 @@ interface OutlineTyped extends UnitTyped {
   notes: string;
   /** Files of the unit, in the order she ticked them. */
   ticked: TickedFile[];
+  /** Of her comment bank. One that she has deleted there since may still be among them: see `topicsOf`. */
+  topics: string[];
 }
 
 export function OutlineForm(props: AskFormProps<'lesson-outline'>) {
   const { ask, files, unit, units } = props;
   const library = useLibrary();
+  const before = ask?.input.misconceptions ?? [];
+
+  /** What goes: nothing that is offered no more. While the bank is not there to compare with, the main process does that. */
+  const topicsOf = ({ topics }: OutlineTyped): string[] =>
+    bank.data ? topics.filter((topic) => bank.data!.includes(topic) || before.includes(topic)) : topics;
 
   const form = useAskForm<OutlineTyped>({
     type: 'lesson-outline',
@@ -29,7 +38,7 @@ export function OutlineForm(props: AskFormProps<'lesson-outline'>) {
     arrive: (typed) => (unit && unit.id !== typed.unitId ? { ...movedTo(typed, unit), ticked: [] } : typed),
     read: (typed) => {
       const unitId = unitStillThere(typed.unitId, units);
-      const problem = firstProblem(typed, OUTLINE_LIMITS) ?? problemWithFiles(typed.ticked, unitId, library.data);
+      const problem = firstProblem(typed, OUTLINE_LIMITS) ?? problemWithFiles(typed.ticked, unitId, library.data) ?? problemWithTopics(topicsOf(typed));
       if (problem) return { problem };
       return {
         type: 'lesson-outline',
@@ -39,7 +48,7 @@ export function OutlineForm(props: AskFormProps<'lesson-outline'>) {
           unit: typed.unit,
           classMinutes: toNumber(typed.classMinutes),
           days: toNumber(typed.days),
-          misconceptions: [],
+          misconceptions: topicsOf(typed),
           notes: typed.notes,
         },
         materialIds: typed.ticked.map(({ id }) => id),
@@ -47,6 +56,7 @@ export function OutlineForm(props: AskFormProps<'lesson-outline'>) {
     },
   });
   const { typed, set } = form;
+  const bank = useQuery('handoff:topicLabels', { unitId: unitStillThere(typed.unitId, units) }, ['comment', 'unit']);
   /** For a field of its own. */
   const field = (name: keyof typeof OUTLINE_LIMITS) => ({
     field: name,
@@ -76,6 +86,8 @@ export function OutlineForm(props: AskFormProps<'lesson-outline'>) {
         ticked={typed.ticked}
         onChange={(ticked) => set({ ticked })}
       />
+      <ErrorText text={bank.error} />
+      {bank.data && <TopicPicker bank={bank.data} before={before} ticked={topicsOf(typed)} onChange={(topics) => set({ topics })} />}
       <AskField {...field('notes')} label="Anything else" help="Such as what students know already." long />
     </AskForm>
   );
@@ -89,6 +101,7 @@ const blank = (unit: AskFormProps['unit']): OutlineTyped => ({
   days: '1',
   notes: '',
   ticked: [],
+  topics: [],
 });
 
 const typedFrom = ({ unitId, input }: NonNullable<AskFormProps<'lesson-outline'>['ask']>, files: AskFormProps['files']): OutlineTyped => ({
@@ -99,4 +112,5 @@ const typedFrom = ({ unitId, input }: NonNullable<AskFormProps<'lesson-outline'>
   days: numberText(input.days),
   notes: input.notes,
   ticked: files.map(({ materialId, name, complete }) => ({ id: materialId, name, cut: !complete })),
+  topics: input.misconceptions,
 });

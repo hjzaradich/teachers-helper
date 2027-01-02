@@ -271,7 +271,7 @@ test('a request in the outbox can be changed and removed', async ({ launchApp })
   await expect(page.getByText('What you ask Claude for will wait here until you send it.')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Not sent yet' })).toBeFocused();
 
-  // Addresses of something that is gone, of another kind, and of a kind without a form.
+  // Addresses of something that is gone, and of another kind.
   await open(page, `/claude-drafts/ask/lab-draft?job=${jobId}`);
   await expect(page.getByRole('alert')).toHaveText('That request is no longer there.');
   await open(page, `/claude-drafts/ask/send?job=${jobId}`);
@@ -280,8 +280,8 @@ test('a request in the outbox can be changed and removed', async ({ launchApp })
   await expect(page.getByText('There is nothing in the outbox to send.')).toBeVisible();
   const other = await addJob(page, 'Foam');
   await open(page, `/claude-drafts/ask/rubric-draft?job=${other.jobId}`);
-  await expect(heading(page, 'Change your request for a rubric')).toBeVisible();
-  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(heading(page, 'Change your request for a lab')).toBeVisible();
+  await expect(page.getByLabel('Idea')).toHaveValue('Foam');
 });
 
 test('a change in the outbox is shown before anything goes, and several are sent once and added up', async ({ launchApp, documentsDir }) => {

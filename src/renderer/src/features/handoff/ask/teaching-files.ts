@@ -1,5 +1,5 @@
 import type { Material } from '../../../../../shared/contract/library';
-import { FILE_LIMITS } from './limits';
+import { DIRECTIONS_FILE, FILE_LIMITS } from './limits';
 
 // What can be told about a file without reading it. Whether a PDF is a scan, only the main process finds out.
 
@@ -26,3 +26,11 @@ export function whyNoText(file: File): string | null {
 
 /** No character takes more than three bytes, so beyond that plain text is too long for sure. */
 export const isSurelyCut = (file: File): boolean => PLAIN_TEXT.test(typeOf(file)) && file.bytes > FILE_LIMITS.each * 3;
+
+/** Why a file cannot bring the directions for a rubric, neither as text nor as it is, to follow the name of the field. Or null if it may. */
+export function whyCannotGo(file: File): string | null {
+  if (file.bytes === 0) return 'is a file that is empty. Choose another one';
+  // One with text can be big and have little of it.
+  const isTooBig = whyNoText(file) !== null && file.bytes > DIRECTIONS_FILE.megabytes * 1024 * 1024;
+  return isTooBig ? `is a file that is larger than ${DIRECTIONS_FILE.megabytes} MB. Choose a smaller one, or paste the directions` : null;
+}

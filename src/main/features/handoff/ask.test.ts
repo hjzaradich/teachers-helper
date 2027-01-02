@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { FILE_LIMITS } from '../../../renderer/src/features/handoff/ask/limits';
+import { DIRECTIONS_FILE, FILE_LIMITS } from '../../../renderer/src/features/handoff/ask/limits';
 import { whyNoText } from '../../../renderer/src/features/handoff/ask/teaching-files';
 import type { Ask, HandoffInvoke, HandoffView } from '../../../shared/contract/handoff';
 import { generateRecoveryCode } from '../../crypto/recovery-code';
@@ -20,6 +20,7 @@ import type { FeatureContext, TeachingFiles } from '../context';
 import { cut } from '../library/cut';
 import { canRead } from '../library/extract';
 import { buildJob } from './ask';
+import { MAX_ATTACHMENT_BYTES } from './ask-directions';
 import { toldTo } from './ask-preview';
 import { addJob, getJob, markJob, type JobFile } from './store';
 import { registerHandoff, type HandoffParts } from '.';
@@ -52,6 +53,8 @@ let changed: () => void;
 let paths: Record<string, string>;
 /** What is written in them. One without an entry here is gone from the disk. */
 let texts: Record<string, string | null | Error>;
+/** How big they are, if that matters. */
+let sizes: Record<string, number>;
 /** How many were being read at the same time, at most. */
 let atOnce: number;
 let files: Pick<TeachingFiles, 'pathOf' | 'textOf'>;
@@ -62,7 +65,7 @@ const valueOf = async <T>(channel: string, payload?: unknown) => {
   expect(answer).toMatchObject({ ok: true });
   return answer.value;
 };
-const add = async (one = form(), jobId: string | null = null) => (await valueOf<{ jobId: string }>('handoff:ask', { jobId, ask: one })).jobId;
+const add = async (one: Ask = form(), jobId: string | null = null) => (await valueOf<{ jobId: string }>('handoff:ask', { jobId, ask: one })).jobId;
 const view = () => valueOf<HandoffView>('handoff:get');
 const job = (id: string) => vault.read((db) => getJob(db, id));
 
@@ -71,6 +74,7 @@ beforeEach(async () => {
   opened.length = shown.length = 0;
   paths = {};
   texts = {};
+  sizes = {};
   atOnce = 0;
   let reading = 0;
   root = mkdtempSync(join(tmpdir(), 'th-ask-'));
@@ -94,7 +98,7 @@ beforeEach(async () => {
     },
     pathOf: async (id) => {
       if (!paths[id]) throw new PlainError('That file is no longer in this unit.');
-      return { path: paths[id], name: 'x', bytes: 1 };
+      return { path: paths[id], name: 'x', bytes: sizes[id] ?? 1 };
     },
   };
   registerHandoff(context as FeatureContext, { files } as unknown as HandoffParts);
@@ -170,6 +174,21 @@ describe('buildJob', () => {
 
 const long = (length: number) => 'x'.repeat(length);
 
+/** Puts a file into a unit, with its text. */
+const put = (id: string, name: string, text: string | null | Error, unitId = 'u1') => {
+  vault.write((db) => db.run("INSERT INTO material(id, unit_id, path, kind, bytes, modified_ms) VALUES(?, ?, ?, 'other', 1, 1)", [id, unitId, name]), []);
+  texts[id] = text;
+};
+const forget = (id: string) => vault.write((db) => db.run('DELETE FROM material WHERE id = ?', [id]), []);
+
+const addUnits = () =>
+  vault.write((db) => {
+    db.run("INSERT INTO course(id, name, folder, position) VALUES('c1', 'Biology', 'Biology', 0)");
+    for (const [id, name, position] of [['u1', 'Transport', 0], ['u2', 'Enzymes', 1]] as const) {
+      db.run("INSERT INTO unit(id, course_id, name, folder, position) VALUES(?, 'c1', ?, ?, ?)", [id, name, name, position]);
+    }
+  }, []);
+
 describe('a lesson outline', () => {
   const DOES_NOT_FIT = (name: string) =>
     `“${name}” does not fit any more, because the files before it leave too little of the ${FILE_LIMITS.together.toLocaleString('en-US')} characters that can go. Ask without it, or without another of the files.`;
@@ -181,21 +200,7 @@ describe('a lesson outline', () => {
   const askFor = (one: OutlineAsk, jobId: string | null = null) => ask('handoff:ask', { jobId, ask: one });
   const addOutline = async (one: OutlineAsk) => (await valueOf<{ jobId: string }>('handoff:ask', { jobId: null, ask: one })).jobId;
   const materialsOf = (id: string) => (job(id).job.input as { materials: { title: string; text: string; complete: boolean }[] }).materials;
-  /** Puts a file into a unit, with its text. */
-  const put = (id: string, name: string, text: string | null | Error, unitId = 'u1') => {
-    vault.write((db) => db.run("INSERT INTO material(id, unit_id, path, kind, bytes, modified_ms) VALUES(?, ?, ?, 'other', 1, 1)", [id, unitId, name]), []);
-    texts[id] = text;
-  };
-  const forget = (id: string) => vault.write((db) => db.run('DELETE FROM material WHERE id = ?', [id]), []);
-
-  beforeEach(() => {
-    vault.write((db) => {
-      db.run("INSERT INTO course(id, name, folder, position) VALUES('c1', 'Biology', 'Biology', 0)");
-      for (const [id, name, position] of [['u1', 'Transport', 0], ['u2', 'Enzymes', 1]] as const) {
-        db.run("INSERT INTO unit(id, course_id, name, folder, position) VALUES(?, 'c1', ?, ?, ?)", [id, name, name, position]);
-      }
-    }, []);
-  });
+  beforeEach(addUnits);
 
   it('takes the text of her files along in her order, and only the beginning of a long one', async () => {
     put('m1', 'Reading.docx', 'Water moves.\n\nQuestions');
@@ -473,6 +478,203 @@ describe('slides', () => {
     forget();
     expect(await ask('handoff:askAgain', { jobId: id })).toEqual({ ok: false, message: `The outline is no longer there, ${so}` });
     expect(job(id).state).toBe('failed');
+  });
+});
+
+describe('the topics for an outline', () => {
+  const outline = (...misconceptions: string[]): Ask => ({
+    type: 'lesson-outline', unitId: null, materialIds: [],
+    input: { topic: 'Osmosis', unit: '', classMinutes: 50, days: 1, misconceptions, notes: '' },
+  });
+  const askFor = (one: Ask, jobId: string | null = null) => ask('handoff:ask', { jobId, ask: one });
+  const learn = (...topics: string[]) => vault.write((db) => topics.forEach((topic) =>
+    db.run("INSERT INTO comment(id, kind, topic, text, created_at) VALUES(?1, 'misconception', ?1, 'Its text.', '')", [topic])), []);
+  const unlearn = (topic: string) => vault.write((db) => db.run('DELETE FROM comment WHERE topic = ?', [topic]), []);
+  const GONE = { ok: false, message: '“Cells burst” is no longer in your comment bank. Take off its tick, and try again.' };
+
+  it('are those of the bank, and go as the words she ticked', async () => {
+    learn('Cells burst', 'Water pulls');
+    expect(await valueOf('handoff:topicLabels', { unitId: null })).toEqual(['Cells burst', 'Water pulls']);
+    const id = await add(outline('Water pulls', 'Cells burst'));
+    expect(job(id).job.input).toMatchObject({ misconceptions: ['Water pulls', 'Cells burst'] });
+    expect(JSON.stringify(job(id).job)).not.toContain('Its text.');
+  });
+
+  it('are no free text, and not one that she has deleted', async () => {
+    expect(await askFor(outline('Cells burst'))).toEqual(GONE);
+    learn('Cells burst');
+    unlearn('Cells burst');
+    expect(await valueOf('handoff:topicLabels', { unitId: null })).toEqual([]);
+    expect(await askFor(outline('Cells burst'))).toEqual(GONE);
+    expect((await view()).outbox).toEqual([]);
+  });
+
+  it('stay in the request that had them, and do not get into another one', async () => {
+    learn('Cells burst');
+    const [id, other] = [await add(outline('Cells burst')), await add(outline())];
+    unlearn('Cells burst');
+    expect(await askFor(outline('Cells burst'), id)).toMatchObject({ ok: true });
+    expect(await askFor(outline('Cells burst'), other)).toEqual(GONE);
+    await valueOf('handoff:send', { jobIds: [id] });
+    const { jobId } = await valueOf<{ jobId: string }>('handoff:askAgain', { jobId: id });
+    expect(job(jobId).job.input).toMatchObject({ misconceptions: ['Cells burst'] });
+  });
+});
+
+describe('a rubric', () => {
+  type RubricAsk = Extract<Ask, { type: 'rubric-draft' }>;
+  const DIRECTIONS = 'Build a model of a cell membrane. Show two proteins.';
+  const rubric = (patch: Partial<Omit<RubricAsk, 'input'>> & { input?: Partial<RubricAsk['input']> } = {}): RubricAsk => ({
+    type: 'rubric-draft', unitId: 'u1', materialId: null, sendFile: false, ...patch,
+    input: { assignment: 'Cell model', directions: patch.materialId ? '' : DIRECTIONS, levelsPerCriterion: 4, totalPoints: null, notes: '', ...patch.input },
+  });
+  const fromFile = (materialId = 'm1', sendFile = false) => rubric({ materialId, sendFile });
+  const askFor = (one: RubricAsk, jobId: string | null = null) => ask('handoff:ask', { jobId, ask: one });
+  const addRubric = async (one: RubricAsk) => (await valueOf<{ jobId: string }>('handoff:ask', { jobId: null, ask: one })).jobId;
+  const directionsOf = (id: string) => (job(id).job.input as { directions: string }).directions;
+  /** Puts a file into the unit and on the disk. */
+  const putFile = (id: string, name: string, text: string | null | Error) => {
+    put(id, name, text);
+    paths[id] = join(root, `${id} on the disk`);
+    writeFileSync(paths[id], `The bytes of ${id}`);
+  };
+  const toldOf = async (id: string) => (await valueOf<HandoffInvoke['handoff:preview'][1]>('handoff:preview', { jobIds: [id] }))[0]!;
+
+  beforeEach(addUnits);
+
+  it('is made from the directions that she pasted', async () => {
+    const id = await addRubric(rubric());
+    expect(job(id)).toMatchObject({
+      type: 'rubric-draft', title: 'Cell model', unitId: 'u1', files: [], job: { attachments: [], input: rubric().input },
+    });
+    expect(await valueOf('handoff:getAsk', { jobId: id })).toEqual({ ask: rubric(), files: [] });
+    expect((await toldOf(id)).told).toContainEqual({ label: 'Directions', text: DIRECTIONS });
+  });
+
+  it('needs directions, and says so', async () => {
+    expect(await askFor(rubric({ input: { directions: ' \n' } }))).toEqual({
+      ok: false, message: 'A rubric needs the directions. Paste them, or choose the file that has them.',
+    });
+    expect((await view()).outbox).toEqual([]);
+  });
+
+  it('has the text of a Word file, all of it, and no file to go along', async () => {
+    const text = `Build a model. ${long(DIRECTIONS_FILE.characters - 15)}`;
+    putFile('m1', 'Week 1/Directions.docx', text);
+    const id = await addRubric(fromFile());
+    expect(directionsOf(id)).toBe(text);
+    expect(job(id)).toMatchObject({ files: [], job: { attachments: [] } });
+    const shown = await toldOf(id);
+    expect(shown.told).toContainEqual({ label: 'Directions, from your file “Directions.docx”', text });
+    expect(shown.files).toEqual([]);
+    expect(await valueOf('handoff:getAsk', { jobId: id })).toEqual({
+      ask: fromFile(), files: [{ materialId: 'm1', name: 'Directions.docx', complete: true }],
+    });
+  });
+
+  it.each<[string, string | null, string]>([
+    ['a scan', null, 'The app cannot read any text in it: it may be a scan or a picture, or have a password.'],
+    ['a file with more text than fits', long(DIRECTIONS_FILE.characters + 1), 'It has more than 50,000 characters.'],
+  ])('has %s as a file of the request, and says why', async (_, text, why) => {
+    putFile('m1', 'Directions: two.pdf', text);
+    const id = await addRubric(fromFile());
+    expect(directionsOf(id)).toBe('');
+    // Finder shows “:” as “/”, and a request can hold neither.
+    expect(job(id)).toMatchObject({ files: [{ name: 'Directions- two.pdf', materialId: 'm1' }], job: { attachments: ['files/Directions- two.pdf'] } });
+    const shown = await toldOf(id);
+    expect(shown.told).toContainEqual({ label: 'Directions', text: `In your file “Directions/ two.pdf”, which goes along as it is. ${why}` });
+    expect(shown.files).toEqual(['Directions- two.pdf']);
+    expect(await valueOf('handoff:getAsk', { jobId: id })).toMatchObject({ files: [{ materialId: 'm1', name: 'Directions/ two.pdf' }] });
+
+    await valueOf('handoff:send', { jobIds: [id] });
+    const [batch] = readdirSync(join(handoffDir, 'requests'));
+    expect(readFileSync(join(handoffDir, 'requests', batch!, 'files', 'Directions- two.pdf'), 'utf8')).toBe('The bytes of m1');
+  });
+
+  it('has both the text and the file if she wants that', async () => {
+    putFile('m1', 'Directions.docx', DIRECTIONS);
+    const id = await addRubric(fromFile('m1', true));
+    expect(directionsOf(id)).toBe(DIRECTIONS);
+    expect(job(id)).toMatchObject({ files: [{ name: 'Directions.docx', materialId: 'm1' }], job: { attachments: ['files/Directions.docx'] } });
+  });
+
+  it('takes files of up to 20 MB along, and refuses a bigger one in words for each reason', async () => {
+    expect(MAX_ATTACHMENT_BYTES).toBe(DIRECTIONS_FILE.megabytes * 1024 * 1024);
+    putFile('m1', 'Scan.pdf', null);
+    sizes.m1 = MAX_ATTACHMENT_BYTES;
+    await addRubric(fromFile());
+    sizes.m1 = 21 * 1024 * 1024;
+    const refused = (message: string) => ({ ok: false, message });
+    expect(await askFor(fromFile())).toEqual(refused(
+      '“Scan.pdf” has no text that can be read, so the file itself would have to go, and it is larger than 20 MB. Use a smaller file, or paste the directions.',
+    ));
+    texts.m1 = long(50_001);
+    expect(await askFor(fromFile('m1', true))).toEqual(refused(
+      '“Scan.pdf” has more than 50,000 characters, so the file itself would have to go, and it is larger than 20 MB. Use a smaller file, or paste the directions.',
+    ));
+    texts.m1 = DIRECTIONS;
+    expect(await askFor(fromFile('m1', true))).toEqual(refused(
+      '“Scan.pdf” is larger than 20 MB, so the file itself cannot go. Take off the tick at “Send the file itself too”, or use a smaller file.',
+    ));
+    expect(await askFor(fromFile())).toMatchObject({ ok: true });
+    sizes.m1 = 0;
+    texts.m1 = null;
+    expect(await askFor(fromFile())).toEqual(refused('“Scan.pdf” is empty. Use another file, or paste the directions.'));
+  });
+
+  it('names a file that is gone, or that cannot be read or sent just now', async () => {
+    putFile('m1', 'Directions.pdf', null);
+    delete paths.m1;
+    expect(await askFor(fromFile())).toEqual({ ok: false, message: '“Directions.pdf”: That file is no longer in this unit.' });
+    texts.m1 = new PlainError('This file is still being read. Try again in a minute.');
+    expect(await askFor(fromFile())).toEqual({ ok: false, message: '“Directions.pdf”: This file is still being read. Try again in a minute.' });
+    texts.m1 = Object.assign(new Error("EIO, read '/Users/x/Directions.pdf'"), { code: 'EIO' });
+    vi.mocked(console.error).mockClear();
+    expect(await askFor(fromFile())).toEqual({ ok: false, message: '“Directions.pdf”: This file could not be read. Try again.' });
+    expect(vi.mocked(console.error).mock.calls).toEqual([['A teaching file could not be read:', 'EIO']]);
+    const gone = (name: string) => ({ ok: false, message: `${name} is no longer in this unit. Choose another file, or put this one back and choose it again.` });
+    expect(await askFor(rubric({ materialId: 'm1', unitId: 'u2' }))).toEqual(gone('“Directions.pdf”'));
+    expect(await askFor(fromFile('never'))).toEqual(gone('The file that you chose'));
+    expect((await view()).outbox).toEqual([]);
+  });
+
+  it('looks the file up again once it was read', async () => {
+    putFile('m1', 'Directions.pdf', null);
+    const change = (sql: string) => vi.spyOn(files, 'textOf').mockImplementationOnce(async () => {
+      vault.write((db) => db.run(sql), []);
+      return null;
+    });
+    change("UPDATE material SET path = 'Renamed.pdf'");
+    expect(job(await addRubric(fromFile())).files).toEqual([{ name: 'Renamed.pdf', materialId: 'm1' }]);
+    change('DELETE FROM material');
+    expect(await askFor(fromFile())).toEqual({
+      ok: false, message: '“Renamed.pdf” is no longer in this unit. Choose another file, or put this one back and choose it again.',
+    });
+  });
+
+  it('keeps the name of a file that went as text, for when it is gone', async () => {
+    putFile('m1', 'Directions.docx', DIRECTIONS);
+    const id = await addRubric(fromFile());
+    forget('m1');
+    expect(await valueOf('handoff:getAsk', { jobId: id })).toMatchObject({ files: [{ name: 'Directions.docx' }] });
+    await valueOf('handoff:send', { jobIds: [id] });
+    vault.write((db) => markJob(db, id, 'failed', now, 'No.'), []);
+    expect(await ask('handoff:askAgain', { jobId: id })).toEqual({
+      ok: false, message: '“Directions.docx” is no longer in this unit, so this cannot be asked again as it was. Fill in a new request without that file.',
+    });
+    expect(job(id).state).toBe('failed');
+  });
+
+  it.each<[string, RubricAsk]>([
+    ['pasted directions beside a file', rubric({ materialId: 'm1', input: { directions: DIRECTIONS } })],
+    ['to send a file that there is not', rubric({ sendFile: true })],
+    ['no name', rubric({ input: { assignment: ' ' } })],
+    ['directions that are too long', rubric({ input: { directions: long(50_001) } })],
+    ['one level', rubric({ input: { levelsPerCriterion: 1 } })],
+    ['1,001 points', rubric({ input: { totalPoints: 1001 } })],
+  ])('refuses %s', async (_, one) => {
+    putFile('m1', 'Directions.docx', DIRECTIONS);
+    expect(await askFor(one)).toEqual({ ok: false, message: 'That could not be done.' });
   });
 });
 

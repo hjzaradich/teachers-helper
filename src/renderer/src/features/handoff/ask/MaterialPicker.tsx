@@ -16,7 +16,8 @@ export interface TickedFile {
 const LABEL = 'Files from this unit';
 
 const unitsOf = (library: LibraryView) => library.courses.flatMap(({ units }) => units);
-const filesOf = (library: LibraryView, unitId: string | null): Material[] =>
+/** Those of a unit. */
+export const filesOf = (library: LibraryView, unitId: string | null): Material[] =>
   unitsOf(library).find(({ id }) => id === unitId)?.materials ?? [];
 
 /** What is wrong with the ticks, as far as it can be told here. */
@@ -44,7 +45,7 @@ export function MaterialPicker({ library, unitId, ticked, onChange }: MaterialPi
   const { errorId, error } = useFieldProblem('files', LABEL);
   const files = library ? filesOf(library, unitId) : [];
   const gone = library ? ticked.filter(({ id }) => !files.some((file) => file.id === id)) : [];
-  const nothing = library && whyNothing(library, unitId);
+  const nothing = library && whyNothing(library, unitId, 'tick');
   const without = (id: string) => ticked.filter((file) => file.id !== id);
 
   return (
@@ -71,7 +72,7 @@ export function MaterialPicker({ library, unitId, ticked, onChange }: MaterialPi
             const tick = ticked.find(({ id }) => id === file.id);
             const isTicked = tick !== undefined;
             return (
-              <FileTick
+              <Tick
                 key={file.id}
                 name={file.name}
                 folders={file.folders}
@@ -84,7 +85,7 @@ export function MaterialPicker({ library, unitId, ticked, onChange }: MaterialPi
             );
           })}
           {gone.map(({ id, name }) => (
-            <FileTick
+            <Tick
               key={id}
               name={name}
               ticked
@@ -109,18 +110,19 @@ function howCut(file: Material, tick: TickedFile | undefined): string | null {
 }
 
 /** Why there is nothing to tick, or why it cannot be read now. */
-function whyNothing(library: LibraryView, unitId: string | null): string | null {
+export function whyNothing(library: LibraryView, unitId: string | null, verb: 'tick' | 'choose'): string | null {
   const units = unitsOf(library);
   const unit = units.find(({ id }) => id === unitId);
-  if (units.length === 0) return 'You have no units yet, so there are no files to tick.';
-  if (!unit) return 'Choose your unit above to tick files from it.';
+  if (units.length === 0) return `You have no units yet, so there are no files to ${verb}.`;
+  if (!unit) return `Choose your unit above to ${verb === 'tick' ? 'tick files' : 'choose a file'} from it.`;
   if (!library.available) return 'Your library folder cannot be opened just now, so no files can be read.';
   if (unit.missing) return 'The folder of this unit cannot be found just now, so its files cannot be read.';
   return unit.materials.length === 0 ? 'There are no files in this unit yet.' : null;
 }
 
-interface FileTickProps {
+interface TickProps {
   name: string;
+  /** Those that a file is in. */
   folders?: string[];
   ticked: boolean;
   disabled?: boolean;
@@ -129,7 +131,8 @@ interface FileTickProps {
   onTick(ticked: boolean): void;
 }
 
-function FileTick({ name, folders = [], ticked, disabled, about, onTick }: FileTickProps) {
+/** A row of a list with something to tick. */
+export function Tick({ name, folders = [], ticked, disabled, about, onTick }: TickProps) {
   const aboutId = useId();
   return (
     <li>

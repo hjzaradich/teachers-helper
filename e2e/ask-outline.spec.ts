@@ -260,3 +260,65 @@ test('a request in the outbox is changed with its ticks, and says if a file has 
   await link(page, 'See what Claude gets').click();
   await expect(page.getByRole('term').filter({ hasText: 'Your file' })).toHaveText(['Your file “Reading.docx”']);
 });
+
+const topics = (page: Page) => page.getByRole('group', { name: 'Things students got wrong before' });
+const topicSummary = (page: Page) => page.locator('summary', { hasText: 'Things students got wrong before' });
+const topic = (page: Page, name: string) => topics(page).getByRole('checkbox', { name, exact: true });
+const learn = (page: Page, name: string, unit = '') =>
+  invoke<{ id: string }>(page, 'comments:save', { id: null, kind: 'misconception', topic: name, text: 'Words that stay here.', unit });
+
+test('topics of the comment bank go as the words she ticks, those of the unit offered first', async ({ launchApp, documentsDir }) => {
+  const ctx = await launchApp(); await completeFirstRun(ctx, PASSCODE);
+  const { page } = ctx;
+  const units = await fill(page, documentsDir, {}, ['Transport']);
+  await learn(page, 'Water pulls itself', 'transport');
+  await learn(page, 'A graph is a picture');
+  await open(page, `/claude-drafts/ask/lesson-outline?unit=${units.Transport}`);
+  await page.getByLabel('Topic').fill(TOPIC);
+  await tabTo(page, topicSummary(page));
+  await page.keyboard.press('Enter');
+  await expect(topics(page).getByRole('paragraph').first()).toHaveText('Only these words go to Claude. Do not tick a topic that names a student.');
+  await expect(topics(page)).toHaveAccessibleDescription(/names a student\. Tick up to 20 of them\.$/);
+  await expect(topics(page).getByRole('checkbox', { checked: true })).toHaveCount(0);
+  await expect(topics(page).getByRole('listitem').first()).toHaveText('Water pulls itself');
+  await page.keyboard.press('Tab');
+  await expect(topic(page, 'Water pulls itself')).toBeFocused();
+  await page.keyboard.press('Space');
+  await expect(topicSummary(page)).toHaveText('Things students got wrong before (1 ticked)');
+
+  const boxes = topics(page).getByRole('checkbox');
+  for (let i = 1; i <= 20; i++) await boxes.nth(i).check();
+  await topicSummary(page).click(); // closed
+  await add(page).click();
+  await expect(page.getByRole('alert')).toHaveText('“Things students got wrong before” has 21 topics ticked. Keep it to 20.');
+  await expect(topics(page)).toBeFocused();
+  for (let i = 1; i <= 20; i++) await boxes.nth(i).uncheck();
+  await topic(page, 'A graph is a picture').check();
+  // One that she deletes from the bank meanwhile is offered no more, and does not go.
+  const bank = await invoke<{ id: string; topic: string }[]>(page, 'comments:list');
+  await invoke(page, 'comments:delete', { id: bank.find((one) => one.topic === 'A graph is a picture')!.id });
+  await expect(topic(page, 'A graph is a picture')).toHaveCount(0);
+  await expect(topicSummary(page)).toHaveText('Things students got wrong before (1 ticked)');
+  await add(page).click();
+  await link(page, 'See what Claude gets').click();
+  await expect(page.getByRole('definition').getByText('Water pulls itself', { exact: true })).toBeVisible();
+  await expect(page.getByText('Words that stay here.')).toHaveCount(0);
+
+  // In the request that has it, it can stay or go.
+  await invoke(page, 'comments:delete', { id: bank.find((one) => one.topic === 'Water pulls itself')!.id });
+  await link(page, 'Back to Claude drafts').click();
+  await link(page, 'Change').click();
+  await expect(topic(page, 'Water pulls itself')).toBeChecked();
+  await expect(topic(page, 'Water pulls itself')).toHaveAccessibleDescription('This topic is no longer in your comment bank.');
+  await page.getByLabel('Days').fill('2');
+  await button(page, 'Save the change').click();
+  const [job] = await outbox(page);
+  expect(await invoke(page, 'handoff:getAsk', { jobId: job!.id })).toMatchObject({ ask: { input: { days: 2, misconceptions: ['Water pulls itself'] } } });
+  await open(page, `/claude-drafts/ask/lesson-outline?unit=${units.Transport}`);
+  await expect(topicSummary(page)).toBeVisible();
+  await topicSummary(page).click();
+  await expect(topic(page, 'Water pulls itself')).toHaveCount(0);
+
+  for (const { id } of await invoke<{ id: string }[]>(page, 'comments:list')) await invoke(page, 'comments:delete', { id });
+  await expect(topicSummary(page)).toHaveCount(0);
+});

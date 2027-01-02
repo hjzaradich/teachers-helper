@@ -7,7 +7,7 @@ import type { Db } from '../../vault/db';
 import type { HandoffParts } from '.';
 import type { StoredJob } from './store';
 
-// The text of her files, as it goes into a request.
+// Her files, as they go into a request.
 
 type Materials = LessonOutlineInput['materials'];
 type OutlineAsk = Extract<Ask, { type: 'lesson-outline' }>;
@@ -20,8 +20,32 @@ const MAX_TOGETHER = 100_000;
 /** The beginning of a file is of no use if it is shorter than this. */
 const MIN_BEGINNING = 500;
 
-/** The files whose text is in a request, as they were when it was made. One that is gone is on no list any more. */
+/** What became of the file with the directions for a rubric. */
+export interface DirectionsFile {
+  name: string;
+  /** It went as text, or as it is because it has no text that can be read, or too much of it. */
+  as: 'text' | 'no-text' | 'too-long';
+}
+
+export type RubricAsk = Extract<Ask, { type: 'rubric-draft' }>;
+/** Kept with the form, because nothing else in a job names a file that went as text. No window gets it. */
+export type KeptRubricAsk = RubricAsk & { file?: DirectionsFile };
+
+export const directionsFile = (ask: Ask): DirectionsFile | undefined => (ask.type === 'rubric-draft' ? (ask as KeptRubricAsk).file : undefined);
+
+/** The form as she filled it in. */
+export function formBefore({ ask }: StoredJob): Ask {
+  if (ask.type !== 'rubric-draft') return ask;
+  const { type, unitId, input, materialId, sendFile } = ask;
+  return { type, unitId, input, materialId, sendFile };
+}
+
+/** The files that a request was made from, as they were then. One that is gone is on no list any more. */
 export function filesBefore({ ask, job }: StoredJob): HandoffInvoke['handoff:getAsk'][1]['files'] {
+  if (ask.type === 'rubric-draft') {
+    const file = directionsFile(ask);
+    return file && ask.materialId !== null ? [{ materialId: ask.materialId, name: file.name, complete: true }] : [];
+  }
   if (ask.type !== 'lesson-outline') return [];
   const { materials } = job.input as LessonOutlineInput;
   return ask.materialIds.map((materialId, i) => ({ materialId, name: materials[i]!.title, complete: materials[i]!.complete }));
@@ -30,7 +54,7 @@ export function filesBefore({ ask, job }: StoredJob): HandoffInvoke['handoff:get
 export const namesBefore = (job: StoredJob | undefined): Map<string, string> =>
   new Map(job && filesBefore(job).map(({ materialId, name }) => [materialId, name]));
 
-interface From extends Pick<FeatureContext, 'vault'>, Pick<HandoffParts, 'files'> {
+export interface From extends Pick<FeatureContext, 'vault'>, Pick<HandoffParts, 'files'> {
   /** For files that are no longer in the library. */
   names: Map<string, string>;
   /** Asked for again, without a form. */
@@ -38,28 +62,34 @@ interface From extends Pick<FeatureContext, 'vault'>, Pick<HandoffParts, 'files'
 }
 
 /**
- * Reads what she ticked, one file after the other and in the order she ticked them. If all of it is too long, the later
- * files are cut. Throws a PlainError that names the file if one cannot go along: none is ever left out silently.
+ * Looks a file up, as the library has it now. Throws a PlainError that names it if it is not in the unit any more:
+ * `unnamed` is for one whose name nobody knows, and `instead` says what she can do.
  */
-export async function readMaterials({ unitId, materialIds }: OutlineAsk, { vault, files, names, again }: From): Promise<Materials> {
-  /** As the library has it now. */
-  const look = (id: string, nameBefore = names.get(id)) => {
+export function finder(unitId: string | null, { vault, names, again }: Omit<From, 'files'>, { unnamed, instead }: { unnamed: string; instead: string }) {
+  return (id: string, nameBefore = names.get(id)): ListedFile => {
     const file = vault.read((db) => findFile(db, id));
     if (file && file.unitId === unitId) return file;
     const name = file?.name ?? nameBefore;
-    const named = name === undefined ? 'A file that you ticked' : `“${name}”`;
+    const named = name === undefined ? unnamed : `“${name}”`;
     throw new PlainError(
       again
         ? `${named} is no longer in this unit, so this cannot be asked again as it was. Fill in a new request without that file.`
-        : `${named} is no longer in this unit. Ask without it, or put the file back and tick it again.`,
+        : `${named} is no longer in this unit. ${instead}`,
     );
   };
+}
 
+/**
+ * Reads what she ticked, one file after the other and in the order she ticked them. If all of it is too long, the later
+ * files are cut. Throws a PlainError that names the file if one cannot go along: none is ever left out silently.
+ */
+export async function readMaterials({ unitId, materialIds }: OutlineAsk, from: From): Promise<Materials> {
+  const look = finder(unitId, from, { unnamed: 'A file that you ticked', instead: 'Ask without it, or put the file back and tick it again.' });
   const found: { file: ListedFile; text: string; complete: boolean }[] = [];
   let left = MAX_TOGETHER;
   for (const id of materialIds) {
     const { name } = look(id);
-    const beginning = left > 0 ? await textOf({ vault, files }, id, `“${name}”`, Math.min(MAX_EACH, left)) : null;
+    const beginning = left > 0 ? await textOf(from, id, name, Math.min(MAX_EACH, left)) : null;
     const file = look(id, name); // reading takes a while, and she can rename or move it meanwhile
     if (!beginning || (!beginning.complete && left < MIN_BEGINNING)) {
       throw new PlainError(
@@ -112,20 +142,24 @@ function titlesOf(files: ListedFile[]): string[] {
 const within = (max: number, text: string, end = ''): string =>
   (text.length + end.length <= max ? text : text.slice(0, max - end.length).replace(/[\ud800-\udbff]$/, '')) + end;
 
-async function textOf({ vault, files }: Pick<From, 'vault' | 'files'>, id: string, named: string, max: number) {
-  let found;
+async function textOf({ vault, files }: From, id: string, name: string, max: number) {
+  const found = await readFile(vault, name, () => files.textOf(id, max));
+  if (found === null) {
+    throw new PlainError(`“${name}” has no text that can be read. It may be a scan or a picture, or have a password. Ask without it, or use another file.`);
+  }
+  return found;
+}
+
+/** Whatever goes wrong with a file is told with its name, and never logged with it. */
+export async function readFile<T>(vault: From['vault'], name: string, read: () => Promise<T>): Promise<T> {
   try {
-    found = await files.textOf(id, max);
+    return await read();
   } catch (error) {
     // She reads this after the unlock.
     if (vault.state() !== 'unlocked') throw new PlainError("Teacher's Helper was locked before this was added. Try again.");
-    if (error instanceof PlainError) throw new PlainError(`${named}: ${error.message}`);
+    if (error instanceof PlainError) throw new PlainError(`“${name}”: ${error.message}`);
     // The rest of it can name the file.
     console.error('A teaching file could not be read:', (error as NodeJS.ErrnoException).code);
-    throw new PlainError(`${named}: This file could not be read. Try again.`);
+    throw new PlainError(`“${name}”: This file could not be read. Try again.`);
   }
-  if (found === null) {
-    throw new PlainError(`${named} has no text that can be read. It may be a scan or a picture, or have a password. Ask without it, or use another file.`);
-  }
-  return found;
 }

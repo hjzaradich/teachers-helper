@@ -43,6 +43,21 @@ export const SLIDE_LIMITS = {
   notes: { max: 2000, needed: false },
 } satisfies Record<string, Limit>;
 
+/** `directions` are needed only if they are not in a file, which the form sees to. */
+export const RUBRIC_LIMITS = {
+  assignment: { max: 200, needed: true },
+  directions: { max: 50_000, needed: false },
+  levelsPerCriterion: { from: 2, to: 6, whole: true },
+  totalPoints: { from: 1, to: 1000, whole: true, optional: true },
+  notes: { max: 2000, needed: false },
+} satisfies Record<string, Limit>;
+
+/** A file with the directions goes as text up to this many characters, and otherwise as it is, up to this size. */
+export const DIRECTIONS_FILE = { characters: 50_000, megabytes: 20 };
+
+/** How many topics of the comment bank can be ticked. */
+export const MAX_TOPICS = 20;
+
 /** How many files, and how many characters of their text. The main process holds each and all of them to these. */
 export const FILE_LIMITS = { files: 20, each: 20_000, together: 100_000 };
 
