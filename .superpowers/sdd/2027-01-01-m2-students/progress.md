@@ -72,3 +72,5 @@ Each task against itself: N3's sums, N4's group sizes, N5's dates and heights an
 - Task F6: fix round 1/5 (9de45b4, ac8bef6), re-review approved; its one new minor (kept keys go into the copy aside) fixed at the merge, with a test. Task F6: complete
 - For P5: `Vault.removeSetAside()`, `Vault.renewSnapshots()`, `Backups.removeAll()` (can throw), and `attachments/owed.json` must go too.
 - Merged Milestone 1 at version 0.2.0: 1527 unit tests, the whole end-to-end suite and the packaged run pass.
+- Task F5: merged `main` at 5285134 (version 0.2.0). 1544 unit, 219 end-to-end and 4 packaged tests pass. Ruling: `m2-students` is held back until the project owner has tried and published 0.2.0, because the Windows test copy would jump to it and raise its data to version 4; the tracks start from the joining branch — costs a rename of the base later.
+- Ruling: `secure_delete` and the other settings are set again after each export, as Milestone 1 does, although sql.js 1.17 keeps some — costs nothing.
