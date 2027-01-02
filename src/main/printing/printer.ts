@@ -17,6 +17,21 @@ export interface PrintDoc {
   landscape?: boolean;
 }
 
+interface FileType {
+  extension: 'pdf' | 'csv';
+  /** What it is called in the save window and in an error: "The <kind> could not be saved." */
+  kind: string;
+}
+
+const PDF: FileType = { extension: 'pdf', kind: 'PDF' };
+
+export interface FileToSave extends FileType {
+  extension: 'csv';
+  /** What the suggested name is made from. */
+  title: string;
+  bytes: Buffer;
+}
+
 interface PrinterOptions {
   mainWindow(): BrowserWindow | null;
   /** Keeps a quit waiting until the work has ended. */
@@ -47,7 +62,7 @@ export class Printer {
       testHooks.pdfs.push({ title: doc.title, base64: (await this.pdf(doc)).toString('base64'), to });
       return { savedAs: null };
     }
-    if (to === 'file') return { savedAs: await this.save(doc) };
+    if (to === 'file') return { savedAs: await this.save(doc.title, PDF, () => this.pdf(doc)) };
     await inHiddenWindow(doc, async (page) => {
       const problem = await askToPrint(page, { pageSize: 'Letter', landscape: doc.landscape });
       if (problem !== null) throw new Error(problem);
@@ -55,38 +70,46 @@ export class Printer {
     return { savedAs: null };
   }
 
-  private async save(doc: PrintDoc): Promise<string | null> {
+  /** Asks where to save a file other than a PDF. `savedAs` is null if she closed the window without saving. */
+  async saveFile({ title, bytes, ...type }: FileToSave): Promise<{ savedAs: string | null }> {
+    if (testHooks) {
+      testHooks.files.push({ title, base64: bytes.toString('base64') });
+      return { savedAs: null };
+    }
+    return { savedAs: await this.save(title, type, async () => bytes) };
+  }
+
+  private async save(title: string, type: FileType, make: () => Promise<Buffer>): Promise<string | null> {
     const options: SaveDialogOptions = {
-      defaultPath: pdfName(doc.title),
-      filters: [{ name: 'PDF', extensions: ['pdf'] }],
+      defaultPath: fileName(title, type.extension),
+      filters: [{ name: type.kind, extensions: [type.extension] }],
     };
     const win = this.options.mainWindow();
     const { canceled, filePath } = await (win
       ? dialog.showSaveDialog(win, options)
       : dialog.showSaveDialog(options));
     if (canceled || !filePath) return null;
-    const path = await withExtension(filePath);
+    const path = await withExtension(filePath, type.extension);
     // All of it, so that a quit right after Save does not lose the file.
-    await this.options.holdQuit(this.writePdf(doc, path));
+    await this.options.holdQuit(make().then((bytes) => write(path, bytes, type.kind)));
     return path;
-  }
-
-  private async writePdf(doc: PrintDoc, path: string): Promise<void> {
-    const bytes = await this.pdf(doc);
-    try {
-      await writeChosenFile(path, bytes);
-    } catch (error) {
-      // Only the code: the message holds the title and her home folder.
-      console.error('A PDF could not be saved:', (error as NodeJS.ErrnoException).code);
-      throw new PlainError('The PDF could not be saved. Choose another folder, or try again.');
-    }
   }
 }
 
-/** Adds the .pdf that a save window on Linux leaves out, unless that would replace a file she was not asked about. */
-async function withExtension(path: string): Promise<string> {
-  if (/\.pdf$/i.test(path)) return path;
-  const named = `${path}.pdf`;
+async function write(path: string, bytes: Buffer, kind: string): Promise<void> {
+  try {
+    await writeChosenFile(path, bytes);
+  } catch (error) {
+    // Only the code: the message holds the title and her home folder.
+    console.error(`A ${kind} could not be saved:`, (error as NodeJS.ErrnoException).code);
+    throw new PlainError(`The ${kind} could not be saved. Choose another folder, or try again.`);
+  }
+}
+
+/** Adds the ending that a save window on Linux leaves out, unless that would replace a file she was not asked about. */
+async function withExtension(path: string, extension: string): Promise<string> {
+  if (path.toLowerCase().endsWith(`.${extension}`)) return path;
+  const named = `${path}.${extension}`;
   const taken = await access(named).then(() => true, () => false);
   return taken ? path : named;
 }
@@ -129,6 +152,8 @@ async function inHiddenWindow<T>(
   }
 }
 
+const fileName = (title: string, extension: string): string =>
+  `${withoutEnd(shortened(cleanName(title, ' '), MAX_NAME_BYTES)) || 'Document'}.${extension}`;
+
 /** A file name for a document. */
-export const pdfName = (title: string): string =>
-  `${withoutEnd(shortened(cleanName(title, ' '), MAX_NAME_BYTES)) || 'Document'}.pdf`;
+export const pdfName = (title: string): string => fileName(title, 'pdf');
