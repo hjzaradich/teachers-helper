@@ -143,8 +143,12 @@ export class LibraryFolder {
       // One for another folder is left behind, as a scan is.
       const first = before && !isLate ? [before.work] : this.waitingFor.size >= MOST_AT_ONCE ? [...this.waitingFor.keys()] : [];
       if (first.length === 0) break;
-      const ended = Promise.race(first).catch(() => {});
-      if (!(await atMost(Math.max(0, until - Date.now()), ended))) throw new PlainError(NO_ANSWER);
+      const over = Promise.race(first).catch(() => {});
+      const left = until - Date.now();
+      // One for another folder is in the way only until it is late itself.
+      const late = before && !isLate && before.dir !== dir ? this.untilLate(before.work) : Infinity;
+      const isOver = await atMost(Math.max(0, Math.min(left, late)), over);
+      if (!isOver && left <= late) throw new PlainError(NO_ANSWER);
     }
     const work = step();
     const mine = { dir, work };
@@ -262,8 +266,13 @@ export class LibraryFolder {
   }
 
   private isLate(work: Promise<unknown>): boolean {
+    return this.untilLate(work) <= 0;
+  }
+
+  /** How many milliseconds work may still take. Without end for work that has ended. */
+  private untilLate(work: Promise<unknown>): number {
     const since = this.waitingFor.get(work);
-    return since !== undefined && Date.now() - since >= this.answerMs;
+    return since === undefined ? Infinity : since + this.answerMs - Date.now();
   }
 
   private isUnlocked(): boolean {
