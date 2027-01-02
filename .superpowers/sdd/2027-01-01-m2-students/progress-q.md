@@ -61,3 +61,5 @@ Branch `claude/project-thread-uchd3n`, from `m2-students` at 9be20f6 (the track'
 - Ruling: a class that is really gone also waits for her click before Today is drawn — the projector may be on — costs a click in a rare case.
 - For J2's Mac checklist, class view: another app over the running timer and its sound at the end; closing the window while it goes full screen; leaving after she left full screen herself; the display staying awake.
 - Merged `m2-students` with track S.
+- Task Q4: fix round 1/5 (three Important, minors, Q3's minors; 17d7c65..68cf3a8), in re-review beside the whole-track review. More shared files, each in its own commit: `ipc-contract.ts` (the event that a timer has ended), `vault.ts` (listener limit 50), `Banners.tsx`. The joining thread allowed the banners on two conditions: a kept one stays hidden on the lock screen and in class view, and none names a student; a test shows it.
+- For the joining thread: the log shows `Refused today:get: locked` about once a test, older than this track.
