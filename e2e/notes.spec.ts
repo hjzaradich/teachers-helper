@@ -285,3 +285,14 @@ test('tags are added, renamed and deleted in Settings', async ({ launchApp }) =>
   await expect(tags).toHaveCount(4);
   expect(await lastNotes(page, ana)).toMatchObject([{ text: 'Helped a partner', tag: null }]);
 });
+
+test('a task about a student leads to their page from Today', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  await completeFirstRun(ctx, 'correct horse');
+  const { page } = ctx;
+  const { ana } = await withStudent(page);
+  await invoke(page, 'tasks:add', { title: 'Return the notebook', link: { kind: 'student', id: ana } });
+  await goTo(page, 'Today');
+  await page.getByRole('link', { name: 'Ana Ruiz', exact: true }).click();
+  await expect(heading(page, 'Ana Ruiz')).toBeVisible();
+});
