@@ -92,6 +92,8 @@ export interface IpcEvents {
   'backup:error': { message: string };
   /** After every backup, whether it worked or not. */
   'backup:changed': null;
+  /** The timer that was to end at this moment, as `classView:timer` was given it, has ended. */
+  'classView:timeUp': { endsAt: string };
 }
 
 // The preload refuses any channel not listed here. The types make a missing one a compile error.
@@ -144,6 +146,7 @@ export const EVENT_CHANNELS: Record<keyof IpcEvents, true> = {
   'save:ok': true,
   'backup:error': true,
   'backup:changed': true,
+  'classView:timeUp': true,
 };
 
 /** How an answer travels. An error is only a sentence for the person, never a stack trace. */
