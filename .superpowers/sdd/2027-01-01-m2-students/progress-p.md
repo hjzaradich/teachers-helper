@@ -29,3 +29,12 @@ Branch `claude/project-thread-fiut3y`, from the joining branch at 3e3ff81 and `m
 - Ruling: `Delete student` is on the student page, with a question, and takes the files of work samples too — the channel exists and the plan names no place — costs a button to move.
 - Ruling: deleting a class deletes students with no enrolment anywhere else, those who left this class included, and the question counts them — nobody is left unreachable — costs old notes of a student who left, after a warning.
 - Requested of the joining thread, 2027-01-02: `RosterEntry.studentId`, `former`, `notes:undoDelete`, `contacts:undoDelete` in `contract/people.ts`.
+- The joining thread added those four at e483b84, and allowed track P to add `classes:getDraft`, `classes:setDraft` and two e2e corrections itself. It also handles a practice class with the name of one of hers.
+- Task P1: first version 05ccf4b. Review: one Important (practice assignments left behind by Delete class), eight minor.
+- Task P1: minor (deferred): the question before deleting a class repeats the main process's rule in the screen, with one `classes:get` per class.
+- Task P1: minor (deferred): with two identical pasted lines, removing the first gives the other its correction or answer; she can see it.
+- For P5: unfinished rosters in `draft` hold names and must go. Undo of a deleted note is held in memory: it goes at a lock and with its student (P3).
+- Task P1: fix round 1/5 (one Important, six minors and the draft gap addressed; 3649d03, 61b0fb7), re-review approved. Task P1: complete
+- Task P1: new minors, to be fixed with P3's round: `practice:remove` leaves roster drafts of practice classes; a discard that fails leaves later typing unkept without a word; closing a restored form leaves focus on nothing.
+- Task P3: first version 4ce60be.
+- For the joining thread: `AboutLink` in `features/today/TaskRow.tsx` sends a task about a student to a lab page.
