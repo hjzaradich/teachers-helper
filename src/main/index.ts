@@ -161,6 +161,8 @@ function start() {
     if (vault.state() !== 'none') captureWindow.make();
   };
   vault.on('state', (state) => (state === 'locked' ? captureWindow.locked() : makeCaptureWindow()));
+  // A box that is open may hold a name or a note. What is typed in it stays for the next time.
+  classView.onChange((on) => on && captureWindow.hide());
   const pressShortcut = () => (captureWindow.isShown() ? captureWindow.hide() : newNote());
   const captureShortcut = new CaptureShortcut({ settings, press: pressShortcut });
   app.on('will-quit', () => captureShortcut.stop());
