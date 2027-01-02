@@ -85,10 +85,14 @@ export function loadPractice(
 
   const { next } = db.get<{ next: number }>('SELECT coalesce(max(position) + 1, 0) AS next FROM class')!;
 
+  // No two classes have one name, and hers may have it already.
+  const taken = new Set(db.all<{ name: string }>('SELECT name FROM class').map((c) => c.name.trim().toLowerCase()));
+  const freeName = (title: string): string => (taken.has(title.toLowerCase()) ? freeName(`${title} (practice)`) : title);
+
   content.forEach((c, position) => {
     const classId = randomUUID();
     db.run('INSERT INTO class(id, name, position, seat_rows, seat_cols, practice, created_at) VALUES(?, ?, ?, ?, ?, 1, ?)', [
-      classId, c.title, next + position, c.grid.rows, c.grid.columns, time,
+      classId, freeName(c.title), next + position, c.grid.rows, c.grid.columns, time,
     ]);
 
     const studentIds = new Map<string, string>();

@@ -97,6 +97,15 @@ describe('loadPractice', () => {
     expect(dump()).toEqual(before);
   });
 
+  it('gives a practice class another name where a class of hers has it', () => {
+    db.run("INSERT INTO class(id, name, position, practice, created_at) VALUES('hers', 'period 3 biology', 0, 0, '')");
+    load();
+    const names = db.all<{ name: string }>('SELECT name FROM class ORDER BY position').map((c) => c.name);
+    expect(names).toContain('Period 3 Biology (practice)');
+    expect(names).not.toContain('Period 3 Biology');
+    expect(names).toHaveLength(practiceClasses.length + 1);
+  });
+
   it('loads all of it', () => {
     const samples = plan();
     db.transaction(() => loadPractice(db, practiceClasses, samples, today, now));
