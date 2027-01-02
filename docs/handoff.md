@@ -89,7 +89,7 @@ The project owner, in GitHub:
 2. Under "Choose a tag", type the version the session gave, such as `v0.0.1`, and choose "Create new tag on publish".
 3. Under "Target", pick the branch the session named.
 4. Use the version as the title. For a trial build (`v0.0.x`), tick "Set as a pre-release".
-5. Choose "Publish release". GitHub then builds three files and adds them to the release: the two installers and `claude-skill.zip`, the Claude skill. That takes about 15 minutes.
+5. Choose "Publish release". GitHub then builds three files and adds them to the release: the two installers and `claude-skill.zip`, the Claude skill. That takes about 45 minutes, because every check runs again first.
 6. Tell the session it is published.
 
 The session then checks that the release holds all three files:
@@ -98,7 +98,7 @@ The session then checks that the release holds all three files:
 gh api 'repos/{owner}/{repo}/releases/tags/v0.0.1' --jq '[.prerelease, (.assets | length)]'
 ```
 
-Expected: `[true,3]` for a trial and `[false,3]` for a milestone release. A build from a branch that does not have `scripts/build-skill.js` yet holds the two installers only. If the count is still below the expected number after 30 minutes, read the run:
+Expected: `[true,3]` for a trial and `[false,3]` for a milestone release. A build from a branch that does not have `scripts/build-skill.js` yet holds the two installers only. If the count is still below the expected number after 90 minutes, read the run:
 
 ```bash
 gh api 'repos/{owner}/{repo}/actions/runs?branch=v0.0.1&per_page=1' --jq '.workflow_runs[0] | [.status, .conclusion, .html_url]'
