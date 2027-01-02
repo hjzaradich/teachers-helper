@@ -1,11 +1,11 @@
 import type { WebContents } from 'electron';
 import { z } from 'zod';
-import { atMost } from '../../at-most';
 import { generateRecoveryCode } from '../../crypto/recovery-code';
 import { PlainError } from '../../plain-error';
 import { askToPrint } from '../../printing/printer';
 import { testHooks } from '../../test-hooks';
 import { BACKUP_LIMIT_MS, type Backups } from '../../vault/backup';
+import { renewBackups } from '../../vault/renew-backups';
 import type { Vault } from '../../vault/vault';
 import { broadcast, handle } from '../register';
 import type { BackUpNowResult } from './backup';
@@ -25,7 +25,6 @@ interface VaultHandlersOptions {
 
 const SET_ASIDE_LEFT =
   "Some older copies in the app's own folder on this Mac could not be deleted. They open with your old passcode.";
-const NO_ANSWER = 'The backup folder does not answer.';
 
 export function registerVaultHandlers(options: VaultHandlersOptions): void {
   const { vault, lock, holdQuit } = options;
@@ -108,7 +107,7 @@ export function registerVaultHandlers(options: VaultHandlersOptions): void {
           // At once, because the backup folder can take its time and a lock can come first.
           broadcast('vault:keysChanged', null);
           // The change is done, so what goes wrong from here on is a note.
-          const backupNote = await renewBackups(options, deleteOldBackups);
+          const backupNote = await finishNewKeys(options, deleteOldBackups);
           return { ok, ...(backupNote && { backupNote }) };
         })(),
       ),
@@ -130,52 +129,38 @@ export function registerVaultHandlers(options: VaultHandlersOptions): void {
 
 /**
  * Makes a backup with the new keys, and then deletes the others if she wants that, as well as what was
- * set aside on this Mac: in this order, so that she is never without a backup. Returns what did not work, if anything.
+ * set aside on this Mac. Returns what did not work, if anything.
  */
-async function renewBackups(
+async function finishNewKeys(
   { vault, backups, backUpNow, backupLimitMs = BACKUP_LIMIT_MS }: VaultHandlersOptions,
   deleteOld: boolean,
 ): Promise<string | undefined> {
-  let made: BackUpNowResult | undefined;
-  await atMost(backupLimitMs, backUpNow().then((result) => (made = result)));
-  if (!made?.ok) {
-    const why = made ? made.error : NO_ANSWER;
-    return deleteOld
-      ? `Your earlier backups were not deleted, because a new one could not be made first. ${why}`
-      : `There is no backup with your new passcode yet. ${why}`;
-  }
-  if (!deleteOld) return undefined;
-  const { id } = made.info;
-  let note: string | undefined = `${NO_ANSWER} Some of your earlier backups may still be there.`;
-  const removal = async () => {
-    const problem = await backups.whileKeeping(id, () => backups.removeAll()).then(
-      ({ kept }) => stillThere(kept - 1),
-      async (error) => {
-        console.error('Not every earlier backup could be deleted', error);
-        const left = await backups.list().catch(() => []);
-        const reason = error instanceof PlainError ? error.message : 'Your earlier backups could not all be deleted.';
-        return [reason, stillThere(left.filter((info) => info.id !== id).length)].filter(Boolean).join(' ');
-      },
-    );
-    broadcast('backup:changed', null);
-    note = problem;
-  };
-  await atMost(backupLimitMs, removal());
+  const { made, problem } = await renewBackups({
+    backUp: backUpNow,
+    backups,
+    deleteOld,
+    limitMs: backupLimitMs,
+    removed: () => broadcast('backup:changed', null),
+    words: {
+      noneMade: deleteOld
+        ? 'Your earlier backups were not deleted, because a new one could not be made first.'
+        : 'There is no backup with your new passcode yet.',
+      stillThere: (count) =>
+        count === 1
+          ? '1 earlier backup is still in the backup folder, because you renamed it or it could not be deleted. It opens with your old passcode.'
+          : `${count} earlier backups are still in the backup folder, because you renamed them or they could not be deleted. They open with your old passcode.`,
+    },
+  });
+  // Not without a new backup, as one of the copies could be all there is then.
+  if (!deleteOld || !made) return problem;
   const setAside = await vault.removeSetAside().then(
     () => undefined,
     (error) => {
-      console.error('What was set aside could not all be deleted', error);
+      console.error('What was set aside could not all be deleted', error.code ?? error.name);
       return SET_ASIDE_LEFT;
     },
   );
-  return [note, setAside].filter(Boolean).join(' ') || undefined;
-}
-
-function stillThere(count: number): string | undefined {
-  if (count < 1) return undefined;
-  return count === 1
-    ? '1 earlier backup is still in the backup folder, because you renamed it or it could not be deleted. It opens with your old passcode.'
-    : `${count} earlier backups are still in the backup folder, because you renamed them or they could not be deleted. They open with your old passcode.`;
+  return [problem, setAside].filter(Boolean).join(' ') || undefined;
 }
 
 async function printPage(page: WebContents): Promise<void> {

@@ -2,13 +2,13 @@
 // still holds them, and with them the old backups if she asks.
 import { readdir } from 'node:fs/promises';
 import type { PeopleInvoke } from '../../../shared/contract/people';
-import { atMost } from '../../at-most';
 import { broadcast } from '../../ipc/register';
 import { PlainError } from '../../plain-error';
 import { removeFile } from '../../vault/atomic-write';
 import { owedFile } from '../../vault/attachments';
 import { BACKUP_LIMIT_MS, type Backups } from '../../vault/backup';
 import type { Db } from '../../vault/db';
+import { renewBackups } from '../../vault/renew-backups';
 import type { Vault } from '../../vault/vault';
 import type { AttachmentStore } from '../context';
 
@@ -32,7 +32,6 @@ const SAMPLES_LEFT = 'Some work sample files on this Mac could not be deleted.';
 const SET_ASIDE_LEFT =
   "Some older copies in the app's own folder on this Mac, such as the one from before a restore, could not be deleted.";
 const SNAPSHOTS_LEFT = 'The recent copies that the app keeps on this Mac could not be replaced, and may still hold it.';
-const BACKUP_NO_ANSWER = 'The backup folder does not answer.';
 
 /**
  * Takes out every student and all that hangs on them, which the database does, and what is typed and
@@ -144,46 +143,33 @@ async function removeSampleFiles({ attachments, attachmentsDir }: DeleteAllOptio
   for (const path of [owedFile(attachmentsDir), `${owedFile(attachmentsDir)}.tmp`]) await removeFile(path);
 }
 
-/**
- * Makes a backup of the data as it is now, and then deletes the others: in this order, so that she is
- * never without a backup of the rest of her work. Returns what did not work, if anything.
- */
+/** Returns what did not work, if anything. */
 async function replaceBackups({
   vault,
   backups,
   backupLimitMs = BACKUP_LIMIT_MS,
 }: DeleteAllOptions): Promise<string | undefined> {
-  const files = await vault.saveForCopy();
-  const unsaved = files === 'saved' ? undefined : 'Your data could not be saved on this computer first.';
-  let made: Awaited<ReturnType<Backups['run']>> | undefined;
-  await atMost(backupLimitMs, backups.run('manual', unsaved).then((result) => (made = result)));
-  if (!made?.ok) {
+  const backUp = async () => {
+    const files = await vault.saveForCopy();
+    const unsaved = files === 'saved' ? undefined : 'Your data could not be saved on this computer first.';
+    const result = await backups.run('manual', unsaved);
+    // The list on screen, and what it says about the last backup.
     broadcast('backup:changed', null);
-    const why = made ? made.error : BACKUP_NO_ANSWER;
-    return `Your earlier backups were not deleted, because a new one could not be made first. ${why}`;
-  }
-  const { id } = made.info;
-  let problem: string | undefined = `${BACKUP_NO_ANSWER} Some of your earlier backups may still be there.`;
-  const removal = async () => {
-    problem = await backups
-      .whileKeeping(id, () => backups.removeAll())
-      .then(
-        ({ kept }) => stillThere(kept - 1),
-        async (error) => {
-          console.error('Not every earlier backup could be deleted', codeOf(error));
-          const left = await backups.list().catch(() => []);
-          const reason = error instanceof PlainError ? error.message : 'Your earlier backups could not all be deleted.';
-          return [reason, stillThere(left.filter((info) => info.id !== id).length)].filter(Boolean).join(' ');
-        },
-      );
-    broadcast('backup:changed', null);
+    return result;
   };
-  await atMost(backupLimitMs, removal());
+  const { problem } = await renewBackups({
+    backUp,
+    backups,
+    deleteOld: true,
+    limitMs: backupLimitMs,
+    removed: () => broadcast('backup:changed', null),
+    words: {
+      noneMade: 'Your earlier backups were not deleted, because a new one could not be made first.',
+      stillThere: (count) => {
+        const one = count === 1;
+        return `${count} earlier ${one ? 'backup is' : 'backups are'} still in the backup folder, because you renamed ${one ? 'it' : 'them'} or ${one ? 'it' : 'they'} could not be deleted. ${one ? 'It still holds' : 'They still hold'} student data, so delete ${one ? 'it' : 'them'} yourself.`;
+      },
+    },
+  });
   return problem;
-}
-
-function stillThere(count: number): string | undefined {
-  if (count < 1) return undefined;
-  const one = count === 1;
-  return `${count} earlier ${one ? 'backup is' : 'backups are'} still in the backup folder, because you renamed ${one ? 'it' : 'them'} or ${one ? 'it' : 'they'} could not be deleted. ${one ? 'It still holds' : 'They still hold'} student data, so delete ${one ? 'it' : 'them'} yourself.`;
 }
