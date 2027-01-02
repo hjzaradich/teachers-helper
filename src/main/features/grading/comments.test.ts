@@ -103,6 +103,19 @@ describe('saving a given comment to the bank', () => {
     expect(given()).toMatchObject({ comment_id: null, kind: null, topic: null });
   });
 
+  it('refuses a topic that holds the name of the student or of a classmate, without saying it', () => {
+    const useId = use('Label your axes.');
+    const topics = ['Max and units', 'Maximilian Ott', 'Ott units', 'As Ana did', 'Lopez method'];
+    for (const topic of topics) {
+      expect(() => commentFromUse(db, { useId, kind: 'praise', topic }, now)).toThrow(
+        'The topic holds a student’s name. Write a topic without it.',
+      );
+    }
+    expect(listComments(db)).toEqual([]);
+    commentFromUse(db, { useId, kind: 'praise', topic: 'Maximum and minimum' }, now);
+    expect(listComments(db)).toHaveLength(1);
+  });
+
   it('refuses a comment that is gone', () => {
     expect(() => save('gone')).toThrow('That comment is no longer there.');
   });

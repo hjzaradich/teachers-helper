@@ -548,3 +548,33 @@ test('a criterion is scored down the class with one key each, and Final locks th
   await expect(button(page, 'Reopen')).toBeFocused();
   expect(problems).toEqual([]);
 });
+
+test('a key held down changes one thing only, in both ways of scoring', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  await completeFirstRun(ctx, PASSCODE, { practice: true });
+  const { page } = ctx;
+  await openScoring(page);
+  await expect(current(page)).toBeFocused();
+  // A second down without an up is what a held key sends.
+  const hold = async (key: string) => {
+    await page.keyboard.down(key);
+    await page.keyboard.down(key);
+    await page.keyboard.down(key);
+    await page.keyboard.up(key);
+  };
+  const first = async () => (await stored(page)).entries[0];
+
+  await hold('3');
+  await hold('l');
+  await expect.poll(async () => (await first()).late).toBe(true);
+  expect(Object.keys((await first()).levels)).toHaveLength(1);
+  await hold('m');
+  await expect.poll(async () => (await first()).status).toBe('missing');
+
+  await toggle(page, 'By criterion').click();
+  await expect(current(page)).toBeFocused();
+  await hold('e');
+  await expect.poll(async () => (await first()).status).toBe('excused');
+  await hold('l');
+  await expect.poll(async () => (await first()).late).toBe(false);
+});

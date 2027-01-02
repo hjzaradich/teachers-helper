@@ -11,6 +11,8 @@ import { useScoreKeys } from './useScoreKeys';
 interface Props {
   sheet: ScoreSheet;
   entry: ScoreEntry;
+  /** The student's name as it is shown. */
+  name: string;
   /** The comments of this student. */
   comments: CommentField[];
   store: SheetStore;
@@ -24,7 +26,7 @@ interface Props {
 }
 
 /** Keyed by the student, so that nothing that is open goes on to the next one. */
-export function ByStudent({ sheet, entry, comments, store, classmates, locked, at, onAt, onStep }: Props) {
+export function ByStudent({ sheet, entry, name, comments, store, classmates, locked, at, onAt, onStep }: Props) {
   const { criteria } = sheet.rubric;
   const { student } = entry;
   const bank = useQuery('comments:list', undefined, ['comment']).data ?? [];
@@ -76,8 +78,11 @@ export function ByStudent({ sheet, entry, comments, store, classmates, locked, a
     else {
       const criterion = criteria[at];
       const level = criterion && levelForKey(criterion, key);
+      const clears = criterion && (key === '0' || key === 'Backspace');
+      // A key that is held down changes one thing only.
+      if (event.repeat && (level || clears || ['m', 'e', 'l'].includes(letter))) return true;
       if (level) choose(at, level);
-      else if (criterion && (key === '0' || key === 'Backspace')) choose(at, null);
+      else if (clears) choose(at, null);
       else if (key === '/') openBank(at);
       else if (letter === 'c') write(at);
       else if (letter === 'm' || letter === 'e' || letter === 'l') markOf(store, entry, letter);
@@ -86,7 +91,7 @@ export function ByStudent({ sheet, entry, comments, store, classmates, locked, a
     return true;
   });
 
-  const row = (index: number, name: string, children: ReactNode, commentLabel: string) => {
+  const row = (index: number, heading: string, children: ReactNode, commentLabel: string) => {
     const current = index === at;
     // The last row also has what was said about a criterion that is no longer in the rubric.
     const here = comments.filter((c) =>
@@ -108,7 +113,7 @@ export function ByStudent({ sheet, entry, comments, store, classmates, locked, a
           <>
             <h3 id={headingId}>
               <span aria-hidden="true">{current ? '▸ ' : ''}</span>
-              {name}
+              {heading}
             </h3>
             {children}
             <RowComments
@@ -145,7 +150,7 @@ export function ByStudent({ sheet, entry, comments, store, classmates, locked, a
       </div>
       {noting && !classmates && (
         <Note
-          name={student.name}
+          name={name}
           studentId={student.id}
           onClose={() => {
             setNoting(false);

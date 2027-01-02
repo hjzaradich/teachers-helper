@@ -3,7 +3,7 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { BankComment } from '../../../shared/contract/grading';
-import { ALSO_NAMES, COMMENT_KINDS, COMMENT_LIMITS, otherNameIn, takeNameOut, type Named } from '../../../shared/grading/comment-text';
+import { ALSO_NAMES, COMMENT_KINDS, COMMENT_LIMITS, otherNameIn, takeNameOut, withheld, type Named } from '../../../shared/grading/comment-text';
 import { PlainError } from '../../plain-error';
 import type { Db } from '../../vault/db';
 
@@ -74,7 +74,7 @@ interface Given extends Named {
 }
 
 /**
- * Adds a comment she gave to the bank, with {name} for the student. Refused if it names a classmate. The
+ * Adds a comment she gave to the bank, with {name} for the student. Refused if it names a classmate, or if the topic names anyone. The
  * comment then counts as one from the new entry, in What came up too. Its words stay as they are.
  */
 export function commentFromUse(db: Db, input: z.infer<typeof fromUseSchema>, now: Date): { id: string } {
@@ -93,6 +93,10 @@ export function commentFromUse(db: Db, input: z.infer<typeof fromUseSchema>, now
   );
   const other = otherNameIn(given.text, given, others);
   if (other !== null) throw new PlainError(`${ALSO_NAMES}${other}. Take the name out first.`);
+  // Topics are shown while names are hidden.
+  if (takeNameOut(input.topic, given) !== input.topic || withheld(input.topic, given, others) !== null) {
+    throw new PlainError('The topic holds a student’s name. Write a topic without it.');
+  }
   const text = takeNameOut(given.text, given);
   if (text.length > COMMENT_LIMITS.text) throw new PlainError('This comment is too long for the bank. Shorten it first.');
   const saved = saveComment(db, { id: null, kind: input.kind, topic: input.topic, text, unit: '' }, now);

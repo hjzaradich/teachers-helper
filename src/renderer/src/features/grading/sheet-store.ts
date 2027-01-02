@@ -2,6 +2,7 @@
 // tested by itself: useSheet is what a screen calls.
 import type { CommentUse, ScoreSheet } from '../../../../shared/contract/grading';
 import type { StudentRef } from '../../../../shared/people/types';
+import { fullNames } from '../../../../shared/grading/full-names';
 import { applyChange, type ScoreChange } from '../../../../shared/grading/sheet';
 import type { IpcInvoke } from '../../../../shared/ipc-contract';
 import { autoSaver } from '../../hooks/auto-save';
@@ -351,7 +352,9 @@ export class SheetStore {
   private field = (key: string) => this.fields.find((field) => field.key === key);
 
   private tell(studentId: string, say: Sentence): void {
-    this.lost(this.server?.entries.find(({ student }) => student.id === studentId)?.student, say);
+    const students = this.server?.entries.map((entry) => entry.student) ?? [];
+    const student = students.find((one) => one.id === studentId);
+    this.lost(student && { ...student, name: fullNames(students)(student) }, say);
   }
 
   /** Takes away the sentence about this, if there is one. */

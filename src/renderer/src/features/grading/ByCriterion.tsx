@@ -2,6 +2,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { ScoreEntry, ScoreSheet } from '../../../../shared/contract/grading';
 import type { Level } from '../../../../shared/grading/percent';
+import { fullNames } from '../../../../shared/grading/full-names';
 import { keyOfLevel, levelForKey } from '../../../../shared/grading/score-keys';
 import { useQuery } from '../../hooks/useQuery';
 import { headingOfCriterion, Levels, markOf, Marks, Note, pointsOf, RowComments } from './row-parts';
@@ -82,12 +83,13 @@ export function ByCriterion({ sheet, comments, store, hidden, locked, studentId,
     else if (locked) return false;
     else {
       const level = criterion && levelForKey(criterion, key);
+      const clears = criterion && (key === '0' || key === 'Backspace');
+      // A key that is held down changes one thing only, and must not score the class.
+      if (event.repeat && (level || clears || ['m', 'e', 'l'].includes(letter))) return true;
       if (level) {
-        // A key that is held down must not score the class.
-        if (event.repeat) return true;
         setLevel(studentId, level);
         goTo(down());
-      } else if (criterion && (key === '0' || key === 'Backspace')) setLevel(studentId, null);
+      } else if (clears) setLevel(studentId, null);
       else if (key === '/') openBank(studentId);
       else if (letter === 'c') write(studentId);
       else if (letter === 'm' || letter === 'e' || letter === 'l') markOf(store, entry, letter);
@@ -96,6 +98,7 @@ export function ByCriterion({ sheet, comments, store, hidden, locked, studentId,
     return true;
   });
 
+  const nameOf = fullNames(entries.map((e) => e.student));
   const title = criterion ? headingOfCriterion(criterion) : 'Overall comments';
 
   return (
@@ -137,7 +140,7 @@ export function ByCriterion({ sheet, comments, store, hidden, locked, studentId,
         {entries.map((one) => {
           const { id } = one.student;
           const current = id === studentId;
-          const name = hidden ? one.student.code : one.student.name;
+          const name = hidden ? one.student.code : nameOf(one.student);
           const here = comments.filter(
             (c) =>
               c.studentId === id &&

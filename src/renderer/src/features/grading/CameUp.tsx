@@ -1,6 +1,7 @@
 // The misconceptions of one class on one assignment: how many students, and who.
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
+import { fullNames } from '../../../../shared/grading/full-names';
 import { shuffled } from '../../../../shared/grading/shuffle';
 import { ErrorText } from '../../components/ErrorText';
 import { PracticeNote } from '../../components/PracticeNote';
@@ -18,6 +19,8 @@ export function CameUp() {
   const scoringHidden = useNamesHidden();
   const [hidden, setHidden] = useState(scoringHidden);
   const error = topics.error;
+  // Judged by the whole class, as the scoring screen does.
+  const nameOf = sheet && fullNames(sheet.entries.map((entry) => entry.student));
 
   return (
     <main className="screen">
@@ -45,7 +48,7 @@ export function CameUp() {
           No misconceptions yet. A comment counts here when it comes from the comment bank as a misconception.
         </p>
       )}
-      {topics.data && topics.data.length > 0 && (
+      {nameOf && topics.data && topics.data.length > 0 && (
         <ul className="grade-list">
           {topics.data.map(({ topic, students }) => (
             <li key={topic} aria-label={topic}>
@@ -54,7 +57,7 @@ export function CameUp() {
               {/* In class order, codes would tell who is who. */}
               <ul className="grade-came-students">
                 {(hidden ? shuffled(students, assignmentId) : students).map((student) => (
-                  <li key={student.id}>{hidden ? student.code : student.name}</li>
+                  <li key={student.id}>{hidden ? student.code : nameOf(student)}</li>
                 ))}
               </ul>
             </li>

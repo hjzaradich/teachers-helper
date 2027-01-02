@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
 import type { ScoreEntry } from '../../../../shared/contract/grading';
+import { fullNames } from '../../../../shared/grading/full-names';
 import { shuffled } from '../../../../shared/grading/shuffle';
 import { ErrorText } from '../../components/ErrorText';
 import { PracticeNote } from '../../components/PracticeNote';
@@ -66,7 +67,11 @@ function Sheet({ assignmentId, classId }: { assignmentId: string; classId: strin
     const levels = entries.find((e) => e.student.id === studentId)?.levels ?? {};
     visitTo(studentId, Math.max(0, criteria.findIndex((c) => !levels[c.id])));
   };
-  const who = (studentId: string) => calledBy(entries.find((e) => e.student.id === studentId)?.student);
+  const nameOf = useMemo(() => fullNames(entries.map((e) => e.student)), [entries]);
+  const who = (studentId: string) => {
+    const student = entries.find((e) => e.student.id === studentId)?.student;
+    return calledBy(student && { ...student, name: nameOf(student) });
+  };
 
   // Who she starts on is fixed as soon as the sheet is there: a mark would otherwise change who is first to score.
   if (entry && entry.student.id !== place?.studentId) go(entry.student.id, at);
@@ -179,6 +184,7 @@ function Sheet({ assignmentId, classId }: { assignmentId: string; classId: strin
                   key={`${entry.student.id}/${visit}`}
                   sheet={sheet}
                   entry={entry}
+                  name={who(entry.student.id)}
                   comments={view.comments.filter((c) => c.studentId === entry.student.id)}
                   store={store}
                   classmates={hidden ? entries.filter((e) => e !== entry).map((e) => e.student) : null}

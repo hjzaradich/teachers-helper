@@ -1,5 +1,6 @@
 // The feedback slips of one class: one for each student who is scored or missing.
 import type { CommentUse, ScoreEntry, ScoreSheet } from '../../../shared/contract/grading';
+import { fullNames } from '../../../shared/grading/full-names';
 import { total, type Criterion } from '../../../shared/grading/percent';
 import { longDate } from '../../../shared/labs/words';
 import { PlainError } from '../../plain-error';
@@ -12,9 +13,10 @@ type Sheet = ScoreSheet & { day: string };
 export function slips(sheet: Sheet): PrintDoc {
   const entries = sheet.entries.filter((e) => e.status === 'scored' || e.status === 'missing');
   if (entries.length === 0) throw new PlainError('No student in this class has a slip.');
+  const nameOf = fullNames(sheet.entries.map((e) => e.student));
   return {
     title: `${sheet.title} - ${sheet.className} - feedback slips`,
-    body: html`${entries.map((entry, i) => slip(sheet, entry, i === 0))}`,
+    body: html`${entries.map((entry, i) => slip(sheet, entry, nameOf(entry.student), i === 0))}`,
   };
 }
 
@@ -22,7 +24,7 @@ export function slips(sheet: Sheet): PrintDoc {
 const WHOLE = 'break-inside: avoid; padding-bottom: 12pt';
 const CUT = `${WHOLE}; padding-top: 12pt; border-top: 1pt dashed #000`;
 
-function slip(sheet: Sheet, entry: ScoreEntry, first: boolean): SafeHtml {
+function slip(sheet: Sheet, entry: ScoreEntry, name: string, first: boolean): SafeHtml {
   const { student, status, late, comments } = entry;
   const { criteria } = sheet.rubric;
   const missing = status === 'missing';
@@ -46,7 +48,7 @@ function slip(sheet: Sheet, entry: ScoreEntry, first: boolean): SafeHtml {
 
   return html`<section style="${first ? WHOLE : CUT}">
     ${student.practice ? html`<p style="font-size: 9pt">Practice class: these students are made up.</p>` : null}
-    <h2 style="margin-top: 0">${student.name}</h2>
+    <h2 style="margin-top: 0">${name}</h2>
     <p>${sheet.title} · ${sheet.className} · ${longDate(sheet.day)}</p>
     ${missing ? html`<p><strong>Missing</strong></p>` : null}
     ${late ? html`<p><strong>Late</strong></p>` : null}

@@ -52,6 +52,6 @@ it('tells criteria of one name apart, and from the fixed columns, and counts wei
   score('ada', [1, 0, 0, 0]);
   setStatus(db, a, 'ben', 'excused', now);
   const [header, row] = csv().split('\r\n');
-  expect(header).toBe('\ufeffCode,Name,Status,Late,Hypothesis,Data,Data (2),Points (2),Points,Out of,Percent');
+  expect(header).toBe('\ufeffCode,Name,Status,Late,Hypothesis (weight 2),Data,Data (2),Points (2),Points,Out of,Percent');
   expect(row).toBe('ada,Ada Test,scored,,3,4,4,4,18,20,90');
 });

@@ -94,6 +94,15 @@ describe('a slip', () => {
     expect(ada).toContain('Total: 18 of 20, 90%');
   });
 
+  it('tells two students of one name apart by their codes', () => {
+    db.run("UPDATE student SET name = 'Ada Test' WHERE id = 'ben'");
+    score('ada', [0, 0, 0, 0]);
+    score('ben', [0, 0, 0, 0]);
+    const [one, other] = slipsOf().map(words);
+    expect(one).toContain('Ada Test (ada)');
+    expect(other).toContain('Ada Test (ben)');
+  });
+
   it('carries the practice line for a made-up student, on each slip', () => {
     db.run('UPDATE student SET practice = 1');
     score('ada', [0, 0, 0, 0]);
