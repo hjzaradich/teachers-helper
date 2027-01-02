@@ -1,4 +1,5 @@
 import { Navigate, NavLink, Route, Routes } from 'react-router';
+import { CommentBank } from './CommentBank';
 import { Rubrics } from './Rubrics';
 import { EditRubric, NewRubric } from './RubricEditor';
 import './style.css';
@@ -25,7 +26,7 @@ export function Grading() {
         <Route path="rubrics" element={<Rubrics />} />
         <Route path="rubrics/new" element={<NewRubric />} />
         <Route path="rubrics/:id" element={<EditRubric />} />
-        <Route path="comments" element={<Comments />} />
+        <Route path="comments" element={<CommentBank />} />
         <Route path="*" element={<Navigate to="/grading" replace />} />
       </Routes>
     </>
@@ -37,15 +38,6 @@ function Assignments() {
     <main className="screen">
       <h1>Grading</h1>
       <p className="help">No assignments yet.</p>
-    </main>
-  );
-}
-
-function Comments() {
-  return (
-    <main className="screen">
-      <h1>Grading</h1>
-      <p className="help">This arrives in a later build.</p>
     </main>
   );
 }

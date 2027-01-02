@@ -199,3 +199,120 @@
 .grade-save-bar button {
   scroll-margin-block: 0;
 }
+
+/* The comment bank */
+
+.grade-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+
+.grade-filters select {
+  margin-right: var(--space-3);
+}
+
+.grade-topic {
+  margin-top: var(--space-5);
+}
+
+.grade-topic h2 {
+  margin-bottom: var(--space-2);
+}
+
+.grade-row p {
+  margin: 0;
+}
+
+.grade-text {
+  overflow-wrap: anywhere;
+}
+
+.grade-row .grade-buttons {
+  flex: none;
+}
+
+:is(.grade-filters, .grade-comment-form) select,
+:is(.grade-comment-form, .grade-picker) :is(input, textarea) {
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius);
+  background: var(--field);
+  color: inherit;
+  font: inherit;
+}
+
+.grade-comment-form {
+  margin-bottom: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+.grade-list .grade-comment-form {
+  margin: 0;
+}
+
+.grade-comment-form .field label {
+  display: block;
+}
+
+.grade-comment-form :is(textarea, .grade-wide input) {
+  display: block;
+  width: 100%;
+}
+
+.grade-comment-form textarea {
+  field-sizing: content;
+  resize: vertical;
+}
+
+.grade-comment-form .actions {
+  margin-top: var(--space-3);
+}
+
+.grade-comment-form [aria-invalid='true'] {
+  border-color: var(--error);
+}
+
+/* The comment picker */
+
+.grade-picker label {
+  display: block;
+  margin-bottom: var(--space-1);
+  font-weight: 500;
+}
+
+.grade-picker input {
+  width: 100%;
+}
+
+.grade-picker ul {
+  max-height: 16em;
+  margin: var(--space-1) 0 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.grade-picker li {
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius);
+  cursor: default;
+}
+
+.grade-picker li span {
+  display: block;
+}
+
+.grade-picker-about {
+  font-size: var(--text-small);
+}
+
+.grade-picker li[aria-selected='true'] {
+  background: var(--accent);
+  color: var(--on-accent);
+}

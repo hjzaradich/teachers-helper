@@ -1,0 +1,83 @@
+import { describe, expect, it } from 'vitest';
+import type { BankComment } from '../contract/grading';
+import { fillName, findComments, otherNameIn, takeNameOut } from './comment-text';
+
+const max = { name: 'Maximilian Ott', preferredName: 'Max' };
+const student = (name: string, preferredName = '') => ({ name, preferredName });
+
+describe('the name in a comment', () => {
+  it('puts the name in and takes it out again', () => {
+    expect(fillName('{name}, your graph is clear.', max)).toBe('Max, your graph is clear.');
+    expect(fillName('{name} and {name}', student('Ada Test'))).toBe('Ada and Ada');
+    expect(takeNameOut("Max, Max's graph is at its maximum. Maximilian Ott!", max)).toBe(
+      "{name}, {name}'s graph is at its maximum. {name}!",
+    );
+  });
+
+  it('leaves a name with a dollar sign or a brace alone', () => {
+    expect(fillName('{name}!', student('$& {name}'))).toBe('$&!');
+    expect(takeNameOut('$&, and {name}.', student('$& (x'))).toBe('{name}, and {name}.');
+  });
+
+  it('takes whole words only, with apostrophes, hyphens and accents', () => {
+    expect(takeNameOut('Neil and O’Neil’s and O\'Neil.', student("Sam O'Neil", 'Neil'))).toBe(
+      '{name} and O’Neil’s and O\'Neil.',
+    );
+    expect(takeNameOut("O'Neil Park, O’Neil", student('O’Neil Park'))).toBe('{name}, {name}');
+    expect(takeNameOut('Anne and Anne-Marie.', student('Anne Poe'))).toBe('{name} and Anne-Marie.');
+    expect(takeNameOut('‘Anne-Marie’ did.', student('Anne-Marie Poe'))).toBe('‘{name}’ did.');
+    // Composed and decomposed are the same name, and what is around it is not touched.
+    expect(takeNameOut('Cafe\u0301: Rene\u0301e’s café.', student('Renée Roy'))).toBe('Cafe\u0301: {name}’s café.');
+    expect(takeNameOut('José', student('Jose Gil'))).toBe('José');
+  });
+
+  it('minds the case of a single name, but not of a full one', () => {
+    expect(takeNameOut('Will, you will see. will hart', student('Will Hart'))).toBe('{name}, you will see. {name}');
+  });
+
+  it('takes the preferred name with the surname as the full name', () => {
+    expect(takeNameOut('Max Ott did it.', max)).toBe('{name} did it.');
+  });
+});
+
+describe('another student in a comment', () => {
+  const others = [student('Ana Lopez'), student('Grace Kim', 'Gigi'), student('Max Weber')];
+  const named = (text: string, me = max) => otherNameIn(text, me, others);
+
+  it('is found by full, preferred or first name', () => {
+    expect(named('Work with Ana on it.')).toBe('Ana');
+    expect(named("Gigi's table")).toBe('Gigi');
+    expect(named('as ana lopez did')).toBe('ana lopez');
+    expect(named('With grace and may be.')).toBeNull();
+    expect(named('No one here.')).toBeNull();
+  });
+
+  it('counts a shared name as this student’s, but not another’s full name', () => {
+    expect(named('Max, well done.')).toBeNull();
+    expect(named('Max Weber did this.')).toBe('Max Weber');
+    expect(named('Ana Lopez helped.', student('Ana Ruiz'))).toBe('Ana Lopez');
+    expect(named('Mary Ann Lopez.', student('Mary Ann Lopez'))).toBeNull();
+  });
+});
+
+describe('finding comments', () => {
+  const comment = (id: string, over: Partial<BankComment>): BankComment => ({
+    id, kind: 'praise', topic: 'Graph', text: '', unit: '', draft: false, ...over,
+  });
+  const bank = [
+    comment('a', { topic: 'Evidence', text: 'Your graph supports it.', unit: 'Enzymes' }),
+    comment('b', { kind: 'next-step', text: 'Label the axes.' }),
+    comment('c', { kind: 'misconception', topic: 'Units', text: 'Écrire the units.' }),
+  ];
+  const ids = (query: string) => findComments(bank, query).map(({ id }) => id);
+
+  it('wants every word, in the text, topic, kind or unit, and puts topic matches first', () => {
+    expect(ids('')).toEqual(['a', 'b', 'c']);
+    expect(ids('graph')).toEqual(['b', 'a']);
+    expect(ids('GRAPH enzymes')).toEqual(['a']);
+    expect(ids('next step axes')).toEqual(['b']);
+    expect(ids('misconception')).toEqual(['c']);
+    expect(ids('ecrire')).toEqual(['c']);
+    expect(ids('graph zebra')).toEqual([]);
+  });
+});

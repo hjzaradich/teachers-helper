@@ -3,6 +3,15 @@ import { rubricInputSchema } from '../../../shared/grading/rubric';
 import { rubricEditSchema } from '../../../shared/grading/rubric-draft';
 import { handle } from '../../ipc/register';
 import type { FeatureContext } from '../context';
+import {
+  acceptComment,
+  commentFromUse,
+  commentInputSchema,
+  deleteComment,
+  fromUseSchema,
+  listComments,
+  saveComment,
+} from './comments';
 import { dropEdit, getEdit, keepEdit } from './edits';
 import { acceptRubric, deleteRubric, getRubric, listRubrics, saveRubric } from './rubrics';
 
@@ -42,4 +51,26 @@ export function registerGrading({ vault, clock }: FeatureContext): void {
     UNLOCKED,
   );
   handle('rubrics:dropEdit', editOf, ({ id }) => vault.write((db) => dropEdit(db, id), ['draft']), UNLOCKED);
+
+  handle('comments:list', z.void(), () => vault.read(listComments), UNLOCKED);
+  handle(
+    'comments:save',
+    commentInputSchema,
+    (input) => vault.write((db) => saveComment(db, input, clock.now()), ['comment']),
+    UNLOCKED,
+  );
+  // A comment that was given loses only its link to the entry.
+  handle(
+    'comments:delete',
+    byId,
+    ({ id }) => vault.write((db) => deleteComment(db, id), ['comment', 'comment_use']),
+    UNLOCKED,
+  );
+  handle('comments:accept', byId, ({ id }) => vault.write((db) => acceptComment(db, id), ['comment']), UNLOCKED);
+  handle(
+    'comments:fromUse',
+    fromUseSchema,
+    (input) => vault.write((db) => commentFromUse(db, input, clock.now()), ['comment']),
+    UNLOCKED,
+  );
 }
