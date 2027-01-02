@@ -2,7 +2,7 @@ import { expect, it, vi } from 'vitest';
 import type { VaultState } from '../../shared/types';
 import { buildTrayMenu } from './tray';
 
-vi.mock('electron', () => ({ Menu: {}, nativeImage: {}, Tray: class {} }));
+vi.mock('electron', () => ({ app: {}, Menu: {}, nativeImage: {}, Tray: class {} }));
 
 const actions = { open: vi.fn(), newNote: vi.fn(), lock: vi.fn(), quit: vi.fn() };
 
@@ -18,6 +18,11 @@ it('offers Open, New note, Lock and Quit, with Lock only when unlocked', () => {
 it('has New note off in class view and during first run', () => {
   const newNote = (state: VaultState, classView: boolean) => shown(state, classView).find(([label]) => label === 'New note')![1];
   expect([newNote('unlocked', true), newNote('locked', true), newNote('none', false)]).toEqual([false, false, false]);
+});
+
+it('says that another app has the shortcut, below New note, which still works', () => {
+  const labels = buildTrayMenu('unlocked', actions, false, 'Control+Alt+N').map((i) => [i.label, i.enabled !== false]);
+  expect(labels.slice(1, 3)).toEqual([['New note', true], [expect.stringMatching(/^Another app is using (Ctrl\+Alt\+N|⌃⌥N)$/), false]]);
 });
 
 it('each item does what it says', () => {
