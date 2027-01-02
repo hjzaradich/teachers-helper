@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { createHashRouter, Navigate, Outlet, RouterProvider, useLocation, useNavigate } from 'react-router';
 import { invoke } from './api';
 import { Banners } from './components/Banners';
-import { CommandPalette, isPaletteShortcut, PALETTE_SHORTCUT } from './components/CommandPalette';
+import { CommandPalette, isPaletteShortcut, PALETTE_SHORTCUT, paletteIsOpen } from './components/CommandPalette';
 import { ErrorText } from './components/ErrorText';
 import { SHOW_EXPORT } from './components/ExportPanel';
 import { Sidebar } from './components/Sidebar';
@@ -94,7 +94,12 @@ const lock = () => void invoke('vault:lock', undefined);
 
 /** The frame around every screen. It is on the page only while the vault is unlocked. */
 function Shell() {
-  const [searching, setSearching] = useState(false);
+  // The number of the search box that is open. It changes each time, so that a box that has closed, which the page hears
+  // of a little later, cannot take away the next one.
+  const [searching, setSearching] = useState<number | null>(null);
+  const search = useCallback(() => {
+    if (!paletteIsOpen()) setSearching((last) => (last ?? 0) + 1);
+  }, []);
   const content = useRef<HTMLDivElement>(null);
   const { pathname } = useLocation();
   const navigate = useNavigate();
@@ -125,11 +130,11 @@ function Shell() {
     const onKeyDown = (event: KeyboardEvent) => {
       if (!isPaletteShortcut(event)) return;
       event.preventDefault();
-      setSearching(true);
+      search();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [search]);
 
   useEffect(() => {
     content.current?.scrollTo(0, 0);
@@ -142,7 +147,7 @@ function Shell() {
       <Sidebar />
       <div className="shell-main">
         <header className="top-bar">
-          <button type="button" className="search" onClick={() => setSearching(true)}>
+          <button type="button" className="search" onClick={search}>
             Search <kbd aria-hidden="true">{PALETTE_SHORTCUT}</kbd>
           </button>
           <button type="button" onClick={lock}>
@@ -157,7 +162,13 @@ function Shell() {
       <TodayPalette />
       <LibraryPalette />
       <LabsPalette />
-      {searching && <CommandPalette onLock={lock} onClose={() => setSearching(false)} />}
+      {searching !== null && (
+        <CommandPalette
+          key={searching}
+          onLock={lock}
+          onClose={() => setSearching((open) => (open === searching ? null : open))}
+        />
+      )}
     </div>
   );
 }
