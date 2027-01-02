@@ -30,3 +30,4 @@ Branch `claude/project-thread-mu8xdx`, made from `claude/project-thread-0wl7bf` 
 - Task G2: Ruling: saving a comment of her own to the bank also gives that comment the kind and topic she picked, so a wrong idea counts in What came up; its text does not change — otherwise she names a misconception and the count ignores it — costs a small edit if wrong.
 - Task G2: minor (deferred): a surname alone, or a name typed in the wrong case, is neither taken out nor refused when a comment goes to the bank, because many surnames and first names are ordinary words.
 - From track P: an assignment whose only class was deleted is still listed, with no classes and `Its class was deleted.`, so that she can delete it or give it to another class. Goes into G3.
+- Task G2: fix round 1/5 (5 addressed, 0 open; commit bc3c597, diff read by the managing session). Task G2: complete (commits 445a75b..bc3c597)
