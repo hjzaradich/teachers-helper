@@ -788,4 +788,52 @@ describe('Delete all student data', () => {
     await vault.unlock(PASSCODE);
     expect(unfinished()).not.toBeNull();
   });
+
+  /**
+   * A deletion that the disk does not take, and then a backup made as the schedule makes one: from the
+   * older file, which has every student in it.
+   */
+  async function deletedButNotSaved() {
+    await fill();
+    await vault.flush();
+    // A folder where the new file is written first: no save works, and the old file stays.
+    mkdirSync(`${paths.vaultFile}.tmp`);
+    on('2027-01-08T15:05:00.000');
+    expect((await deleteAll(true)).ok).toBe(false);
+    on('2027-01-08T15:05:00.100');
+    const files = await vault.saveForCopy();
+    expect(files).toBe('behind');
+    const made = await backups.run('daily');
+    if (!made.ok) throw new Error(made.error);
+    const stale = join(backupDir, made.info.id);
+    const [held] = await dataFiles(stale);
+    expect(held!.plain.includes(NAME)).toBe(true);
+    held!.db.close();
+    rmSync(`${paths.vaultFile}.tmp`, { recursive: true });
+    return stale;
+  }
+
+  it('removes a backup made before the deletion could be saved, when finishing saves it', async () => {
+    const stale = await deletedButNotSaved();
+    // Nothing says when, until a save works.
+    expect(note()).toBe('backups');
+    on('2027-01-08T15:05:00.900');
+    expect(await finish()).toEqual(DONE);
+    expect(existsSync(stale)).toBe(false);
+    expect(unfinished()).toBeNull();
+  });
+
+  it('goes by the first save that works, also one made before finishing', async () => {
+    const stale = await deletedButNotSaved();
+    // Added while the disk still holds the old data.
+    await value('classes:create', { name: 'Period 2', students: [{ name: 'Ada Later', sortName: '' }], schoolOk: true });
+    on('2027-01-08T15:05:00.500');
+    await vault.flush(); // as the next try does by itself
+    await vi.waitFor(() => expect(note()).toContain(' '));
+    on('2027-01-09T10:00:00');
+    const newer = await newBackup();
+    on('2027-01-10T10:00:00');
+    expect(await finish()).toEqual(DONE);
+    expect([stale, newer].map((path) => existsSync(path))).toEqual([false, true]);
+  });
 });

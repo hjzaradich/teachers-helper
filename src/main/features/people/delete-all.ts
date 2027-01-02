@@ -21,8 +21,9 @@ const CHANGED_TABLES = [
 ];
 /**
  * In app_value from when the rows go until nothing is left to remove, so that a deletion that was cut
- * short can be told of. 'backups' if the old backups are still to go, and 'copies' if only files here are,
- * and after a space the moment of the deletion. A note from before this has no moment.
+ * short can be told of. 'backups' if the old backups are still to go, and 'copies' if only files here are.
+ * Once the deletion is saved, the moment of that save and the moment the rows went follow, each after a
+ * space: until then the data file still holds the students, and so does a backup made from it.
  */
 const UNFINISHED = 'deletion-unfinished';
 /** A sample's file or thumbnail, whole or half written. The first group is the sample's id. */
@@ -41,15 +42,16 @@ type Left = 'backups' | 'copies';
 
 interface Unfinished {
   left: Left;
-  /** When the rows went. Undefined in a note that does not say. */
+  /** When the deletion was first saved, and when the rows went. Undefined in a note that does not say. */
   at: string | undefined;
+  since: string | undefined;
 }
 
 function readNote(db: Db): Unfinished | null {
   const kept = db.get<{ value: string }>('SELECT value FROM app_value WHERE key = ?', [UNFINISHED]);
   if (!kept) return null;
-  const [left, at] = kept.value.split(' ');
-  return { left: left as Left, at };
+  const [left, at, since = at] = kept.value.split(' ');
+  return { left: left as Left, at, since };
 }
 
 /**
@@ -68,14 +70,14 @@ const datedBefore = (db: Db, at: string) =>
  * not saved. Says whether old backups are to go, now or from a time before. To be called inside a
  * transaction.
  */
-function deleteStudentRows(db: Db, backupsToo: boolean, now: Date): boolean {
+function deleteStudentRows(db: Db, backupsToo: boolean): boolean {
   db.run('DELETE FROM student');
   db.run('UPDATE assignment_class SET final_at = NULL');
   // A draft can name a student without referring to them. Only those of labs and rubrics are known not to.
   db.run("DELETE FROM draft WHERE instr(key, 'lab:') <> 1 AND instr(key, 'rubric:') <> 1");
   const backupsOwed = backupsToo || readNote(db)?.left === 'backups';
   db.run('INSERT INTO app_value(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', [
-    UNFINISHED, `${backupsOwed ? 'backups' : 'copies'} ${now.toISOString()}`,
+    UNFINISHED, backupsOwed ? 'backups' : 'copies',
   ]);
   return backupsOwed;
 }
@@ -83,7 +85,8 @@ function deleteStudentRows(db: Db, backupsToo: boolean, now: Date): boolean {
 interface DeleteAllOptions {
   vault: Pick<
     Vault,
-    'verifyPasscode' | 'read' | 'write' | 'flush' | 'removeSetAside' | 'renewSnapshots' | 'saveForCopy' | 'state' | 'once'
+    | 'verifyPasscode' | 'read' | 'write' | 'flush' | 'removeSetAside' | 'renewSnapshots' | 'saveForCopy' | 'state' | 'on'
+    | 'once'
   >;
   attachments: AttachmentStore;
   attachmentsDir: string;
@@ -102,6 +105,7 @@ type Request = PeopleInvoke['students:deleteAll'][0];
  */
 export function studentDataDeleter(options: DeleteAllOptions) {
   let running = false;
+  const dating = savedDate(options);
 
   const kept = () => options.vault.read(readNote);
 
@@ -127,7 +131,8 @@ export function studentDataDeleter(options: DeleteAllOptions) {
     }
   };
 
-  const remove = ({ passcode, backupsToo }: Request) => withPasscode(passcode, () => deleteAll(options, backupsToo));
+  const remove = ({ passcode, backupsToo }: Request) =>
+    withPasscode(passcode, () => deleteAll(options, dating, backupsToo));
 
   /**
    * Removes only what a deletion left behind: never a row, and no backup made since, as she may have
@@ -138,23 +143,61 @@ export function studentDataDeleter(options: DeleteAllOptions) {
       const owed = kept();
       if (!owed) return;
       const backups = owed.left === 'backups';
-      await removeLeftovers(options, { replace: backups, backupsOwed: backups, finishing: owed });
+      await removeLeftovers(options, dating, { replace: backups, backupsOwed: backups, finishing: owed });
     });
 
   /** Takes the note away, and leaves what was not removed where it is. */
   const leave = (): void => {
     if (running) throw new PlainError(BUSY);
     options.vault.write(dropNote, ['app_value']);
+    dating.forget();
     tellLeft();
   };
 
   return { remove, finish, leave, left };
 }
 
-async function deleteAll(options: DeleteAllOptions, backupsToo: boolean): Promise<void> {
-  const now = options.clock.now();
-  const backupsOwed = options.vault.write((db) => deleteStudentRows(db, backupsToo, now), CHANGED_TABLES);
-  await removeLeftovers(options, { replace: backupsToo, backupsOwed });
+/**
+ * Writes the moment of a deletion into its note at the first save that works, whoever asks for it: this,
+ * or the next try by itself. Until then only this remembers that the deletion is not saved.
+ */
+function savedDate({ vault, clock }: DeleteAllOptions) {
+  /** Of the last deletion: when the rows went, and once it is saved when that was. */
+  let since: string | undefined;
+  let at: string | undefined;
+  /** To be called after a save that worked. Returns the moments, which the first call writes. */
+  const saved = () => {
+    if (!since) return undefined;
+    if (!at) {
+      const moments = `${(at = clock.now().toISOString())} ${since}`;
+      whenUnlocked(vault, (db) => {
+        const left = readNote(db)?.left;
+        if (left) writeNote(db, `${left} ${moments}`);
+      });
+    }
+    return { at, since };
+  };
+  // A save that was under way may be of older data, so one more is asked for, which ends after it.
+  const unsaved = () => (at ? undefined : since);
+  vault.on('saved', () => void (unsaved() && vault.flush().then(saved, () => {})));
+  return {
+    saved,
+    /** When the rows went, if the deletion is in memory only. */
+    unsaved,
+    rowsWent: () => {
+      since = clock.now().toISOString();
+      at = undefined;
+    },
+    forget: () => void (since = undefined),
+  };
+}
+
+type Dating = ReturnType<typeof savedDate>;
+
+async function deleteAll(options: DeleteAllOptions, dating: Dating, backupsToo: boolean): Promise<void> {
+  const backupsOwed = options.vault.write((db) => deleteStudentRows(db, backupsToo), CHANGED_TABLES);
+  dating.rowsWent();
+  await removeLeftovers(options, dating, { replace: backupsToo, backupsOwed });
 }
 
 interface Leftovers {
@@ -167,12 +210,19 @@ interface Leftovers {
 }
 
 /** Removes every file that still holds students whose rows are gone. */
-async function removeLeftovers(options: DeleteAllOptions, { replace, backupsOwed, finishing }: Leftovers): Promise<void> {
+async function removeLeftovers(
+  options: DeleteAllOptions,
+  dating: Dating,
+  { replace, backupsOwed, finishing }: Leftovers,
+): Promise<void> {
   const { vault } = options;
   // All asked for, and all read, before anything is awaited, so that a lock waits behind them. The two
   // that remove save first, and remove nothing if that fails.
   const removeStrays = strayFiles(options, !!finishing);
-  const spare = finishing && sparing(options, finishing.at, !!finishing.at && vault.read((db) => datedBefore(db, finishing.at!)));
+  // Asked now, as any save from here on ends that.
+  const unsaved = dating.unsaved();
+  const since = finishing?.since ?? unsaved;
+  const setBack = !!finishing && !!since && vault.read((db) => datedBefore(db, since));
   const setAside = problemOf(vault.removeSetAside(), SET_ASIDE_LEFT);
   const snapshots = problemOf(vault.renewSnapshots(), SNAPSHOTS_LEFT);
   // The files of the samples go only once their rows are gone from the disk too.
@@ -185,6 +235,11 @@ async function removeLeftovers(options: DeleteAllOptions, { replace, backupsOwed
   );
   const copies = await Promise.all([setAside, snapshots]);
   if (!saved) throw new PlainError(NOT_SAVED);
+  const written = dating.saved();
+  // The note as it was read, unless the deletion was still to be saved then.
+  const moments = unsaved ? written : finishing;
+  // A save dated before its rows went is a clock set back too.
+  const spare = finishing && sparing(options, moments?.at, setBack || (moments?.at ?? '') < (since ?? ''));
   const samples = await problemOf(removeStrays(), SAMPLES_LEFT);
   // Last, so that the new backup holds none of it.
   const { problem, unsure = 0 } = replace
@@ -207,25 +262,28 @@ const keptUnsure = (count: number) => {
 };
 
 const dropNote = (db: Db) => db.run('DELETE FROM app_value WHERE key = ?', [UNFINISHED]);
+const writeNote = (db: Db, value: string) =>
+  db.run('UPDATE app_value SET value = ? WHERE key = ?', [value, UNFINISHED]);
 
-/**
- * Writes what is still owed, or with null that nothing is. After a lock that came meanwhile, at the next
- * unlock. After a quit the note stays as it was, until she finishes or leaves it.
- */
-function setNote(vault: DeleteAllOptions['vault'], left: Left | null): void {
-  const write = () =>
-    void vault.write(
-      (db) => {
-        if (!left) return dropNote(db);
-        // The moment stays.
-        const at = readNote(db)?.at;
-        db.run('UPDATE app_value SET value = ? WHERE key = ?', [at ? `${left} ${at}` : left, UNFINISHED]);
-      },
-      ['app_value'],
-    );
+/** Now, or after a lock that came meanwhile at the next unlock. */
+function whenUnlocked(vault: DeleteAllOptions['vault'], change: (db: Db) => void): void {
+  const write = () => void vault.write(change, ['app_value']);
   if (vault.state() === 'unlocked') return write();
   // Only an unlock can come after a lock.
   vault.once('state', write);
+}
+
+/**
+ * Writes what is still owed, or with null that nothing is. After a quit the note stays as it was, until
+ * she finishes or leaves it.
+ */
+function setNote(vault: DeleteAllOptions['vault'], left: Left | null): void {
+  whenUnlocked(vault, (db) => {
+    if (!left) return dropNote(db);
+    // The moments stay.
+    const { at, since } = readNote(db) ?? {};
+    writeNote(db, [left, at, since].filter(Boolean).join(' '));
+  });
 }
 
 /** All that is logged of an error: its message can hold a path, and with it a name. */
