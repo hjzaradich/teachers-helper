@@ -6,7 +6,7 @@ import type { LabContent } from '../src/shared/content-formats';
 import type { Draft, DraftInfo } from '../src/shared/contract/handoff';
 import { sampleLab, sampleResult } from '../src/main/handoff/fixtures';
 import { RESULT_MAX_BYTES, requestSchema, resultFileName, type HandoffResult } from '../src/main/handoff/formats';
-import { captureReady, completeFirstRun, expect, goTo, setNow, test, unlock } from './fixtures';
+import { captureReady, caretAtEnd, completeFirstRun, expect, goTo, setNow, test, unlock } from './fixtures';
 
 const PASSCODE = 'correct horse';
 const MARKUP = '<b>Look</b> at [step 2](https://example.com) first.';
@@ -129,7 +129,7 @@ test('a word typed just before approving is in the lab, and Today counts the dra
   await section(page, 'Waiting for you').getByRole('link', { name: 'Foam and fever' }).click();
   await expect(title(page)).toBeFocused();
 
-  await titleField(page).press('End');
+  await caretAtEnd(titleField(page));
   await page.keyboard.type(' tonight');
   await page.getByRole('button', { name: 'Add to the lab kit' }).click();
   await expect(page.getByText('You approved this draft.')).toBeVisible();

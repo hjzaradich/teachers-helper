@@ -5,7 +5,7 @@ import { questionSetJob, type QuestionSetInput } from '../src/main/handoff/quest
 import { sampleAnswer, sampleRequests } from '../src/main/handoff/samples';
 import { resolvePaths } from '../src/main/paths';
 import { Vault } from '../src/main/vault/vault';
-import { completeFirstRun, expect, goTo, lastPdfText, test, unlock } from './fixtures';
+import { caretAtEnd, completeFirstRun, expect, goTo, lastPdfText, test, unlock } from './fixtures';
 
 const PASSCODE = 'correct horse';
 const LAST_WHOLE = 'Printing uses the last complete version.';
@@ -104,7 +104,7 @@ test('on the draft page questions are left out, moved and kept again, and only k
   await keep(opening(4)).uncheck();
   await keep(group(page, 'Check-in 2')).uncheck();
   const last = group(page, 'Check-in 1').getByLabel('Why', { exact: true });
-  await last.press('ControlOrMeta+End');
+  await caretAtEnd(last);
   await page.keyboard.type(' Last');
   // Pressed without leaving the field, as a screen reader can.
   await button(page, 'Approve').dispatchEvent('click');

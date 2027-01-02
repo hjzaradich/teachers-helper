@@ -178,9 +178,9 @@ test('slides are asked for from an outline, for one day, and the outline that go
   await expect(outlineMenu(page)).toHaveValue('');
   expect(await chosen(unitMenu(page))).toBe('Biology: Transport');
 
-  // The menu keeps the focus, so that she can go on with the keys.
+  // The menu keeps the focus, so that she can go on with the keys. An arrow key would open it on a Mac.
   await outlineMenu(page).focus();
-  await page.keyboard.press('ArrowDown');
+  await outlineMenu(page).selectOption('o1');
   await expect(outlineMenu(page)).toHaveValue('o1');
   await expect(outlineMenu(page)).toBeFocused();
   expect(await chosen(dayMenu(page))).toBe('All days');

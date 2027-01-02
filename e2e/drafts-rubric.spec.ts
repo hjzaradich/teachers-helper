@@ -6,7 +6,7 @@ import type { Page } from '@playwright/test';
 import type { Draft, DraftInfo } from '../src/shared/contract/handoff';
 import type { Rubric } from '../src/shared/contract/grading';
 import { requestSchema, resultFileName } from '../src/main/handoff/formats';
-import { completeFirstRun, expect, goTo, loadPractice, test, unlock } from './fixtures';
+import { caretAtEnd, completeFirstRun, expect, goTo, loadPractice, test, unlock } from './fixtures';
 
 const PASSCODE = 'correct horse';
 const TITLE = 'Cell membrane model project';
@@ -95,7 +95,7 @@ test('a change made just before approving is in the rubric', async ({ launchApp,
   const ctx = await launchApp(); await completeFirstRun(ctx, PASSCODE);
   const { page } = ctx;
   await openDraft(page, documentsDir);
-  await criterion(page, 1).getByLabel('Weight').press('End');
+  await caretAtEnd(criterion(page, 1).getByLabel('Weight'));
   await criterion(page, 1).getByLabel('Weight').pressSequentially('.5'); // 1.5
   await expect(criterion(page, 1).getByLabel('Weight')).toHaveValue('1.5');
   await expect(page.getByText('Total: 44 points')).toBeVisible();

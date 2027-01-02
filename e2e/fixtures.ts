@@ -2,7 +2,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { expect, test as base, _electron, type ElectronApplication, type Page } from '@playwright/test';
+import { expect, test as base, _electron, type ElectronApplication, type Locator, type Page } from '@playwright/test';
 
 type Ctx = { app: ElectronApplication; page: Page };
 type LaunchOptions = { env?: Record<string, string>; args?: string[] };
@@ -220,6 +220,12 @@ export async function openCapture(app: ElectronApplication): Promise<Page> {
   }).toPass();
   if (!isShown) await app.evaluate(() => (globalThis as any).__thTest.captureShortcut());
   return page;
+}
+
+/** Puts the typing mark after the last character. On a Mac the End key only scrolls, so no key does this everywhere. */
+export async function caretAtEnd(field: Locator): Promise<void> {
+  await field.focus();
+  await field.evaluate((el: HTMLInputElement | HTMLTextAreaElement) => el.setSelectionRange(el.value.length, el.value.length));
 }
 
 export { expect };
