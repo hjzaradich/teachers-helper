@@ -27,3 +27,10 @@ Branch `claude/project-thread-bxd3l7`, from `m2-students` at 9be20f6. Track revi
 - Ruling: a chosen sample with no thumbnail gets one on the sheet's page before it prints, by the same code as the panel — else the paper would lack a picture — costs a moment.
 - Ruling: the SQLite copy in the export loses the sample keys too — the files are beside it already decrypted, and a key that opens an encrypted file has no place in plain files — the readme then says what was left out.
 - Asked of the joining thread, 2027-01-02: `conference:refresh` and `available` in `contract/conference.ts`; leave to change `ipc/handlers/export.ts`, the export channel's reasons and `ExportPanel.tsx` for S4.
+- The joining thread said yes to all of it, and that small additions to `contract/conference.ts` and `contract/samples.ts` need no asking: each in a commit of its own, listed here. A refresh takes an approved sheet back to a draft.
+- Task S1: first version 74997ad. Review: one Critical (Chromium writes the window's blobs, readable, to `blob_storage` in the user data folder when memory is short, because the window uses a session kept on disk), no Important, six minor.
+- Task S1: Ruling: the Critical is put right with a session in memory for the main window, which belongs to the joining thread: asked on 2027-01-02. The foundation's `sample-image.ts` has the same fault, so nothing within this track would do — the rule that no readable copy reaches the disk is binding.
+- Task S1: Ruling: an assignment belongs to a student if a class they are or were in has it, or if they have a score for it; an empty title is refused and the old one stays — costs nothing if wrong.
+- Task S1: HEIC has never run for real; its test needs a `mac-test/*` run.
+- Task S2: first version f9cad00. Ruling: the viewer carries the practice line too, as it covers the one on the page — the constraint says everything shown — costs a line of height.
+- Task S2: Ruling: fit to width also enlarges a narrow picture; the arrows stop at the first and last sample — costs nothing if wrong.
