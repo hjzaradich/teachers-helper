@@ -34,3 +34,7 @@ Branch `claude/project-thread-bxd3l7`, from `m2-students` at 9be20f6. Track revi
 - Task S1: HEIC has never run for real; its test needs a `mac-test/*` run.
 - Task S2: first version f9cad00. Ruling: the viewer carries the practice line too, as it covers the one on the page — the constraint says everything shown — costs a line of height.
 - Task S2: Ruling: fit to width also enlarges a narrow picture; the arrows stop at the first and last sample — costs nothing if wrong.
+- Merged `m2-students` at f20b847: every window now has a session in memory, which closes the Critical of S1. Ruling: no second test with real samples — its test fills a page with Blobs under simulated memory shortage, and another checks that all windows share that session; samples take the same way — costs a test if wrong.
+- Tasks S1 and S2: fix round 1/5 (S1's six minors; S2's Important, the practice line, and four minors; 752b86c, 61be82b), diff read by the managing session. Task S1: complete (74997ad..61be82b). Task S2: complete (f9cad00..61be82b)
+- Shared files changed by this track: `contract/samples.ts` and one line of `features/people/timeline.ts` (752b86c: `hasThumb` is gone, nothing used it).
+- Task S2: minor (deferred): arrows always step between samples, so a wide picture at actual size pans sideways only by mouse or trackpad. `pdf-sizes.ts` repeats the opening and closing of a PDF in `sample-image.ts`, which also keeps its own copies of three sentences and of 2000: for J1. Heavy real scans were not timed.
