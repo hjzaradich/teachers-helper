@@ -1,15 +1,22 @@
 import { createDecipheriv, randomBytes } from 'node:crypto';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, expect, it } from 'vitest';
+import type { Session } from 'electron';
+import { afterAll, expect, it, vi } from 'vitest';
 import { addDays, localDate } from '../../../shared/dates';
 import { MIN_PASSCODE_LENGTH } from '../../../shared/passcode';
 import type { Settings } from '../../../shared/types';
 import { encryptBytes } from '../../crypto/envelope';
-import type { Paths } from '../../paths';
+import { createKeyFile } from '../../crypto/keyfile';
+import { generateRecoveryCode } from '../../crypto/recovery-code';
+import { resolvePaths, type Paths } from '../../paths';
+import { refusePermissions } from '../../security/permissions';
 import { SettingsStore } from '../../settings';
+import { Attachments, newFileKey } from '../../vault/attachments';
 import { Backups } from '../../vault/backup';
+import { Db } from '../../vault/db';
+import { migrate } from '../../vault/migrations';
 import { dataSummary } from './data-summary';
 
 const doc = dataSummary({ version: '9.8.7', date: '2027-03-05' });
@@ -24,9 +31,22 @@ it('names the build it describes', () => {
 });
 
 it.each([
-  'The data file is encrypted with AES-256-GCM, a widely used encryption standard',
+  'The data file and the files of student work are encrypted with AES-256-GCM, a widely used encryption standard',
   'no network connections',
-  'no student records',
+  'their names, classes and seats, the notes the teacher writes, scores and comments, family contacts, conference sheets, and pictures or PDFs of their work',
+  'No field is for health, accommodations or discipline',
+  'asks her to leave these out of notes',
+  'she has to confirm that her school allows it',
+  'The file it was made from stays where it was',
+  'the old passcode and recovery code then open only backups and copies made before',
+  'deletes every student, with their notes, scores, family contacts, work and conference sheets, the tasks linked to a student, and the older copies on the Mac',
+  'A task that is not linked to a student stays, even if a name was typed in it',
+  'Older backups keep the data until they are deleted, unless she ticks that those in the backup folder go too',
+  'It holds everything, with the student records and student work',
+  'a file of scores she saves for a spreadsheet',
+  'The app records no sound',
+  'on the Mac itself if it has Apple silicon, while on a Mac with an Intel processor macOS may send the audio to Apple',
+  'No student record goes to it',
   'no account, no usage tracking (telemetry) and no update check',
   'Application Support',
   "the teacher's own Mac",
@@ -40,7 +60,7 @@ it.each([
   'A small settings file',
   'An export she makes herself',
   'Claude is an online AI service from the company Anthropic',
-  'This version sends it nothing and has no way to',
+  'this version sends it nothing and has no way to',
   'which the teacher hands to Claude herself',
   'what she types or pastes about a lesson',
   'topic, class length, groups, equipment and budget',
@@ -49,7 +69,7 @@ it.each([
   'This page will be updated',
   'it can show the title of a task or checklist, and the app takes it away when it locks',
   'stays in older backups and recovery copies until those are gone',
-  'made before a backup is restored or when the data file was damaged, stay until someone deletes them by hand',
+  'made before a backup is restored or when the data file was damaged do not go by themselves',
   'source code is public',
 ])('says "%s"', (phrase) => expect(text).toContain(phrase));
 
@@ -83,6 +103,63 @@ it('says how long backups are kept', async () => {
   const days = kept.findIndex((day, i) => day !== addDays(kept[0]!, -i));
   expect(text).toContain(`from each of the ${days} most recent days that have one`);
   expect(text).toContain(`from each of the ${months} most recent months that have one`);
+});
+
+it('no longer says that there are no student records', () => expect(text).not.toContain('no student records'));
+
+it('names the buttons as they are on the screen', () => {
+  const settings = (file: string) => readFileSync(join(__dirname, '../../../renderer/src', file), 'utf8');
+  for (const [name, file] of [
+    ['Delete all student data', 'features/people/StudentDataPanel.tsx'],
+    ['Someone may know my passcode', 'components/SecurityPanel.tsx'],
+  ] as const) {
+    expect(text).toContain(`“${name}” in Settings`);
+    expect(settings(file)).toContain(`'${name}'`);
+  }
+});
+
+it('says that no field is for health, accommodations or discipline, and no column is', async () => {
+  const db = await Db.create();
+  migrate(db);
+  const columns = db
+    .all<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table'")
+    .flatMap(({ name }) => db.all<{ name: string }>(`PRAGMA table_info("${name}")`).map((column) => `${name}.${column.name}`));
+  db.close();
+  // What the page says is stored has its place.
+  for (const stored of ['student.name', 'seat.row', 'note.text', 'criterion_score.level_id', 'comment_use.text', 'contact.topic', 'conference_sheet.content', 'sample.key']) {
+    expect(columns).toContain(stored);
+  }
+  expect(columns.filter((name) => /health|medic|allerg|diagnos|accommod|iep|disab|disciplin|behavio|incident/i.test(name))).toEqual([]);
+});
+
+it('says that each piece of student work has its own key, and where its copy for the backups is', async () => {
+  const dir = join(folder, 'work');
+  const backupDir = join(folder, 'work backups');
+  const paths = resolvePaths(dir, folder);
+  const files = new Attachments({ dir: paths.attachmentsDir });
+  const keys = [newFileKey(), newFileKey()];
+  for (const [i, key] of keys.entries()) await files.write(`sample-${i}`, 'file', key, Buffer.from(`drawing ${i}`));
+  await expect(files.read('sample-0', 'file', keys[1]!)).rejects.toThrow();
+  const { keyFile, dataKey } = createKeyFile('correct horse', generateRecoveryCode(), { name: 'scrypt', N: 1024, r: 8, p: 1 });
+  writeFileSync(paths.vaultFile, encryptBytes(dataKey, Buffer.from('data'), 'vault'));
+  writeFileSync(paths.keysFile, JSON.stringify(keyFile));
+  const made = await new Backups({ paths, getBackupDir: () => backupDir, clock: { now: () => new Date() }, appVersion: '1' }).run('manual');
+  expect(made).toMatchObject({ ok: true });
+  expect(text).toContain('in the folder TH-attachments there, once for all backups');
+  for (const i of [0, 1]) {
+    const copy = readFileSync(join(backupDir, 'TH-attachments', `sample-${i}.tha`));
+    expect(copy.toString('latin1')).not.toContain('drawing');
+    expect(copy).toEqual(readFileSync(join(paths.attachmentsDir, `sample-${i}.tha`)));
+  }
+});
+
+it('says that no sound is recorded, and a window is never given the microphone', () => {
+  const session = { setPermissionRequestHandler: vi.fn(), setPermissionCheckHandler: vi.fn() };
+  refusePermissions(session as unknown as Session);
+  const answer = vi.fn();
+  session.setPermissionRequestHandler.mock.calls[0]![0](null, 'media', answer);
+  expect(answer).toHaveBeenCalledExactlyOnceWith(false);
+  expect(session.setPermissionCheckHandler.mock.calls[0]![0](null, 'media')).toBe(false);
 });
 
 // The name in the text is checked by opening what the app writes with that method, and nothing else of it.
