@@ -278,3 +278,30 @@ it('the last good backup is still known after one fails', async () => {
   await later.run('manual', 'The reason.');
   expect(await ask('backup:status')).toEqual({ ok: true, value: { lastOkAt: createdAt, lastError: 'The reason.' } });
 });
+
+it('says how many attachments could not be brought back', async () => {
+  mkdirSync(paths.attachmentsDir, { recursive: true });
+  writeFileSync(join(paths.attachmentsDir, 'a.tha'), 'THV1 and enough bytes to pass for an envelope');
+  await backups.run('manual');
+  const [{ id }] = await backups.list();
+  rmSync(join(paths.defaultBackupDir, 'TH-attachments', 'a.tha'));
+  rmSync(join(paths.attachmentsDir, 'a.tha'));
+  expect(await ask('backup:restore', { id, passcode: 'correct horse' })).toEqual({ ok: true, value: { ok: true, missingFiles: 1 } });
+  expect(vault.state()).toBe('unlocked');
+});
+
+it('does not start a restore for a quit that arrives as it is about to', async () => {
+  const whileLocked = vault.whileLocked.bind(vault);
+  vi.spyOn(vault, 'whileLocked').mockImplementation((step) => {
+    quitting = true;
+    return whileLocked(step);
+  });
+  const replace = vi.spyOn(backups, 'restore');
+  expect(await restore('correct horse')).toMatchObject({ ok: false, message: expect.stringContaining('is closing') });
+  expect(replace).not.toHaveBeenCalled();
+});
+
+it('tells files that did not answer apart from files that are missing', async () => {
+  vi.spyOn(backups, 'restore').mockResolvedValue({ movedAsideTo: '', missing: 1, unanswered: 2 });
+  expect(await restore('correct horse')).toEqual({ ok: true, value: { ok: true, missingFiles: 1, unansweredFiles: 2 } });
+});

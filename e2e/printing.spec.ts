@@ -34,13 +34,14 @@ test('a document can be on its side', async ({ launchApp }) => {
 
 test('the window it is drawn in is as shut in as the main one, and runs no scripts', async ({ launchApp }) => {
   const { app } = await launchApp();
-  await app.evaluate(({ app, session }) => {
+  await app.evaluate(({ app, BrowserWindow }) => {
+    const main = BrowserWindow.getAllWindows()[0]!;
     app.once('browser-window-created', (_event, win) => {
       const { webContents } = win;
       const { preload, sandbox, contextIsolation, nodeIntegration, javascript } = (webContents as any).getLastWebPreferences();
       (globalThis as any).__printWindow = {
         prefs: { preload, sandbox, contextIsolation, nodeIntegration, javascript },
-        behindNetworkBlock: webContents.session === session.defaultSession,
+        behindNetworkBlock: webContents.session === main.webContents.session,
         visible: win.isVisible(),
       };
       webContents.once('did-finish-load', () => {
@@ -78,7 +79,8 @@ test('a print that never ends holds up neither a lock nor a quit', async ({ laun
     });
     void (globalThis as any).__thTest.printSample();
   });
-  await expect.poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)).toBe(2);
+  // With the hidden one of quick capture.
+  await expect.poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)).toBe(3);
   await page.getByRole('button', { name: 'Lock' }).click();
   await expect(page.getByRole('button', { name: 'Unlock' })).toBeVisible();
   const ended = new Promise((done) => app.process().once('exit', (code) => done(code)));

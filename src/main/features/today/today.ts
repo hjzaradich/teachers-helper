@@ -56,7 +56,7 @@ export function buildToday(db: Db, o: { today: string; now: Date; lastBackupOkAt
 // count(done_at) counts only the items that are ticked.
 function openChecklists(db: Db): TodayView['checklists'] {
   return db.all<TodayView['checklists'][number]>(
-    `SELECT checklist.id, checklist.title, count(item.done_at) AS done, count(*) AS total
+    `SELECT checklist.id, checklist.template_id AS templateId, checklist.title, count(item.done_at) AS done, count(*) AS total
        FROM checklist JOIN checklist_item AS item ON item.checklist_id = checklist.id
       WHERE checklist.closed_at IS NULL
       GROUP BY checklist.id HAVING count(item.done_at) < count(*)

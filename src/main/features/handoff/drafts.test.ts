@@ -1,10 +1,12 @@
 // What she does with a draft, through the channels.
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, truncateSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Ask, Draft } from '../../../shared/contract/handoff';
 import { generateRecoveryCode } from '../../crypto/recovery-code';
+import { total } from '../../../shared/grading/percent';
+import { rubricDraftSchema, type RubricDraft } from '../../../shared/draft-formats';
 import { sampleLab, sampleResult } from '../../handoff/fixtures';
 import { labDraftJob } from '../../handoff/lab-draft';
 import { sampleAnswer, sampleRequests } from '../../handoff/samples';
@@ -13,16 +15,22 @@ import { resolvePaths } from '../../paths';
 import { PlainError } from '../../plain-error';
 import { Vault } from '../../vault/vault';
 import type { FeatureContext } from '../context';
+import { getRubric, listRubrics } from '../grading/rubrics';
 import { addClaudeLab, getLab, listLabs } from '../labs/labs';
 import { makeApprove, type Approver } from './approve';
+import { rubricApprover } from './approve-rubric';
 import { addDraft, addJob, decideDraft, getDraft, listBatches, makeBatch, markJob, newJobId, saveDraft, jobOfDraft } from './store';
 import { registerHandoff, type HandoffParts } from '.';
 
 type Listener = (event: unknown, payload: unknown) => Promise<unknown>;
-const { listeners } = vi.hoisted(() => ({ listeners: new Map<string, Listener>() }));
+const { listeners, picks } = vi.hoisted(() => ({
+  listeners: new Map<string, Listener>(),
+  picks: { next: async (): Promise<string[]> => [] },
+}));
 vi.mock('electron', () => ({
   app: { isPackaged: true, on: () => {} },
-  BrowserWindow: { getAllWindows: () => [] },
+  BrowserWindow: { getAllWindows: () => [], fromWebContents: () => null },
+  dialog: { showOpenDialog: async () => picks.next().then((filePaths) => ({ canceled: filePaths.length === 0, filePaths })) },
   ipcMain: { handle: (channel: string, listener: Listener) => listeners.set(channel, listener) },
 }));
 
@@ -131,17 +139,217 @@ it('takes a pasted answer', async () => {
   expect(await ask('handoff:importText', { text: 'Hello' })).toMatchObject({ ok: false, message: expect.stringContaining('not an answer') as string });
 });
 
-it.each(['rubric-draft'] as const)('says that approving a %s is not ready, and keeps it', async (type) => {
-  const job = sampleRequests()[type]!.jobs[0]!;
-  const [done] = sampleAnswer(type)!.jobs;
-  const id = write((db) => {
-    addJob(db, { ask: { type, unitId: null } as Ask, job, files: [] }, now);
-    makeBatch(db, [job.id], root, now);
-    markJob(db, job.id, 'answered', now);
-    return addDraft(db, { jobId: job.id, content: done!.status === 'done' ? done!.output : null, note: '' }, now);
+describe('a file that she chooses', () => {
+  const choose = (name: string, content?: string) => {
+    const file = join(root, name);
+    if (content !== undefined) writeFileSync(file, content);
+    picks.next = async () => [file];
+    return file;
+  };
+  const answer = () => {
+    const jobId = sent();
+    return JSON.stringify(sampleResult(vault.read(listBatches)[0]!.id, jobId));
+  };
+
+  it('is taken in, and nothing happens if she chooses none', async () => {
+    choose('result.json', answer());
+    expect(await ask('handoff:importFile')).toEqual({ ok: true, value: { added: 1, message: null } });
+    picks.next = async () => [];
+    expect(await ask('handoff:importFile')).toEqual({ ok: true, value: { added: 0, message: null } });
   });
-  expect(await ask('drafts:approve', { id })).toEqual({ ok: false, message: 'This is not ready yet.' });
-  expect(await read(id)).toMatchObject({ state: 'waiting' });
+
+  it('is refused in the same words as a pasted one', async () => {
+    for (const text of ['Hello', '{}', answer().replace('"version":1', '"version":2'), answer().replace(/"batchId":"[^"]+"/, '"batchId":"2027-01-01-aaaaaaaa"')]) {
+      choose('other.json', text);
+      const refused = await ask('handoff:importFile');
+      expect(refused).toMatchObject({ ok: false });
+      expect(refused).toEqual(await ask('handoff:importText', { text }));
+    }
+  });
+
+  it('is not read to its end if it is far too big', async () => {
+    truncateSync(choose('huge.json', ''), 3_000_000_000); // takes no room on the disk
+    expect(await ask('handoff:importFile')).toEqual({ ok: false, message: 'This is too big to be an answer from Claude.' });
+  });
+
+  it('says that it cannot be read, and tells nobody its name', async () => {
+    const folder = join(root, 'Secret folder');
+    mkdirSync(folder);
+    for (const path of [join(root, 'Secret gone.json'), folder]) {
+      picks.next = async () => [path];
+      const refused = (await ask('handoff:importFile')) as { ok: boolean; message: string };
+      expect(refused).toMatchObject({ ok: false, message: expect.stringContaining('could not be read') as string });
+      expect(JSON.stringify([refused, vi.mocked(console.error).mock.calls])).not.toContain('Secret');
+    }
+  });
+
+  it('is not taken in after a lock that came while she was choosing', async () => {
+    const file = choose('result.json', answer());
+    picks.next = async () => {
+      await vault.lock();
+      return [file];
+    };
+    expect(await ask('handoff:importFile')).toEqual({ ok: false, message: "Teacher's Helper is locked." });
+  });
+});
+
+it('names what is missing in a lab, whatever the draft holds', async () => {
+  const id = receive();
+  for (const [content, said] of [
+    [{ ...sampleLab(), title: '' }, /title is missing/],
+    [{ ...sampleLab(), title: '  ' }, /title is missing/],
+    [{ ...sampleLab(), title: 'x'.repeat(201) }, /title is too long/],
+    [{ ...sampleLab(), title: 7 }, /title is missing/],
+    [null, /title is missing/],
+    [[], /title is missing/],
+    ['text', /title is missing/],
+    [{ title: 'Foam' }, /^Something in this draft is missing/],
+  ] as const) {
+    expect(await ask('drafts:save', { id, content, leftOut: [] })).toMatchObject({ ok: true });
+    expect(await ask('drafts:approve', { id })).toEqual({ ok: false, message: expect.stringMatching(said) as string });
+  }
+  expect(labs()).toEqual([]);
+});
+
+describe('a rubric', () => {
+  const output = () => structuredClone((sampleAnswer('rubric-draft')!.jobs[0] as unknown as { output: RubricDraft }).output);
+  const receiveRubric = () => {
+    const job = sampleRequests()['rubric-draft']!.jobs[0]!;
+    return write((db) => {
+      addJob(db, { ask: { type: 'rubric-draft', unitId: null } as Ask, job, files: [] }, now);
+      makeBatch(db, [job.id], root, now);
+      markJob(db, job.id, 'answered', now);
+      return addDraft(db, { jobId: job.id, content: output(), note: '' }, now);
+    });
+  };
+  const save = (id: string, content: unknown) => ask('drafts:save', { id, content: content as never, leftOut: [] });
+  const rubrics = () => vault.read(listRubrics);
+  const approved = async (id: string) => {
+    const answer = (await ask('drafts:approve', { id })) as { ok: true; value: { becameId: string } };
+    expect(answer).toMatchObject({ ok: true });
+    return vault.read((db) => getRubric(db, answer.value.becameId)).rubric;
+  };
+
+  it('becomes a rubric of her own, which scores as worked out by hand', async () => {
+    const id = receiveRubric();
+    const rubric = await approved(id);
+    expect(rubric).toMatchObject({ title: 'Cell membrane model project', draft: false });
+    expect(rubrics()).toHaveLength(1);
+    expect(await read(id)).toMatchObject({ state: 'approved', becameId: rubric.id });
+    expect(changed.flat()).toEqual(expect.arrayContaining(['rubric', 'criterion', 'level', 'claude_draft']));
+    // Which level of each of the six criteria, counted from the top. The levels are worth 8, 6, 3, 0 and 4, 3, 1, 0.
+    const percent = (levels: number[]) =>
+      total(rubric.criteria, Object.fromEntries(rubric.criteria.map((c, i) => [c.id, c.levels[levels[i]!]!.id])));
+    expect(percent([0, 0, 0, 0, 0, 0])).toEqual({ points: 40, outOf: 40, percent: 100 });
+    expect(percent([1, 0, 1, 2, 1, 0])).toEqual({ points: 30, outOf: 40, percent: 75 }); // 6+8+3+3+6+4
+    expect(percent([2, 3, 2, 1, 2, 1])).toEqual({ points: 16, outOf: 40, percent: 40 }); // 3+0+1+6+3+3
+  });
+
+  it('counts a changed weight', async () => {
+    const id = receiveRubric();
+    const content = output();
+    content.criteria[0]!.weight = 2;
+    await save(id, content);
+    const rubric = await approved(id);
+    const levels = [2, 0, 0, 0, 0, 0];
+    const chosen = Object.fromEntries(rubric.criteria.map((c, i) => [c.id, c.levels[levels[i]!]!.id]));
+    expect(total(rubric.criteria, chosen)).toEqual({ points: 38, outOf: 48, percent: 79.2 }); // 2×3+8+4+8+8+4
+  });
+
+  it('has the limits of the draft format, each of them and one beyond it', () => {
+    const { missing } = rubricApprover({} as HandoffParts);
+    const level = { points: 1, description: 'Done.' };
+    const criterion = { name: 'Model', weight: 1, levels: [level, level], basis: '' };
+    /** `criteria` and `levels` say how many there are. */
+    interface Change { title?: string; criteria?: number; levels?: number; name?: string; weight?: number; points?: number; description?: string }
+    const of = (change: Change) => {
+      const { title = 'Cell model', criteria = 1, levels = 2, name = criterion.name, weight = 1 } = change;
+      const { points = level.points, description = level.description } = change;
+      const its = Array.from({ length: levels }, () => ({ points, description }));
+      return { title, criteria: Array.from({ length: criteria }, () => ({ name, weight, levels: its, basis: '' })) };
+    };
+    const x = (length: number) => 'x'.repeat(length);
+    for (const [at, beyond] of [
+      [{ title: x(1) }, { title: '' }],
+      [{ title: x(200) }, { title: x(201) }],
+      [{ criteria: 1 }, { criteria: 0 }],
+      [{ criteria: 12 }, { criteria: 13 }],
+      [{ name: x(1) }, { name: '' }],
+      [{ name: x(200) }, { name: x(201) }],
+      [{ weight: 0.001 }, { weight: 0 }],
+      [{ weight: 10 }, { weight: 10.001 }],
+      [{ levels: 2 }, { levels: 1 }],
+      [{ levels: 6 }, { levels: 7 }],
+      [{ points: 0 }, { points: -1 }],
+      [{ points: 100 }, { points: 101 }],
+      [{ points: 2 }, { points: 2.5 }],
+      [{ description: x(1) }, { description: '' }],
+      [{ description: x(1000) }, { description: x(1001) }],
+    ] as [Change, Change][]) {
+      expect([rubricDraftSchema.safeParse(of(at)).success, missing!(of(at))], JSON.stringify(at)).toEqual([true, null]);
+      expect([rubricDraftSchema.safeParse(of(beyond)).success, missing!(of(beyond))], JSON.stringify(beyond)).toEqual([
+        false,
+        expect.any(String),
+      ]);
+    }
+  });
+
+  it('has its levels from most to fewest points, whatever their order was', async () => {
+    const id = receiveRubric();
+    const content = output();
+    content.criteria[0]!.levels.reverse();
+    await save(id, content);
+    expect((await approved(id)).criteria[0]!.levels.map((level) => level.points)).toEqual([8, 6, 3, 0]);
+  });
+
+  it('is not approved with two levels of equal points', async () => {
+    const id = receiveRubric();
+    const content = output();
+    content.criteria[1]!.levels[1]!.points = 8;
+    await save(id, content);
+    expect(await ask('drafts:approve', { id })).toEqual({
+      ok: false,
+      message: 'Two levels of “Model: crossing the membrane” are worth the same points. Change one first.',
+    });
+    expect(rubrics()).toEqual([]);
+    expect(await read(id)).toMatchObject({ state: 'waiting' });
+  });
+
+  it('names what is missing and where, whatever the draft holds', async () => {
+    const id = receiveRubric();
+    // Loose, so that it can be broken in ways that the type forbids.
+    interface Loose { title: string; criteria: { name: string; weight: unknown; levels: { points: unknown; description: string }[] }[] }
+    const broken = (change: (rubric: Loose) => void) => {
+      const content: Loose = output();
+      change(content);
+      return content;
+    };
+    for (const [content, said] of [
+      [broken((r) => (r.title = ' ')), 'Give the rubric a title.'],
+      [broken((r) => (r.title = 'x'.repeat(201))), 'The title is too long. Use at most 200 characters.'],
+      [broken((r) => (r.criteria = [])), 'A rubric needs 1 to 12 criteria.'],
+      [broken((r) => (r.criteria[1].name = '')), 'Name criterion 2.'],
+      [broken((r) => (r.criteria[1].name = 'x'.repeat(201))), 'The name of criterion 2 is too long. Use at most 200 characters.'],
+      [broken((r) => (r.criteria[2].weight = 'abc')), 'The weight of criterion 3 must be a number above 0, up to 10.'],
+      [broken((r) => (r.criteria[0].levels[1].points = 'abc')), 'The points in criterion 1 must be numbers from 0 to 100.'],
+      [broken((r) => (r.criteria[0].levels[1].points = 101)), 'The points in criterion 1 must be numbers from 0 to 100.'],
+      [broken((r) => (r.criteria[0].levels[1].points = 2.5)), 'The points of level 2 in criterion 1 must be a whole number here. You can set half points under Rubrics once it is approved.'],
+      [broken((r) => (r.criteria[0].levels[2].description = '  ')), 'Describe level 3 of criterion 1.'],
+      [
+        broken((r) => (r.criteria[0].levels[2].description = 'x'.repeat(1001))),
+        'The description of level 3 in criterion 1 is too long. Use at most 1000 characters.',
+      ],
+      [broken((r) => (r.criteria[0].levels = [r.criteria[0].levels[0]])), 'Give criterion 1 2 to 6 levels.'],
+      ...[null, [], 'text', {}, { title: 'Foam' }, { title: 'Foam', criteria: [null] }, { title: 'Foam', criteria: [{ name: 'a' }] }].map(
+        (content) => [content, expect.any(String)] as const,
+      ),
+    ] as const) {
+      await save(id, content);
+      expect(await ask('drafts:approve', { id }), JSON.stringify(content)?.slice(0, 80)).toEqual({ ok: false, message: said });
+    }
+    expect(rubrics()).toEqual([]);
+    expect(vi.mocked(console.error).mock.calls.join()).not.toContain('TypeError');
+  });
 });
 
 describe('a kind that writes a file first', () => {
@@ -237,4 +445,17 @@ describe('a kind that writes a file first', () => {
     }
     expect(prepared).toEqual([]);
   });
+});
+
+it('approves a lab without its unit, once that is deleted', async () => {
+  write((db) => {
+    db.run("INSERT INTO course(id, name, folder, position) VALUES('c', 'Biology', 'Biology', 0)");
+    db.run("INSERT INTO unit(id, course_id, name, folder, position) VALUES('u', 'c', 'Enzymes', 'Enzymes', 0)");
+  });
+  const id = receive();
+  expect(await ask('drafts:setUnit', { id, unitId: 'u' })).toMatchObject({ ok: true });
+  expect(await read(id)).toMatchObject({ unitId: 'u', unitName: 'Enzymes' });
+  write((db) => db.run("DELETE FROM unit WHERE id = 'u'"));
+  const answer = (await ask('drafts:approve', { id })) as { value: { becameId: string } };
+  expect(vault.read((db) => getLab(db, answer.value.becameId))).toMatchObject({ unitId: null, content: sampleLab() });
 });

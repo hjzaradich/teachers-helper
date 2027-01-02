@@ -2,11 +2,12 @@ import { EventEmitter } from 'node:events';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { addDays } from '../../../shared/dates';
 import { addTask, deleteTask, setTaskDone } from '../../repos/tasks';
+import { classViewState } from '../../class-view-state';
 import { Db } from '../../vault/db';
 import { migrate } from '../../vault/migrations';
 import type { FeatureContext } from '../context';
 import { saveTemplate, setActive, setItemDone, startDueChecklists, startNow, listChecklists } from './checklists';
-import { dueDates, dueOn, dueSource, notifier, Reminders, reminderText } from './reminders';
+import { dueDates, dueOn, dueSource, notifier, Reminders, reminderText, unnamedInClassView } from './reminders';
 import { setSchoolDates } from './school-dates';
 
 // Electron's notifications, as far as the reminder uses them.
@@ -59,7 +60,13 @@ beforeEach(() => {
 
 it('reminds once, also after sleeping through the time', () => {
   at(7, 0); look(); expect(shown).toEqual([]); at(8, 10); look(); look(); expect(shown).toHaveLength(1);
-  time = '09:00'; at(9, 1); look(); expect(shown).toHaveLength(1);
+});
+
+it('counts a changed time that is still ahead anew that day, and one that has passed not', () => {
+  at(7, 0); look(); at(7, 30); look(); expect(shown).toHaveLength(1);
+  at(8, 0); look(); time = '07:45'; at(8, 1); look(); expect(shown).toHaveLength(1);
+  time = '09:00'; at(8, 2); look(); expect(shown).toHaveLength(1);
+  at(9, 1); look(); at(9, 2); look(); expect(shown).toHaveLength(2);
 });
 
 it('says nothing when opened after the time', () => {
@@ -71,10 +78,23 @@ it.each([null, { count: 0, first: null }])('says nothing when nothing is due: %j
   due = nothing;
   at(7, 0); look(); at(7, 30); look();
   expect(shown).toEqual([]);
-  // That day's reminder is used up, also for a later time.
+  // That time is used up for the day, but not a later one.
   due = ONE;
-  time = '09:00'; at(9, 1); look();
+  at(7, 31); look();
   expect(shown).toEqual([]);
+  time = '09:00'; at(9, 1); look();
+  expect(shown).toHaveLength(1);
+});
+
+it('names nothing in class view, and stays silent there when nothing is due', () => {
+  const classView = classViewState();
+  const inClassView = (found: typeof due) => unnamedInClassView(() => found, classView)('2027-01-06');
+  for (const found of [ONE, null, 'locked'] as const) expect(inClassView(found)).toBe(found);
+  classView.set(true);
+  expect(inClassView(ONE)).toBe('locked');
+  expect(inClassView('locked')).toBe('locked');
+  expect(inClassView(null)).toBeNull();
+  expect(inClassView({ count: 0, first: null })).toBeNull();
 });
 
 it('says nothing when off', () => {
@@ -119,6 +139,7 @@ it('tries again at the next look when what is due cannot be read', () => {
 
 describe('the notification', () => {
   let vault: EventEmitter;
+  let classView: FeatureContext['classView'];
   let show: (text: string) => void;
   const open = vi.fn();
   const NAMED = reminderText(ONE);
@@ -126,7 +147,8 @@ describe('the notification', () => {
     mac.made.length = 0;
     mac.supported = true;
     vault = new EventEmitter();
-    show = notifier(open, vault as unknown as FeatureContext['vault']);
+    classView = classViewState();
+    show = notifier(open, vault as unknown as FeatureContext['vault'], classView);
   });
   afterEach(() => vi.restoreAllMocks());
 
@@ -148,6 +170,19 @@ describe('the notification', () => {
     expect(made().map((n) => n.close.mock.calls.length)).toEqual([1, 0, 1]);
     vault.emit('state', 'locked');
     expect(made()[0]!.close).toHaveBeenCalledTimes(1); // dropped
+  });
+
+  it('takes away what names something when class view begins, and not when it ends', () => {
+    show(NAMED);
+    show(LOCKED_LINE);
+    classView.set(true);
+    expect(made().map((n) => n.close.mock.calls.length)).toEqual([1, 0]);
+    show(LOCKED_LINE);
+    made()[2]!.emit('click');
+    expect(open).toHaveBeenCalled();
+    expect(classView.isOn()).toBe(true);
+    classView.set(false);
+    expect(made()[2]!.close).not.toHaveBeenCalled();
   });
 
   it('logs a refusal without the text', () => {

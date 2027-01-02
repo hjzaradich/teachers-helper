@@ -1,7 +1,7 @@
 // Outlines and question sets on paper and as Markdown. Each of these takes a draft she has approved.
 import type { LessonOutline, QuestionSet } from '../../../shared/draft-formats';
 import { SEGMENT_WORDS, startTimes } from '../../../shared/plans/words';
-import { bullets, heading, pageOf, part, typed } from '../../markdown-text';
+import { bullets, heading, pageOf, part, typed } from '../../typed-markdown';
 import { html, lines, type SafeHtml } from '../../printing/html';
 import type { PrintDoc } from '../../printing/printer';
 

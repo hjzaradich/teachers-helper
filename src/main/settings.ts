@@ -15,7 +15,8 @@ const fields = {
   reminderTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).nullable(),
 } satisfies { [K in keyof Settings]: z.ZodType<Settings[K]> };
 
-export const settingsPatchSchema = z.strictObject(fields).partial();
+/** What a screen can change. Not the shortcut, which `capture:setShortcut` checks first. */
+export const settingsPatchSchema = z.strictObject(fields).omit({ shortcut: true }).partial();
 
 /** Where things are kept and how the app behaves. None of it is secret, so the file is not encrypted. */
 export class SettingsStore {

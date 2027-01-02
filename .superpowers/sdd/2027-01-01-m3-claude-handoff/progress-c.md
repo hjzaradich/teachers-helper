@@ -47,3 +47,5 @@ Branch: `claude/project-thread-7hm1kg`, from `claude/project-thread-s839ru` at 2
 2. Review C2 (diff 5e30e4a..e17da38), with the two concerns above, then its fix round, together with the open minor of C3.
 3. End-to-end tests of editing drafts on `DraftPage`: untick a question, lock, tick again, approve; edit, move and remove slides, approve, and read the file. Key the editors by version if `DraftPage` can replace content from outside.
 4. Whole-track review from 295bf26, one fix wave, full suite, merge again, push, and tell the joining thread. For J1: the two slide minors above (library still looking; layout of the title slide).
+
+- Resumed 2027-01-02. `claude/project-thread-s839ru` (b570cfa) merged in: 2,778 unit tests, lint and type check pass. The test for kinds that are "not ready" is gone, since none is left. From here one builder and one reviewer, to save usage: the review of C2 is also the review of the whole track.

@@ -46,25 +46,19 @@
         "name": "Timer",
         "perGroup": 1,
         "note": ""
+      },
+      {
+        "name": "Dried large lima beans, set of 60",
+        "perGroup": 1,
+        "note": "About 90 g for each group. Grocery store only. Every class uses them again, so buy a few extra for those that get lost."
+      },
+      {
+        "name": "Unpopped popcorn kernels, set of 200",
+        "perGroup": 1,
+        "note": "About 35 g for each group. Grocery store only. Every class uses them again, so buy a few extra for those that get lost."
       }
     ],
     "materials": [
-      {
-        "name": "Dried large lima beans",
-        "amount": 60,
-        "unit": "each",
-        "per": "group",
-        "sds": false,
-        "note": "About 90 g. Grocery store only. Can be used again for every class."
-      },
-      {
-        "name": "Unpopped popcorn kernels",
-        "amount": 200,
-        "unit": "each",
-        "per": "group",
-        "sds": false,
-        "note": "About 35 g. Grocery store only. Can be used again for every class."
-      },
       {
         "name": "Small paper or plastic cup",
         "amount": 4,

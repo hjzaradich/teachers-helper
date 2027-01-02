@@ -5,15 +5,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { blankLab } from '../../shared/lab-record';
 import { saveLab } from '../features/labs/labs';
 import { Db } from './db';
-import { exportAll } from './export-all';
+import { exportAll as exportWith } from './export-all';
 import { migrate } from './migrations';
 
 const now = new Date(2027, 0, 4, 15, 5);
 const NAME = "Teacher's Helper export 2027-01-04 1505";
 const TABLES = [
-  'checklist', 'checklist_item', 'checklist_template', 'checklist_template_item', 'claude_draft', 'course', 'draft',
-  'handoff_batch', 'handoff_job', 'lab', 'lab_run', 'lab_safety', 'lesson_outline', 'question_set',
-  'material', 'owned_equipment', 'school_answer', 'school_date', 'starter_seed', 'task', 'unit',
+  'app_value', 'assignment', 'assignment_class', 'checklist', 'checklist_item', 'checklist_template',
+  'checklist_template_item', 'class', 'claude_draft', 'comment', 'comment_use', 'conference_sheet',
+  'contact', 'course', 'criterion', 'criterion_score', 'draft', 'enrolment',
+  'group_member', 'handoff_batch', 'handoff_job', 'keep_apart', 'lab', 'lab_run',
+  'lab_safety', 'lesson_outline', 'level', 'material', 'note', 'note_draft',
+  'owned_equipment', 'picked', 'question_set', 'rubric', 'sample', 'school_answer',
+  'school_date', 'score', 'seat', 'starter_seed', 'student', 'tag',
+  'task', 'unit',
 ];
 
 let tmp: string;
@@ -27,6 +32,12 @@ beforeEach(async () => {
 
 afterEach(() => rmSync(tmp, { recursive: true, force: true }));
 
+const noSamples = async (): Promise<Uint8Array> => {
+  throw new Error('There is no sample to read');
+};
+const exportAll = (from: Db, dir: string, at: Date, version: string, readSample = noSamples) =>
+  exportWith(from, dir, at, version, { readSample, checkOpen: () => {} });
+
 const addLab = (title: string) => saveLab(db, { id: null, content: blankLab(title), unitId: null }, now);
 
 describe('exportAll', () => {
@@ -37,7 +48,7 @@ describe('exportAll', () => {
     expect(readdirSync(join(path, 'tables')).sort()).toEqual(TABLES.map((name) => `${name}.csv`).sort());
     // The tables, the database and the readme.
     expect(fileCount).toBe(TABLES.length + 2);
-    expect(readFileSync(join(path, 'tables/task.csv'), 'utf8')).toBe('\ufeffid,title,due_date,done,created_at,notes,starred,source,unit_id,lab_id,lab_run_id,prep_days_before,done_at\r\n1,Order yeast,,0,2027-01-04T08:00:00Z,,0,own,,,,,\r\n');
+    expect(readFileSync(join(path, 'tables/task.csv'), 'utf8')).toBe('\ufeffid,title,due_date,done,created_at,notes,starred,source,unit_id,lab_id,lab_run_id,prep_days_before,done_at,student_id\r\n1,Order yeast,,0,2027-01-04T08:00:00Z,,0,own,,,,,,\r\n');
     expect(readFileSync(join(path, 'database.sqlite')).subarray(0, 15).toString()).toBe('SQLite format 3');
   });
 
@@ -49,6 +60,14 @@ describe('exportAll', () => {
     }
   });
 
+  it('says in the readme what the database copy is, and why some cells start with an apostrophe', async () => {
+    const { path } = await exportAll(db, tmp, now, '0.1.0');
+    const readme = readFileSync(join(path, 'README.txt'), 'utf8');
+    expect(readme).toContain('database.sqlite is an exact copy');
+    expect(readme).toContain('apostrophe');
+    expect(readme).toContain('only a number gets no apostrophe');
+  });
+
   it('writes a header line for a table without rows, and leaves out the tables SQLite keeps for itself', async () => {
     db.run('CREATE TABLE counted(id INTEGER PRIMARY KEY AUTOINCREMENT, zebra TEXT, apple TEXT)');
     const { path } = await exportAll(db, tmp, now, '0.1.0');
@@ -56,7 +75,7 @@ describe('exportAll', () => {
     expect(readFileSync(join(path, 'tables/counted.csv'), 'utf8')).toBe('\ufeffid,zebra,apple\r\n');
   });
 
-  it('has read everything before it first waits, so a lock cannot interrupt it', async () => {
+  it('has read everything before it first waits, so the data can be closed from then on', async () => {
     db.run("INSERT INTO task(id,title,created_at) VALUES('1','Order yeast','2027-01-04T08:00:00Z')");
     addLab('Enzymes');
     const exporting = exportAll(db, tmp, now, '0.1.0');

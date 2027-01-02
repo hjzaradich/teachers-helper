@@ -1,6 +1,7 @@
 import { app, shell } from 'electron';
 import { isAbsolute, join } from 'node:path';
 import { z } from 'zod';
+import { ALLOW_FOLDER } from '../../../shared/allow-folder';
 import { MAX_SEARCH, type MaterialKind } from '../../../shared/contract/library';
 import { KIND_LABELS } from '../../../shared/library/kinds';
 import { atMost } from '../../at-most';
@@ -24,7 +25,7 @@ import type { Found } from './scan';
 
 const NO_LIBRARY =
   'Your library folder cannot be opened. If it is on a drive, plug the drive in. If you moved the folder, choose it again in Settings. ' +
-  "If your Mac asked about your Documents folder and you chose Don't Allow, turn it on in System Settings, Privacy & Security, Files and Folders, then quit and reopen the app.";
+  ALLOW_FOLDER;
 
 const NOT_OPENED = {
   program: 'This kind of file can start a program, so it is not opened from here. It is shown in Finder instead.',
@@ -72,7 +73,10 @@ export function registerLibrary(
   const folder = new LibraryFolder({ vault, dir: libraryDir, tell, synced: updateIndex, settleMs });
 
   onDay(() => folder.rescanSoon());
-  app.on('browser-window-focus', () => folder.rescanSoon());
+  // The main window only: the capture box gets the focus too, with every note.
+  app.on('browser-window-focus', (_event, window) => {
+    if (window === mainWindow()) folder.rescanSoon();
+  });
 
   // Copies can take minutes, so nothing but the next copy waits for them. They go on after a lock.
   let lastCopy: Promise<unknown> = Promise.resolve();
@@ -117,7 +121,7 @@ export function registerLibrary(
     const place = placeOf(materialId);
     const dir = libraryDir();
     try {
-      return await folder.answer(inLibrary(dir, () => materialPath(dir, place)));
+      return await folder.answer(() => inLibrary(dir, () => materialPath(dir, place)));
     } catch (error) {
       folder.rescanSoon(); // the list can be behind
       throw error;
@@ -130,7 +134,7 @@ export function registerLibrary(
     if (!place) throw new PlainError('That unit is no longer there, so nothing was added.');
     const dir = libraryDir();
     return async () => {
-      const found = await folder.answer(inLibrary(dir, () => insideLibrary(dir, [place.courseFolder, place.unitFolder])));
+      const found = await folder.answer(() => inLibrary(dir, () => insideLibrary(dir, [place.courseFolder, place.unitFolder])));
       if (found !== null) return found;
       folder.rescanSoon();
       throw new PlainError('The folder for this unit cannot be found, so nothing was added. Put it back in Finder first.');
@@ -148,7 +152,7 @@ export function registerLibrary(
     if (looking) throw new PlainError(NOT_HERE_YET);
     looking = true;
     const look = inLibrary(libraryDir(), () => whyNotOpen(path)).finally(() => (looking = false));
-    const reason = await folder.answer(look, NOT_HERE_YET);
+    const reason = await folder.inTime(look, NOT_HERE_YET);
     if (reason) {
       show(path);
       throw new PlainError(NOT_OPENED[reason]);
@@ -186,7 +190,7 @@ export function registerLibrary(
     async ({ name }) => {
       const onDisk = folderName(name);
       const dir = libraryDir();
-      await folder.answer(inLibrary(dir, () => makeFolder(dir, onDisk)));
+      await folder.answer(() => inLibrary(dir, () => makeFolder(dir, onDisk)));
       const id = vault.write((db) => saveCourse(db, tidy(name), onDisk), ['course']);
       folder.edited();
       return { id };
@@ -202,7 +206,7 @@ export function registerLibrary(
       const course = vault.read((db) => courseFolder(db, courseId));
       if (course === undefined) throw new PlainError('That course is no longer there.');
       const dir = libraryDir();
-      await folder.answer(
+      await folder.answer(() =>
         inLibrary(dir, async () => {
           const parent = await findOnDisk(dir, course);
           if (parent === null) {
@@ -227,7 +231,7 @@ export function registerLibrary(
     async ({ id }) => {
       const place = vault.read((db) => unitPlace(db, id));
       if (!place) return;
-      if (await folder.answer(findUnit(libraryDir(), place))) {
+      if (await folder.answer(() => findUnit(libraryDir(), place))) {
         folder.rescanSoon();
         throw new PlainError('The folder for this unit is there again, so the unit was kept.');
       }
@@ -244,7 +248,10 @@ export function registerLibrary(
       const findFolder = folderForAdding(unitId);
       await findFolder(); // says at once if nothing can be added
       // Once more in its turn: it can have waited for minutes.
-      const result = await inTurn(async () => addFiles(await findFolder(), paths, quitting.signal));
+      const result = await inTurn(async () => {
+        const into = await findFolder();
+        return folder.track(addFiles(into, paths, quitting.signal));
+      });
       if (!quitting.signal.aborted) folder.edited();
       return result;
     },
@@ -284,11 +291,11 @@ export function registerLibrary(
     async (req) => {
       if ('library' in req) {
         const dir = libraryDir();
-        return show(await folder.answer(inLibrary(dir, async () => dir)));
+        return show(await folder.answer(() => inLibrary(dir, async () => dir)));
       }
       if ('materialId' in req) return show(await findMaterial(req.materialId));
       const place = vault.read((db) => unitPlace(db, req.unitId));
-      const path = place && (await folder.answer(findUnit(libraryDir(), place)));
+      const path = place && (await folder.answer(() => findUnit(libraryDir(), place)));
       if (!path) throw new PlainError('The folder for this unit cannot be found. Put it back in Finder first.');
       show(path);
     },
@@ -316,10 +323,10 @@ export function registerLibrary(
     unlocked,
   );
 
-  const ready = (path: string) => folder.answer(inLibrary(libraryDir(), () => readyToRead(path)), NOT_HERE_YET);
+  const ready = (path: string) => folder.inTime(inLibrary(libraryDir(), () => readyToRead(path)), NOT_HERE_YET);
   const lookAgain = async () => {
     try {
-      await folder.answer(folder.rescan(), STILL_LOOKING);
+      await folder.inTime(folder.rescan(), STILL_LOOKING);
     } catch (error) {
       if (error instanceof PlainError) throw error;
       throw new PlainError('Your library could not be looked through just now. Please try again.'); // it has been logged
@@ -352,7 +359,10 @@ export function registerLibrary(
     async addFile(unitId, name, bytes) {
       const findFolder = folderForAdding(unitId);
       await findFolder(); // as for files she adds
-      const path = await inTurn(async () => addBytes(await findFolder(), name, bytes, quitting.signal));
+      const path = await inTurn(async () => {
+        const into = await findFolder();
+        return folder.track(addBytes(into, name, bytes, quitting.signal));
+      });
       if (!quitting.signal.aborted) folder.edited();
       return { path };
     },

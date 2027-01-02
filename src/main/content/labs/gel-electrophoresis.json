@@ -113,11 +113,11 @@
       },
       {
         "name": "Glycerol",
-        "amount": 3,
+        "amount": 5,
         "unit": "mL",
         "per": "run",
         "sds": true,
-        "note": "For the teacher to weigh and mix. Makes the samples heavy enough to sink into the wells."
+        "note": "For the teacher to weigh and mix. Makes the samples heavy enough to sink into the wells. 2.5 mL goes into the samples, and 0.5 mL into the practice dye for every 10 groups. Enough for 50 groups."
       },
       {
         "name": "Micropipette tip",

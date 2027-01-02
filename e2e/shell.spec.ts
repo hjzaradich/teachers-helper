@@ -1,13 +1,13 @@
 import { existsSync, mkdirSync, readFileSync, rmdirSync, rmSync, writeFileSync } from 'node:fs';
 import type { ElectronApplication, Page } from '@playwright/test';
-import { addTask, completeFirstRun, expect, goTo, test, unlock } from './fixtures';
+import { addTask, completeFirstRun, expect, goTo, mainWindow, test, unlock } from './fixtures';
 
 test('the sidebar lists the seven areas in order and navigates', async ({ launchApp }) => {
   const ctx = await launchApp(); await completeFirstRun(ctx, 'correct horse');
   await expect(ctx.page.getByRole('navigation').getByRole('link')).toHaveText(['Today', 'Classes', 'Grading', 'Teaching', 'Claude drafts', 'School setup', 'Settings']);
   await ctx.page.getByRole('link', { name: 'Classes' }).click();
   await expect(ctx.page.getByRole('heading', { name: 'Classes' })).toBeVisible();
-  await expect(ctx.page.getByText('This arrives in a later build.')).toBeVisible();
+  await expect(ctx.page.getByText('No classes yet.')).toBeVisible();
 });
 test('the search box jumps to a screen', async ({ launchApp }) => {
   const ctx = await launchApp(); await completeFirstRun(ctx, 'correct horse');
@@ -72,7 +72,7 @@ test('the search box works from the keyboard and gives focus back', async ({ lau
   await page.keyboard.press('ControlOrMeta+K');
   await expect(palette(page).getByRole('combobox', { name: 'Search' })).toBeFocused();
   // Each once and in this order. What the features add is for their own tests.
-  const own = ['Today', 'Classes', 'Grading', 'Teaching', 'Claude drafts', 'School setup', 'Settings', 'Lock', 'Back up now', 'Export everything'];
+  const own = ['Today', 'Classes', 'Grading', 'Teaching', 'Claude drafts', 'School setup', 'Settings', 'Units', 'Labs', 'Solution calculator', 'Lock', 'Back up now', 'Export everything'];
   await expect.poll(async () => (await palette(page).getByRole('option').allInnerTexts()).filter((label) => own.includes(label))).toEqual(own);
   await page.keyboard.type('zzz');
   await expect(palette(page).getByText('Nothing matches that.')).toBeVisible();
@@ -87,6 +87,38 @@ test('the search box works from the keyboard and gives focus back', async ({ lau
   await expect(page.getByRole('heading', { name: 'Classes' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Classes' })).toHaveAttribute('aria-current', 'page');
   await expect(search).toBeFocused();
+});
+
+test('the search box opens each place in Teaching', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  const { page } = ctx;
+  await completeFirstRun(ctx, 'correct horse');
+  for (const [label, address] of [['Solution calculator', 'calculator'], ['Labs', 'labs'], ['Units', 'units']]) {
+    await page.keyboard.press('ControlOrMeta+K');
+    await page.keyboard.type(label);
+    await palette(page).getByRole('option', { name: label, exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`#/teaching/${address}$`));
+    const place = page.getByRole('navigation', { name: 'Teaching' }).getByRole('link', { name: label, exact: true });
+    await expect(place).toHaveAttribute('aria-current', 'page');
+  }
+});
+
+test('the search box opens again in the very moment it closes', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  const { page } = ctx;
+  await completeFirstRun(ctx, 'correct horse');
+  await page.keyboard.press('ControlOrMeta+K');
+  // The page hears that a dialog has closed a little later than it closes.
+  await palette(page).getByRole('option', { name: 'Labs', exact: true }).evaluate((option: HTMLElement) => {
+    option.click();
+    const onMac = navigator.platform.startsWith('Mac');
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: onMac, ctrlKey: !onMac }));
+  });
+  await expect(page).toHaveURL(/#\/teaching\/labs$/);
+  await page.waitForTimeout(300); // long enough for a late close to arrive
+  await expect(palette(page).getByRole('combobox', { name: 'Search' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(palette(page)).toHaveCount(0);
 });
 
 test('what the search box would open is in sight once she has typed', async ({ launchApp }) => {
@@ -108,8 +140,7 @@ test('what the search box would open is in sight once she has typed', async ({ l
   await expect(first).toBeInViewport({ ratio: 1 });
 });
 
-const isVisible = (app: ElectronApplication) =>
-  app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isVisible());
+const isVisible = async (app: ElectronApplication) => (await mainWindow(app)).evaluate((win) => win.isVisible());
 
 const clickLockInMenu = (app: ElectronApplication) =>
   app.evaluate(({ Menu }) => {
@@ -124,7 +155,8 @@ test('a failed save is shown, also in a window that loads later, until a save wo
   const { page } = ctx;
   await completeFirstRun(ctx, 'correct horse');
   const inTheWay = `${userDataDir}/vault.thdb.tmp`;
-  mkdirSync(inTheWay);
+  // A save from first run may be using that name just now.
+  await expect(() => mkdirSync(inTheWay)).toPass();
   await addTask(page, 'Order yeast');
   await expect(page.getByText(NOT_SAVED)).toBeVisible();
   await page.reload();
@@ -145,7 +177,7 @@ test('a lock or quit that cannot write the keys file says so and stays open', as
   await completeFirstRun(ctx, 'correct horse');
   const inTheWay = `${userDataDir}/vault.keys.json.tmp`;
   const banner = page.getByText(NOT_SAVED);
-  const hide = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close());
+  const hide = async () => (await mainWindow(app)).evaluate((win) => win.close());
   const attempts = [
     () => page.getByRole('button', { name: 'Lock', exact: true }).click(),
     async () => { await hide(); await clickLockInMenu(app); },

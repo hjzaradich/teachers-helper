@@ -12,6 +12,8 @@ interface RecoveryCodeFormProps {
   doneLabel: string;
   /** Returns a sentence if it did not work. */
   onDone(): Promise<string | void>;
+  /** Said while `onDone` runs, if that can take a while. */
+  busyText?: string;
   /** With this there is a Cancel button. */
   onCancel?(): void;
   /** More to say on the screen, but not on paper. */
@@ -26,7 +28,7 @@ const longDate = () => new Date().toLocaleDateString('en-US', { dateStyle: 'long
 
 /** Shows a code once, and goes on only when she says that she has kept it. Print prints nothing else. */
 export function RecoveryCodeForm(props: RecoveryCodeFormProps) {
-  const { title, level: Heading, recoveryCode, doneLabel, onDone, onCancel, children } = props;
+  const { title, level: Heading, recoveryCode, doneLabel, busyText, onDone, onCancel, children } = props;
   const [kept, setKept] = useState(false);
   const [finishing, setFinishing] = useState(false);
   const next = useAction();
@@ -65,6 +67,8 @@ export function RecoveryCodeForm(props: RecoveryCodeFormProps) {
           written down this code
         </label>
         <ErrorText text={next.error} />
+        {/* The empty element stays, so that a screen reader announces what is put in it. */}
+        {busyText && <div role="status">{finishing && <p>{busyText}</p>}</div>}
         <div className="actions">
           {/* Not while it is being saved: it could no longer be taken back. */}
           {onCancel && (
@@ -72,7 +76,7 @@ export function RecoveryCodeForm(props: RecoveryCodeFormProps) {
               Cancel
             </button>
           )}
-          <button className="primary" disabled={!kept}>
+          <button className="primary" disabled={!kept || (finishing && busyText !== undefined)}>
             {doneLabel}
           </button>
         </div>

@@ -1,0 +1,270 @@
+/* The list of drafts and the page of one. Loaded for every screen, so the names start with "handoff". */
+
+/* The list */
+
+.handoff-done:empty {
+  margin: 0;
+}
+
+.handoff-done {
+  margin: var(--space-3) 0 0;
+}
+
+.handoff-bring {
+  margin: var(--space-4) 0 0;
+}
+
+.handoff-panel {
+  margin-top: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.handoff-panel .field {
+  margin: var(--space-4) 0 0;
+}
+
+.handoff-panel textarea {
+  display: block;
+  width: 100%;
+  max-height: 40vh;
+  resize: vertical;
+}
+
+.handoff-panel textarea,
+.handoff-unit select {
+  padding: var(--space-2);
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius);
+  background: var(--field);
+  color: inherit;
+  font: inherit;
+}
+
+.handoff-panel .actions {
+  margin-top: var(--space-3);
+}
+
+/* In sight also when she drops a file far down a long list. */
+.handoff-arrived {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--background);
+}
+
+.handoff-arrived > * {
+  margin: 0;
+  padding: var(--space-2) 0;
+  overflow-wrap: anywhere;
+}
+
+.handoff-arrived > :empty {
+  padding: 0;
+}
+
+.handoff-arrived ul {
+  padding-top: 0;
+  list-style: none;
+}
+
+.handoff-notice {
+  margin: var(--space-4) 0 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius);
+  background: var(--notice);
+  color: var(--on-notice);
+}
+
+.handoff-notice a {
+  color: inherit;
+}
+
+.handoff-nothing {
+  margin-top: var(--space-5);
+}
+
+.handoff-rows {
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
+}
+
+.handoff-rows > li {
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.handoff-rows h3 {
+  margin: 0;
+}
+
+.handoff-rows p {
+  margin: var(--space-1) 0 0;
+}
+
+.handoff-rows .question {
+  margin: var(--space-3) 0 0;
+}
+
+.handoff-rows [role='alert'] {
+  margin-top: var(--space-2);
+}
+
+.handoff-about {
+  color: var(--ink-quiet);
+}
+
+.handoff-buttons {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.handoff-toggle {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: inherit;
+}
+
+/* Over the whole window. The drag goes on to what is under it. */
+.handoff-drop {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: var(--space-5);
+  border: 4px dashed var(--accent);
+  background: var(--backdrop);
+  pointer-events: none;
+}
+
+.handoff-drop p {
+  margin: 0;
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-card);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: var(--text-heading);
+}
+
+/* One draft */
+
+.handoff-draft {
+  padding-bottom: 0;
+}
+
+.handoff-draft h1 {
+  margin-bottom: var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+.handoff-unit select {
+  max-width: 100%;
+}
+
+.handoff-unit [aria-invalid='true'] {
+  border-color: var(--error);
+}
+
+.handoff-unit [role='alert'] {
+  margin: var(--space-2) 0 0;
+}
+
+.handoff-look {
+  margin: 0;
+  padding-left: var(--space-5);
+}
+
+.handoff-look li {
+  margin-bottom: var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+/* Between what Claude says about the draft and the draft itself. */
+.handoff-draft > .lab {
+  margin-top: var(--space-5);
+}
+
+.handoff-draft :is(.lab-driving-question, .lab-facts dd) {
+  overflow-wrap: anywhere;
+}
+
+/* Data tables can have ten columns. No word in them is broken, and what does not fit is scrolled to inside this part,
+   which the browser lets her reach by keyboard. */
+.handoff-draft .panel:has(> .lab-table:not(.lab-items)) {
+  overflow-x: auto;
+}
+
+.handoff-draft .lab-table:not(.lab-items) :is(th, td) {
+  overflow-wrap: normal;
+}
+
+/* Stays in sight, because a draft is long, and so does what goes wrong while she types. */
+.handoff-bar {
+  position: sticky;
+  bottom: 0;
+  margin-top: var(--space-5);
+  background: var(--background);
+}
+
+.handoff-bar:not(:empty) {
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--line);
+}
+
+.handoff-bar > * {
+  margin: 0;
+}
+
+.handoff-bar > * + * {
+  margin-top: var(--space-3);
+}
+
+/* So that a field that gets the focus is not behind the bar. */
+.handoff-draft :is(input, textarea, select, button, a) {
+  scroll-margin-block: var(--space-6) 120px;
+}
+
+.handoff-bar button {
+  scroll-margin-block: 0;
+}
+
+/* A rubric. Its fields are those of the rubric editor. */
+
+.handoff-rubric {
+  margin-top: var(--space-5);
+  overflow-wrap: anywhere;
+}
+
+.handoff-total {
+  margin: 0;
+  font-weight: 600;
+}
+
+/* The criterion and what it rests on belong together. */
+.handoff-rubric .grade-criterion {
+  margin-bottom: 0;
+}
+
+.handoff-basis {
+  margin: var(--space-2) 0 var(--space-5);
+  color: var(--ink-quiet);
+  font-size: var(--text-small);
+  white-space: pre-line;
+}
+
+.handoff-levels {
+  padding-left: var(--space-5);
+}
+
+.handoff-levels li {
+  margin-bottom: var(--space-2);
+}
