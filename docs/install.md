@@ -73,7 +73,7 @@ If it still does not open, ask the person who helps you with this app to put a c
 1. Choose a passcode of at least 6 characters, type it again and click **Continue**.
 2. The app shows your **recovery code**. Click **Print**, or write the code down, and keep it somewhere safe. If you forget your passcode, this code is the only way back to your data.
 3. Tick **I have printed or written down this code** and click **Continue**.
-4. Check the folders the app will use, then click **Finish**.
+4. Check the folders the app will use. **Load a practice class of made-up students** is ticked, so that you have something to try things on. You can remove it later in **Settings**. Then click **Finish**.
 
 ## The Documents question
 
@@ -154,6 +154,8 @@ At first, your backups are on the same Mac as your data. If the Mac is lost or b
 3. Pick a folder on an external drive, or one that is synced, such as iCloud Drive.
 
 Backups are encrypted, and open only with the passcode or recovery code you had when they were made. Choose a passcode that is hard to guess, and do not use it anywhere else.
+
+If you copy a single backup by hand, a folder whose name starts with `TH-backup`, copy the folder `TH-attachments` beside it too, and keep the two side by side. It holds the pictures and PDFs of student work, and without it they are missing when you restore that backup.
 
 Also check that your Mac encrypts its own disk. This protects everything on it if the Mac is lost:
 

@@ -1,49 +1,37 @@
-import { readFileSync } from 'node:fs';
-import initSqlJs, { type Database, type SqlJsStatic } from 'sql.js';
+import type { Database } from 'sql.js';
 import { IntegrityError } from '../crypto/errors';
+import { startSqlite, type Sqlite } from './sqlite';
 
 export type SqlValue = string | number | null | Uint8Array;
-
-let sqlJs: Promise<SqlJsStatic> | undefined;
-
-function loadSqlJs(): Promise<SqlJsStatic> {
-  // Handing over the bytes keeps sql.js from looking for its .wasm file itself,
-  // so it also loads from inside the packaged app.
-  sqlJs ??= initSqlJs({
-    wasmBinary: new Uint8Array(readFileSync(require.resolve('sql.js/dist/sql-wasm.wasm'))).buffer,
-  });
-  return sqlJs;
-}
 
 const isPromise = (value: unknown): value is PromiseLike<unknown> =>
   typeof (value as PromiseLike<unknown> | null | undefined)?.then === 'function';
 
-/** An SQLite database held in memory. */
+/** An SQLite database held in memory, in a program of its own that ends with it. */
 export class Db {
   private inTransaction = false;
 
-  private constructor(private readonly database: Database) {
+  private constructor(private open: { database: Database; sqlite: Sqlite } | undefined) {
     this.configure();
   }
 
   static async create(): Promise<Db> {
-    const SQL = await loadSqlJs();
-    return new Db(new SQL.Database());
+    const sqlite = await startSqlite();
+    return new Db({ database: new sqlite.SQL.Database(), sqlite });
   }
 
   /** Throws IntegrityError if the bytes are not a database. */
   static async open(bytes: Uint8Array): Promise<Db> {
-    const SQL = await loadSqlJs();
     // SQLite would take no bytes at all for a new, empty database.
     if (bytes.length === 0) throw new IntegrityError('file is not a database');
-    // sql.js writes into the array it is given, so give it a copy.
-    const database = new SQL.Database(new Uint8Array(bytes));
+    const sqlite = await startSqlite();
+    const database = new sqlite.SQL.Database(sqlite.fileOf(bytes));
     try {
       // Nothing is read until the first query, so ask one now.
       database.exec('SELECT count(*) FROM sqlite_master');
-      return new Db(database);
+      return new Db({ database, sqlite });
     } catch (error) {
-      database.close();
+      end(database, sqlite);
       throw new IntegrityError('file is not a database', { cause: error });
     }
   }
@@ -59,6 +47,9 @@ export class Db {
       statement.bind(params);
       const rows: T[] = [];
       while (statement.step()) rows.push(statement.getAsObject() as T);
+      for (const row of rows) {
+        for (const value of Object.values(row)) if (value instanceof Uint8Array) this.opened.sqlite.giveAway(value);
+      }
       return rows;
     } finally {
       statement.free();
@@ -102,21 +93,49 @@ export class Db {
   }
 
   export(): Uint8Array {
-    // sql.js closes and reopens the database to export it, which would end the transaction.
+    // It would hold changes that may still be rolled back.
     if (this.inTransaction) throw new Error('Cannot export inside a transaction');
     const bytes = this.database.export();
+    this.opened.sqlite.giveAway(bytes);
     this.configure();
     return bytes;
   }
 
+  /**
+   * Overwrites the memory that the database was in, and lets go of it. What `all`, `get` and `export`
+   * gave away belongs to whoever asked for it.
+   */
   close(): void {
-    this.database.close();
+    if (!this.open) return;
+    const { database, sqlite } = this.open;
+    this.open = undefined;
+    end(database, sqlite);
   }
 
-  /** To be called each time the database has been opened, because it remembers neither. */
+  /** To be called each time the database has been opened, because it need not remember any of it. */
   private configure(): void {
-    this.database.run('PRAGMA foreign_keys = ON');
+    this.run('PRAGMA foreign_keys = ON');
     // Without this, deleted text stays in the file until something else takes its place.
-    this.database.run('PRAGMA secure_delete = ON');
+    this.run('PRAGMA secure_delete = ON');
+    // Otherwise every change copies what was there before into a file of its own.
+    this.run('PRAGMA journal_mode = MEMORY');
+    this.run('PRAGMA temp_store = MEMORY');
+  }
+
+  private get opened() {
+    if (!this.open) throw new Error('The database is closed');
+    return this.open;
+  }
+
+  private get database(): Database {
+    return this.opened.database;
+  }
+}
+
+function end(database: Database, sqlite: Sqlite): void {
+  try {
+    database.close();
+  } finally {
+    sqlite.wipe();
   }
 }

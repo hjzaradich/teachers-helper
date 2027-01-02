@@ -14,6 +14,8 @@ let saveStatus: SaveStatus;
 let safeQuit: SafeQuit;
 const lock = vi.fn();
 const finishBackups = vi.fn();
+const abandonRestore = vi.fn();
+const leftReading = vi.fn();
 
 // Asks as the app does. True if the app may go.
 function askToQuit(): boolean {
@@ -33,10 +35,12 @@ beforeEach(() => {
     state = 'locked';
     events.push('locked');
   });
+  abandonRestore.mockReset();
+  leftReading.mockReset().mockReturnValue(false);
   finishBackups.mockReset().mockImplementation(async () => void events.push('backed up'));
   safeQuit = new SafeQuit({
     vault: { lock, state: () => state },
-    backups: { replaced: async () => void events.push('replaced') },
+    backups: { replaced: async () => void events.push('replaced'), abandonRestore, leftReading },
     saveStatus,
     finishBackups,
     limitMs: () => LIMIT_MS,
@@ -59,6 +63,19 @@ it('locks, backs up and then quits, once however often it is asked', async () =>
   await vi.runAllTimersAsync();
   expect(events).toEqual(['locked', 'backed up', 'gone']);
   expect(safeQuit.isReady()).toBe(true);
+});
+
+it('abandons a restore that is still reading, before it waits for anything', () => {
+  lock.mockImplementation(never);
+  askToQuit();
+  expect(abandonRestore).toHaveBeenCalledTimes(1);
+});
+
+it('makes sure the process ends if a read of the backup folder never did', async () => {
+  leftReading.mockReturnValue(true);
+  askToQuit();
+  await vi.runAllTimersAsync();
+  expect(events).toEqual(['locked', 'backed up', 'kill', 'gone']);
 });
 
 it('calls the quit off when the lock fails, and can be asked again', async () => {

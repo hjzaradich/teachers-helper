@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import { NavLink } from 'react-router';
+import { ClassViewButton } from '../features/class-view/ClassViewButton';
 import { useQuery } from '../hooks/useQuery';
 import { ROUTES } from '../routes';
 
@@ -28,6 +29,7 @@ export function Sidebar() {
           </NavLink>
         );
       })}
+      <ClassViewButton />
     </nav>
   );
 }

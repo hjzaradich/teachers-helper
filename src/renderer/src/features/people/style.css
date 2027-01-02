@@ -1,0 +1,349 @@
+/* Loaded after base.css, so a rule here wins over an equal one there. It applies to every
+   screen, so the names start with "people". */
+
+.people-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
+}
+
+.people-heading h1 {
+  overflow-wrap: anywhere;
+}
+
+.people-heading h2 {
+  margin-bottom: 0;
+}
+
+/* Given focus only to be read out. */
+.people-heading h2:focus {
+  outline: none;
+}
+
+.people-heading:has(h2) {
+  margin-top: var(--space-4);
+}
+
+.people-new {
+  margin-top: var(--space-4);
+}
+
+.people-buttons {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.people-links {
+  display: flex;
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
+}
+
+.people-quiet {
+  color: var(--ink-quiet);
+}
+
+.people-list {
+  margin: 0 0 var(--space-5);
+  padding: 0;
+  list-style: none;
+}
+
+.people-list li {
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.people-list li > .people-quiet {
+  margin-left: var(--space-4);
+}
+
+.people-row {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+}
+
+.people-row a {
+  flex: 1;
+}
+
+.people-paste textarea {
+  width: 100%;
+  padding: var(--space-2);
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius);
+  background: var(--field);
+  color: inherit;
+  font: inherit;
+}
+
+.people-read li {
+  margin-bottom: var(--space-2);
+}
+
+.people-read input[type='text'] {
+  width: min(100%, 360px);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius);
+  background: var(--field);
+}
+
+.people-read fieldset {
+  margin: var(--space-2) 0 0;
+}
+
+.people-read .check {
+  margin: var(--space-1) 0 0;
+}
+
+.people-actions {
+  align-items: baseline;
+  flex-wrap: wrap;
+  margin-bottom: var(--space-4);
+}
+
+/* Beside the facts about a student. */
+p.people-quiet > * {
+  margin-right: var(--space-4);
+}
+
+.people-note {
+  margin-bottom: var(--space-4);
+}
+
+.people-note textarea {
+  display: block;
+  width: 100%;
+  padding: var(--space-2);
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius);
+  background: var(--field);
+  color: inherit;
+  font: inherit;
+}
+
+.people-note label.field {
+  display: block;
+  margin-bottom: var(--space-2);
+  font-weight: 500;
+}
+
+.people-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.people-tags button[aria-pressed='true'] {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.people-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.people-filters legend {
+  float: left;
+  margin: var(--space-2) var(--space-4) 0 0;
+}
+
+.people-filters .check {
+  margin: var(--space-2) 0;
+}
+
+.people-list .people-text {
+  margin-bottom: var(--space-2);
+  white-space: pre-wrap;
+}
+
+/* Not set in, as the words beside a name are. */
+.people-list li > p.people-quiet {
+  margin: 0 0 var(--space-1);
+}
+
+.people-outcome {
+  display: block;
+}
+
+.people-name {
+  flex: 1;
+}
+
+/* The seating chart, which takes more room than other screens. */
+
+.people-seating.screen {
+  max-width: 1100px;
+}
+
+.people-grid-size {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+  margin-bottom: var(--space-3);
+}
+
+.people-said {
+  min-height: 1.5em;
+  margin: var(--space-2) 0;
+}
+
+.people-room {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-5);
+  user-select: none;
+}
+
+.people-waiting {
+  flex: 0 0 160px;
+  padding: var(--space-2);
+  border: 1px dashed var(--control-line);
+  border-radius: var(--radius);
+}
+
+.people-waiting ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.people-waiting li + li {
+  margin-top: var(--space-1);
+}
+
+.people-waiting button,
+.people-seat > button:first-child {
+  width: 100%;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  touch-action: none;
+}
+
+.people-chart {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.people-front {
+  margin-bottom: var(--space-3);
+  padding: var(--space-1);
+  border-bottom: 3px solid var(--control-line);
+  text-align: center;
+  color: var(--ink-quiet);
+}
+
+/* A wide chart scrolls in a small window. The space around it is for the focus ring. */
+.people-scroll {
+  margin: calc(-1 * var(--space-1));
+  padding: var(--space-1);
+  overflow-x: auto;
+}
+
+.people-seats {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.people-seat {
+  position: relative;
+}
+
+.people-seat > button:first-child {
+  height: 100%;
+  min-height: 60px;
+  /* The space below the name is for Add note. */
+  padding: var(--space-1) var(--space-1) var(--space-5);
+  border-style: dashed;
+  background: transparent;
+}
+
+.people-seat > button.people-taken:first-child {
+  border-style: solid;
+  background: var(--button);
+}
+
+.people-room button.people-held {
+  background: var(--selected);
+  font-weight: 600;
+}
+
+.people-room button.people-over,
+.people-waiting.people-over {
+  border-color: var(--accent);
+  background: var(--hover);
+}
+
+.people-add-note {
+  display: none;
+  position: absolute;
+  bottom: 3px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0 var(--space-1);
+  font-size: var(--text-small);
+}
+
+.people-seat:focus-within .people-add-note {
+  display: block;
+}
+
+.people-beside {
+  position: absolute;
+  z-index: 2;
+  width: min(320px, 100%);
+  padding: var(--space-3);
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: 0 8px 24px var(--shadow);
+  user-select: text;
+}
+
+.people-beside h2 {
+  overflow-wrap: anywhere;
+}
+
+.people-beside .people-note {
+  margin: 0;
+}
+
+.people-dragged {
+  position: fixed;
+  z-index: 3;
+  transform: translate(-50%, -50%);
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: 0 4px 12px var(--shadow);
+  pointer-events: none;
+}
+
+.people-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  column-gap: var(--space-4);
+}
+
+.people-search > :first-child {
+  flex-basis: 100%;
+}
+
+.people-unnoticed h2 button {
+  font: inherit;
+}

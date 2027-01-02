@@ -168,3 +168,7 @@ Copied from the milestone's four ledgers when it ended on 2027-01-01. The ledger
 - minor (deferred): one damaged lab stops the Labs list and the equipment list, though no longer the export; moving a run too close puts tasks on today without saying so; an indent on the very first line of a text is not kept.
 - Task C6: minor (deferred): within one round trip after a save, leaving or taking text back can leave an unfinished edit that she did not want; it is shown, and she can discard it. A change that saving would trim anyway can also be offered as unfinished.
 - Task C6: minor (deferred): if units cannot be listed and the unit she picked is gone, she has to wait for the list before she can save; her edit stays.
+
+## After the merge
+
+- The Mac run on `main` at 5285134 failed one test of 202: the search box, asked for in the very moment it closed, did not open again. A true race in the app, made to fail each time by a new test, and fixed.

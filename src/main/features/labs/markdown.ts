@@ -25,8 +25,8 @@ import {
   writtenPrepSteps,
 } from '../../../shared/labs/words';
 import { safetySteps } from '../../content';
-import { bullets, heading, numbered, pageOf, paragraphs, part, table } from '../../markdown-text';
-import { cleanName, shortened, withoutEnd } from '../../file-name';
+import { nameFromTitle } from '../../file-name';
+import { bullets, heading, numbered, pageOf, paragraphs, part, table } from '../../typed-markdown';
 
 /** Two labs can have the same file name. What is empty is left out, with its heading. */
 export function labMarkdown(lab: Lab): { fileName: string; text: string } {
@@ -62,7 +62,7 @@ export function unreadableLab(title: string, stored: string): { fileName: string
 }
 
 const page = (title: string, blocks: string[]): { fileName: string; text: string } => ({
-  fileName: `${fileBase(title)}.md`,
+  fileName: `${nameFromTitle(title, 'Lab') || 'Lab'}.md`,
   text: pageOf(blocks),
 });
 
@@ -117,17 +117,3 @@ const runText = ({ date, sections, groupsPerSection, sparePercent }: LabRun): st
 
 /** Those that say something, each on a line of its own. */
 const written = (...texts: (string | false)[]): string => texts.filter((text) => text && isWritten(text)).join('\n');
-
-// Without the ending and the number that one of two equal names gets. File systems allow 255, but Windows
-// limits the whole path too, and she may choose a folder deep inside others.
-const MAX_NAME_BYTES = 100;
-
-// What Windows keeps for itself, also with something after a dot.
-const RESERVED = /^(?:con|prn|aux|nul|conin\$|conout\$|(?:com|lpt)[0-9¹²³]) *(?:\.|$)/i;
-
-/** A title without what a Mac or Windows refuses in a file name. */
-function fileBase(title: string): string {
-  const clean = cleanName(title, ' ');
-  const safe = RESERVED.test(clean) ? `Lab ${clean}` : clean;
-  return withoutEnd(shortened(safe, MAX_NAME_BYTES)) || 'Lab';
-}

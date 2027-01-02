@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import type { ElectronApplication, Page } from '@playwright/test';
-import { addTask, completeFirstRun, expect, test, unlock } from './fixtures';
+import { addTask, completeFirstRun, expect, mainWindow, test, unlock } from './fixtures';
 
 test('a backup brings the data back after the data files are lost', async ({ launchApp, relaunch, userDataDir }) => {
   const ctx = await launchApp(); await completeFirstRun(ctx, 'correct horse'); await addTask(ctx.page, 'Order yeast');
@@ -336,11 +336,42 @@ test('a backup folder that does not answer holds up a quit only for a while', as
   mkdirSync(`${dir}/stuck`); execFileSync('mkfifo', [`${dir}/stuck/manifest.json`]);
   await app.evaluate(() => { (globalThis as any).__thTest.backupLimitMs = 1000; });
   const exited = new Promise((done) => app.process().once('exit', done));
-  const isVisible = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isVisible());
+  const main = await mainWindow(app);
+  const isVisible = () => main.evaluate((win) => win.isVisible());
   await app.evaluate(({ app }) => void setTimeout(() => app.quit()));
   await expect.poll(isVisible, { intervals: [50] }).toBe(false);
   await exited;
   rmSync(`${dir}/stuck`, { recursive: true });
   const again = await relaunch(); await unlock(again.page, 'correct horse');
   await expect(again.page.getByRole('checkbox', { name: 'Order yeast' })).toBeVisible();
+});
+test('a backup keeps the attachments once, brings them back, and says when one is gone', async ({ launchApp, userDataDir, documentsDir }) => {
+  const ctx = await launchApp(); await completeFirstRun(ctx, 'correct horse');
+  // No screen attaches files yet. The app copies whatever is named like one of its attachments, and reads none.
+  const file = `${userDataDir}/attachments/made-up.tha`;
+  const bytes = 'THV1 stands in here for an encrypted work sample';
+  mkdirSync(`${userDataDir}/attachments`, { recursive: true }); writeFileSync(file, bytes);
+  await ctx.page.getByRole('link', { name: 'Settings' }).click(); await ctx.page.getByRole('button', { name: 'Back up now' }).click();
+  await expect(ctx.page.getByRole('button', { name: 'Restore…' })).toHaveCount(2);
+  const backups = `${documentsDir}/Teacher's Helper/Backups`;
+  expect(readdirSync(`${backups}/TH-attachments`)).toEqual(['made-up.tha']);
+  rmSync(file);
+
+  const restoreNewest = async () => {
+    await ctx.page.getByRole('button', { name: 'Restore…' }).first().click();
+    await ctx.page.getByRole('region', { name: 'Backups' }).getByLabel('Passcode').fill('correct horse');
+    await ctx.page.getByRole('button', { name: 'Restore', exact: true }).click();
+    await expect(ctx.page.getByRole('heading', { name: 'Today' })).toBeVisible();
+  };
+  await restoreNewest();
+  await expect.poll(() => existsSync(file) && readFileSync(file, 'utf8')).toBe(bytes);
+  await expect(ctx.page.getByText(/could not be found whole/)).toHaveCount(0);
+
+  // The backup made before that restore did not have the file. The one before it does.
+  rmSync(file); rmSync(`${backups}/TH-attachments/made-up.tha`);
+  await ctx.page.getByRole('link', { name: 'Settings' }).click();
+  await ctx.page.getByRole('button', { name: 'Restore…' }).nth(1).click();
+  await ctx.page.getByRole('region', { name: 'Backups' }).getByLabel('Passcode').fill('correct horse'); await ctx.page.getByRole('button', { name: 'Restore', exact: true }).click();
+  await expect(ctx.page.getByText('Your data is restored. 1 work sample file could not be found whole in the backup.', { exact: false })).toBeVisible();
+  await expect(ctx.page.getByText(/restore again, before you add anything new/)).toBeVisible();
 });

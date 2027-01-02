@@ -12,13 +12,13 @@ import { invoke } from '../../api';
 import { ErrorText } from '../../components/ErrorText';
 import { Question } from '../../components/Question';
 import { useAction } from '../../hooks/useAction';
+import { useKeptEdit } from '../../hooks/useKeptEdit';
 import { useQuery } from '../../hooks/useQuery';
 import { useUnits } from '../../hooks/useUnits';
 import { ProblemContext, SelectField, TextArea, TextField } from './fields';
 import type { JustSaved } from './LabPage';
 import { listOf, Rows } from './Rows';
 import { BroughtBack } from './Unfinished';
-import { useKeptEdit } from './useKeptEdit';
 
 type Item<Key extends 'equipment' | 'materials' | 'dataTables' | 'analysisQuestions' | 'hazards' | 'prepSteps'> =
   LabDraft[Key][number];
@@ -109,7 +109,14 @@ function Editor({ lab, kept, onDiscarded }: EditorProps) {
   if (broughtBack && !changed) setBroughtBack(null);
   const from = broughtBack?.from ?? first;
   const edit = useMemo<LabEdit>(() => ({ draft, pickedUnit, from }), [draft, pickedUnit, from]);
-  const keeping = useKeptEdit({ id: lab?.id ?? null, edit, changed, wasKept: kept !== null });
+  const id = lab?.id ?? null;
+  const keeping = useKeptEdit({
+    edit,
+    changed,
+    wasKept: kept !== null,
+    keep: useCallback((edit: LabEdit) => invoke('labs:keepEdit', { id, edit }), [id]),
+    drop: useCallback(() => invoke('labs:dropEdit', { id }), [id]),
+  });
   useEffect(() => {
     if (kept) heading.current?.focus();
   }, [kept]);

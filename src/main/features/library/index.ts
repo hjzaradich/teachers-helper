@@ -73,7 +73,10 @@ export function registerLibrary(
   const folder = new LibraryFolder({ vault, dir: libraryDir, tell, synced: updateIndex, settleMs });
 
   onDay(() => folder.rescanSoon());
-  app.on('browser-window-focus', () => folder.rescanSoon());
+  // The main window only: the capture box gets the focus too, with every note.
+  app.on('browser-window-focus', (_event, window) => {
+    if (window === mainWindow()) folder.rescanSoon();
+  });
 
   // Copies can take minutes, so nothing but the next copy waits for them. They go on after a lock.
   let lastCopy: Promise<unknown> = Promise.resolve();

@@ -24,6 +24,16 @@ export interface PaletteCommand {
   /** What she reads and searches. No two commands may have the same. */
   label: string;
   run(): void;
+  /** Not listed until she has typed two letters: there are too many of these to scroll past. */
+  onlyWhenTyped?: boolean;
+  /** About a made-up student. */
+  practice?: boolean;
+}
+
+/** The commands to list when `typed` is in the search box. */
+export function listedCommands(commands: readonly PaletteCommand[], typed: string): PaletteCommand[] {
+  const enough = typed.trim().length >= 2;
+  return commands.filter((command) => enough || !command.onlyWhenTyped);
 }
 
 let commands: readonly PaletteCommand[] = [];

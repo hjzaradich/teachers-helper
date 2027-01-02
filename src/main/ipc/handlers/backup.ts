@@ -71,13 +71,25 @@ export function registerBackupHandlers(options: BackupHandlersOptions): void {
     // The app could be used during the backup. What was added then must be in the list too.
     if (wasOpen && hasNewChanges()) await backUpFirst();
     if (isQuitting()) throw new PlainError(CLOSING);
-    await vault.whileLocked(() => backups.restore(req.id, req.dir));
+    // Asked again inside: a quit from here on finds the restore there, and abandons it.
+    const { missing, unanswered } = await vault.whileLocked(async () => {
+      if (isQuitting()) throw new PlainError(CLOSING);
+      return backups.restore(req.id, req.dir);
+    });
+    const done: UnlockResult = {
+      ok: true,
+      ...(missing > 0 && { missingFiles: missing }),
+      ...(unanswered > 0 && { unansweredFiles: unanswered }),
+    };
     if (firstRun) await makeFolders(settings.get());
-    if (isQuitting()) return { ok: true }; // and stay locked
-    if (secretKind === 'passcode') return vault.unlock(req.passcode);
+    if (isQuitting()) return done; // and stay locked
+    if (secretKind === 'passcode') {
+      const unlocked = await vault.unlock(req.passcode);
+      return unlocked.ok ? done : unlocked;
+    }
     // A recovery code only opens the vault together with a new passcode, which the unlock screen asks for.
     broadcast('vault:state', { state: vault.state() });
-    return { ok: true };
+    return done;
   };
 
   handle('backup:list', z.strictObject({ dir }), (req) => backups.list(req.dir));

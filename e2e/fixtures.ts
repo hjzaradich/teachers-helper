@@ -106,16 +106,22 @@ export const test = base.extend<Fixtures>({
 
 // The helpers up to addTask also run on the packaged app, which has no test hooks.
 
-/** Goes through first run and ends on Today. */
-export async function completeFirstRun({ page }: Ctx, passcode: string): Promise<{ recoveryCode: string }> {
+/** Goes through first run and ends on Today. Without `practice` the data starts empty of students. */
+export async function completeFirstRun(
+  { page }: Ctx,
+  passcode: string,
+  { practice = false } = {},
+): Promise<{ recoveryCode: string }> {
   await page.getByLabel('Passcode', { exact: true }).fill(passcode);
   await page.getByLabel('Type it again').fill(passcode);
   await page.getByRole('button', { name: 'Continue' }).click();
   const recoveryCode = await page.getByTestId('recovery-code').innerText();
   await page.getByLabel('I have printed or written down this code').check();
   await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByLabel('Load a practice class of made-up students').setChecked(practice);
   await page.getByRole('button', { name: 'Finish' }).click();
-  await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible();
+  // Makes the keys, fills the data and saves it all, which a busy machine takes seconds for.
+  await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible({ timeout: 15_000 });
   return { recoveryCode };
 }
 
@@ -160,5 +166,50 @@ export const failWith = (app: ElectronApplication, channel: string, message: str
     ipcMain.removeHandler(name);
     ipcMain.handle(name, () => ({ ok: false, message: text }));
   }, [channel, message]);
+
+/** Loads the made-up practice classes. Only while unlocked. */
+export const loadPractice = (page: Page): Promise<void> =>
+  page.evaluate(() => (window as any).th.invoke('practice:load'));
+
+/** The notes on a student's timeline, newest first. */
+export const lastNotes = (page: Page, studentId: string): Promise<{ text: string; source: string; tag: { name: string } | null }[]> =>
+  page.evaluate(
+    async (id) =>
+      (await (window as any).th.invoke('students:timeline', { id })).flatMap((entry: any) => (entry.kind === 'note' ? [entry.note] : [])),
+    studentId,
+  );
+
+/** The main window, in the main process. The hidden window of quick capture is there too after first run. */
+export const mainWindow = (app: ElectronApplication) => app.browserWindow(app.windows()[0]!);
+
+/** Shows the capture window, if it is not shown, with the shortcut, and returns its page. */
+export async function openCapture(app: ElectronApplication): Promise<Page> {
+  const isCapture = (page: Page) => page.url().endsWith('capture.html');
+  let page!: Page;
+  let isShown = false;
+  // It is made anew at a lock: the old one can still be listed for a moment, without its window.
+  await expect(async () => {
+    page = app.windows().find(isCapture)!;
+    isShown = await (await app.browserWindow(page)).evaluate((win) => {
+      // The app of a test that runs beside this one shares the screen, and takes the focus when its windows
+      // open. Only a click on another window of this app counts as a click elsewhere.
+      const hides = win.listeners('blur');
+      if (!(win as any).shielded) {
+        (win as any).shielded = true;
+        win.removeAllListeners('blur');
+        // A moment later, as a Mac takes the focus from one window before it gives it to the next.
+        win.on('blur', () =>
+          setTimeout(() => {
+            const focused = (win.constructor as any).getFocusedWindow();
+            if (focused && focused !== win) hides.forEach((hide: any) => hide());
+          }, 50),
+        );
+      }
+      return win.isVisible();
+    });
+  }).toPass();
+  if (!isShown) await app.evaluate(() => (globalThis as any).__thTest.captureShortcut());
+  return page;
+}
 
 export { expect };

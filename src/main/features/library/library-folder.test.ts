@@ -273,17 +273,18 @@ it('runs one step at a time, and never starts one whose turn does not come in ti
     order.push(name);
     return new Promise<string>((resolve) => setTimeout(() => resolve(name), ms));
   };
+  // Each promise is listened to as soon as it is made. On a busy machine a later one can fail first, and with
+  // nobody listening yet that is an unhandled rejection.
   // Quick ones all get their turn, also after one that fails.
-  const failing = folder.answer(() => Promise.reject(new Error('no such folder')));
-  const quick = ['a', 'b', 'c'].map((name) => folder.answer(step(name, 5)));
-  await expect(failing).rejects.toThrow('no such folder');
-  expect(await Promise.all(quick)).toEqual(['a', 'b', 'c']);
+  const failing = expect(folder.answer(() => Promise.reject(new Error('no such folder')))).rejects.toThrow('no such folder');
+  const quick = Promise.all(['a', 'b', 'c'].map((name) => folder.answer(step(name, 5))));
+  await failing;
+  expect(await quick).toEqual(['a', 'b', 'c']);
 
   let end = () => {};
-  const hanging = folder.answer(() => new Promise<void>((resolve) => (end = resolve)));
-  const waiting = folder.answer(step('too late', 0));
-  await expect(hanging).rejects.toThrow('does not answer');
-  await expect(waiting).rejects.toThrow('does not answer');
+  const hanging = expect(folder.answer(() => new Promise<void>((resolve) => (end = resolve)))).rejects.toThrow('does not answer');
+  const waiting = expect(folder.answer(step('too late', 0))).rejects.toThrow('does not answer');
+  await Promise.all([hanging, waiting]);
   const started = Date.now();
   await expect(folder.answer(step('refused', 0))).rejects.toThrow('does not answer');
   expect(Date.now() - started).toBeLessThan(100);
@@ -296,7 +297,8 @@ it('runs one step at a time, and never starts one whose turn does not come in ti
 it('does not refuse a step because the scan takes long, or because another folder hung', async () => {
   const { letGo } = holdScan();
   await folder.look();
-  expect(folder.hangs()).toBe(true);
+  // A timer can end a millisecond before the clock says so.
+  await vi.waitFor(() => expect(folder.hangs()).toBe(true));
   expect(await folder.answer(async () => 'found')).toBe('found');
 
   await expect(folder.answer(() => new Promise(() => {}))).rejects.toThrow('does not answer');

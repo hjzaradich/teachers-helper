@@ -1,5 +1,5 @@
 import type { ElectronApplication, Page } from '@playwright/test';
-import { addTask, completeFirstRun, expect, failWith, goTo, setNow, test, unlock } from './fixtures';
+import { addTask, completeFirstRun, expect, failWith, goTo, mainWindow, setNow, test, unlock } from './fixtures';
 
 const SORRY = 'Something went wrong. Try again.';
 
@@ -8,8 +8,8 @@ const button = (page: Page, name: string) => page.getByRole('button', { name, ex
 const addWith = (page: Page, task: object) =>
   page.evaluate((t) => (window as any).th.invoke('tasks:add', t).then(() => 'added', (e: Error) => e.message), task);
 
-const announceChange = (app: ElectronApplication) =>
-  app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send('data:changed', { tables: ['task'] }));
+const announceChange = async (app: ElectronApplication) =>
+  (await mainWindow(app)).evaluate((win) => win.webContents.send('data:changed', { tables: ['task'] }));
 
 test('tasks are added with Enter, ticked and deleted', async ({ launchApp }) => {
   const ctx = await launchApp();
@@ -224,11 +224,11 @@ test('a task can be linked to a unit or a lab, and the link is not lost without 
   // A lab that goes away while it is chosen stays on the menu, which must not show one thing and hold another.
   await button(page, 'Order more yeast').click();
   await link.selectOption({ label: 'Gel run' });
-  await app.evaluate(({ ipcMain, BrowserWindow }) => {
+  await app.evaluate(({ ipcMain }, win) => {
     ipcMain.removeHandler('labs:list');
     ipcMain.handle('labs:list', () => ({ ok: true, value: [] }));
-    BrowserWindow.getAllWindows()[0].webContents.send('data:changed', { tables: ['lab'] });
-  });
+    win.webContents.send('data:changed', { tables: ['lab'] });
+  }, await mainWindow(app));
   await expect(link.getByRole('group', { name: 'Labs' })).toHaveCount(0);
   await expect(link).toHaveValue('lab:l1');
   await expect(link.locator('option:checked')).toHaveText('Gel run');
@@ -272,7 +272,7 @@ test('saving a linked task while the lists are missing leaves the link alone', a
   await completeFirstRun(ctx, 'correct horse');
   await failWith(app, 'library:get', SORRY);
   await failWith(app, 'labs:list', SORRY);
-  await app.evaluate(({ ipcMain, BrowserWindow }) => {
+  await app.evaluate(({ ipcMain }, win) => {
     const task = {
       id: 't1', title: 'Order yeast', dueDate: null, done: false, doneAt: null, createdAt: '', notes: '', starred: false,
       source: 'own', link: { kind: 'lab', id: 'l1', title: 'Gel run' },
@@ -285,8 +285,8 @@ test('saving a linked task while the lists are missing leaves the link alone', a
       (globalThis as any).updateRequest = request;
       return { ok: true };
     });
-    BrowserWindow.getAllWindows()[0].webContents.send('data:changed', { tables: ['task'] });
-  });
+    win.webContents.send('data:changed', { tables: ['task'] });
+  }, await mainWindow(app));
 
   await button(page, 'Order yeast').click();
   const link = page.getByLabel('Unit or lab');
@@ -305,7 +305,7 @@ test('the other lists, checklists, school setup and the backup warning are shown
   const warning = page.getByRole('link', { name: 'The last backup is more than three days old.' });
   await expect(section(page, 'Checklists').getByRole('link', { name: 'All checklists' })).toBeVisible();
 
-  await app.evaluate(({ ipcMain, BrowserWindow }) => {
+  await app.evaluate(({ ipcMain }, win) => {
     const task = (title: string, more: object) => ({
       id: title, title, dueDate: '2027-01-14', done: false, doneAt: null, createdAt: '', notes: '', starred: false,
       source: 'own', link: null, ...more,
@@ -323,8 +323,8 @@ test('the other lists, checklists, school setup and the backup warning are shown
     };
     ipcMain.removeHandler('today:get');
     ipcMain.handle('today:get', () => ({ ok: true, value }));
-    BrowserWindow.getAllWindows()[0].webContents.send('data:changed', { tables: ['task'] });
-  });
+    win.webContents.send('data:changed', { tables: ['task'] });
+  }, await mainWindow(app));
   await expect(section(page, 'Due')).toContainText('Grade the quiz');
   await expect(section(page, 'Lab prep').getByRole('listitem')).toContainText('Thu');
   await expect(section(page, 'Lab prep')).toContainText('Enzymes: Mix 3% peroxide');
@@ -361,15 +361,15 @@ test('a first backup that has never worked is not called an old one', async ({ l
   const ctx = await launchApp();
   const { app, page } = ctx;
   await completeFirstRun(ctx, 'correct horse');
-  await app.evaluate(({ ipcMain, BrowserWindow }) => {
+  await app.evaluate(({ ipcMain }, win) => {
     const value = {
       today: '2027-01-08', topThree: [], due: [], prep: [], later: [], done: [], checklists: [],
       school: { answered: 0, total: 0 }, backup: { lastOkAt: null },
     };
     ipcMain.removeHandler('today:get');
     ipcMain.handle('today:get', () => ({ ok: true, value }));
-    BrowserWindow.getAllWindows()[0].webContents.send('data:changed', { tables: ['task'] });
-  });
+    win.webContents.send('data:changed', { tables: ['task'] });
+  }, await mainWindow(app));
   await expect(page.getByRole('link', { name: 'The last backup did not work.' })).toBeVisible();
   await expect(page.getByText('more than three days old')).toHaveCount(0);
 });

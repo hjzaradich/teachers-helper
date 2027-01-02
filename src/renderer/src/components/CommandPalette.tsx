@@ -1,7 +1,8 @@
 import { Command } from 'cmdk';
-import { useEffect, useRef, type MouseEvent } from 'react';
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { useNavigate } from 'react-router';
-import { ROUTES, TEACHING_PLACES, usePaletteCommands, type PaletteCommand } from '../routes';
+import { listedCommands, ROUTES, TEACHING_PLACES, usePaletteCommands, type PaletteCommand } from '../routes';
+import { PracticeNote } from './PracticeNote';
 
 const onMac = navigator.platform.startsWith('Mac');
 
@@ -13,6 +14,9 @@ export function isPaletteShortcut(event: KeyboardEvent): boolean {
   return key.toLowerCase() === 'k' && !altKey && !shiftKey && metaKey === onMac && ctrlKey === !onMac;
 }
 
+/** False from the moment it closes, before its `onClose` is called. */
+export const paletteIsOpen = (): boolean => document.querySelector('dialog.palette[open]') !== null;
+
 /** The search box. It is open for as long as it is on the page. */
 export function CommandPalette({ onLock, onClose }: { onLock(): void; onClose(): void }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -20,6 +24,7 @@ export function CommandPalette({ onLock, onClose }: { onLock(): void; onClose():
   const list = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
   const added = usePaletteCommands();
+  const [typed, setTyped] = useState('');
 
   useEffect(() => {
     if (!dialog.current?.open) dialog.current?.showModal();
@@ -27,7 +32,10 @@ export function CommandPalette({ onLock, onClose }: { onLock(): void; onClose():
   }, []);
 
   // Typing selects the best match, which comes first. cmdk scrolls to where it was before the list was put in order.
-  const showFirst = () => requestAnimationFrame(() => list.current?.scrollTo(0, 0));
+  const type = (text: string) => {
+    setTyped(text);
+    requestAnimationFrame(() => list.current?.scrollTo(0, 0));
+  };
 
   const commands: PaletteCommand[] = [
     ...[...ROUTES, ...TEACHING_PLACES].map(({ path, label }) => ({ id: path, label, run: () => void navigate(path) })),
@@ -44,17 +52,25 @@ export function CommandPalette({ onLock, onClose }: { onLock(): void; onClose():
     if (event.target === dialog.current) dialog.current?.close();
   };
 
+  const items = (practice: boolean) =>
+    listedCommands(commands, typed)
+      .filter((command) => !!command.practice === practice)
+      .map((command) => (
+        <Command.Item key={command.id} value={command.label} onSelect={() => choose(command)}>
+          {command.label}
+        </Command.Item>
+      ));
+  const madeUp = items(true);
+
   return (
     <dialog className="palette" aria-label="Search" ref={dialog} onClose={onClose} onClick={closeIfOutside}>
       <Command label="Search" vimBindings={false}>
-        <Command.Input ref={field} placeholder="Go to a screen or run a command" onValueChange={showFirst} />
+        <Command.Input ref={field} placeholder="Go to a screen or run a command" value={typed} onValueChange={type} />
         <Command.List label="Results" ref={list}>
           <Command.Empty>Nothing matches that.</Command.Empty>
-          {commands.map((command) => (
-            <Command.Item key={command.id} value={command.label} onSelect={() => choose(command)}>
-              {command.label}
-            </Command.Item>
-          ))}
+          {/* Two groups, as cmdk puts the one with the best match first, and hides one without any. */}
+          <Command.Group>{items(false)}</Command.Group>
+          {madeUp.length > 0 && <Command.Group heading={<PracticeNote />}>{madeUp}</Command.Group>}
         </Command.List>
       </Command>
     </dialog>

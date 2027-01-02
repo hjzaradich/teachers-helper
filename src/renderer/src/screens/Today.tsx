@@ -5,6 +5,7 @@ import type { Task } from '../../../shared/types';
 import { invoke } from '../api';
 import { ErrorText } from '../components/ErrorText';
 import { Field } from '../components/Field';
+import { PracticeNote } from '../components/PracticeNote';
 import { AskBeforeLeaving } from '../features/today/AskBeforeLeaving';
 import { showChecklist } from '../features/today/Checklists';
 import { KeepFocus } from '../features/today/KeepFocus';
@@ -144,12 +145,14 @@ function Lists({ view, newTask }: { view: TodayView; newTask: RefObject<HTMLInpu
 
   const shown = [topThree, due, prep, later, done].flat();
   const none = shown.length === 0;
+  const madeUp = shown.some((task) => task.link?.practice && (showDone || !task.done));
   // Not of a task that is gone.
   const unsaved = shown.some(({ id }) => drafts[id] && isChanged(drafts[id]));
 
   return (
     <KeepFocus done={done.map((task) => task.id)} otherwise={newTask}>
       <>
+        {madeUp && <PracticeNote />}
         {none && <p className="help">No tasks yet. Type one above and press Enter.</p>}
         <Section title="Top three">
           {topThree.length > 0 ? rows(topThree) : <p className="help">Star a task to keep it here.</p>}

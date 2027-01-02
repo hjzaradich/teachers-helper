@@ -2,14 +2,14 @@ import { existsSync } from 'node:fs';
 import { mkdir, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { ElectronApplication, Page } from '@playwright/test';
-import { addTask, completeFirstRun, expect, failWith, goTo, test } from './fixtures';
+import { addTask, completeFirstRun, expect, failWith, goTo, mainWindow, test } from './fixtures';
 
 const libraryIn = (documentsDir: string) => path.join(documentsDir, "Teacher's Helper", 'Library');
 const heading = (page: Page, name: string) => page.getByRole('heading', { name, exact: true });
 const unitLink = (page: Page, name: string) => page.getByRole('link', { name, exact: true });
 // What a click on the window does.
-const focusWindow = (app: ElectronApplication) =>
-  app.evaluate(({ app: electron, BrowserWindow }) => void electron.emit('browser-window-focus', {}, BrowserWindow.getAllWindows()[0]));
+const focusWindow = async (app: ElectronApplication) =>
+  app.evaluate(({ app: electron }, win) => void electron.emit('browser-window-focus', {}, win), await mainWindow(app));
 
 async function addCourse(page: Page, name: string) {
   await page.getByLabel('New course').fill(name);
@@ -138,8 +138,11 @@ test('says so when the library folder is gone, keeps everything, and finds it ag
   await page.getByRole('link', { name: 'Open Settings' }).click();
   await expect(heading(page, 'Settings')).toBeVisible();
   await goTo(page, 'Teaching');
+  const tryAgain = page.getByRole('button', { name: 'Try again' });
+  await expect(tryAgain).toBeVisible();
   await rename(`${library} away`, library);
-  await page.getByRole('button', { name: 'Try again' }).click();
+  // The page looks for itself too, and may have found the folder by now. Then there is no button left.
+  await tryAgain.evaluateAll((buttons) => buttons.forEach((button) => (button as HTMLElement).click()));
   await expect(heading(page, 'Your library folder cannot be opened')).toHaveCount(0);
   await expect(page.getByLabel('New course')).toBeVisible();
 });
@@ -165,13 +168,13 @@ test('two missing units with one name can both be opened from the search box', a
   const ctx = await launchApp(); await completeFirstRun(ctx, 'correct horse'); const { page, app } = ctx;
   await goTo(page, 'Teaching');
   await addCourse(page, 'Biology');
-  await app.evaluate(({ ipcMain, BrowserWindow }) => {
+  await app.evaluate(({ ipcMain }, win) => {
     const unit = (id: string) => ({ id, courseId: 'c', name: 'Cells', missing: true, materials: [] });
     const courses = [{ id: 'c', name: 'Biology', units: [unit('1'), unit('2')] }];
     ipcMain.removeHandler('library:get');
     ipcMain.handle('library:get', () => ({ ok: true, value: { available: true, looseFiles: 0, courses } }));
-    BrowserWindow.getAllWindows()[0].webContents.send('data:changed', { tables: ['unit'] });
-  });
+    win.webContents.send('data:changed', { tables: ['unit'] });
+  }, await mainWindow(app));
   await expect(page.getByRole('link', { name: 'Cells' })).toHaveCount(2);
   await page.getByRole('button', { name: /^Search/ }).click();
   await page.getByPlaceholder('Go to a screen or run a command').fill('cells');

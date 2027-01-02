@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bullets, heading, numbered, pageOf, paragraphs, part, table, typed } from './markdown-text';
+import { bullets, heading, numbered, pageOf, paragraphs, part, table, typed } from './typed-markdown';
 
 describe('a text as it was typed', () => {
   it.each([

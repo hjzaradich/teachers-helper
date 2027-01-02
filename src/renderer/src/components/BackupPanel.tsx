@@ -33,7 +33,7 @@ export function BackupPanel() {
       <p>{BACKUP_PASSCODE_NOTE}</p>
       <p>
         Restoring a backup replaces everything in the app. What is in the app now is backed up first, and will be in this
-        list.
+        list. The passcode and recovery code you had when the backup was made are then the ones to use again.
       </p>
       <RestoreList copies={backups.data?.map((info) => backupCopy(info)) ?? []} />
     </section>

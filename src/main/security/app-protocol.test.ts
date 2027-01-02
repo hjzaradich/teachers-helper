@@ -1,9 +1,10 @@
 import path from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Protocol } from 'electron';
 import { addPrintPage, resolveBundleFile, serveAppBundle } from './app-protocol';
 
 const protocol = vi.hoisted(() => ({ handle: vi.fn<(scheme: string, answer: (r: Request) => Promise<Response>) => void>() }));
-vi.mock('electron', () => ({ protocol }));
+vi.mock('electron', () => ({ protocol: {} }));
 
 const root = path.resolve('renderer');
 
@@ -30,7 +31,7 @@ describe('resolveBundleFile', () => {
 
 describe('print pages', () => {
   const get = (url: string) => protocol.handle.mock.calls[0][1]({ url } as Request);
-  beforeEach(() => serveAppBundle(root));
+  beforeEach(() => serveAppBundle(protocol as unknown as Protocol, root));
 
   it('serves a print page once and under its own policy', async () => {
     const { url } = addPrintPage('<p>Café</p>');
