@@ -16,7 +16,9 @@ const LOCKED =
   'The app locked before the export was finished. The export was ended, and nothing of it was left in the folder. Export again in Settings.';
 const LEFT_BEHIND =
   "The export was not finished, and what was written could not be removed. It is not encrypted. In the folder you chose, delete the newest folder that begins with Teacher's Helper export.";
+const FINISHED = 'The export is finished. It is in the folder you chose, and it is not encrypted.';
 const BANNER = 'export';
+const LEFT_BEHIND_BANNER = 'export-left-behind';
 
 export function ExportPanel() {
   const [passcode, setPasscode] = useState('');
@@ -27,6 +29,9 @@ export function ExportPanel() {
   const onPage = useOnPage();
   const headingId = useId();
   const errorId = useId();
+
+  // How the last export ended has been read by now. What was left behind may still be there.
+  useEffect(() => clearBanner(BANNER), []);
 
   const exportEverything = (event: FormEvent) => {
     event.preventDefault();
@@ -42,20 +47,22 @@ export function ExportPanel() {
 
   const chooseFolderAndExport = async () => {
     setExportedTo(null);
-    clearBanner(BANNER);
     // Checked before the folder dialog, so that she is not asked for a folder and then turned away.
     // The export checks again.
     if (!(await invoke('vault:checkPasscode', { passcode })).ok) return WRONG_PASSCODE;
     const targetDir = await invoke('dialog:pickFolder', { title: 'Export everything' });
     // A lock takes the panel off the page. What was asked before it is dropped.
     if (targetDir === null || !onPage.current) return;
+    clearBanner(BANNER);
+    clearBanner(LEFT_BEHIND_BANNER);
     const result = await invoke('export:all', { passcode, targetDir });
     if (!result.ok) {
       if (result.reason === 'wrong-passcode') return WRONG_PASSCODE;
-      if (result.reason === 'write-failed') return WRITE_FAILED;
-      // Not in the panel, which a lock takes off the page.
-      return showBanner(BANNER, result.reason === 'locked' ? LOCKED : LEFT_BEHIND);
+      if (result.reason === 'left-behind') return showBanner(LEFT_BEHIND_BANNER, LEFT_BEHIND);
+      if (result.reason === 'locked') return showBanner(BANNER, LOCKED);
+      return onPage.current ? WRITE_FAILED : showBanner(BANNER, WRITE_FAILED);
     }
+    if (!onPage.current) return showBanner(BANNER, FINISHED);
     setPasscode('');
     setExportedTo(result.path);
   };
