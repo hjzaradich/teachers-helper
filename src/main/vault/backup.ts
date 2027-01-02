@@ -537,7 +537,8 @@ async function copyFolder(from: string, to: string): Promise<number> {
  * it. Only a file that is new there is read, as the folder can be a slow one in the cloud.
  */
 async function share(from: string, shared: string): Promise<Listed[]> {
-  const names = (await namesIn(from)).filter(isAttachmentName).sort();
+  // In turn: this backup would otherwise list, and so keep, files that are just being deleted.
+  const names = (await whileAttachmentsHeld(from, () => namesIn(from))).filter(isAttachmentName).sort();
   const listed: Listed[] = [];
   // What a restore could not bring back is listed as it was, until it is here again.
   const here = new Set(names);

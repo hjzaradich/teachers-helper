@@ -630,6 +630,19 @@ describe('attachments in backups', () => {
     expect(sharedNames()).toEqual(['b.tha', 'notes.txt']);
   });
 
+  it('made while work samples are being deleted keeps none of them', async () => {
+    await addFile('a'); await addFile('b');
+    let release = () => {};
+    const held = whileAttachmentsHeld(paths.attachmentsDir, () => new Promise<void>((done) => (release = done)));
+    const removed = files.remove(['a']);
+    const made = run();
+    await new Promise((done) => setTimeout(done, 100));
+    release();
+    await Promise.all([held, removed]);
+    expect(manifestOf((await made).id).attachments.map(({ name }: { name: string }) => name)).toEqual(['b.tha']);
+    expect(sharedNames()).toEqual(['b.tha']);
+  });
+
   it.each([
     ['cut short', '{"createdAt":'],
     ['not a manifest', '{"createdAt":"yesterday"}'],
