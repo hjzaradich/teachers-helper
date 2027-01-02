@@ -20,6 +20,14 @@ it('has New note off in class view and during first run', () => {
   expect([newNote('unlocked', true), newNote('locked', true), newNote('none', false)]).toEqual([false, false, false]);
 });
 
+it('says why New note is off in class view', () => {
+  const line = ['Class view is on. Leave it to use New note.', false];
+  for (const state of ['unlocked', 'locked'] as const) {
+    expect(shown(state, true).slice(1, 3)).toEqual([['New note', false], line]);
+    expect(shown(state)).not.toContainEqual(line);
+  }
+});
+
 it('says that another app has the shortcut, below New note, which still works', () => {
   const labels = buildTrayMenu('unlocked', actions, false, 'Control+Alt+N').map((i) => [i.label, i.enabled !== false]);
   expect(labels.slice(1, 3)).toEqual([['New note', true], [expect.stringMatching(/^Another app is using (Ctrl\+Alt\+N|⌃⌥N)$/), false]]);

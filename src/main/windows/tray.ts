@@ -21,6 +21,7 @@ export function buildTrayMenu(
     { label: "Open Teacher's Helper", click: () => actions.open() },
     // Not during first run, and not while the projector may be on. Locked, the box asks for the passcode.
     { label: 'New note', enabled: state !== 'none' && !classView, click: () => actions.newNote() },
+    ...(classView ? [{ label: 'Class view is on. Leave it to use New note.', enabled: false }] : []),
     ...(takenShortcut ? [{ label: `Another app is using ${shortcutLabel(takenShortcut, isMac)}`, enabled: false }] : []),
     { label: 'Lock', enabled: state === 'unlocked', click: () => actions.lock() },
     { type: 'separator' },
