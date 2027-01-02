@@ -16,6 +16,8 @@ const NOT_OPENED = 'This work sample could not be opened.';
 const FILES_LEFT =
   'The work sample is off the list, but its encrypted file could not be removed yet. The app removes it by itself later.';
 
+const NOT_REMOVED = 'The files of a work sample could not be removed'; // for the log
+
 type Files = Pick<FeatureContext, 'vault' | 'attachments'>;
 
 /** The newest first. */
@@ -79,7 +81,7 @@ export async function addSample(
       );
     }, ['sample']);
   } catch (error) {
-    await attachments.remove([id]);
+    await attachments.remove([id]).catch((failed) => logFailure(NOT_REMOVED, failed));
     throw error;
   }
   return { id };
@@ -104,7 +106,7 @@ export async function deleteSample({ vault, attachments }: Files, id: string): P
     await vault.flush();
     await attachments.remove([id]);
   } catch (error) {
-    logFailure('The files of a work sample could not be removed', error);
+    logFailure(NOT_REMOVED, error);
     throw new PlainError(FILES_LEFT);
   }
 }

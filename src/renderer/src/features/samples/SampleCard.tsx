@@ -29,10 +29,18 @@ export function SampleCard({ sample, assignments, onOpen, onDelete }: SampleCard
   const [asking, setAsking] = useState(false);
   const deleteButton = useRef<HTMLButtonElement>(null);
   const selectId = useId();
+  /** The newest title that could be saved. */
+  const lastTitle = useRef(title);
   // Both as one text, so that they are saved together and in order.
   const field = useAutoSave({
     value: JSON.stringify({ title, assignmentId }),
-    save: (json) => invoke('samples:update', { id, ...(JSON.parse(json) as typeof typed) }),
+    save: async (json) => {
+      const next = JSON.parse(json) as typeof typed;
+      if (next.title.trim()) lastTitle.current = next.title;
+      // Without a title it is refused, but the assignment is not to be lost with it.
+      else await invoke('samples:update', { id, title: lastTitle.current, assignmentId: next.assignmentId });
+      await invoke('samples:update', { id, ...next });
+    },
   });
   const typed = JSON.parse(field.text) as Pick<Sample, 'title' | 'assignmentId'>;
   const change = (next: Partial<typeof typed>) => field.setText(JSON.stringify({ ...typed, ...next }));
@@ -91,6 +99,7 @@ export function SampleCard({ sample, assignments, onOpen, onDelete }: SampleCard
 
 function Thumb({ sample: { id, type, title }, onOpen }: { sample: Sample; onOpen(): void }) {
   const [shown, setShown] = useState<{ url: string } | 'failed' | null>(null);
+  const problemId = useId();
 
   useEffect(() => {
     let gone = false;
@@ -117,9 +126,10 @@ function Thumb({ sample: { id, type, title }, onOpen }: { sample: Sample; onOpen
       id={openButtonId(id)}
       className="samples-thumb"
       aria-label={`Open “${title}”`}
+      aria-describedby={shown === 'failed' ? problemId : undefined}
       onClick={onOpen}
     >
-      {shown === 'failed' && <span>This work sample could not be opened.</span>}
+      {shown === 'failed' && <span id={problemId}>This work sample could not be opened.</span>}
       {/* Not to be dragged: that would put a readable copy on the desktop, or attach it once more. */}
       {shown && shown !== 'failed' && <img src={shown.url} alt={title} draggable={false} />}
     </button>

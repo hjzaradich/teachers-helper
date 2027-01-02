@@ -197,7 +197,7 @@ test('what cannot be used is refused in words, and the rest is attached', async 
     'notes.png: This kind of file cannot be used. Add a picture (PNG, JPEG or HEIC) or a PDF.',
     'locked.pdf: That PDF is locked with a password. Save a copy without one, and add that.',
     'long.pdf: That PDF has 60 pages. Save a copy with 50 or fewer, and add that.',
-    'heavy.pdf: This PDF is larger than 10 MB. Make a smaller copy, and add that.',
+    'heavy.pdf: This file is larger than 10 MB. Make a smaller copy, and add that.',
     'Lab photos: This could not be read. Add a file that is on this computer, not a folder.',
   ]);
   await expect(status(page, '1 file attached.')).toBeVisible();
@@ -238,8 +238,14 @@ test('two drops in a row are both attached, and a title and assignment are saved
   await expect(renamed.getByLabel('Title')).toHaveValue('Cell, first try');
   await expect(renamed.getByLabel('Assignment').locator('option:checked')).toHaveText('Cell model');
 
+  // An assignment chosen while there is no title is kept, and so is the title from before.
   await renamed.getByLabel('Title').fill('');
+  await renamed.getByLabel('Assignment').selectOption('Enzyme lab');
   await expect(renamed.getByRole('alert')).toHaveText('Type a title.');
+  const [{ assignmentId }] = (await invoke(page, 'samples:list', { studentId: ana })).filter(
+    ({ title }: { title: string }) => title === 'Cell, first try',
+  );
+  await expect(renamed.getByLabel('Assignment')).toHaveValue(assignmentId);
   await renamed.getByLabel('Title').fill('Cell');
   await expect(card(page, 'Cell').getByRole('alert')).toHaveCount(0);
 });
@@ -526,6 +532,13 @@ test('a sample that is damaged or gone says so, and the next one still shows', a
   writeFileSync(fileOf(first), 'damaged');
   rmSync(fileOf(second));
 
+  // One whose small picture cannot be shown either says so on its button.
+  await goTo(page, 'Classes');
+  rmSync(fileOf(first).replace('.tha', '.thumb.tha'));
+  await open(page, ana);
+  await expect(openButton(page, first.title)).toHaveAccessibleDescription('This work sample could not be opened.');
+  await expect(openButton(page, third.title)).toHaveAccessibleDescription('');
+
   await openButton(page, first.title).click();
   await expect(viewer(page, first.title).getByText('This work sample could not be opened.')).toBeVisible();
   await page.keyboard.press('ArrowRight');
@@ -613,4 +626,55 @@ test('a photo taken sideways shows upright in the viewer', async ({ launchApp, d
     return [image.width, image.height];
   }, id);
   expect(kept).toEqual([1500, 2000]);
+});
+
+test('the viewer says when a student is made up, and only then', async ({ launchApp, desktop }) => {
+  const ctx = await launchApp();
+  const { page } = ctx;
+  await completeFirstRun(ctx, PASSCODE);
+  await loadPractice(page);
+  const students: { id: string; name: string }[] = await invoke(page, 'students:list');
+  await open(page, students.find(({ name }) => name === 'Priya Raman')!.id);
+  await openButton(page, 'From gene to trait poster').click();
+  const note = page.getByRole('dialog').getByText('Practice class: these students are made up.');
+  await expect(note).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  await withStudent(page);
+  await attachButton(page).setInputFiles([put(desktop, 'poster.png', redAndBlue(300, 200))]);
+  await openButton(page, 'poster').click();
+  await expect.poll(() => naturalSize(page, 'poster')).toEqual([300, 200]);
+  await expect(note).toHaveCount(0);
+});
+
+test('a file dropped on the viewer is not attached', async ({ launchApp, desktop }) => {
+  const ctx = await launchApp();
+  const { page } = ctx;
+  await completeFirstRun(ctx, PASSCODE);
+  await withStudent(page);
+  await attachButton(page).setInputFiles([put(desktop, 'poster.pdf', makePdf())]);
+  await openButton(page, 'poster').click();
+  await expect(viewer(page, 'poster')).toBeVisible();
+  await drop(page, [put(desktop, 'dropped.pdf', makePdf())]);
+  await page.keyboard.press('Escape');
+  await expect(page.getByText('Drop to attach to this student')).toHaveCount(0);
+  // Files are attached in the order they come, so the dropped one would be there before this one.
+  await attachButton(page).setInputFiles([put(desktop, 'chosen.pdf', makePdf())]);
+  await expect(card(page, 'chosen')).toBeVisible();
+  await expect(cards(page)).toHaveCount(2);
+  await expect(card(page, 'dropped')).toHaveCount(0);
+});
+
+test('a page that is damaged says so, and the others show', async ({ launchApp, desktop }) => {
+  const ctx = await launchApp();
+  const { page } = ctx;
+  await completeFirstRun(ctx, PASSCODE);
+  await withStudent(page);
+  await attachButton(page).setInputFiles([put(desktop, 'report.pdf', makePdf({ pages: 3, badPage: 2 }))]);
+  await openButton(page, 'report').click();
+  await button(page, 'Actual size').click();
+  await expect.poll(() => ink(page, 'Page 1 of 3')).toBeGreaterThan(1000);
+  await expect(page.getByText('This page could not be shown.')).toBeVisible();
+  await pdfPage(page, 'Page 3 of 3').scrollIntoViewIfNeeded();
+  await expect.poll(() => ink(page, 'Page 3 of 3')).toBeGreaterThan(1000);
 });

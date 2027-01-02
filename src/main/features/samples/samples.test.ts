@@ -14,10 +14,12 @@ import { readSampleBytes } from './samples';
 import { makeLockedPdf, makePdf } from './testing';
 
 type Listener = (event: unknown, payload: unknown) => Promise<unknown>;
-const { listeners, system, thumbnails } = vi.hoisted(() => ({
+const { listeners, system, thumbnails, opened } = vi.hoisted(() => ({
   listeners: new Map<string, Listener>(),
   system: { isMac: false },
   thumbnails: { from: [] as string[] },
+  /** Every PDF the reader was asked to open. */
+  opened: [] as { destroyed: boolean }[],
 }));
 
 vi.mock('electron', () => ({
@@ -31,6 +33,21 @@ vi.mock('electron', () => ({
   },
   ipcMain: { handle: (channel: string, listener: Listener) => listeners.set(channel, listener) },
 }));
+vi.mock('unpdf', async (importOriginal) => {
+  const real = await importOriginal<typeof import('unpdf')>();
+  return {
+    ...real,
+    getResolvedPDFJS: async () => {
+      const reader = await real.getResolvedPDFJS();
+      const getDocument = (...args: Parameters<typeof reader.getDocument>) => {
+        const task = reader.getDocument(...args);
+        opened.push(task);
+        return task;
+      };
+      return { ...reader, getDocument };
+    },
+  };
+});
 vi.mock('../../platform', () => ({
   isWindows: false,
   get isMac() {
@@ -39,7 +56,16 @@ vi.mock('../../platform', () => ({
 }));
 
 const MB = 1024 * 1024;
-const jpeg = (size = 200) => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(size - 4, 7)]);
+/** The head of a JPEG, as a camera writes it: first a note of its own, which holds a small picture, then the size. */
+const jpegHead = (width: number, height: number) => {
+  const size = (w: number, h: number) => [0xff, 0xc0, 0, 11, 8, h >> 8, h & 255, w >> 8, w & 255, 1, 1, 0x11, 0];
+  const small = [0xff, 0xd8, ...size(9000, 9000)];
+  return Buffer.from([0xff, 0xd8, 0xff, 0xe1, 0, small.length + 2, ...small, 0xff, ...size(width, height)]);
+};
+const jpeg = (size = 200, width = 2000, height = 1500) => {
+  const head = jpegHead(width, height);
+  return Buffer.concat([head, Buffer.alloc(size - head.length, 7)]);
+};
 const AT = '2027-01-08T15:00:00.000Z';
 
 let root: string;
@@ -139,6 +165,10 @@ describe('samples:add', () => {
     ['a PDF that says it is a picture', { bytes: makePdf() }],
     ['a picture that says it is a PDF', { type: 'application/pdf' as const }],
     ['nothing', { bytes: Buffer.alloc(0) }],
+    ['a picture that is too wide', { bytes: jpeg(200, 2001, 100) }],
+    ['a picture that is too high', { bytes: jpeg(200, 100, 2001) }],
+    ['a picture that ends before its size', { bytes: jpeg().subarray(0, 24) }],
+    ['a picture without a size', { bytes: Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(200, 7)]) }],
     ['a PDF that is damaged', { type: 'application/pdf' as const, bytes: Buffer.from('%PDF-1.4 and no more') }],
     ['a thumbnail that is no JPEG', { thumb: Buffer.from('only text') }],
     ['a thumbnail that is too large', { thumb: jpeg(MB + 1) }],
@@ -149,7 +179,7 @@ describe('samples:add', () => {
 
   it('refuses what is over the limits, in words', async () => {
     expect(await ask('samples:add', sample({ bytes: jpeg(10 * MB + 1) }))).toMatchObject({
-      message: 'That file is larger than 10 MB. Make a smaller copy, and add that.',
+      message: 'This file is larger than 10 MB. Make a smaller copy, and add that.',
     });
     expect(await ask('samples:add', sample({ type: 'application/pdf', bytes: makePdf({ pages: 51 }) }))).toMatchObject({
       message: 'That PDF has 51 pages. Save a copy with 50 or fewer, and add that.',
@@ -157,6 +187,8 @@ describe('samples:add', () => {
     expect(await ask('samples:add', sample({ type: 'application/pdf', bytes: makeLockedPdf() }))).toMatchObject({
       message: 'That PDF is locked with a password. Save a copy without one, and add that.',
     });
+    // The reader lets go of each, also of one it could not open.
+    expect(opened.slice(-2).map(({ destroyed }) => destroyed)).toEqual([true, true]);
     expect([files(), rows()]).toEqual([[], 0]);
     expect((await ask('samples:add', sample({ bytes: jpeg(10 * MB) }))).ok).toBe(true);
   });
@@ -200,6 +232,16 @@ describe('samples:add', () => {
     expect((await ask('samples:add', sample())).ok).toBe(false);
     expect([files(), rows()]).toEqual([[], 0]);
     expect(logged.mock.calls).toEqual([['samples:add failed', 'ENOSPC']]);
+  });
+
+  it('says what went wrong first, also if the files cannot be removed again', async () => {
+    vi.spyOn(attachments, 'write').mockRejectedValue(Object.assign(new Error(dir), { code: 'ENOSPC' }));
+    vi.spyOn(attachments, 'remove').mockRejectedValue(Object.assign(new Error(dir), { code: 'EPERM' }));
+    expect((await ask('samples:add', sample())).ok).toBe(false);
+    expect(logged.mock.calls).toEqual([
+      ['The files of a work sample could not be removed', 'EPERM'],
+      ['samples:add failed', 'ENOSPC'],
+    ]);
   });
 
   it('writes one sample at a time, each with its row before the next', async () => {

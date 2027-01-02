@@ -1,8 +1,8 @@
 // Made-up files for tests, here and end to end.
 import { randomBytes } from 'node:crypto';
 
-/** A PDF with `pages` pages, each with the same line of `text`. */
-export function makePdf({ pages = 1, text = 'A made-up lab report', trailer = '', extra = [] as string[] } = {}): Buffer {
+/** A PDF with `pages` pages, each with the same line of `text`. The page `badPage` leads back to the list of pages, so it cannot be read. */
+export function makePdf({ pages = 1, text = 'A made-up lab report', trailer = '', extra = [] as string[], badPage = 0 } = {}): Buffer {
   const drawing = `0 0 0 rg 0 300 100 100 re f BT /F1 24 Tf 20 100 Td (${text}) Tj ET`;
   const kids = Array.from({ length: pages }, (_, i) => `${4 + i} 0 R`).join(' ');
   const objects = [
@@ -11,8 +11,10 @@ export function makePdf({ pages = 1, text = 'A made-up lab report', trailer = ''
     `<< /Length ${drawing.length} >>\nstream\n${drawing}\nendstream`,
     ...Array.from(
       { length: pages },
-      () =>
-        '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 400] /Contents 3 0 R /Resources << /Font << /F1 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> >> >> >>',
+      (_, i) =>
+        i + 1 === badPage
+          ? '<< /Type /Pages /Kids [2 0 R] /Count 1 >>'
+          : '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 400] /Contents 3 0 R /Resources << /Font << /F1 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> >> >> >>',
     ),
     ...extra,
   ];

@@ -66,6 +66,7 @@ export function SamplesPanel({ studentId }: { studentId: string }) {
         <SampleViewer
           samples={samples}
           sample={viewed}
+          practice={student.data?.practice ?? false}
           onShow={setViewedId}
           onClose={() => {
             setViewedId(null);

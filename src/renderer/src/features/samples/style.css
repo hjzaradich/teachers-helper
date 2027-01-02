@@ -175,6 +175,13 @@
   color: var(--ink-quiet);
 }
 
+/* The note lies against the header, from edge to edge. */
+.samples-viewer .practice-note {
+  margin: 0;
+  padding-inline: var(--space-4);
+  border-radius: 0;
+}
+
 .samples-viewer button[aria-disabled='true'] {
   opacity: 0.45;
 }

@@ -1,12 +1,10 @@
 import type { SamplesInvoke } from '../../../../shared/contract/samples';
+import { MAX_SAMPLE_BYTES, TOO_LARGE, WRONG_TYPE } from '../../../../shared/samples/limits';
 import { invoke } from '../../api';
 import { pdfThumb, prepareImage } from '../../sample-image';
 
-const MAX_PDF_MB = 10;
-const WRONG_TYPE = 'This kind of file cannot be used. Add a picture (PNG, JPEG or HEIC) or a PDF.';
 const UNREADABLE = 'This could not be read. Add a file that is on this computer, not a folder.';
 const NOT_ON_DISK = 'This is not a file on this computer yet. Save it first, then add it.';
-const TOO_LARGE = `This PDF is larger than ${MAX_PDF_MB} MB. Make a smaller copy, and add that.`;
 
 type Prepared = Pick<SamplesInvoke['samples:add'][0], 'type' | 'bytes' | 'thumb'>;
 
@@ -39,7 +37,7 @@ export async function prepare(file: File): Promise<Prepared> {
       return { type: 'image/jpeg', ...(await prepareImage(new Blob([new Uint8Array(jpeg)]))) };
     }
     case 'pdf': {
-      if (file.size > MAX_PDF_MB * 1024 * 1024) throw new Error(TOO_LARGE);
+      if (file.size > MAX_SAMPLE_BYTES) throw new Error(TOO_LARGE);
       const bytes = await read(file);
       return { type: 'application/pdf', bytes, thumb: await pdfThumb(bytes) };
     }

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type DragEvent, type KeyboardEvent } from 'react';
 import type { Sample } from '../../../../shared/contract/samples';
 import { invoke } from '../../api';
+import { PracticeNote } from '../../components/PracticeNote';
 import { inTurn } from './in-turn';
 import { PdfPage } from './PdfPage';
 import { pdfSizes, type PageSize } from './pdf-sizes';
@@ -10,6 +11,8 @@ interface SampleViewerProps {
   samples: Sample[];
   /** The one that is shown. */
   sample: Sample;
+  /** The student is made up. */
+  practice: boolean;
   onShow(id: string): void;
   onClose(): void;
 }
@@ -18,7 +21,7 @@ interface SampleViewerProps {
 const keepOut = (event: DragEvent) => event.stopPropagation();
 
 /** Shows the samples of a student over the page, one at a time. It is open for as long as it is on the page. */
-export function SampleViewer({ samples, sample, onShow, onClose }: SampleViewerProps) {
+export function SampleViewer({ samples, sample, practice, onShow, onClose }: SampleViewerProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [fit, setFit] = useState(true);
   const at = samples.indexOf(sample);
@@ -74,6 +77,7 @@ export function SampleViewer({ samples, sample, onShow, onClose }: SampleViewerP
           Close
         </button>
       </header>
+      {practice && <PracticeNote />}
       {/* Made anew for each sample, so that nothing of the last one can show under this one's title. */}
       <SampleBody key={sample.id} sample={sample} fit={fit} />
     </dialog>
