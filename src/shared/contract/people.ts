@@ -75,6 +75,9 @@ export interface NoteFilter {
   to: string | null;
 }
 
+/** A form whose fields are kept as she types them, so that a lock does not cost her the work. */
+export type DraftForm = 'contact' | 'task' | 'tag';
+
 export interface PeopleInvoke {
   'classes:list': [void, ClassInfo[]];
   /** `former` are the students who left this class and can be added back. */
@@ -121,6 +124,10 @@ export interface PeopleInvoke {
   'contacts:delete': [{ id: string }, void];
   /** As for a note. */
   'contacts:undoDelete': [{ id: string }, void];
+  /** `studentId` is null for a form that names no student. */
+  'people:getDraft': [{ form: DraftForm; studentId: string | null }, Record<string, string> | null];
+  /** `fields` of null drops it. */
+  'people:setDraft': [{ form: DraftForm; studentId: string | null; fields: Record<string, string> | null }, void];
 }
 
 export const PEOPLE_CHANNELS: Record<keyof PeopleInvoke, true> = {
@@ -161,4 +168,6 @@ export const PEOPLE_CHANNELS: Record<keyof PeopleInvoke, true> = {
   'contacts:save': true,
   'contacts:delete': true,
   'contacts:undoDelete': true,
+  'people:getDraft': true,
+  'people:setDraft': true,
 };
