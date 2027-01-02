@@ -1,5 +1,5 @@
 import type { ElectronApplication, Locator, Page } from '@playwright/test';
-import { completeFirstRun, expect, goTo, lastNotes, loadPractice, test, unlock } from './fixtures';
+import { completeFirstRun, expect, goTo, lastNotes, loadPractice, mainWindow, test, unlock } from './fixtures';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const seat = (page: Page, row: number, n: number, who: string) => button(page, `Row ${row}, seat ${n}: ${who}`);
@@ -396,7 +396,7 @@ test('in a small window the chart scrolls sideways and the note panel stays insi
   const ctx = await launchApp();
   const { app, page } = ctx;
   await completeFirstRun(ctx, 'correct horse');
-  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(800, 600));
+  await (await mainWindow(app)).evaluate((win) => win.setContentSize(800, 600));
   const names = Array.from({ length: 12 }, (_, i) => `Pupil${i + 1} Test`);
   const { id, idOf } = await withClass(page, names);
   await invoke(page, 'classes:setGrid', { id, rows: 2, cols: 12 });

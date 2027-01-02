@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import type { ElectronApplication, Page } from '@playwright/test';
-import { addTask, completeFirstRun, expect, test, unlock } from './fixtures';
+import { addTask, completeFirstRun, expect, mainWindow, test, unlock } from './fixtures';
 
 test('a backup brings the data back after the data files are lost', async ({ launchApp, relaunch, userDataDir }) => {
   const ctx = await launchApp(); await completeFirstRun(ctx, 'correct horse'); await addTask(ctx.page, 'Order yeast');
@@ -336,7 +336,8 @@ test('a backup folder that does not answer holds up a quit only for a while', as
   mkdirSync(`${dir}/stuck`); execFileSync('mkfifo', [`${dir}/stuck/manifest.json`]);
   await app.evaluate(() => { (globalThis as any).__thTest.backupLimitMs = 1000; });
   const exited = new Promise((done) => app.process().once('exit', done));
-  const isVisible = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isVisible());
+  const main = await mainWindow(app);
+  const isVisible = () => main.evaluate((win) => win.isVisible());
   await app.evaluate(({ app }) => void setTimeout(() => app.quit()));
   await expect.poll(isVisible, { intervals: [50] }).toBe(false);
   await exited;

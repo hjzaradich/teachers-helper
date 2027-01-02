@@ -78,7 +78,8 @@ test('a print that never ends holds up neither a lock nor a quit', async ({ laun
     });
     void (globalThis as any).__thTest.printSample();
   });
-  await expect.poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)).toBe(2);
+  // With the hidden one of quick capture.
+  await expect.poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)).toBe(3);
   await page.getByRole('button', { name: 'Lock' }).click();
   await expect(page.getByRole('button', { name: 'Unlock' })).toBeVisible();
   const ended = new Promise((done) => app.process().once('exit', (code) => done(code)));

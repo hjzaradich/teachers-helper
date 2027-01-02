@@ -1,5 +1,5 @@
 import { mkdirSync, readFileSync, rmdirSync } from 'node:fs';
-import { addTask, completeFirstRun, expect, test, unlock } from './fixtures';
+import { addTask, completeFirstRun, expect, mainWindow, test, unlock } from './fixtures';
 
 test('a task survives quitting and reopening, and is not readable on disk', async ({ launchApp, relaunch, userDataDir }) => {
   const ctx = await launchApp(); await completeFirstRun(ctx, 'correct horse');
@@ -29,10 +29,9 @@ test('quitting several times at once saves the last change and never shows the u
   // The page may be gone before it can report what it was told, so note it where it is sent.
   let sent = '';
   ctx.app.process().stderr!.on('data', (text) => (sent += text));
-  await ctx.app.evaluate(({ BrowserWindow }) => {
-    const { webContents } = BrowserWindow.getAllWindows()[0];
+  await (await mainWindow(ctx.app)).evaluate(({ webContents }) => {
     const send = webContents.send.bind(webContents);
-    webContents.send = (channel, ...args) => {
+    webContents.send = (channel: string, ...args: unknown[]) => {
       process.stderr.write(`sent ${channel}\n`);
       send(channel, ...args);
     };
@@ -63,8 +62,9 @@ test('if the last save fails, quitting leaves the app open with everything in it
   await addTask(page, 'Label the beakers');
 
   // With the window hidden, it has to come back.
-  const isVisible = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isVisible());
-  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close());
+  const main = await mainWindow(app);
+  const isVisible = () => main.evaluate((win) => win.isVisible());
+  await main.evaluate((win) => win.close());
   expect(await isVisible()).toBe(false);
   await app.evaluate(({ app }) => app.quit());
   await expect.poll(isVisible).toBe(true);

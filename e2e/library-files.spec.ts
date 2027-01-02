@@ -156,7 +156,7 @@ test('takes what is dropped anywhere on the page of a unit', async ({ launchApp,
   await drag(page, [path.join(desktop, 'notes.pdf')]);
   await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible();
   expect(page.url()).toBe(before);
-  expect(app.windows()).toHaveLength(1);
+  expect(app.windows()).toHaveLength(2); // with the hidden one of quick capture
 });
 
 test('says that it is adding, also after she has been on another page', async ({ launchApp, documentsDir, desktop }) => {

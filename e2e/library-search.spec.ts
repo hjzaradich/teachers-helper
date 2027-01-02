@@ -2,7 +2,7 @@ import { realpathSync } from 'node:fs';
 import { copyFile, mkdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { ElectronApplication, Page } from '@playwright/test';
-import { completeFirstRun, expect, goTo, test } from './fixtures';
+import { completeFirstRun, expect, goTo, mainWindow, test } from './fixtures';
 
 const DONT_ALLOW =
   "If your Mac asked about your Documents folder and you chose Don't Allow, turn it on in System Settings, Privacy & Security, Files and Folders, then quit and reopen the app.";
@@ -25,8 +25,8 @@ const answerWith = (app: ElectronApplication, { names = [], error, ...rest }: An
     ipcMain.handle('library:search', () => (error ? { ok: false, message: error } : { ok: true, value }));
   }, { names, error, rest });
 /** As when something in the library changed. */
-const changeLibrary = (app: ElectronApplication) =>
-  app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send('data:changed', { tables: ['material'] }));
+const changeLibrary = async (app: ElectronApplication) =>
+  (await mainWindow(app)).evaluate((win) => win.webContents.send('data:changed', { tables: ['material'] }));
 
 /** The folder of the course, with each file in its unit. */
 async function fill(documentsDir: string, files: Record<string, string | { sample: string }>): Promise<string> {

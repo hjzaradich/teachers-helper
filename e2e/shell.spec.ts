@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, rmdirSync, rmSync, writeFileSync } from 'node:fs';
 import type { ElectronApplication, Page } from '@playwright/test';
-import { addTask, completeFirstRun, expect, goTo, test, unlock } from './fixtures';
+import { addTask, completeFirstRun, expect, goTo, mainWindow, test, unlock } from './fixtures';
 
 test('the sidebar lists the seven areas in order and navigates', async ({ launchApp }) => {
   const ctx = await launchApp(); await completeFirstRun(ctx, 'correct horse');
@@ -140,8 +140,7 @@ test('what the search box would open is in sight once she has typed', async ({ l
   await expect(first).toBeInViewport({ ratio: 1 });
 });
 
-const isVisible = (app: ElectronApplication) =>
-  app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isVisible());
+const isVisible = async (app: ElectronApplication) => (await mainWindow(app)).evaluate((win) => win.isVisible());
 
 const clickLockInMenu = (app: ElectronApplication) =>
   app.evaluate(({ Menu }) => {
@@ -177,7 +176,7 @@ test('a lock or quit that cannot write the keys file says so and stays open', as
   await completeFirstRun(ctx, 'correct horse');
   const inTheWay = `${userDataDir}/vault.keys.json.tmp`;
   const banner = page.getByText(NOT_SAVED);
-  const hide = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close());
+  const hide = async () => (await mainWindow(app)).evaluate((win) => win.close());
   const attempts = [
     () => page.getByRole('button', { name: 'Lock', exact: true }).click(),
     async () => { await hide(); await clickLockInMenu(app); },
