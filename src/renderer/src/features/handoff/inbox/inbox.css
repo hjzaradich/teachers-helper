@@ -236,3 +236,35 @@
 .handoff-bar button {
   scroll-margin-block: 0;
 }
+
+/* A rubric. Its fields are those of the rubric editor. */
+
+.handoff-rubric {
+  margin-top: var(--space-5);
+  overflow-wrap: anywhere;
+}
+
+.handoff-total {
+  margin: 0;
+  font-weight: 600;
+}
+
+/* The criterion and what it rests on belong together. */
+.handoff-rubric .grade-criterion {
+  margin-bottom: 0;
+}
+
+.handoff-basis {
+  margin: var(--space-2) 0 var(--space-5);
+  color: var(--ink-quiet);
+  font-size: var(--text-small);
+  white-space: pre-line;
+}
+
+.handoff-levels {
+  padding-left: var(--space-5);
+}
+
+.handoff-levels li {
+  margin-bottom: var(--space-2);
+}

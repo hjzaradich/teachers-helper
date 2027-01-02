@@ -211,6 +211,13 @@ function StateOf({ draft: { type, state, newerId, becameId } }: { draft: Draft }
 
 /** What an approved draft became and where that is. Slides are not here, because their view offers the file. */
 const BECAME = {
+  'rubric-draft': {
+    list: 'rubrics:list',
+    table: 'rubric',
+    address: '/grading/rubrics',
+    go: 'Go to the rubric',
+    gone: 'That rubric is no longer there.',
+  },
   'lab-draft': { list: 'labs:list', table: 'lab', address: '/teaching/labs', go: 'Go to the lab', gone: 'That lab is no longer there.' },
   'lesson-outline': {
     list: 'outlines:list',
