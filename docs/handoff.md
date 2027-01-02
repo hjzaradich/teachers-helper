@@ -6,8 +6,8 @@
 |---|---|---|---|
 | 0. An app that installs | `docs/superpowers/plans/2027-01-01-m0-installable-shell.md` | `m0-installable-shell` | Finished 2027-01-01, on `main`. Not published on its own: see "Handed to the teacher" |
 | 1. Day-one tools | `docs/superpowers/plans/2027-01-01-m1-day-one-tools.md` | `m1-day-one-tools` | Finished 2027-01-01, on `main`. Published as `v0.2.0` on 2027-01-02 |
-| 2. Students, on a practice class | `docs/superpowers/plans/2027-01-01-m2-students.md` | `m2-students` | Finished 2027-01-02, on `main` as version 0.3.0. Waits to be published |
-| 3. Claude hand-off | `docs/superpowers/plans/2027-01-01-m3-claude-handoff.md` | `m3-claude-handoff`, made only once `v0.3.0` is out of the way | Built and reviewed 2027-01-02 as version 0.4.0, on `claude/project-thread-s839ru`. Left: a green Mac run, a try in the Windows test copy, the merge to `main` |
+| 2. Students, on a practice class | `docs/superpowers/plans/2027-01-01-m2-students.md` | `m2-students` | Finished 2027-01-02, on `main` as version 0.3.0. Not published by itself: it goes out with 0.4.0 |
+| 3. Claude hand-off | `docs/superpowers/plans/2027-01-01-m3-claude-handoff.md` | `m3-claude-handoff` | Built and reviewed 2027-01-02 as version 0.4.0. Left: a green Mac run, a try in the Windows test copy, the merge to `main` |
 
 Last change: 2027-01-02. Milestone 3 is built. What was decided and put off is in `docs/m1-decisions.md`, `docs/m2-decisions.md` and `docs/m3-decisions.md`, and under "Milestone 0: decisions and deferred items" at the end of this file for Milestone 0.
 
@@ -15,7 +15,7 @@ The task-by-task record of a running milestone is its ledger, `.superpowers/sdd/
 
 ## Waiting on the project owner
 
-- 2027-01-02: publish `v0.3.0` from `main`, after a try in the Windows test copy. The steps are under "Publishing a build".
+- 2027-01-02: try version 0.4.0 in the Windows test copy, which opens `m3-claude-handoff`. Then, once it is on `main`, publish `v0.4.0` from `main`. The steps are under "Publishing a build".
 - Optional: the branch `mac-test/v0.0.1` can be deleted now that the release exists.
 - 2027-01-01, optional: the branch `mac-test/probe` is left over from a push test before hand-over. It holds nothing of its own and can be deleted from the repository's Branches page. Sessions cannot delete branches.
 
@@ -28,6 +28,7 @@ Each build passed on goes here: date, version, link, and what came back.
 - 2027-01-01, `v0.0.1` (install trial): https://github.com/hjzaradich/teachers-helper/releases/tag/v0.0.1. Installed and opened on the teacher's Mac the same day, showing its window as expected. The signing fallback is not needed.
 - `v0.1.0` was not published. The project owner chose on 2027-01-01 to skip it, because Milestone 0 alone gives the teacher little to use. Her next version after the trial is `v0.2.0`, the first with the day-one tools. The Mac checklist for Milestone 0 was folded into `docs/mac-checklist-m1.md`.
 - 2027-01-02, `v0.2.0` (day-one tools): https://github.com/hjzaradich/teachers-helper/releases/tag/v0.2.0. Both installers are there. The links to the `arm64` installer, `docs/install.md` and `docs/mac-checklist-m1.md` went to the project owner to pass on. Her checklist answers are awaited.
+- `v0.3.0` was not published. The project owner chose on 2027-01-02 to go straight to `v0.4.0`, which contains it. Its Mac checks were folded into `docs/mac-checklist-m3.md`.
 
 ## Setting up the Project
 
