@@ -447,6 +447,25 @@ test('a criterion is scored down the class with one key each, and Final locks th
   await expect(current(page)).toHaveAttribute('data-student', ids[3]);
   await expect.poll(async () => Object.keys((await stored(page)).entries[3].levels).length).toBe(1);
 
+  // Delete pressed in another student's row, and kept: the next key is for that student.
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('c');
+  await page.keyboard.type('Units.');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('ArrowUp');
+  await expect(current(page)).toHaveAttribute('data-student', ids[3]);
+  const below = page.locator(`.grade-score-row[data-student="${ids[4]}"]`);
+  await below.getByRole('button', { name: 'Delete' }).click();
+  await button(page, 'Keep it').click();
+  await expect(current(page)).toHaveAttribute('data-student', ids[4]);
+  await page.keyboard.press('2');
+  await expect.poll(async () => Object.keys((await stored(page)).entries[4].levels).length).toBe(2);
+  expect(Object.keys((await stored(page)).entries[3].levels)).toHaveLength(1);
+  await below.getByRole('button', { name: 'Delete' }).click();
+  await button(page, 'Delete comment').click();
+  await page.keyboard.press('ArrowUp');
+  await expect(current(page)).toHaveAttribute('data-student', ids[3]);
+
   // By student shows the same student and criterion.
   await page.keyboard.press('c');
   await page.keyboard.type('Label the axes.');
@@ -461,12 +480,19 @@ test('a criterion is scored down the class with one key each, and Final locks th
   await final.getByRole('button', { name: sheet.entries[5].student.name }).click();
   await expect(page.getByText('Student 6 of 30')).toBeVisible();
   await expect(current(page)).toBeFocused();
+  await expect(current(page).getByRole('heading')).toContainText(criterionTwo.name);
+  await toggle(page, 'By criterion').click();
+  await final.getByRole('button', { name: sheet.entries[6].student.name }).click();
+  await expect(current(page)).toHaveAttribute('data-student', ids[6]);
+  await expect(page.getByRole('heading', { level: 2, name: new RegExp(criterionTwo.name) })).toBeVisible();
+  await toggle(page, 'By student').click();
   await final.getByRole('button', { name: sheet.entries[3].student.name }).click();
 
   for (const studentId of ids.filter((_: string, i: number) => i !== 2)) {
     await invoke(page, 'scores:setStatus', { assignmentId, studentId, status: 'excused' });
   }
   await expect(roster(page).last()).toContainText('Excused');
+  await expect(final.getByRole('alert')).toHaveText('29 students are still to score.');
   // Marked at once after typing: what is typed is stored first.
   await page.getByRole('textbox').fill('Label both axes.');
   await button(page, 'Mark as final').click();
@@ -512,5 +538,13 @@ test('a criterion is scored down the class with one key each, and Final locks th
   await expect(page.getByRole('textbox')).toHaveCount(1);
   expect((await stored(page)).final).toBe(false);
   expect((await invoke(page, 'scores:get', { assignmentId, classId })).final).toBe(false);
+
+  await button(page, 'Mark as final').click();
+  await expect(final.getByText('✓ Final.')).toBeVisible();
+  await failWith(ctx.app, 'scores:setFinal', 'The disk is full.');
+  await button(page, 'Reopen').click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Reopen' }).click();
+  await expect(final.getByRole('alert')).toHaveText('The disk is full.');
+  await expect(button(page, 'Reopen')).toBeFocused();
   expect(problems).toEqual([]);
 });

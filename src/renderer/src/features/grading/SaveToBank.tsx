@@ -1,7 +1,7 @@
 // The small form behind "Save to the bank" beside a comment that was given.
 import { useId, useState, type FormEvent, type KeyboardEvent } from 'react';
 import type { BankComment } from '../../../../shared/contract/grading';
-import { NAMES_CLASSMATE } from '../../../../shared/grading/comment-text';
+import { ALSO_NAMES, NAMES_CLASSMATE } from '../../../../shared/grading/comment-text';
 import type { CommentKind } from '../../../../shared/people/types';
 import { invoke } from '../../api';
 import { ErrorText } from '../../components/ErrorText';
@@ -68,7 +68,7 @@ export function SaveToBank({ useId: commentUseId, bank, hidden, kind = 'praise',
         </div>
       </div>
       <ErrorText text={missing ? 'Give the comment a topic.' : null} id={problemId} />
-      <ErrorText text={hidden && error?.startsWith('This comment also names') ? NAMES_CLASSMATE : error} />
+      <ErrorText text={hidden && error?.startsWith(ALSO_NAMES) ? NAMES_CLASSMATE : error} />
       <div className="actions">
         <button type="button" onClick={cancel}>
           Cancel

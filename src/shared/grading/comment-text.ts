@@ -158,20 +158,30 @@ export function otherNameIn(text: string, student: Named, others: Named[]): stri
   return left ? rest.slice(...left) : null;
 }
 
-const surnameOf = (student: Named) => plainFullName(student).split(' ').slice(1).join(' ');
+/** Words within a name that say nothing alone: de la Cruz, van der Berg. */
+const PARTICLE = /^(al|bin|da|das|de|del|della|der|den|di|dos|du|el|la|le|st\.?|van|von|y)$/i;
+
+/** Every middle and last name, and each half of a hyphenated one. */
+const laterNames = (student: Named): string[] =>
+  plainFullName(student)
+    .split(/\s+/)
+    .slice(1)
+    .flatMap((word) => [word, ...word.split('-')])
+    .filter((word) => word && !PARTICLE.test(word));
+
+/** How a refusal to put a comment in the bank begins, when it names another student. */
+export const ALSO_NAMES = 'This comment also names ';
 
 export const NAMES_CLASSMATE = 'This comment names a classmate. Show names to read it.';
 const HOLDS_SURNAME = 'This comment holds a last name. Show names to read it.';
 
 /**
- * With names hidden, why a comment cannot be shown even with this student's name taken out, or null. A last
- * name alone is not found by `takeNameOut`, which has `{name}` stand for the first.
+ * With names hidden, why a comment cannot be shown even with this student's name taken out, or null. A
+ * middle or last name alone is not found by `takeNameOut`, which has `{name}` stand for the first.
  */
 export function withheld(text: string, student: Named, others: Named[]): string | null {
   if (otherNameIn(text, student, others) !== null) return NAMES_CLASSMATE;
-  const surnames = [student, ...others].map(surnameOf).filter(Boolean);
-  // Also the last word alone, as in "de la Cruz".
-  const forms = [...surnames, ...surnames.map((surname) => surname.split(' ').pop()!)];
+  const forms = [student, ...others].flatMap(laterNames);
   const rest = takeNameOut(text, student).split(PLACE).join(' ');
   return spansOf(rest, forms).length > 0 ? HOLDS_SURNAME : null;
 }

@@ -18,7 +18,8 @@ interface Props {
 }
 
 export function FinalPanel({ entries, final, store, who, onGo }: Props) {
-  const [failure, setFailure] = useState<{ of: Failure; open: number } | null>(null);
+  // Why the last try did not work, until the next one.
+  const [failure, setFailure] = useState<Failure | null>(null);
   const [asking, setAsking] = useState(false);
   const [listed, setListed] = useState(false);
   const open = entries.filter((e) => e.status === 'open');
@@ -40,7 +41,7 @@ export function FinalPanel({ entries, final, store, who, onGo }: Props) {
     const of = await store.markFinal();
     if (!of) return;
     focusNext.current = false;
-    setFailure({ of, open: open.length });
+    setFailure(of);
     setListed(true);
   };
 
@@ -49,7 +50,10 @@ export function FinalPanel({ entries, final, store, who, onGo }: Props) {
     setFailure(null);
     focusNext.current = true;
     const of = await store.reopen();
-    if (of) setFailure({ of, open: open.length });
+    if (!of) return;
+    focusNext.current = false;
+    setFailure(of);
+    reopenButton.current?.focus();
   };
 
   const waiting = open.length === 1 ? '1 student is still to score' : `${open.length} students are still to score`;
@@ -99,7 +103,7 @@ export function FinalPanel({ entries, final, store, who, onGo }: Props) {
           }}
         />
       )}
-      <ErrorText text={failure && failure.open === open.length ? failure.of.say(who(failure.of.studentId)) : null} />
+      <ErrorText text={failure ? failure.say(who(failure.studentId)) : null} />
     </section>
   );
 }

@@ -154,8 +154,15 @@ export function ByCriterion({ sheet, comments, store, hidden, locked, studentId,
               tabIndex={-1}
               // Not for the focus that a click gives: the rows would move from under the pointer.
               onFocus={(event) => !current && event.target.matches(':focus-visible') && onGo(id, at)}
-              onClick={(event) => {
-                if (!current && !(event.target as Element).closest('button, form, [role="listbox"]')) goTo(id);
+              // Anything pressed in the row, so that the next key is for this student. Before the button's own step,
+              // which may go on to another row.
+              onClickCapture={(event) => {
+                if (current) return;
+                onGo(id, at);
+                setPicking(null);
+                setNoting(null);
+                // A button or a box keeps the focus it was given.
+                if (!(event.target as Element).closest('button, textarea, form')) setFocus({ row: id });
               }}
             >
               <div className="grade-class-line">

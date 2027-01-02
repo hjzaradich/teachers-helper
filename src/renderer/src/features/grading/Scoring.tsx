@@ -61,6 +61,11 @@ function Sheet({ assignmentId, classId }: { assignmentId: string; classId: strin
     go(studentId, row);
     setVisit((n) => n + 1);
   };
+  /** To where this student is not yet scored. */
+  const visitOpen = (studentId: string) => {
+    const levels = entries.find((e) => e.student.id === studentId)?.levels ?? {};
+    visitTo(studentId, Math.max(0, criteria.findIndex((c) => !levels[c.id])));
+  };
   const who = (studentId: string) => calledBy(entries.find((e) => e.student.id === studentId)?.student);
 
   // Who she starts on is fixed as soon as the sheet is there: a mark would otherwise change who is first to score.
@@ -129,7 +134,7 @@ function Sheet({ assignmentId, classId }: { assignmentId: string; classId: strin
                 final={sheet.final}
                 store={store}
                 who={who}
-                onGo={(studentId) => visitTo(studentId, 0)}
+                onGo={visitOpen}
               />
             </>
           )}

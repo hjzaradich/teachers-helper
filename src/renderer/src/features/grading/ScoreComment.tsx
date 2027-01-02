@@ -31,6 +31,8 @@ export function ScoreComment({ comment, label, bank, store, student, classmates,
   const textId = useId();
   const afterPointer = useAfterPointer();
 
+  // An edit that was not taken.
+  const [tooLong, setTooLong] = useState(false);
   const hidden = classmates !== null;
   const typed = hidden ? draft : null;
   // Not while she is typing: a few letters of a word may make a name, and the box must not go from under her.
@@ -38,10 +40,14 @@ export function ScoreComment({ comment, label, bank, store, student, classmates,
   const shown = typed?.typed ?? (hidden ? takeNameOut(comment.text, student) : comment.text);
 
   const write = (value: string) => {
-    if (!hidden) return store.type(comment.key, value);
     const from = typed?.from ?? comment.text;
-    setDraft({ from, typed: value });
-    store.type(comment.key, retype(from, value, student).slice(0, COMMENT_LIMITS.text));
+    const words = hidden ? retype(from, value, student) : value;
+    // {name} can grow into a longer name than the box has room for.
+    const over = words.length > COMMENT_LIMITS.text;
+    setTooLong(over);
+    if (over) return;
+    if (hidden) setDraft({ from, typed: value });
+    store.type(comment.key, words);
   };
 
   const remove = () => {
@@ -73,6 +79,7 @@ export function ScoreComment({ comment, label, bank, store, student, classmates,
             onBlur={(event) => {
               const field = event.target;
               setDraft(null);
+              setTooLong(false);
               // Not when only the window is left, or she is back in it. And an empty box that went away at once
               // would move what she is clicking.
               afterPointer(() => {
@@ -87,6 +94,9 @@ export function ScoreComment({ comment, label, bank, store, student, classmates,
           />
         </>
       )}
+      <ErrorText
+        text={tooLong ? `That would make the comment longer than ${COMMENT_LIMITS.text} characters. Shorten it first.` : null}
+      />
       <ErrorText text={comment.error && `This comment is not saved yet. ${comment.error}`} />
       <div className="grade-given-buttons">
         {comment.id && comment.text.trim() && !why && (

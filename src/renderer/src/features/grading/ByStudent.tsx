@@ -93,7 +93,17 @@ export function ByStudent({ sheet, entry, comments, store, classmates, locked, a
       index < criteria.length ? c.criterionId === criteria[index]!.id : !criteria.some(({ id }) => id === c.criterionId),
     );
     return (
-      <Row key={criterionIdAt(index) ?? 'overall'} index={index} current={current} onAt={onAt}>
+      <Row
+        key={criterionIdAt(index) ?? 'overall'}
+        index={index}
+        current={current}
+        onAt={onAt}
+        onPress={() => {
+          // The bank stays with the row it was opened in.
+          setPicking(false);
+          onAt(index);
+        }}
+      >
         {(headingId) => (
           <>
             <h3 id={headingId}>
@@ -171,10 +181,12 @@ interface RowProps {
   index: number;
   current: boolean;
   onAt(at: number): void;
+  /** Something in a row that is not the current one was pressed. */
+  onPress(): void;
   children(headingId: string): ReactNode;
 }
 
-function Row({ index, current, onAt, children }: RowProps) {
+function Row({ index, current, onAt, onPress, children }: RowProps) {
   const headingId = useId();
   return (
     <div
@@ -186,9 +198,9 @@ function Row({ index, current, onAt, children }: RowProps) {
       tabIndex={-1}
       // Not for the focus that a click gives: the rows would move from under the pointer before the click is done.
       onFocus={(event) => event.target.matches(':focus-visible') && onAt(index)}
-      onClick={(event) => {
-        if (!(event.target as Element).closest('button, form, [role="listbox"]')) onAt(index);
-      }}
+      // Anything pressed in the row, so that the next key is for this one. Before the button's own step, which
+      // may go on to another row.
+      onClickCapture={() => !current && onPress()}
     >
       {children(headingId)}
     </div>

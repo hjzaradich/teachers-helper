@@ -125,6 +125,18 @@ describe('a comment that cannot be shown with names hidden', () => {
     for (const text of ['Ott, see me.', 'As Cruz did.', 'Kim’s table']) expect(why(text)).toBe(last);
   });
 
+  it('holds one part of a last name, or a middle name, but not a particle', () => {
+    const last = 'This comment holds a last name. Show names to read it.';
+    const luis = student('Luis Garcia Lopez');
+    const classmates = [student('Mary Beth Ortiz'), student('Jo van der Berg'), student('Kai Smith-Jones')];
+    const of = (text: string) => withheld(text, luis, classmates);
+    for (const text of ['Garcia, see me.', 'Lopez too.', 'As Beth said.', 'Ask Berg.', 'Jones helped.', 'Smith did.']) {
+      expect(of(text)).toBe(last);
+    }
+    expect(of('A van der Waals force, de novo.')).toBeNull();
+    expect(of('A garcia plant.')).toBeNull();
+  });
+
   it('is shown otherwise', () => {
     for (const text of ['Max, well done.', 'Maximilian Ott, {name}!', 'The graph is clear.']) expect(why(text)).toBeNull();
   });

@@ -3,7 +3,7 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { BankComment } from '../../../shared/contract/grading';
-import { COMMENT_KINDS, COMMENT_LIMITS, otherNameIn, takeNameOut, type Named } from '../../../shared/grading/comment-text';
+import { ALSO_NAMES, COMMENT_KINDS, COMMENT_LIMITS, otherNameIn, takeNameOut, type Named } from '../../../shared/grading/comment-text';
 import { PlainError } from '../../plain-error';
 import type { Db } from '../../vault/db';
 
@@ -92,7 +92,7 @@ export function commentFromUse(db: Db, input: z.infer<typeof fromUseSchema>, now
     [given.assignmentId, given.studentId],
   );
   const other = otherNameIn(given.text, given, others);
-  if (other !== null) throw new PlainError(`This comment also names ${other}. Take the name out first.`);
+  if (other !== null) throw new PlainError(`${ALSO_NAMES}${other}. Take the name out first.`);
   const text = takeNameOut(given.text, given);
   if (text.length > COMMENT_LIMITS.text) throw new PlainError('This comment is too long for the bank. Shorten it first.');
   const saved = saveComment(db, { id: null, kind: input.kind, topic: input.topic, text, unit: '' }, now);
