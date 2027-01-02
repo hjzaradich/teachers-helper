@@ -76,3 +76,5 @@ Each task against itself: N1, N2 and N4 agree. N3 left open how the base file is
 - GitHub's run of b047891: 420 of 422 app tests passed, one failed inside Playwright's `clock.install` before the test itself began (`today.spec.ts`, not ours, passed in every other run). Nothing changed for it.
 - For J1, from Track A: the page of what Claude gets does not show that a second attachment of the same name goes as `name (2)`; a scan that takes over 30 seconds to read is refused.
 - Next: Track B (review of its work since B1, then B3), then Track C.
+- Track B is done and joined (886430c, B1 to B3). For J1: an optional `descriptionMax` for `CriterionFields` (a draft takes 1,000 characters, a rubric 2,000), and let the no-student-data test allow `src/shared/grading/rubric`, so that `approve-rubric.ts` needs no copy of the limits. `LabFacts` and the scrolling tables, from Track B's earlier notes, too.
+- Next: Track C. Its drafts branch conflicts with Track A or B in `drafts.test.ts` only. It can link to slides with `/claude-drafts/ask/slide-deck?outline=<id>`.
