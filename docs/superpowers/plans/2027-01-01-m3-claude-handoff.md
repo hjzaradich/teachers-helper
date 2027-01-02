@@ -504,6 +504,8 @@ Rubric: pasted directions, or a file from the library. A file with readable text
 
 `topicLabels(db): string[]` is `SELECT DISTINCT topic FROM comment WHERE kind = 'misconception'`, sorted, and nothing more. Those of this unit come first in the form, by the `unit` word of the comment, which a second small query gives as labels too.
 
+No topic is ticked for her. Above the list: `Only these words go to Claude. Do not tick a topic that names a student.` The bank refuses a new topic with a student's name in it, but cannot tell a name in small letters from a word, and the request builder may not read the student tables to check again. The page of what Claude gets shows the topics word for word.
+
 - [ ] **Step 1: Write the failing tests:** a Word file goes as text and a scan as a file; a scan of 21 MB is refused with a sentence; the labels are texts and nothing else, each once; an entry she deletes from the bank is no longer offered. Extend F4's test with these two.
 - [ ] **Step 2 to 4:** see them fail, implement, see them pass.
 - [ ] **Step 5: Commit** with the message `Ask Claude for a rubric`.

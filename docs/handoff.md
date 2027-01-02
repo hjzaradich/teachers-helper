@@ -7,7 +7,7 @@
 | 0. An app that installs | `docs/superpowers/plans/2027-01-01-m0-installable-shell.md` | `m0-installable-shell` | Finished 2027-01-01, on `main`. Not published on its own: see "Handed to the teacher" |
 | 1. Day-one tools | `docs/superpowers/plans/2027-01-01-m1-day-one-tools.md` | `m1-day-one-tools` | Finished 2027-01-01, on `main`. Published as `v0.2.0` on 2027-01-02 |
 | 2. Students, on a practice class | `docs/superpowers/plans/2027-01-01-m2-students.md` | `m2-students` | Finished 2027-01-02, on `main` as version 0.3.0. Waits to be published |
-| 3. Claude hand-off | `docs/superpowers/plans/2027-01-01-m3-claude-handoff.md` | `m3-claude-handoff`, not made yet | In progress since 2027-01-01 on `claude/project-thread-s839ru`: foundation done, the tracks are joined one by one. Read "Before Milestone 3" in `docs/m2-decisions.md` too |
+| 3. Claude hand-off | `docs/superpowers/plans/2027-01-01-m3-claude-handoff.md` | `m3-claude-handoff`, not made yet | In progress since 2027-01-01 on `claude/project-thread-s839ru`: foundation done, the tracks are joined one by one. Resume from `.superpowers/sdd/2027-01-01-m3-claude-handoff/progress.md` |
 
 Last change: 2027-01-02. Milestone 2 is finished. What was decided and put off is in `docs/m1-decisions.md` and `docs/m2-decisions.md` for Milestones 1 and 2, and under "Milestone 0: decisions and deferred items" at the end of this file for Milestone 0.
 

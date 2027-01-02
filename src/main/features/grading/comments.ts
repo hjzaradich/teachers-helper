@@ -3,7 +3,7 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { BankComment } from '../../../shared/contract/grading';
-import { ALSO_NAMES, COMMENT_KINDS, COMMENT_LIMITS, otherNameIn, takeNameOut, withheld, type Named } from '../../../shared/grading/comment-text';
+import { ALSO_NAMES, COMMENT_KINDS, COMMENT_LIMITS, namesAnyone, otherNameIn, takeNameOut, type Named } from '../../../shared/grading/comment-text';
 import { PlainError } from '../../plain-error';
 import type { Db } from '../../vault/db';
 
@@ -34,15 +34,25 @@ export function listComments(db: Db): BankComment[] {
     .sort((a, b) => a.topic.localeCompare(b.topic, 'en'));
 }
 
-function requireComment(db: Db, id: string): void {
-  if (!db.get('SELECT 1 FROM comment WHERE id = ?', [id])) throw new PlainError(GONE);
+function requireComment(db: Db, id: string): { topic: string } {
+  const comment = db.get<{ topic: string }>('SELECT topic FROM comment WHERE id = ?', [id]);
+  if (!comment) throw new PlainError(GONE);
+  return comment;
 }
 
-/** Adds an entry if there is no id. Saving makes a starter her own. */
+/** Topics are shown while names are hidden, and she can send them to Claude. So they name no student of any class. */
+function refuseNames(db: Db, topic: string): void {
+  const students = db.all<Named>('SELECT name, preferred_name AS preferredName FROM student');
+  if (namesAnyone(topic, students)) throw new PlainError('The topic holds a student’s name. Write a topic without it.');
+}
+
+/** Adds an entry if there is no id. Saving makes a starter her own. A topic that she leaves as it was is not looked at. */
 export function saveComment(db: Db, input: Input, now: Date): { id: string } {
   const [topic, text, unit] = [input.topic.trim(), input.text.trim(), input.unit.trim()];
   if (!topic) throw new PlainError('Give the comment a topic.');
   if (!text) throw new PlainError('Write the comment.');
+  const before = input.id === null ? null : requireComment(db, input.id);
+  if (topic !== before?.topic) refuseNames(db, topic);
   if (input.id === null) {
     const id = randomUUID();
     db.run('INSERT INTO comment(id, kind, topic, text, unit, draft, created_at) VALUES(?, ?, ?, ?, ?, 0, ?)', [
@@ -50,7 +60,6 @@ export function saveComment(db: Db, input: Input, now: Date): { id: string } {
     ]);
     return { id };
   }
-  requireComment(db, input.id);
   db.run('UPDATE comment SET kind = ?, topic = ?, text = ?, unit = ?, draft = 0 WHERE id = ?', [
     input.kind, topic, text, unit, input.id,
   ]);
@@ -93,10 +102,6 @@ export function commentFromUse(db: Db, input: z.infer<typeof fromUseSchema>, now
   );
   const other = otherNameIn(given.text, given, others);
   if (other !== null) throw new PlainError(`${ALSO_NAMES}${other}. Take the name out first.`);
-  // Topics are shown while names are hidden.
-  if (takeNameOut(input.topic, given) !== input.topic || withheld(input.topic, given, others) !== null) {
-    throw new PlainError('The topic holds a student’s name. Write a topic without it.');
-  }
   const text = takeNameOut(given.text, given);
   if (text.length > COMMENT_LIMITS.text) throw new PlainError('This comment is too long for the bank. Shorten it first.');
   const saved = saveComment(db, { id: null, kind: input.kind, topic: input.topic, text, unit: '' }, now);

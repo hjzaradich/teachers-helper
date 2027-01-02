@@ -83,7 +83,9 @@ const breakChannel = (app: ElectronApplication, channel: string, broken: boolean
   }, [channel, broken] as const);
 
 const setInFront = (app: ElectronApplication, inFront: boolean) =>
-  app.evaluate(({ BrowserWindow }, is) => { BrowserWindow.getAllWindows()[0]!.isFocused = () => is; }, inFront);
+  app.evaluate(({ BrowserWindow }, is) => {
+    for (const win of BrowserWindow.getAllWindows()) win.isFocused = () => is;
+  }, inFront);
 
 /** What the file window answers from now on. */
 const pickFile = (app: ElectronApplication, file: string | null) =>
@@ -93,6 +95,7 @@ const pickFile = (app: ElectronApplication, file: string | null) =>
 
 /** A click in the middle of this, as the second one of a double-click if `count` is 2. */
 async function press(page: Page, button: Locator, count: 1 | 2 = 1): Promise<void> {
+  await button.scrollIntoViewIfNeeded();
   const { x, y, width, height } = (await button.boundingBox())!;
   await page.mouse.move(x + width / 2, y + height / 2);
   await page.mouse.down({ clickCount: count });
@@ -154,7 +157,7 @@ test('a lock while she types loses no word, and neither does another screen', as
 
   await titleField(page).fill('Foam, before Today');
   await goTo(page, 'Today');
-  await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Today', exact: true })).toBeVisible();
   expect(await stored(page, id)).toMatchObject({ title: 'Foam, before Today' });
 
   // And by itself, while the cursor stays in the field.
