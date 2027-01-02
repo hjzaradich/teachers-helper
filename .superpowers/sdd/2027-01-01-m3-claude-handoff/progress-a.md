@@ -46,3 +46,4 @@ Branch: `claude/project-thread-j8gchd`, from `claude/project-thread-s839ru` (295
 - For the joining session, besides the points above: slides take `lesson_outline.content` as the last whole version, so unfinished edits must stay in `draft`; line 336 of the plan still has the old `getAsk`; `useQuery` has no way to ask nothing. The `handoff:getAsk` point above is done (RA11).
 
 Tracks' tasks A1 to A3 are done. A4 waits until the joining session says to start, after F4.
+- 2027-01-02: F4 done by the joining session; A4 started from b047891, merged in here.
