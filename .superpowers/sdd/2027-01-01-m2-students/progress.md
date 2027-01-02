@@ -83,3 +83,4 @@ Each task against itself: N3's sums, N4's group sizes, N5's dates and heights an
 - Task F5: complete. `m2-students` is pushed. Tracks P and G are running; Q and S start when P and G are joined.
 - Joined Track G (a93c6f1). Ruling: `isScoreFinal` in `features/people/final.ts` is the one answer for P3 and S3: the classes the student is in now, one Final is enough; else the classes they left; after a deleted class it is not final — costs one function if wrong.
 - For J1: `useKeptEdit` and `momentText` to shared places, labs using them.
+- Joined Track P (8fb673d). `backup.ts` logs error codes only, as P asked.

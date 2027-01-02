@@ -115,13 +115,13 @@ export class Backups {
         if (problem) throw new PlainError(problem);
         info = await this.write();
       } catch (error) {
-        console.error(`The ${reason} backup failed`, error);
+        console.error(`The ${reason} backup failed`, codeOf(error));
         this.lastError = explain(error);
         return { ok: false, error: this.lastError };
       }
       this.lastOkAt = info.createdAt;
       this.lastError = null;
-      await this.prune().catch((error) => console.error('Old backups could not be removed', error));
+      await this.prune().catch((error) => console.error('Old backups could not be removed', codeOf(error)));
       return { ok: true, info };
     });
   }
@@ -159,7 +159,7 @@ export class Backups {
         await rm(join(dir, info.id, MANIFEST), { force: true });
         await rm(join(dir, info.id), { recursive: true, force: true });
       } catch (error) {
-        console.error('An old backup could not be removed', error);
+        console.error('An old backup could not be removed', codeOf(error));
       }
     }
     // Without the list of what is still to come, nobody can tell which shared files are needed.
@@ -180,10 +180,10 @@ export class Backups {
       });
       for (const folder of await foldersIn(dir)) {
         if (!OWN_NAME.test(folder) || this.inUse.has(folder)) continue;
-        await emptyBackup(join(dir, folder)).catch((error) => console.error('A backup could not be removed', error));
+        await emptyBackup(join(dir, folder)).catch((error) => console.error('A backup could not be removed', codeOf(error)));
       }
       const allGone = await removeUnlisted(dir, this.options.clock.now()).catch((error) => {
-        console.error('Old attachments could not be removed', error);
+        console.error('Old attachments could not be removed', codeOf(error));
         return false;
       });
       await rmdir(join(dir, SHARED)).catch(() => {}); // only if it is empty
@@ -361,7 +361,7 @@ export class Backups {
       return { id: basename(folder), ...info };
     } catch (error) {
       await rm(folder, { recursive: true, force: true }).catch((left) =>
-        console.error('A half-made backup could not be removed', left),
+        console.error('A half-made backup could not be removed', codeOf(left)),
       );
       throw error;
     }
@@ -402,7 +402,7 @@ export class Backups {
         await (bytes ? writeFileAtomic(path, bytes) : removeFile(path));
       }
     } catch (error) {
-      console.error('A restore stopped halfway', error);
+      console.error('A restore stopped halfway', codeOf(error));
       const undone = await putBack(begun.reverse(), this.options.paths, movedAsideTo);
       throw new PlainError(
         undone
@@ -416,7 +416,7 @@ export class Backups {
     }
     // Without it all is well too: the next unlock makes one.
     await writeFileAtomic(keysCopyFile, keys).catch((error) =>
-      console.error('The copy of the keys file could not be written', error),
+      console.error('The copy of the keys file could not be written', codeOf(error)),
     );
     return { movedAsideTo };
   }
@@ -448,12 +448,13 @@ const ABANDONED = "Nothing was restored, because Teacher's Helper is closing.";
 const BACKUP_PARTS = [VAULT, MANIFEST, ATTACHMENTS, `.${VAULT}.icloud`, `.${MANIFEST}.icloud`];
 
 function stopped(error: unknown): never {
-  console.error('A restore stopped before it changed anything', error);
+  console.error('A restore stopped before it changed anything', codeOf(error));
   const why = codeOf(error) === 'ENOSPC' ? ', because the disk on this Mac is full' : '';
   throw new PlainError(`The backup could not be restored${why}. Nothing was changed.`);
 }
 
-const codeOf = (error: unknown) => (error as NodeJS.ErrnoException).code ?? '';
+/** For the log: never the message, which can hold a path. */
+const codeOf = (error: unknown) => (error as NodeJS.ErrnoException).code ?? (error as Error).name;
 
 function explain(error: unknown): string {
   if (error instanceof PlainError) return error.message;
@@ -481,7 +482,7 @@ async function namesIn(dir: string): Promise<string[]> {
     return (await readdir(dir)).filter((name) => !/[\\/]/.test(name));
   } catch (error) {
     if (['ENOENT', 'ENOTDIR'].includes(codeOf(error))) return [];
-    console.error('A backup folder could not be read', error);
+    console.error('A backup folder could not be read', codeOf(error));
     throw new PlainError('That folder could not be read.');
   }
 }
@@ -1007,7 +1008,7 @@ async function putBack(changed: string[], { userData, attachmentsDir }: Paths, a
       else if (!now?.equals(before)) await writeFileAtomic(path, before);
     } catch (error) {
       allBack = false;
-      console.error('A file could not be put back after a failed restore', error);
+      console.error('A file could not be put back after a failed restore', codeOf(error));
     }
   }
   return allBack;
