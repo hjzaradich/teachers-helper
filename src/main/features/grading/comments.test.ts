@@ -83,18 +83,24 @@ describe('the comment bank', () => {
 });
 
 describe('saving a given comment to the bank', () => {
-  it('takes the student’s name out and leaves the comment as it was', () => {
+  it('takes the student’s name out, and counts the comment as one from the new entry, in the same words', () => {
     const { id } = save(use('Max, label your axes. Bo is not in this class.'));
     expect(listComments(db)).toEqual([
       { id, kind: 'next-step', topic: 'Graph', text: '{name}, label your axes. Bo is not in this class.', unit: '', draft: false },
     ]);
-    expect(given()).toMatchObject({ comment_id: null, text: 'Max, label your axes. Bo is not in this class.' });
+    expect(given()).toEqual({
+      comment_id: id,
+      kind: 'next-step',
+      topic: 'Graph',
+      text: 'Max, label your axes. Bo is not in this class.',
+    });
   });
 
   it('refuses another name from the class, also of one who left, and says which', () => {
     const useId = use('Max, ask Ana.');
     expect(() => save(useId)).toThrow('This comment also names Ana. Take the name out first.');
     expect(listComments(db)).toEqual([]);
+    expect(given()).toMatchObject({ comment_id: null, kind: null, topic: null });
   });
 
   it('refuses a comment that is gone', () => {

@@ -25,7 +25,8 @@ export function CommentPicker({ bank, student, label, onChoose, onClose }: Props
   const optionId = (at: number) => `${id}-option-${at}`;
   const found = findComments(bank, query);
   // The bank can get shorter while this is open.
-  const current = Math.min(active, found.length - 1);
+  const within = (at: number) => Math.max(0, Math.min(at, found.length - 1));
+  const current = within(active);
 
   useEffect(() => field.current?.focus(), []);
   useEffect(() => {
@@ -37,8 +38,8 @@ export function CommentPicker({ bank, student, label, onChoose, onClose }: Props
     if (event.metaKey || event.ctrlKey || event.nativeEvent.isComposing) return;
     event.stopPropagation();
     const { key } = event;
-    if (key === 'ArrowDown') setActive(Math.min(current + 1, found.length - 1));
-    else if (key === 'ArrowUp') setActive(Math.max(current - 1, 0));
+    if (key === 'ArrowDown') setActive(within(current + 1));
+    else if (key === 'ArrowUp') setActive(within(current - 1));
     else if (key === 'Enter') {
       const chosen = found[current];
       if (chosen) onChoose(chosen);

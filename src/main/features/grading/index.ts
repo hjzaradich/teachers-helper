@@ -70,7 +70,7 @@ export function registerGrading({ vault, clock }: FeatureContext): void {
   handle(
     'comments:fromUse',
     fromUseSchema,
-    (input) => vault.write((db) => commentFromUse(db, input, clock.now()), ['comment']),
+    (input) => vault.write((db) => commentFromUse(db, input, clock.now()), ['comment', 'comment_use']),
     UNLOCKED,
   );
 }

@@ -60,6 +60,9 @@ test('starters are accepted and changed, and comments added, filtered and delete
   await row(page, 'Leave a wide margin.').getByRole('button', { name: 'Delete' }).click();
   await button(page, 'Delete comment').click();
   await expect(row(page, 'Leave a wide margin.')).toHaveCount(0);
+  // It was the last of its unit, which was the one being shown.
+  await expect(page.getByLabel('Unit', { exact: true })).toHaveValue('');
+  await expect(row(page, STARTER)).toBeVisible();
   expect((await bank(page)).find(({ text }) => text === STARTER)?.draft).toBe(false);
   expect(problems).toEqual([]);
 });

@@ -1,5 +1,6 @@
 // The student's name in a comment, and finding a comment in the bank.
 import type { BankComment } from '../contract/grading';
+import { withoutBrackets } from '../people/names';
 import type { CommentKind } from '../people/types';
 
 export const COMMENT_LIMITS = { topic: 100, text: 2000, unit: 100 } as const;
@@ -20,19 +21,32 @@ export interface Named {
 
 const PLACE = '{name}';
 
-const firstName = ({ name }: Named) => name.trim().split(/\s+/)[0] ?? '';
+const SUFFIX = /^(jr|sr|ii|iii|iv)\.?$/i;
+
+/** The name without a note in brackets or a suffix such as "Jr.", as in people/names.ts. */
+function plainFullName({ name }: Named): string {
+  const words = withoutBrackets(name.trim()).split(/\s+/);
+  if (words.length > 2 && SUFFIX.test(words[words.length - 1]!)) words.pop();
+  return words.join(' ').replace(/,$/, '');
+}
+
+const firstName = (student: Named) => plainFullName(student).split(' ')[0]!;
 
 /** `{name}` becomes the preferred or first name. Split and join, because replace would read a "$" in a name. */
 export const fillName = (text: string, student: Named): string =>
   text.split(PLACE).join(student.preferredName.trim() || firstName(student));
 
-/** Every way the student may be named, longest first. The preferred name with the surname is a full name too. */
-function formsOf(student: Named): string[] {
-  const full = student.name.trim();
+/** The ways of naming the student that hold a surname. The preferred name with it counts. */
+function fullFormsOf(student: Named): string[] {
+  const plain = plainFullName(student);
   const preferred = student.preferredName.trim();
-  const surname = full.split(/\s+/).slice(1).join(' ');
-  return [full, preferred && surname && `${preferred} ${surname}`, preferred, firstName(student)].filter(Boolean);
+  const surname = plain.split(' ').slice(1).join(' ');
+  return [student.name.trim(), plain, preferred && surname && `${preferred} ${surname}`].filter((form) => /\s/.test(form));
 }
+
+/** Every way the student may be named, longest first. */
+const formsOf = (student: Named): string[] =>
+  [...fullFormsOf(student), student.preferredName.trim(), firstName(student)].filter(Boolean);
 
 /** One text for matching: accents apart, apostrophes straight. `at` leads from a place in it back to the original. */
 function comparable(text: string): { flat: string; at: number[] } {
@@ -97,8 +111,7 @@ export function takeNameOut(text: string, student: Named): string {
 export function otherNameIn(text: string, student: Named, others: Named[]): string | null {
   // Full names first, in the text as it is: taking out a shared first name would break one up.
   const own = spansOf(text, formsOf(student));
-  const fullNames = others.map((other) => other.name.trim()).filter((name) => /\s/.test(name));
-  const full = spansOf(text, fullNames).find(([start, end]) => !own.some(([s, e]) => s <= start && end <= e));
+  const full = spansOf(text, others.flatMap(fullFormsOf)).find(([start, end]) => !own.some(([s, e]) => s <= start && end <= e));
   if (full) return text.slice(...full);
   const rest = takeNameOut(text, student).split(PLACE).join(' ');
   const [left] = spansOf(rest, others.flatMap(formsOf));

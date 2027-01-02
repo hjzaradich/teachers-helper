@@ -38,6 +38,13 @@ describe('the name in a comment', () => {
   it('takes the preferred name with the surname as the full name', () => {
     expect(takeNameOut('Max Ott did it.', max)).toBe('{name} did it.');
   });
+
+  it('is not left with a surname by a suffix or a nickname in brackets', () => {
+    expect(takeNameOut('Sam Lee, then Sam Lee Jr. again.', student('Sam Lee Jr.'))).toBe('{name}, then {name} again.');
+    expect(takeNameOut('Jordan Lee and Jordy Lee.', student('Jordan (Jordy) Lee', 'Jordy'))).toBe('{name} and {name}.');
+    expect(fillName('{name}', student('(Jordy) Jordan Lee'))).toBe('Jordan');
+    expect(otherNameIn('Ana Lopez helped.', student('Ana Ruiz'), [student('Ana Lopez III')])).toBe('Ana Lopez');
+  });
 });
 
 describe('another student in a comment', () => {

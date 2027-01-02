@@ -73,7 +73,10 @@ interface Given extends Named {
   text: string;
 }
 
-/** Adds a comment she gave to the bank, with {name} for the student. Refused if it names a classmate. */
+/**
+ * Adds a comment she gave to the bank, with {name} for the student. Refused if it names a classmate. The
+ * comment then counts as one from the new entry, in What came up too. Its words stay as they are.
+ */
 export function commentFromUse(db: Db, input: z.infer<typeof fromUseSchema>, now: Date): { id: string } {
   const given = db.get<Given>(
     `SELECT u.student_id AS studentId, u.assignment_id AS assignmentId, u.text, s.name, s.preferred_name AS preferredName
@@ -92,5 +95,9 @@ export function commentFromUse(db: Db, input: z.infer<typeof fromUseSchema>, now
   if (other !== null) throw new PlainError(`This comment also names ${other}. Take the name out first.`);
   const text = takeNameOut(given.text, given);
   if (text.length > COMMENT_LIMITS.text) throw new PlainError('This comment is too long for the bank. Shorten it first.');
-  return saveComment(db, { id: null, kind: input.kind, topic: input.topic, text, unit: '' }, now);
+  const saved = saveComment(db, { id: null, kind: input.kind, topic: input.topic, text, unit: '' }, now);
+  db.run('UPDATE comment_use SET comment_id = ?, kind = ?, topic = ? WHERE id = ?', [
+    saved.id, input.kind, input.topic.trim(), input.useId,
+  ]);
+  return saved;
 }

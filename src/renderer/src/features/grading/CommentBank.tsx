@@ -47,11 +47,19 @@ export function CommentBank() {
     setFocusNext(id);
   };
 
+  // So that what was just saved is not hidden by a filter.
+  const showAll = () => {
+    setKind('');
+    setUnit('');
+  };
+
   const all = bank.data ?? [];
   const units = unitsOf(all);
+  // The last entry of the chosen unit can be deleted or moved, and then the filter is off.
+  const shownUnit = units.includes(unit) ? unit : '';
   // One that is open stays on the screen whatever the filters say.
   const shown = all.filter(
-    (comment) => editing.includes(comment.id) || ((!kind || comment.kind === kind) && (!unit || comment.unit === unit)),
+    (comment) => editing.includes(comment.id) || ((!kind || comment.kind === kind) && (!shownUnit || comment.unit === shownUnit)),
   );
 
   return (
@@ -83,9 +91,7 @@ export function CommentBank() {
           onSaved={(id) => {
             unsaved.current.delete(NEW);
             setAdding(false);
-            // So that the new one is not hidden by a filter.
-            setKind('');
-            setUnit('');
+            showAll();
             setFocusNext(id);
           }}
           onCancel={() => {
@@ -106,7 +112,7 @@ export function CommentBank() {
           ))}
         </select>
         <label htmlFor={unitId}>Unit</label>
-        <select id={unitId} value={unit} onChange={(event) => setUnit(event.target.value)}>
+        <select id={unitId} value={shownUnit} onChange={(event) => setUnit(event.target.value)}>
           <option value="">All units</option>
           {units.map((one) => (
             <option key={one} value={one}>
@@ -134,6 +140,7 @@ export function CommentBank() {
                       onChanged={noteChanged(comment.id)}
                       onSaved={() => {
                         unsaved.current.delete(comment.id);
+                        showAll();
                         close(comment.id);
                       }}
                       onCancel={() => close(comment.id)}
