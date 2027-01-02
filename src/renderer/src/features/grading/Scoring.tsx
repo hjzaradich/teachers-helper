@@ -92,9 +92,12 @@ function Sheet({ assignmentId, classId }: { assignmentId: string; classId: strin
                 {entry && ` · Student ${number + 1} of ${entries.length}`}
               </p>
             </div>
-            <Link to={`/grading/rubrics/${sheet.rubric.id}`} state={{ back: pathname }}>
-              Edit rubric
-            </Link>
+            <div className="grade-head-links">
+              <Link to={`/grading/${assignmentId}/${classId}/came-up`}>What came up</Link>
+              <Link to={`/grading/rubrics/${sheet.rubric.id}`} state={{ back: pathname }}>
+                Edit rubric
+              </Link>
+            </div>
           </div>
           {sheet.practice && <PracticeNote />}
           {entry && (
@@ -130,6 +133,8 @@ function Sheet({ assignmentId, classId }: { assignmentId: string; classId: strin
                 </div>
               </div>
               <FinalPanel
+                assignmentId={assignmentId}
+                classId={classId}
                 entries={entries}
                 final={sheet.final}
                 store={store}

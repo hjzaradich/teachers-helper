@@ -3,11 +3,14 @@ import { useEffect, useRef, useState } from 'react';
 import type { ScoreEntry } from '../../../../shared/contract/grading';
 import { ErrorText } from '../../components/ErrorText';
 import { Question } from '../../components/Question';
+import { FinalOutput } from './FinalOutput';
 import type { Failure, SheetStore } from './sheet-store';
 
 const REOPEN = 'Reopening takes these scores out of slips, exports and conference sheets until it is final again.';
 
 interface Props {
+  assignmentId: string;
+  classId: string;
   /** In the order they are shown. */
   entries: ScoreEntry[];
   final: boolean;
@@ -17,7 +20,7 @@ interface Props {
   onGo(studentId: string): void;
 }
 
-export function FinalPanel({ entries, final, store, who, onGo }: Props) {
+export function FinalPanel({ assignmentId, classId, entries, final, store, who, onGo }: Props) {
   // Why the last try did not work, until the next one.
   const [failure, setFailure] = useState<Failure | null>(null);
   const [asking, setAsking] = useState(false);
@@ -64,7 +67,7 @@ export function FinalPanel({ entries, final, store, who, onGo }: Props) {
         <div className="grade-final-line">
           <p ref={state} tabIndex={-1}>
             <strong>✓ Final.</strong> Scores and comments for this class cannot be changed.
-            {open.length > 0 && ` Not scored: ${open.length}.`}
+            {open.length > 0 && ` Not scored: ${open.length}. No slip for them, and the scores file says not scored.`}
           </p>
           <button type="button" ref={reopenButton} onClick={() => setAsking(true)}>
             Reopen
@@ -91,6 +94,7 @@ export function FinalPanel({ entries, final, store, who, onGo }: Props) {
           )}
         </div>
       )}
+      <FinalOutput assignmentId={assignmentId} classId={classId} final={final} />
       {asking && (
         <Question
           text={REOPEN}

@@ -705,3 +705,45 @@ main.screen > .grade-assignment-form {
 .grade-by-criterion .grade-score-row > :is(.grade-buttons, .grade-toggles) {
   margin: var(--space-2) 0 var(--space-1);
 }
+
+/* Slips, the scores file and What came up */
+
+.grade-head-links {
+  display: flex;
+  gap: var(--space-4);
+}
+
+.grade-output {
+  margin-top: var(--space-3);
+}
+
+.grade-output p {
+  margin: var(--space-1) 0 0;
+}
+
+.grade-output p:empty {
+  margin: 0;
+}
+
+.grade-came-topic {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.grade-came-topic + .help {
+  margin: 0;
+}
+
+.grade-list .grade-came-students {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-5);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.grade-list .grade-came-students li {
+  padding: 0;
+  border: 0;
+}

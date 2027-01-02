@@ -13,9 +13,12 @@ import {
   listComments,
   saveComment,
 } from './comments';
+import { cameUp } from './came-up';
 import { dropEdit, getEdit, keepEdit } from './edits';
 import { acceptRubric, deleteRubric, getRubric, listRubrics, saveRubric } from './rubrics';
-import { deleteComment as deleteUse, saveComment as saveUse, saveCommentSchema, scoreSheet, setFinal, setLate, setLevel, setStatus } from './scores';
+import { deleteComment as deleteUse, saveComment as saveUse, saveCommentSchema, finalSheet, scoreSheet, setFinal, setLate, setLevel, setStatus } from './scores';
+import { scoresCsv } from './scores-csv';
+import { slips } from './slips';
 
 const UNLOCKED = { requiresUnlocked: true };
 // With a criterion or level go its scores, and the place of a comment on it.
@@ -27,12 +30,14 @@ const SCORE_TABLES = ['score', 'criterion_score'];
 
 const ofStudent = z.strictObject({ assignmentId: z.string(), studentId: z.string() });
 
+const ofClass = z.strictObject({ assignmentId: z.string(), classId: z.string() });
+
 const byId = z.strictObject({ id: z.string() });
 /** Null is a new rubric. */
 const editOf = z.strictObject({ id: z.string().nullable() });
 
 /** Called once, at start-up. */
-export function registerGrading({ vault, clock }: FeatureContext): void {
+export function registerGrading({ vault, clock, printer }: FeatureContext): void {
   handle('rubrics:list', z.void(), () => vault.read(listRubrics), UNLOCKED);
   handle('rubrics:get', byId, ({ id }) => vault.read((db) => getRubric(db, id)), UNLOCKED);
   handle(
@@ -99,7 +104,7 @@ export function registerGrading({ vault, clock }: FeatureContext): void {
 
   handle(
     'scores:get',
-    z.strictObject({ assignmentId: z.string(), classId: z.string() }),
+    ofClass,
     ({ assignmentId, classId }) => vault.read((db) => scoreSheet(db, assignmentId, classId)),
     UNLOCKED,
   );
@@ -134,4 +139,30 @@ export function registerGrading({ vault, clock }: FeatureContext): void {
     UNLOCKED,
   );
   handle('scores:deleteComment', byId, ({ id }) => vault.write((db) => deleteUse(db, id), ['comment_use']), UNLOCKED);
+
+  handle(
+    'scores:cameUp',
+    ofClass,
+    ({ assignmentId, classId }) => vault.read((db) => cameUp(db, assignmentId, classId)),
+    UNLOCKED,
+  );
+  // The document is built in the read, and printed or saved outside it, so that a lock does not wait.
+  handle(
+    'scores:printSlips',
+    ofClass.extend({ to: z.enum(['printer', 'file']) }),
+    (r) => printer.output(vault.read((db) => slips(finalSheet(db, r.assignmentId, r.classId))), r.to),
+    UNLOCKED,
+  );
+  handle(
+    'scores:exportCsv',
+    ofClass,
+    ({ assignmentId, classId }) => {
+      const { title, csv } = vault.read((db) => {
+        const sheet = finalSheet(db, assignmentId, classId);
+        return { title: `${sheet.title} - ${sheet.className} - scores`, csv: scoresCsv(sheet) };
+      });
+      return printer.saveFile({ title, extension: 'csv', kind: 'scores file', bytes: Buffer.from(csv) });
+    },
+    UNLOCKED,
+  );
 }

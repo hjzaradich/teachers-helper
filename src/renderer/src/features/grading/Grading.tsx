@@ -1,5 +1,6 @@
 import { Navigate, NavLink, Route, Routes } from 'react-router';
 import { Assignments } from './Assignments';
+import { CameUp } from './CameUp';
 import { CommentBank } from './CommentBank';
 import { NewAssignment } from './NewAssignment';
 import { Rubrics } from './Rubrics';
@@ -28,6 +29,7 @@ export function Grading() {
         <Route index element={<Assignments />} />
         <Route path="new" element={<NewAssignment />} />
         <Route path=":assignmentId/:classId" element={<Scoring />} />
+        <Route path=":assignmentId/:classId/came-up" element={<CameUp />} />
         <Route path="rubrics" element={<Rubrics />} />
         <Route path="rubrics/new" element={<NewRubric />} />
         <Route path="rubrics/:id" element={<EditRubric />} />

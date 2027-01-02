@@ -256,3 +256,13 @@ export function scoreSheet(db: Db, assignmentId: string, classId: string): Score
     entries,
   };
 }
+
+/** For slips and the scores file, which need Final. Read and check in one go, and with the day. */
+export function finalSheet(db: Db, assignmentId: string, classId: string): ScoreSheet & { day: string } {
+  const sheet = scoreSheet(db, assignmentId, classId);
+  if (!sheet.final) {
+    throw new PlainError(`${sheet.className} is not marked as final. Mark it as final first.`);
+  }
+  const { day } = db.get<{ day: string }>('SELECT day FROM assignment WHERE id = ?', [assignmentId])!;
+  return { ...sheet, day };
+}
