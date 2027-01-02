@@ -197,7 +197,13 @@ export async function openCapture(app: ElectronApplication): Promise<Page> {
       if (!(win as any).shielded) {
         (win as any).shielded = true;
         win.removeAllListeners('blur');
-        win.on('blur', () => (win.constructor as any).getFocusedWindow() && hides.forEach((hide: any) => hide()));
+        // A moment later, as a Mac takes the focus from one window before it gives it to the next.
+        win.on('blur', () =>
+          setTimeout(() => {
+            const focused = (win.constructor as any).getFocusedWindow();
+            if (focused && focused !== win) hides.forEach((hide: any) => hide());
+          }, 50),
+        );
       }
       return win.isVisible();
     });

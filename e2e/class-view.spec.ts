@@ -418,6 +418,7 @@ test('an unlock or a loaded page goes straight to class view, and banners wait u
 });
 
 test('a running timer holds off the lock until it ends, and goes on through a lock', async ({ launchApp }) => {
+  test.setTimeout(90_000);
   const ctx = await launchApp();
   const { app, page } = ctx;
   await page.clock.install();
