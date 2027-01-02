@@ -75,7 +75,7 @@ it('says how long backups are kept', async () => {
     mkdirSync(backup, { recursive: true });
     writeFileSync(join(backup, 'manifest.json'), JSON.stringify({ createdAt: at.toISOString(), appVersion: '1', bytes: 0 }));
   }
-  const backups = new Backups({ paths: {} as Paths, getBackupDir: () => dir, clock: { now: () => now }, appVersion: '1' });
+  const backups = new Backups({ paths: { userData: folder, attachmentsDir: join(folder, 'attachments') } as Paths, getBackupDir: () => dir, clock: { now: () => now }, appVersion: '1' });
   await backups.prune();
   const kept = (await backups.list()).map(({ createdAt }) => localDate(new Date(createdAt)));
   const months = new Set(kept.map((day) => day.slice(0, 7))).size;

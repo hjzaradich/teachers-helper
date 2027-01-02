@@ -122,7 +122,7 @@ test('the page reaches the main process only through invoke and on, for known ch
       ],
     };
   });
-  expect(seen).toEqual({ keys: ['invoke', 'on', 'pathsOf'], status: { state: 'none', recoveryCodeBroken: false }, refusals: Array(3).fill('Unknown channel') });
+  expect(seen).toEqual({ keys: ['invoke', 'on', 'pathsOf'], status: { state: 'none', recoveryCodeBroken: false, unfinishedChange: false }, refusals: Array(3).fill('Unknown channel') });
 });
 
 // Electron grants a page whatever it asks for unless told otherwise.

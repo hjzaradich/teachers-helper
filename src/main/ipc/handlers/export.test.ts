@@ -38,7 +38,13 @@ beforeEach(async () => {
     held.push(work);
     return work;
   });
-  registerVaultHandlers(vault, () => vault.lock());
+  registerVaultHandlers({
+    vault,
+    lock: () => vault.lock(),
+    backups: { list: async () => [], removeAll: async () => ({ kept: 0 }), whileKeeping: (_id, work) => work() },
+    backUpNow: async () => ({ ok: false, error: '' }),
+    holdQuit: (work) => work,
+  });
   await vault.create('correct horse', generateRecoveryCode());
 });
 afterEach(() => rmSync(root, { recursive: true, force: true }));
@@ -61,5 +67,5 @@ it('makes a quit wait until the export has been written', async () => {
   await held[0];
   const folder = readdirSync(root).find((name) => name.startsWith("Teacher's Helper export"))!;
   expect(readdirSync(join(root, folder)).sort()).toEqual(['README.txt', 'database.sqlite', 'tables']);
-  expect(await exporting).toMatchObject({ ok: true, value: { ok: true, fileCount: 18 } });
+  expect(await exporting).toMatchObject({ ok: true, value: { ok: true, fileCount: 41 } });
 });

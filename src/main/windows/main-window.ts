@@ -14,8 +14,8 @@ const SAVE_BOUNDS_DELAY_MS = 500;
 const GRIP = { width: 100, height: 15 };
 const TITLE_BAR_HEIGHT = 30;
 
-// Tests record the address instead of starting a browser.
-function openExternal(url: string) {
+/** Hands a link to the browser or mail program. Tests record the address instead. */
+export function openExternal(url: string) {
   if (testHooks) testHooks.openExternalCalls.push(url);
   else shell.openExternal(url).catch((error) => console.error('Could not open a link', error));
 }

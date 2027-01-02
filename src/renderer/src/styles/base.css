@@ -334,6 +334,14 @@ kbd {
   margin-bottom: var(--space-2);
 }
 
+/* On every screen that shows made-up students. */
+.practice-note {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius);
+  background: var(--notice);
+  color: var(--on-notice);
+}
+
 /* Says that a starter is hers to check. */
 .draft {
   width: fit-content;

@@ -106,14 +106,19 @@ export const test = base.extend<Fixtures>({
 
 // The helpers up to addTask also run on the packaged app, which has no test hooks.
 
-/** Goes through first run and ends on Today. */
-export async function completeFirstRun({ page }: Ctx, passcode: string): Promise<{ recoveryCode: string }> {
+/** Goes through first run and ends on Today. Without `practice` the data starts empty of students. */
+export async function completeFirstRun(
+  { page }: Ctx,
+  passcode: string,
+  { practice = false } = {},
+): Promise<{ recoveryCode: string }> {
   await page.getByLabel('Passcode', { exact: true }).fill(passcode);
   await page.getByLabel('Type it again').fill(passcode);
   await page.getByRole('button', { name: 'Continue' }).click();
   const recoveryCode = await page.getByTestId('recovery-code').innerText();
   await page.getByLabel('I have printed or written down this code').check();
   await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByLabel('Load a practice class of made-up students').setChecked(practice);
   await page.getByRole('button', { name: 'Finish' }).click();
   await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible();
   return { recoveryCode };
@@ -160,5 +165,28 @@ export const failWith = (app: ElectronApplication, channel: string, message: str
     ipcMain.removeHandler(name);
     ipcMain.handle(name, () => ({ ok: false, message: text }));
   }, [channel, message]);
+
+/** Loads the made-up practice classes. Only while unlocked. */
+export const loadPractice = (page: Page): Promise<void> =>
+  page.evaluate(() => (window as any).th.invoke('practice:load'));
+
+/** The notes on a student's timeline, newest first. */
+export const lastNotes = (page: Page, studentId: string): Promise<{ text: string; source: string; tag: { name: string } | null }[]> =>
+  page.evaluate(
+    async (id) =>
+      (await (window as any).th.invoke('students:timeline', { id })).flatMap((entry: any) => (entry.kind === 'note' ? [entry.note] : [])),
+    studentId,
+  );
+
+/** Opens the capture window, as the shortcut does, and returns its page. */
+export async function openCapture(app: ElectronApplication): Promise<Page> {
+  const isCapture = (page: Page) => page.url().endsWith('capture.html');
+  const opened = app.windows().find(isCapture);
+  const next = opened ? undefined : app.waitForEvent('window');
+  await app.evaluate(() => (globalThis as any).__thTest.captureShortcut());
+  const page = opened ?? (await next!);
+  await page.waitForURL(/capture\.html$/);
+  return page;
+}
 
 export { expect };

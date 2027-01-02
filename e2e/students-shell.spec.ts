@@ -1,0 +1,118 @@
+import type { ElectronApplication, Page } from '@playwright/test';
+import { completeFirstRun, expect, failWith, loadPractice, openCapture, test } from './fixtures';
+
+const invoke = <T>(page: Page, channel: string): Promise<T> =>
+  page.evaluate((name) => (window as any).th.invoke(name), channel);
+const classes = (page: Page) => invoke<{ name: string; practice: boolean; students: number }[]>(page, 'classes:list');
+const loaded = (page: Page) => invoke<{ loaded: boolean }>(page, 'practice:status');
+
+const PERIODS = [1, 2, 3, 5, 6].map((n) => `Period ${n} Biology`);
+
+test('first run loads the practice class if the box stays ticked', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  await completeFirstRun(ctx, 'correct horse', { practice: true });
+  await expect.poll(async () => (await classes(ctx.page)).length).toBe(5);
+  const list = await classes(ctx.page);
+  expect(list.map((c) => c.name).sort()).toEqual(PERIODS);
+  expect(list.every((c) => c.practice && c.students > 0)).toBe(true);
+  expect(await loaded(ctx.page)).toEqual({ loaded: true });
+});
+
+test('a practice class that cannot be loaded at first run is said so', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  await failWith(ctx.app, 'practice:load', 'Something went wrong. Please try again.');
+  await completeFirstRun(ctx, 'correct horse', { practice: true });
+  await expect(ctx.page.getByRole('status')).toHaveText('The practice class could not be loaded.');
+});
+
+test('without the box there is none, and it can be loaded, removed and loaded again', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  await completeFirstRun(ctx, 'correct horse');
+  const { page } = ctx;
+  expect(await classes(page)).toEqual([]);
+  await loadPractice(page);
+  expect(await classes(page)).toHaveLength(5);
+  await expect(loadPractice(page)).rejects.toThrow('The practice class is already loaded.');
+  await invoke(page, 'practice:remove');
+  expect(await classes(page)).toEqual([]);
+  expect(await loaded(page)).toEqual({ loaded: false });
+  await loadPractice(page);
+  expect(await classes(page)).toHaveLength(5);
+});
+
+test('every new screen opens', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  await completeFirstRun(ctx, 'correct horse');
+  const { page } = ctx;
+  const screens = {
+    '/classes': 'Classes',
+    '/classes/students/s1': 'Student',
+    '/classes/c1/conference': 'Conference sheets',
+    '/classes/students/s1/conference': 'Conference sheet',
+    '/grading': 'Grading',
+    '/grading/rubrics': 'Grading',
+  };
+  for (const [path, heading] of Object.entries(screens)) {
+    await page.evaluate((to) => void (location.hash = to), path);
+    await expect(page.getByRole('heading', { level: 1, name: heading, exact: true }), path).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
+  }
+  await page.evaluate(() => void (location.hash = '/classes/students/s1'));
+  await expect(page.getByRole('heading', { name: 'Work samples' })).toBeVisible();
+
+  await expect(page.getByRole('button', { name: 'Class view' })).toBeVisible();
+  await page.evaluate(() => void (location.hash = '/class-view/c1'));
+  await expect(page.getByRole('heading', { name: 'Class view' })).toBeVisible();
+  for (const role of ['navigation', 'banner'] as const) await expect(page.getByRole(role)).toHaveCount(0);
+  await page.getByRole('link', { name: 'Leave class view' }).click();
+  await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible();
+
+  await page.getByRole('navigation').getByRole('link', { name: 'Settings' }).click();
+  for (const name of ['Quick capture', 'Tags', 'Student data']) {
+    await expect(page.getByRole('heading', { level: 2, name, exact: true })).toBeVisible();
+  }
+});
+
+test('the search box keeps a class back until two letters are typed', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  await completeFirstRun(ctx, 'correct horse');
+  const { page } = ctx;
+  await loadPractice(page);
+  await page.keyboard.press('ControlOrMeta+K');
+  const palette = page.getByRole('dialog', { name: 'Search' });
+  const option = palette.getByRole('option', { name: 'Period 3 Biology' });
+  await expect(palette.getByRole('option', { name: 'Today' })).toBeVisible();
+  await expect(option).toHaveCount(0);
+  await page.keyboard.type('p');
+  await expect(option).toHaveCount(0);
+  await page.keyboard.type('e');
+  await expect(option).toBeVisible();
+});
+
+const windowCount = (app: ElectronApplication) => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length);
+
+test('the capture window opens after first run, shut in as the main window is', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  const { app } = ctx;
+  await app.evaluate(() => (globalThis as any).__thTest.captureShortcut());
+  expect(await windowCount(app)).toBe(1); // nothing during first run
+  await completeFirstRun(ctx, 'correct horse');
+
+  const capture = await openCapture(app);
+  await expect(capture.getByRole('heading', { name: 'Quick capture' })).toBeVisible();
+  expect(capture.url()).toBe('app://bundle/capture.html');
+  expect(await windowCount(app)).toBe(2);
+  expect(await openCapture(app)).toBe(capture);
+
+  const inside = await capture.evaluate(() => {
+    const script = document.createElement('script');
+    script.textContent = 'window.__inline = 1';
+    document.head.appendChild(script);
+    window.open('app://bundle/index.html');
+    return [(window as any).__inline ?? null, typeof (window as any).require, typeof (window as any).th?.invoke];
+  });
+  expect(inside).toEqual([null, 'undefined', 'function']);
+  expect(await windowCount(app)).toBe(2);
+  const picture = await app.evaluate(() => (globalThis as any).__thTest.capturePicture());
+  expect(Buffer.from(picture, 'base64').subarray(1, 4).toString()).toBe('PNG');
+});

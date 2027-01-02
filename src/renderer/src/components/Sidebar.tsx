@@ -1,4 +1,5 @@
 import { NavLink } from 'react-router';
+import { ClassViewButton } from '../features/class-view/ClassViewButton';
 import { ROUTES } from '../routes';
 
 export function Sidebar() {
@@ -9,6 +10,7 @@ export function Sidebar() {
           {label}
         </NavLink>
       ))}
+      <ClassViewButton />
     </nav>
   );
 }
