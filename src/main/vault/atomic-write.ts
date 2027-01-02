@@ -44,7 +44,9 @@ async function replaceFile(path: string, temp: string, bytes: Uint8Array, mode: 
 /** Deletes the file, if there is one, so that it stays deleted after a power loss. */
 export async function removeFile(path: string): Promise<void> {
   await rm(path, { force: true });
-  await syncFolder(dirname(path));
+  await syncFolder(dirname(path)).catch((error: NodeJS.ErrnoException) => {
+    if (error.code !== 'ENOENT') throw error; // without the folder there was no file either
+  });
 }
 
 /** Deletes the half-written file that a crash during a save can leave behind. */
