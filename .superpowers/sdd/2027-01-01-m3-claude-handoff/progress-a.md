@@ -47,3 +47,4 @@ Branch: `claude/project-thread-j8gchd`, from `claude/project-thread-s839ru` (295
 
 Tracks' tasks A1 to A3 are done. A4 waits until the joining session says to start, after F4.
 - 2027-01-02: F4 done by the joining session; A4 started from b047891, merged in here.
+- Task A4: built (4cd9395..7179d77), in review.
