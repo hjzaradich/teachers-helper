@@ -1,10 +1,11 @@
 // Quick capture: the channels of the small window.
 import { z } from 'zod';
 import { handle } from '../../ipc/register';
+import { PlainError } from '../../plain-error';
 import { dictationStaysOnMac } from '../../platform';
 import { closeCaptureWindow } from '../../windows/capture-window';
 import type { FeatureContext } from '../context';
-import { forgetSaved, readLine, saveCapture, takeSaved, undoCapture } from './capture';
+import { dropSaved, findSaved, forgetSaved, readLine, saveCapture, undoCapture } from './capture';
 
 const UNLOCKED = { requiresUnlocked: true };
 
@@ -33,7 +34,7 @@ export function registerCapture({ vault, clock, settings }: FeatureContext): voi
         tagId: z.string().nullable(),
         text: line,
       }),
-      z.strictObject({ as: z.literal('task'), text: line }),
+      z.strictObject({ as: z.literal('task'), studentId: z.string().nullable(), text: line }),
     ]),
     // What is saved as a note, a contact or a task is in the table of that name.
     (input) => vault.write((db) => saveCapture(db, input, clock.now()), [input.as]),
@@ -43,8 +44,15 @@ export function registerCapture({ vault, clock, settings }: FeatureContext): voi
     'capture:undo',
     z.strictObject({ undoId: z.string() }),
     ({ undoId }) => {
-      const saved = takeSaved(undoId);
-      vault.write((db) => undoCapture(db, saved), [saved.as]);
+      const saved = findSaved(undoId);
+      try {
+        vault.write((db) => undoCapture(db, saved), [saved.as]);
+      } catch (error) {
+        // After any other failure the screen says to try again.
+        if (error instanceof PlainError) dropSaved(undoId);
+        throw error;
+      }
+      dropSaved(undoId);
     },
     UNLOCKED,
   );

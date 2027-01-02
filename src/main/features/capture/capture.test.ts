@@ -84,6 +84,7 @@ describe('reading a line', () => {
       tag: praise(),
       contact: false,
       text: 'Helped',
+      named: 'ana',
     });
   });
 
@@ -136,12 +137,40 @@ describe('saving a line', () => {
   });
 
   it('saves a task, which can be undone once', async () => {
-    const { undoId } = await value('capture:save', { as: 'task', text: ' buy agar ' });
+    const { undoId } = await value('capture:save', { as: 'task', studentId: null, text: ' buy agar ' });
     expect(tasks()).toMatchObject([{ title: 'buy agar', source: 'own', notes: '' }]);
     await value('capture:undo', { undoId });
     expect(tasks()).toEqual([]);
     expect(changed).toEqual([['task'], ['task']]);
     await expect(value('capture:undo', { undoId })).rejects.toThrow('It is too late');
+  });
+
+  it('links a task to the student it names, so that it goes with them', async () => {
+    const input = { as: 'task', studentId: ana, text: 'ana needs goggles' } as const;
+    const { undoId, savedFor } = await value('capture:save', input);
+    expect(savedFor).toBe('Ana Ruiz');
+    expect(tasks()).toMatchObject([{ title: 'ana needs goggles', link: { kind: 'student', id: ana } }]);
+    await value('capture:undo', { undoId });
+    expect(tasks()).toEqual([]);
+
+    const again = await value('capture:save', input);
+    vault.write((db) => deleteStudent(db, ana), []);
+    expect(tasks()).toEqual([]);
+    await expect(value('capture:undo', { undoId: again.undoId })).rejects.toThrow('That was deleted already.');
+    await expect(value('capture:save', input)).rejects.toThrow(
+      'That student is not there any more. Check the line and save it again.',
+    );
+    expect(tasks()).toEqual([]);
+  });
+
+  it('keeps an undo that failed for another reason, to be tried again', async () => {
+    const { undoId } = await saveNote();
+    vi.spyOn(vault, 'write').mockImplementationOnce(() => {
+      throw new Error('disk');
+    });
+    await expect(value('capture:undo', { undoId })).rejects.toThrow('Something went wrong. Try again.');
+    await value('capture:undo', { undoId });
+    expect(notes(ana)).toEqual([]);
   });
 
   it('undoes only the one asked for', async () => {
@@ -154,7 +183,7 @@ describe('saving a line', () => {
   it('keeps all of a line that is too long for a title', async () => {
     const text = `${'word '.repeat(200)}end`;
     await value('capture:save', { as: 'contact', studentId: ana, tagId: null, text });
-    await value('capture:save', { as: 'task', text });
+    await value('capture:save', { as: 'task', studentId: null, text });
     const [contact] = contacts(ana);
     expect(contact!.outcome).toBe(text);
     expect([...contact!.topic].length).toBeLessThanOrEqual(200);
@@ -167,7 +196,7 @@ describe('saving a line', () => {
     const all = [
       { as: 'note', studentId: ana, tagId: null },
       { as: 'contact', studentId: ana, tagId: null },
-      { as: 'task' },
+      { as: 'task', studentId: null },
     ] as const;
     for (const input of all) {
       await expect(value('capture:save', { ...input, text: '  ' })).rejects.toThrow('Type something to save first.');
@@ -197,6 +226,7 @@ describe('saving a line', () => {
     const note = await saveNote();
     vault.write((db) => updateNote(db, { id: notes(ana)[0]!.id, tagId: null, text: 'Helped' }), []);
     await expect(value('capture:undo', { undoId: note.undoId })).rejects.toThrow(edited);
+    await expect(value('capture:undo', { undoId: note.undoId })).rejects.toThrow('It is too late');
     expect(notes(ana)).toHaveLength(1);
 
     const contact = await value('capture:save', { as: 'contact', studentId: ana, tagId: null, text: 'Phoned' });
@@ -204,7 +234,7 @@ describe('saving a line', () => {
     await expect(value('capture:undo', { undoId: contact.undoId })).rejects.toThrow(edited);
     expect(contacts(ana)).toHaveLength(1);
 
-    const task = await value('capture:save', { as: 'task', text: 'Buy agar' });
+    const task = await value('capture:save', { as: 'task', studentId: null, text: 'Buy agar' });
     vault.write((db) => setTaskDone(db, tasks()[0]!.id, true, now), []);
     await expect(value('capture:undo', { undoId: task.undoId })).rejects.toThrow(edited);
     expect(tasks()).toHaveLength(1);
@@ -214,7 +244,7 @@ describe('saving a line', () => {
     const note = await saveNote();
     vault.write((db) => deleteNote(db, notes(ana)[0]!.id), []);
     await expect(value('capture:undo', { undoId: note.undoId })).rejects.toThrow('That was deleted already.');
-    const task = await value('capture:save', { as: 'task', text: 'Buy agar' });
+    const task = await value('capture:save', { as: 'task', studentId: null, text: 'Buy agar' });
     vault.write((db) => {
       deleteTask(db, tasks()[0]!.id);
       addTask(db, { title: 'Buy agar' }, now);

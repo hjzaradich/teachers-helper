@@ -14,7 +14,7 @@ export interface CaptureStudent {
 
 export type WhoReading =
   | { kind: 'one'; student: CaptureStudent }
-  | { kind: 'choose'; options: CaptureStudent[] } // at most 3
+  | { kind: 'choose'; options: CaptureStudent[]; more: boolean } // at most 3, and whether more fit
   | { kind: 'none' };
 
 export interface CaptureReading<T extends { name: string }> {
@@ -22,6 +22,8 @@ export interface CaptureReading<T extends { name: string }> {
   tag: T | null;
   contact: boolean;
   text: string;
+  /** The line up to the end of the name, as it was typed. '' if no student was found. */
+  named: string;
 }
 
 interface Word {
@@ -386,12 +388,14 @@ export function readCapture<T extends { name: string }>(
   const found = findStudents(words, students, reserved);
 
   const [student] = found.students;
-  if (!student) return { who: { kind: 'none' }, tag: null, contact: false, text: line };
+  if (!student) return { who: { kind: 'none' }, tag: null, contact: false, text: line, named: '' };
   const who: WhoReading =
     found.sure && found.students.length === 1
       ? { kind: 'one', student }
-      : { kind: 'choose', options: found.students.slice(0, 3) };
+      : { kind: 'choose', options: found.students.slice(0, 3), more: found.students.length > 3 };
 
+  const end = words[found.length - 1];
+  const named = end ? line.slice(0, end.at + end.raw.length) : '';
   let rest = words.slice(found.length);
   const contact = rest[0]?.key === 'contact';
   const tagged = contact ? null : findTag(rest, tags);
@@ -399,5 +403,5 @@ export function readCapture<T extends { name: string }>(
 
   const kept = rest[0] ? line.slice(rest[0].at).trimEnd() : '';
   const [initial = '', ...others] = kept;
-  return { who, tag: tagged?.tag ?? null, contact, text: initial.toUpperCase() + others.join('') };
+  return { who, tag: tagged?.tag ?? null, contact, text: initial.toUpperCase() + others.join(''), named };
 }

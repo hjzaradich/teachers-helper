@@ -110,6 +110,111 @@ test('a shared first name asks which one, and Enter alone saves nothing', async 
   await expect(savedLine(box)).toHaveText('Saved for Jordan Kaplan');
 });
 
+test('a pick stays while the note is edited, and goes with the name or the line it was made for', async ({ launchApp }) => {
+  const { page, box } = await start(launchApp);
+  const kim = option(box, 'Jordan Kim');
+  const isPicked = (is: boolean) => expect(kim).toHaveAttribute('aria-selected', String(is));
+  const line = 'jordan praise good question';
+  const pickKim = async () => {
+    await expect(kim).toBeVisible();
+    await field(box).press('Alt+Digit2');
+    await isPicked(true);
+  };
+  await field(box).fill(line);
+  await pickKim();
+  await field(box).press('End');
+  await field(box).pressSequentially(' today');
+  await field(box).press('Backspace');
+  await expect(willSave(box)).toHaveText('Jordan Kim, Period 3 Biology · Praise · Good question toda');
+  await isPicked(true);
+
+  // The whole line is replaced, by one that begins the same.
+  for (const next of ['jordan praise late', 'jordan late']) {
+    await field(box).fill(next);
+    await expect(willSave(box)).toContainText('Late');
+    await isPicked(false);
+    await field(box).press('Enter');
+    await expect(field(box)).toHaveValue(next);
+    await pickKim();
+  }
+
+  // The name is edited, to one that is still asked about.
+  await field(box).press('Home');
+  await field(box).press('ArrowRight');
+  await field(box).press('Delete');
+  await field(box).pressSequentially('o');
+  await expect(field(box)).toHaveValue('jordan late');
+  await isPicked(false);
+  await field(box).press('Enter');
+  for (const name of ['Jordan Kaplan', 'Jordan Kim']) expect(await captured(page, name)).toEqual([]);
+});
+
+test('more than three who fit are said to be more', async ({ launchApp }) => {
+  const { page, box } = await start(launchApp);
+  const more = 'More students fit. Type more of the last name.';
+  await field(box).fill('jordan late');
+  await expect(box.getByRole('option')).toHaveCount(2);
+  await expect(box.getByText(more)).toHaveCount(0);
+  const students = ['Jordan Adams', 'Jordan Bell'].map((name) => ({ name, sortName: name }));
+  await invoke(page, 'classes:create', { name: 'Period 9', students, schoolOk: true });
+  await expect(box.getByRole('option')).toHaveCount(3);
+  await expect(box.getByText(more, { exact: true })).toBeVisible();
+  await expect(box.getByTestId('said')).toContainText(more);
+});
+
+test('the keys that pick do nothing while the options are for another line', async ({ launchApp }) => {
+  const { app, page, box } = await start(launchApp);
+  await field(box).fill('jordan praise');
+  await expect(box.getByRole('option')).toHaveCount(2);
+  const reads = await hold(app, 'capture:read');
+  await field(box).press('End');
+  await field(box).pressSequentially(' x');
+  await field(box).press('Alt+Digit2');
+  await field(box).press('ArrowDown');
+  await expect.poll(reads.count).toBe(2);
+  await reads.release(0);
+  await reads.release(1);
+  await expect(willSave(box)).toHaveText('Choose a student · Praise · X');
+  for (const at of [0, 1]) await expect(box.getByRole('option').nth(at)).toHaveAttribute('aria-selected', 'false');
+  await field(box).press('Enter');
+  expect(await captured(page, 'Jordan Kim')).toEqual([]);
+});
+
+test('Escape right after Enter shows whose note it was, if that had not been seen', async ({ launchApp }) => {
+  const { app, page, box } = await start(launchApp);
+  const reads = await hold(app, 'capture:read');
+  await field(box).fill('will call home');
+  await field(box).press('Enter');
+  await field(box).press('Escape');
+  await expect.poll(reads.count).toBe(1);
+  await reads.release(0);
+  await expect(savedLine(box)).toHaveText('Saved for Will Strand');
+  await undo(box).click();
+  await expect(savedLine(box)).toHaveText('Undone');
+  expect(await captured(page, 'Will Strand')).toEqual([]);
+});
+
+test('an undo that failed can be tried again', async ({ launchApp }) => {
+  const { app, page, box } = await start(launchApp);
+  await field(box).fill('ada praise helped');
+  await field(box).press('Enter');
+  await expect(undo(box)).toBeVisible();
+  await app.evaluate(({ ipcMain }) => {
+    const real = (ipcMain as any)._invokeHandlers.get('capture:undo');
+    ipcMain.removeHandler('capture:undo');
+    ipcMain.handle('capture:undo', () => {
+      ipcMain.removeHandler('capture:undo');
+      ipcMain.handle('capture:undo', real);
+      return { ok: false, message: 'Something went wrong. Try again.' };
+    });
+  });
+  await undo(box).click();
+  await expect(box.getByRole('alert')).toHaveText('Something went wrong. Try again.');
+  await undo(box).click();
+  await expect(savedLine(box)).toHaveText('Undone');
+  expect(await captured(page, 'Ada Lockhart')).toEqual([]);
+});
+
 test('the word contact saves a family contact', async ({ launchApp }) => {
   const { page, box } = await start(launchApp);
   await field(box).fill('ada contact phoned about the lab');
@@ -149,9 +254,19 @@ test('a name that is also a word shows whose note it is, and ⌥T keeps the whol
   await expect(willSave(box)).toHaveText('Will Strand, Period 5 Biology · Call home');
   await expect(box.getByText('⌥T saves the line as a task.')).toBeVisible();
   await field(box).press('Alt+t');
-  await expect(savedLine(box)).toHaveText('Saved as a task');
-  expect(await taskTitles(page)).toContain('will call home');
+  await expect(savedLine(box)).toHaveText('Saved as a task about Will Strand');
+  const about = (await invoke(page, 'tasks:list')).filter((task: any) => task.title === 'will call home');
+  expect(about).toMatchObject([{ link: { kind: 'student', id: await idOf(page, 'Will Strand') } }]);
   expect(await captured(page, 'Will Strand')).toEqual([]);
+
+  // Nobody is picked, so it is about nobody.
+  await field(box).fill('jordan needs goggles');
+  await field(box).press('Alt+t');
+  await expect(savedLine(box)).toHaveText('Saved as a task');
+  await invoke(page, 'students:delete', { id: await idOf(page, 'Will Strand') });
+  const left = await taskTitles(page);
+  expect(left).toContain('jordan needs goggles');
+  expect(left).not.toContain('will call home');
 });
 
 test('typing goes on at once, keeps the last note and keeps the box open', async ({ launchApp }) => {

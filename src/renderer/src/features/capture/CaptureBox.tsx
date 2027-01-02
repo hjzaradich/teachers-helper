@@ -20,6 +20,7 @@ interface Done {
   practice: boolean;
 }
 
+const MORE_FIT = 'More students fit. Type more of the last name.';
 const NO_STUDENT = 'No student found. Enter saves this as a task.';
 // Long enough that a screen reader is not interrupted at every letter.
 const SAY_AFTER_MS = 600;
@@ -28,11 +29,20 @@ const READ_FROM = ['student', 'class', 'enrolment', 'tag'];
 
 const fullName = (student: CaptureStudent) => `${student.name}, ${student.className}`;
 
+/** Whom she picked, and the part of the line that was taken for the name then. */
+interface Pick {
+  id: string;
+  named: string;
+}
+
+/** How a save or an undo ended. 'unseen': it was saved before the box had shown what Enter would do. */
+type Outcome = 'done' | 'failed' | 'unseen';
+
 /** The student a line goes to. Null while there is none, or she has still to choose. */
-function studentOf({ who }: Reading, pickedId: string | null): CaptureStudent | null {
+function studentOf({ who }: Reading, picked: Pick | null): CaptureStudent | null {
   if (who.kind === 'one') return who.student;
   if (who.kind === 'none') return null;
-  return who.options.find(({ id }) => id === pickedId) ?? null;
+  return who.options.find(({ id }) => id === picked?.id) ?? null;
 }
 
 const kindOf = ({ contact, tag }: Reading) => (contact ? 'Family contact' : tag?.name);
@@ -43,13 +53,14 @@ function inWords(reading: Reading): string {
   if (who.kind === 'none') return NO_STUDENT;
   const kind = kindOf(reading);
   if (who.kind === 'one') return `For ${fullName(who.student)}.${kind ? ` ${kind}.` : ''}`;
-  return ['Choose a student.', ...who.options.map((student, i) => `${i + 1}: ${fullName(student)}.`)].join(' ');
+  const options = who.options.map((student, i) => `${i + 1}: ${fullName(student)}.`);
+  return ['Choose a student.', ...options, ...(who.more ? [MORE_FIT] : [])].join(' ');
 }
 
 export function CaptureBox({ suggestDictation }: { suggestDictation: boolean }) {
   const [line, setLine] = useState('');
   const [answer, setAnswer] = useState<{ line: string; reading: Reading } | null>(null);
-  const [pickedId, setPickedId] = useState<string | null>(null);
+  const [shownPick, setShownPick] = useState<Pick | null>(null);
   const [done, setDone] = useState<Done | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -57,17 +68,30 @@ export function CaptureBox({ suggestDictation }: { suggestDictation: boolean }) 
   const listId = useId();
   // The newest of each, for work that began before the page was drawn with them.
   const typed = useRef('');
-  const picked = useRef<string | null>(null);
+  const picked = useRef<Pick | null>(null);
+  /** Where the next change begins, if it is an ordinary edit. */
+  const editedAt = useRef<number | null>(null);
   const asked = useRef<Promise<Reading> | null>(null);
-  /** What is being saved or undone. It says whether that worked. */
-  const work = useRef<Promise<boolean> | null>(null);
+  /** What is being saved or undone. */
+  const work = useRef<Promise<Outcome> | null>(null);
   /** False once she has typed after a save: the box then stays open. */
   const mayClose = useRef(false);
 
-  const pick = (id: string | null) => {
-    picked.current = id;
-    setPickedId(id);
+  const pick = (to: Pick | null) => {
+    picked.current = to;
+    setShownPick(to);
   };
+
+  useEffect(() => {
+    const input = field.current!;
+    const notice = ({ inputType }: InputEvent) => {
+      // These two can change any part of the line, wherever the cursor is.
+      const anywhere = inputType.startsWith('history') || inputType === 'insertReplacementText';
+      editedAt.current = anywhere ? null : input.selectionStart;
+    };
+    input.addEventListener('beforeinput', notice);
+    return () => input.removeEventListener('beforeinput', notice);
+  }, []);
 
   /** Asks what the line means. Only the answer to the newest question counts. */
   const read = (text: string) => {
@@ -83,8 +107,8 @@ export function CaptureBox({ suggestDictation }: { suggestDictation: boolean }) 
       (found) => {
         if (asked.current !== reading) return;
         setAnswer({ line: text, reading: found });
-        // Someone picked for what the line said before must not come back when it is asked again.
-        if (found.who.kind !== 'choose' || !studentOf(found, picked.current)) pick(null);
+        const stays = found.who.kind === 'choose' && studentOf(found, picked.current);
+        if (!stays || found.named !== picked.current?.named) pick(null);
       },
       (thrown) => {
         if (asked.current === reading) setError(messageOf(thrown));
@@ -93,6 +117,12 @@ export function CaptureBox({ suggestDictation }: { suggestDictation: boolean }) 
   };
 
   const change = (text: string) => {
+    // A pick is for one line. It stays only while she edits after the name, and not if the line is
+    // replaced, even by one that begins with the same name.
+    const at = editedAt.current;
+    editedAt.current = null;
+    const named = picked.current?.named ?? '';
+    if (at === null || at < named.length || !text.startsWith(named)) pick(null);
     typed.current = text;
     mayClose.current = false;
     setLine(text);
@@ -108,51 +138,49 @@ export function CaptureBox({ suggestDictation }: { suggestDictation: boolean }) 
   );
 
   /** One thing at a time, so that a double Enter does nothing more. */
-  const run = (step: () => Promise<void>) => {
+  const run = (step: () => Promise<Outcome>) => {
     if (work.current) return;
     setError(null);
     work.current = step()
-      .then(
-        () => true,
-        (thrown) => {
-          setError(messageOf(thrown));
-          return false;
-        },
-      )
+      .catch((thrown): Outcome => {
+        setError(messageOf(thrown));
+        return 'failed';
+      })
       .finally(() => (work.current = null));
   };
 
   const save = async (input: SaveInput, from: string, student: CaptureStudent | null) => {
     const { undoId, savedFor } = await invoke('capture:save', input);
+    const aboutWhom = savedFor && ` about ${savedFor}`;
     setDone({
-      text: savedFor ? `Saved for ${savedFor}` : 'Saved as a task',
+      text: input.as === 'task' ? `Saved as a task${aboutWhom}` : `Saved for ${savedFor}`,
       line: from,
       undoId,
       practice: student?.practice ?? false,
     });
     // What she typed while it was being saved is the next line.
     const now = typed.current;
-    pick(null);
     change(now.startsWith(from) ? now.slice(from.length) : now);
     mayClose.current = !typed.current;
   };
 
-  const saveAsTask = async () => {
+  /** `seen` is whether the box shows already what the line means. */
+  const saveLine = async (asTask: boolean, seen: boolean): Promise<Outcome> => {
     const from = typed.current;
-    if (from.trim()) await save({ as: 'task', text: from }, from, null);
-  };
-
-  const saveAsRead = async () => {
-    const from = typed.current;
-    if (!asked.current) return;
+    if (!asked.current) return 'done'; // nothing is typed
+    const outcome = seen ? 'done' : 'unseen';
     const reading = await asked.current;
-    if (reading.who.kind === 'none') return save({ as: 'task', text: from }, from, null);
     const student = studentOf(reading, picked.current);
-    if (!student) return; // she has still to choose
+    if (asTask || reading.who.kind === 'none') {
+      await save({ as: 'task', studentId: student?.id ?? null, text: from }, from, student);
+      return outcome;
+    }
+    if (!student) return 'done'; // she has still to choose
     if (!reading.text.trim()) throw new Error('Type the note after the name.');
     const { text, tag, contact } = reading;
     const input = { as: contact ? 'contact' : 'note', studentId: student.id, tagId: tag?.id ?? null, text } as const;
     await save(input, from, student);
+    return outcome;
   };
 
   const undo = () => {
@@ -162,16 +190,23 @@ export function CaptureBox({ suggestDictation }: { suggestDictation: boolean }) 
       setDone(null);
       mayClose.current = false;
       field.current?.focus(); // the button is about to go
-      await invoke('capture:undo', { undoId });
+      try {
+        await invoke('capture:undo', { undoId });
+      } catch (thrown) {
+        setDone(done); // it may work the next time
+        throw thrown;
+      }
       // Back in the field, to be put right, unless she is typing the next one.
       if (!typed.current) change(from);
       setDone({ text: 'Undone', line: from, undoId: null, practice: false });
+      return 'done';
     });
   };
 
   const close = async () => {
-    // A line that could not be saved is not thrown away unseen.
-    if (work.current && !(await work.current)) return;
+    // A line that could not be saved is not thrown away unseen. Nor does a note go unseen to a student
+    // she may not have meant: the box then stays up with its Undo.
+    if (work.current && (await work.current) !== 'done') return;
     change('');
     setDone(null);
     await invoke('capture:close', undefined);
@@ -188,7 +223,12 @@ export function CaptureBox({ suggestDictation }: { suggestDictation: boolean }) 
 
   const reading = answer?.reading;
   const options = reading?.who.kind === 'choose' ? reading.who.options : [];
-  const student = reading ? studentOf(reading, pickedId) : null;
+  const student = reading ? studentOf(reading, shownPick) : null;
+  /** Whether what is shown is for the line in the field. */
+  const current = answer?.line === line;
+  const pickOption = (option: CaptureStudent | undefined) => {
+    if (option && current && reading) pick({ id: option.id, named: reading.named });
+  };
 
   const onKeyDown = (event: KeyboardEvent) => {
     // Enter and Escape then belong to the input method.
@@ -204,18 +244,18 @@ export function CaptureBox({ suggestDictation }: { suggestDictation: boolean }) 
     // By the key and not by what it types: ⌥1 is ¡ and ⌥T is † on a Mac.
     if (altKey && !command && !shiftKey) {
       const number = /^(?:Digit|Numpad)([1-3])$/.exec(code);
-      if (number) return does(() => options[Number(number[1]) - 1] && pick(options[Number(number[1]) - 1]!.id));
-      if (code === 'KeyT') return does(() => run(saveAsTask));
+      if (number) return does(() => pickOption(options[Number(number[1]) - 1]));
+      if (code === 'KeyT') return does(() => run(() => saveLine(true, current)));
     }
     if (event.target !== field.current) return; // Enter on Undo presses it
     if (command && !altKey && !shiftKey && key.toLowerCase() === 'z' && !line && done?.undoId) return does(undo);
     if (command || altKey || shiftKey) return;
-    if (key === 'Enter') return does(() => event.repeat || run(saveAsRead));
+    if (key === 'Enter') return does(() => event.repeat || run(() => saveLine(false, current)));
     if (options.length && (key === 'ArrowDown' || key === 'ArrowUp')) {
-      const at = options.findIndex(({ id }) => id === pickedId);
+      const at = options.findIndex((option) => option === student);
       const last = options.length - 1;
       const next = key === 'ArrowDown' ? (at === last ? 0 : at + 1) : at <= 0 ? last : at - 1;
-      return does(() => pick(options[next]!.id));
+      return does(() => pickOption(options[next]));
     }
   };
 
@@ -237,7 +277,7 @@ export function CaptureBox({ suggestDictation }: { suggestDictation: boolean }) 
         autoFocus
       />
       {/* The answer to the line before stays for a moment, or the box would flicker at every letter. */}
-      <div className={answer && answer.line !== line ? 'capture-old' : undefined}>
+      <div className={answer && !current ? 'capture-old' : undefined}>
         <ul id={listId} role="listbox" aria-label="Students" className="capture-options" hidden={!options.length}>
           {options.map((option, i) => (
             <li
@@ -246,13 +286,14 @@ export function CaptureBox({ suggestDictation }: { suggestDictation: boolean }) 
               role="option"
               aria-selected={option === student}
               onMouseDown={(event) => event.preventDefault()} // the field keeps the focus
-              onClick={() => pick(option.id)}
+              onClick={() => pickOption(option)}
             >
               <kbd>{i + 1}</kbd>
               {fullName(option)}
             </li>
           ))}
         </ul>
+        {reading?.who.kind === 'choose' && reading.who.more && <p className="help">{MORE_FIT}</p>}
         {reading && <WillSave reading={reading} student={student} />}
       </div>
       <ErrorText text={error} />

@@ -64,19 +64,16 @@ function titled(text: string, max: number): { title: string; rest: string } {
 }
 
 /** The student's name, with the class if another has the same one. */
-function whose(db: Db, studentId: string): string {
+function whose(db: Db, studentId: string, whatNow: string): string {
   const all = listStudents(db);
   const student = all.find(({ id }) => id === studentId);
-  if (!student) {
-    throw new PlainError('That student is not there any more. Choose another one, or press ⌥T to save this as a task.');
-  }
+  if (!student) throw new PlainError(`That student is not there any more. ${whatNow}`);
   const { name } = student;
   if (all.filter((other) => plainName(other.name) === plainName(name)).length === 1) return name;
   const className = captureStudents(db).find(({ id }) => id === studentId)?.className;
   return className ? `${name}, ${className}` : name;
 }
 
-/** `savedFor` names the student. It is '' for a task. */
 export function saveCapture(
   db: Db,
   input: IpcInvoke['capture:save'][0],
@@ -86,11 +83,14 @@ export function saveCapture(
   let id: string;
   let savedFor = '';
   if (input.as === 'task') {
+    const { studentId } = input;
+    if (studentId !== null) savedFor = whose(db, studentId, 'Check the line and save it again.');
     const { title, rest } = titled(text, TITLE_MAX);
-    id = addTask(db, { title, notes: rest }, now).id;
+    const link = studentId === null ? null : { kind: 'student' as const, id: studentId };
+    id = addTask(db, { title, notes: rest, link }, now).id;
   } else {
     const { studentId, tagId } = input;
-    savedFor = whose(db, studentId);
+    savedFor = whose(db, studentId, 'Choose another one, or press ⌥T to save this as a task.');
     if (input.as === 'note') {
       id = addNote(db, { studentId, tagId, text, source: 'capture' }, now).id;
     } else {
@@ -103,13 +103,15 @@ export function saveCapture(
   return { undoId, savedFor };
 }
 
-/** What an undo will delete. Each can be taken once. */
-export function takeSaved(undoId: string): Saved {
-  const taken = saved.get(undoId);
-  saved.delete(undoId);
-  if (!taken) throw new PlainError("It is too late to undo that here. Open Teacher's Helper to delete it.");
-  return taken;
+/** What an undo will delete. */
+export function findSaved(undoId: string): Saved {
+  const found = saved.get(undoId);
+  if (!found) throw new PlainError("It is too late to undo that here. Open Teacher's Helper to delete it.");
+  return found;
 }
+
+/** Once it is undone or refused. */
+export const dropSaved = (undoId: string): void => void saved.delete(undoId);
 
 export function undoCapture(db: Db, { as, id, print }: Saved): void {
   const current = fingerprint(db, as, id);
