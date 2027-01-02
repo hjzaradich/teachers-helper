@@ -23,8 +23,23 @@ import {
   setRosterDraft,
   updateStudent,
 } from './classes';
+import {
+  addNote,
+  deleteContact,
+  deleteNote,
+  deleteTag,
+  dropNoteDraft,
+  getNoteDraft,
+  JustDeleted,
+  listTags,
+  saveContact,
+  saveTag,
+  setNoteDraft,
+  updateNote,
+} from './notes';
 import { hasPractice, loadPractice, planSamples, removePractice } from './practice';
 import { isUnseeded, seedStarters } from './seed';
+import { timeline } from './timeline';
 
 const UNLOCKED = { requiresUnlocked: true };
 const STARTER_TABLES = ['tag', 'rubric', 'criterion', 'level', 'comment'];
@@ -42,6 +57,8 @@ const DELETE_TABLES = [
   ...ROSTER_TABLES, 'keep_apart', 'note', 'note_draft', 'contact', 'score', 'criterion_score', 'comment_use', 'sample',
   'conference_sheet', 'task', 'draft', ...ASSIGNMENT_TABLES,
 ];
+// Deleting a tag clears it from notes and drafts.
+const TAG_TABLES = ['tag', 'note', 'note_draft'];
 const JPEG_QUALITY = 85;
 
 const id = z.string();
@@ -49,6 +66,9 @@ const byId = z.strictObject({ id });
 const text = z.string().max(200);
 const className = z.string().max(100);
 // A whole year's students at once is far below this.
+// Far above what is allowed, which saving says in words. A draft keeps all she typed.
+const longText = z.string().max(100_000);
+const tagId = id.nullable();
 const entries = z.array(z.strictObject({ name: text, sortName: text, studentId: id.optional() })).max(500);
 
 function toJpeg(png: Buffer): Buffer {
@@ -58,7 +78,10 @@ function toJpeg(png: Buffer): Buffer {
 }
 
 /** Called once, at start-up. */
-export function registerPeople({ vault, clock, onDay, attachments, printer }: FeatureContext): void {
+export function registerPeople(context: FeatureContext): void {
+  const { vault, clock, onDay, attachments, printer } = context;
+  registerNotes(context);
+
   onDay(() => {
     if (!vault.read(isUnseeded)) return;
     vault.write((db) => seedStarters(db, clock.now()), STARTER_TABLES);
@@ -178,4 +201,105 @@ export function registerPeople({ vault, clock, onDay, attachments, printer }: Fe
     },
     UNLOCKED,
   );
+}
+
+/** Notes, tags, family contacts and the timeline. */
+function registerNotes({ vault, clock }: FeatureContext): void {
+  const justDeleted = new JustDeleted();
+  vault.on('state', (state) => {
+    if (state === 'locked') justDeleted.clear();
+  });
+  // However a student is deleted, what was deleted of theirs goes too.
+  vault.on('changed', (tables) => {
+    if (!tables.includes('student')) return;
+    justDeleted.keepOnly((studentId) => vault.read((db) => !!db.get('SELECT 1 FROM student WHERE id = ?', [studentId])));
+  });
+  const undo = (deletedId: string, what: 'note' | 'contact') => {
+    const deleted = justDeleted.take(deletedId);
+    if (!deleted) throw new PlainError(`It is too late to undo. The ${what} stays deleted.`);
+    vault.write(deleted.restore, [what]);
+  };
+
+  handle(
+    'students:timeline',
+    byId,
+    (req) =>
+      vault.read((db) => {
+        getStudent(db, req.id);
+        return timeline(db, req.id);
+      }),
+    UNLOCKED,
+  );
+
+  handle('tags:list', z.void(), () => vault.read(listTags), UNLOCKED);
+  handle(
+    'tags:save',
+    z.strictObject({ id: id.nullable(), name: text, tone: z.enum(['positive', 'neutral', 'corrective']) }),
+    (input) => vault.write((db) => saveTag(db, input), TAG_TABLES),
+    UNLOCKED,
+  );
+  handle('tags:delete', byId, (req) => vault.write((db) => deleteTag(db, req.id), TAG_TABLES), UNLOCKED);
+
+  handle(
+    'notes:add',
+    z.strictObject({ studentId: id, tagId, text: longText, source: z.enum(['capture', 'seat', 'grading', 'page']) }),
+    (input) =>
+      vault.write(
+        (db) => {
+          const note = addNote(db, input, clock.now());
+          // A capture is typed in its own window, so what is half typed in a form stays.
+          if (input.source !== 'capture') dropNoteDraft(db, input.studentId);
+          return note;
+        },
+        ['note', 'note_draft'],
+      ),
+    UNLOCKED,
+  );
+  handle(
+    'notes:update',
+    z.strictObject({ id, tagId, text: longText }),
+    (input) => vault.write((db) => updateNote(db, input), ['note']),
+    UNLOCKED,
+  );
+  handle(
+    'notes:delete',
+    byId,
+    (req) => justDeleted.keep(req.id, vault.write((db) => deleteNote(db, req.id), ['note'])),
+    UNLOCKED,
+  );
+  handle('notes:undoDelete', byId, (req) => undo(req.id, 'note'), UNLOCKED);
+  handle(
+    'notes:getDraft',
+    z.strictObject({ studentId: id }),
+    (req) => vault.read((db) => getNoteDraft(db, req.studentId)),
+    UNLOCKED,
+  );
+  handle(
+    'notes:setDraft',
+    z.strictObject({ studentId: id, text: longText, tagId }),
+    // Only 'note_draft', or the screens would read the notes again at every pause.
+    (input) => vault.write((db) => setNoteDraft(db, input), ['note_draft']),
+    UNLOCKED,
+  );
+
+  handle(
+    'contacts:save',
+    z.strictObject({
+      id: id.nullable(),
+      studentId: id,
+      method: z.enum(['phone', 'email', 'in-person', 'message', 'other']).nullable(),
+      topic: longText,
+      outcome: longText,
+      day: z.string().max(10),
+    }),
+    (input) => vault.write((db) => saveContact(db, input, clock.now()), ['contact']),
+    UNLOCKED,
+  );
+  handle(
+    'contacts:delete',
+    byId,
+    (req) => justDeleted.keep(req.id, vault.write((db) => deleteContact(db, req.id), ['contact'])),
+    UNLOCKED,
+  );
+  handle('contacts:undoDelete', byId, (req) => undo(req.id, 'contact'), UNLOCKED);
 }

@@ -100,3 +100,83 @@
 .people-read .check {
   margin: var(--space-1) 0 0;
 }
+
+.people-actions {
+  align-items: baseline;
+  flex-wrap: wrap;
+  margin-bottom: var(--space-4);
+}
+
+/* Beside the facts about a student. */
+p.people-quiet > * {
+  margin-right: var(--space-4);
+}
+
+.people-note {
+  margin-bottom: var(--space-4);
+}
+
+.people-note textarea {
+  display: block;
+  width: 100%;
+  padding: var(--space-2);
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius);
+  background: var(--field);
+  color: inherit;
+  font: inherit;
+}
+
+.people-note label.field {
+  display: block;
+  margin-bottom: var(--space-2);
+  font-weight: 500;
+}
+
+.people-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.people-tags button[aria-pressed='true'] {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.people-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.people-filters legend {
+  float: left;
+  margin: var(--space-2) var(--space-4) 0 0;
+}
+
+.people-filters .check {
+  margin: var(--space-2) 0;
+}
+
+.people-list .people-text {
+  margin-bottom: var(--space-2);
+  white-space: pre-wrap;
+}
+
+/* Not set in, as the words beside a name are. */
+.people-list li > p.people-quiet {
+  margin: 0 0 var(--space-1);
+}
+
+.people-outcome {
+  display: block;
+}
+
+.people-name {
+  flex: 1;
+}

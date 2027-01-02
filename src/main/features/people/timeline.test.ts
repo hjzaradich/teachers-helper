@@ -1,0 +1,169 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import type { TimelineEntry } from '../../../shared/contract/people';
+import { practiceClasses } from '../../content/practice';
+import { Db } from '../../vault/db';
+import { migrate } from '../../vault/migrations';
+import { addStudents, createClass, removeStudent } from './classes';
+import { addContact, addNote } from './notes';
+import { loadPractice, planSamples } from './practice';
+import { insertRubric, seedStarters } from './seed';
+import { timeline } from './timeline';
+
+const now = new Date('2027-01-08T15:00:00');
+let db: Db;
+beforeEach(async () => {
+  db = await Db.create();
+  migrate(db);
+  db.transaction(() => seedStarters(db, now));
+});
+
+type Score = Extract<TimelineEntry, { kind: 'score' }>;
+const scores = (studentId: string) => timeline(db, studentId).filter((e): e is Score => e.kind === 'score');
+const dayOf = (e: TimelineEntry) =>
+  e.kind === 'note' ? e.note.day : e.kind === 'contact' ? e.contact.day : e.kind === 'sample' ? e.sample.day : e.day;
+const idOf = (e: TimelineEntry) =>
+  e.kind === 'note' ? e.note.id : e.kind === 'contact' ? e.contact.id : e.kind === 'sample' ? e.sample.id : e.assignmentId;
+
+describe('the practice class', () => {
+  it('has every kind in one list, newest first, once each', () => {
+    const samples = planSamples(practiceClasses, () => Buffer.from('jpeg'));
+    db.transaction(() => loadPractice(db, practiceClasses, samples, '2027-01-08', now));
+    // No made-up student has all four, so one with samples and scores is given the other two.
+    const everything = db.get<{ id: string }>(
+      'SELECT id FROM student WHERE id IN (SELECT student_id FROM sample) AND id IN (SELECT student_id FROM score)',
+    )!.id;
+    addNote(db, { studentId: everything, tagId: null, text: 'Neat bench.', source: 'page' }, now);
+    addContact(db, { studentId: everything, method: null, topic: 'Lab safety', outcome: '', day: '' }, now);
+    const entries = timeline(db, everything);
+    expect(new Set(entries.map((e) => e.kind))).toEqual(new Set(['note', 'score', 'contact', 'sample']));
+    const days = entries.map(dayOf);
+    expect(days).toEqual([...days].sort().reverse());
+    expect(new Set(entries.map(idOf)).size).toBe(entries.length);
+  });
+});
+
+describe('scores', () => {
+  let first: string;
+  let second: string;
+  let ana: string;
+  let criteria: ReturnType<typeof insertRubric>['criteria'];
+
+  const make = (name: string) =>
+    db.transaction(() => createClass(db, { name, students: [], schoolOk: true }, now)).id;
+
+  beforeEach(() => {
+    first = make('P1');
+    second = make('P2');
+    db.transaction(() => addStudents(db, first, [{ name: 'Ana Ruiz', sortName: 'Ruiz, Ana' }], now));
+    ana = db.get<{ id: string }>('SELECT id FROM student')!.id;
+    db.transaction(() => addStudents(db, second, [{ name: 'Ana Ruiz', sortName: '', studentId: ana }], now));
+    db.run("INSERT INTO assignment(id, title, day, created_at) VALUES('a1', 'Cell lab', '2027-01-06', '')");
+    for (const classId of [first, second]) {
+      db.run("INSERT INTO assignment_class(assignment_id, class_id) VALUES('a1', ?)", [classId]);
+    }
+    const levels = [
+      { points: 4, description: 'All' },
+      { points: 2, description: 'Some' },
+    ];
+    criteria = insertRubric(
+      db,
+      {
+        title: 'Lab',
+        draft: false,
+        assignmentId: 'a1',
+        criteria: [
+          { name: 'Method', weight: 1, levels },
+          { name: 'Data', weight: 3, levels },
+        ],
+      },
+      now,
+    ).criteria;
+  });
+
+  const score = (status: string, late = false) =>
+    db.run("INSERT INTO score(assignment_id, student_id, status, late, updated_at) VALUES('a1', ?, ?, ?, '')", [
+      ana, status, late ? 1 : 0,
+    ]);
+  const choose = (criterion: number, points: number) =>
+    db.run('INSERT INTO criterion_score(student_id, criterion_id, level_id) VALUES(?, ?, ?)', [
+      ana, criteria[criterion]!.id, criteria[criterion]!.levels.get(points)!,
+    ]);
+  const comment = (id: string, criterion: number | null, text: string) =>
+    db.run("INSERT INTO comment_use(id, student_id, assignment_id, criterion_id, text, at) VALUES(?, ?, 'a1', ?, ?, '')", [
+      id, ana, criterion === null ? null : criteria[criterion]!.id, text,
+    ]);
+  const finalize = (classId: string) =>
+    db.run("UPDATE assignment_class SET final_at = 'x' WHERE class_id = ?", [classId]);
+
+  it('shows a score once for a student in two classes that share the assignment', () => {
+    score('scored');
+    choose(0, 4);
+    choose(1, 2);
+    expect(scores(ana)).toEqual([
+      {
+        kind: 'score', assignmentId: 'a1', classId: first, title: 'Cell lab', day: '2027-01-06', status: 'scored',
+        late: false, percent: 62.5, final: false, comments: [],
+      },
+    ]);
+  });
+
+  it('is final if it is final in one of the classes, and shown through that one', () => {
+    score('scored');
+    finalize(second);
+    expect(scores(ana)[0]).toMatchObject({ final: true, classId: second });
+  });
+
+  it('has no percent for missing work, even with levels chosen before', () => {
+    score('missing');
+    choose(0, 4);
+    choose(1, 4);
+    expect(scores(ana)[0]).toMatchObject({ status: 'missing', percent: null });
+  });
+
+  it('has no percent until every criterion has a level, or for excused work', () => {
+    score('scored');
+    choose(0, 4);
+    expect(scores(ana)[0]!.percent).toBeNull();
+    choose(1, 4);
+    db.run("UPDATE score SET status = 'excused'");
+    expect(scores(ana)[0]!.percent).toBeNull();
+  });
+
+  it('leaves out work with nothing on it yet', () => {
+    expect(scores(ana)).toEqual([]);
+    score('open');
+    expect(scores(ana)).toEqual([]);
+  });
+
+  it.each([
+    ['a level', () => choose(0, 4)],
+    ['a comment', () => comment('c1', null, 'Neat')],
+    ['a late mark', () => db.run('UPDATE score SET late = 1')],
+  ])('shows open work that has %s', (_, add) => {
+    score('open');
+    add();
+    expect(scores(ana)).toMatchObject([{ status: 'open', percent: null }]);
+  });
+
+  it('lists comments by criterion, then the ones about the whole work', () => {
+    score('scored', true);
+    comment('c1', null, 'Well done');
+    comment('c2', 1, 'Label the axes');
+    comment('c3', 0, 'Clear steps');
+    expect(scores(ana)[0]).toMatchObject({
+      late: true,
+      comments: [
+        { criterion: 'Method', text: 'Clear steps' },
+        { criterion: 'Data', text: 'Label the axes' },
+        { criterion: null, text: 'Well done' },
+      ],
+    });
+  });
+
+  it('is still shown after the student has left the classes', () => {
+    score('scored');
+    finalize(first);
+    for (const classId of [first, second]) db.transaction(() => removeStudent(db, classId, ana, now));
+    expect(scores(ana)).toMatchObject([{ final: true, classId: first }]);
+  });
+});

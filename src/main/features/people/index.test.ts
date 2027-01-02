@@ -142,3 +142,60 @@ describe('the people channels', () => {
     expect(await ask('classes:create', { name: 'P1', students: [{ name: 'A' }], schoolOk: true })).toMatchObject({ ok: false });
   });
 });
+
+describe('notes and contacts', () => {
+  let student: string;
+  beforeEach(async () => {
+    await makeClass();
+    student = await onlyStudent();
+  });
+
+  const addNote = (source = 'page') =>
+    value('notes:add', { studentId: student, tagId: null, text: 'Neat bench.', source });
+  const draft = () => value('notes:getDraft', { studentId: student });
+  const keep = () => value('notes:setDraft', { studentId: student, text: 'Half', tagId: null });
+
+  it('drops the draft when the note is saved from a form, and not for a quick capture', async () => {
+    await keep();
+    await addNote('capture');
+    expect(await draft()).toEqual({ text: 'Half', tagId: null });
+    await addNote('seat');
+    expect(await draft()).toBeNull();
+  });
+
+  it('brings a deleted note and contact back', async () => {
+    const note = await addNote();
+    const { id } = await value('contacts:save', {
+      id: null, studentId: student, method: null, topic: 'Lab', outcome: '', day: '',
+    });
+    await value('notes:delete', { id: note.id });
+    await value('contacts:delete', { id });
+    expect(await value('students:timeline', { id: student })).toEqual([]);
+    await value('notes:undoDelete', { id: note.id });
+    await value('contacts:undoDelete', { id });
+    expect((await value('students:timeline', { id: student })).map((e) => e.kind).sort()).toEqual(['contact', 'note']);
+  });
+
+  const tooLate = { ok: false, message: 'It is too late to undo. The note stays deleted.' };
+
+  it('forgets what was deleted at a lock', async () => {
+    const note = await addNote();
+    await value('notes:delete', { id: note.id });
+    await vault.lock();
+    await vault.unlock('correct horse');
+    expect(await ask('notes:undoDelete', { id: note.id })).toEqual(tooLate);
+  });
+
+  it('forgets what was deleted when the student is deleted', async () => {
+    const note = await addNote();
+    await value('notes:delete', { id: note.id });
+    await value('students:delete', { id: student });
+    expect(await ask('notes:undoDelete', { id: note.id })).toEqual(tooLate);
+  });
+
+  it('says so when a contact cannot be brought back', async () => {
+    expect(await ask('contacts:undoDelete', { id: 'none' })).toEqual({
+      ok: false, message: 'It is too late to undo. The contact stays deleted.',
+    });
+  });
+});
