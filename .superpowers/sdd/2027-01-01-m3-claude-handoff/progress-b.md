@@ -39,3 +39,9 @@ Spec: docs/superpowers/specs/2027-01-01-teachers-helper-design.md (read). Branch
 2. One fresh review of the whole track: everything of Track B since 295bf26, d9e9060 above all, with the deferred minors here. One fix wave if needed.
 3. Lint, typecheck, unit tests and the whole end-to-end suite once, then push.
 4. Tell the joining session ("Build the Claude drafts milestone") the commit. B3 waits for F4.
+
+## Resumed on 2027-01-02
+
+- Merged 56f51cb (version 0.3.0, Milestones 1 and 2, Track A) as ef402e0. Type check clean.
+- RB7: one review covers d9e9060 and B3 together, since d9e9060 is small and nothing in B3 depends on its details — one reviewer fewer, to save usage — costs at most a fix that touches both.
+- RB8: a rubric draft is edited on its page with Milestone 2's `CriterionFields`, which needs no saved rubric. A new criterion cannot be added there: it would be marked `Added by Claude`, and once the rubric is hers the rubric editor does it. So no `Add and edit` — costs one button if she misses it.
