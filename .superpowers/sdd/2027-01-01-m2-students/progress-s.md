@@ -38,3 +38,10 @@ Branch `claude/project-thread-bxd3l7`, from `m2-students` at 9be20f6. Track revi
 - Tasks S1 and S2: fix round 1/5 (S1's six minors; S2's Important, the practice line, and four minors; 752b86c, 61be82b), diff read by the managing session. Task S1: complete (74997ad..61be82b). Task S2: complete (f9cad00..61be82b)
 - Shared files changed by this track: `contract/samples.ts` and one line of `features/people/timeline.ts` (752b86c: `hasThumb` is gone, nothing used it).
 - Task S2: minor (deferred): arrows always step between samples, so a wide picture at actual size pans sideways only by mouse or trackpad. `pdf-sizes.ts` repeats the opening and closing of a PDF in `sample-image.ts`, which also keeps its own copies of three sentences and of 2000: for J1. Heavy real scans were not timed.
+- Task S3: first version 3ae7a57 (contract), ce030f6. Shared file changed: `contract/conference.ts` (`conference:refresh`, `available`, `replace` on `conference:draft`, `conference:draftMissing`).
+- Task S3: Ruling: if she takes off every score, or all missing work, that part is left off the paper — "None" would be untrue — costs nothing.
+- Task S3: Ruling: at most six missing assignments are printed, the newest, then "and N earlier"; the screen says so — the sheet is one page — costs her a look at the student's page.
+- Task S3: Ruling: an entirely empty sheet may be approved; an approved sheet whose scores have changed may be printed, marked on the screen; a renamed assignment counts as changed — she decides — costs a check if wrong.
+- Task S3: Ruling: a deleted sample drops off the paper without taking the approval away, and captions are the titles as they are now — costs nothing.
+- Task S3: Ruling: every class sheet without one is drafted in one step, which never touches one that is there — one call per student took over 5 s — costs one channel.
+- Task S3: minor (for J1): the class list takes 110 to 420 ms with 11 assignments, mostly one query per criterion in `people/timeline.ts`.
