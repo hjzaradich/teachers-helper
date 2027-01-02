@@ -10,9 +10,12 @@ export interface CaptureInvoke {
   'capture:read': [{ line: string }, CaptureReading<Tag>];
   'capture:save': [
     | { as: 'note' | 'contact'; studentId: string; tagId: string | null; text: string }
-    | { as: 'task'; text: string },
+    /** The task is linked to the student, if there is one, and goes when they are deleted. */
+    | { as: 'task'; studentId: string | null; text: string },
+    /** `savedFor` names the student. '' : a task about nobody. */
     { undoId: string; savedFor: string },
   ];
+  /** Once. It can be tried again after an unexpected failure, and not after a refusal. */
   'capture:undo': [{ undoId: string }, void];
   /** `ok` is false if another app has the shortcut. The old one then stays. */
   'capture:setShortcut': [{ shortcut: string }, { ok: boolean }];
