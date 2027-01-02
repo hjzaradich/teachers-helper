@@ -319,7 +319,7 @@ test('the other lists, checklists, school setup and the backup warning are shown
       later: [],
       done: [],
       checklists: [{ id: 'w', templateId: 't', title: 'Weekly', done: 3, total: 7 }],
-      school: { answered: 5, total: 14 },
+      school: { answered: 5, total: 17 },
       backup: { lastOkAt: '2027-01-02T08:00:00Z' },
     };
     ipcMain.removeHandler('today:get');
@@ -329,7 +329,7 @@ test('the other lists, checklists, school setup and the backup warning are shown
   await expect(section(page, 'Due')).toContainText('Grade the quiz');
   await expect(section(page, 'Lab prep').getByRole('listitem')).toContainText('Thu');
   await expect(section(page, 'Lab prep')).toContainText('Enzymes: Mix 3% peroxide');
-  await expect(section(page, 'Checklists').getByRole('listitem')).toHaveText([/Weekly\s*3 of 7/, /New school\s*5 of 14/]);
+  await expect(section(page, 'Checklists').getByRole('listitem')).toHaveText([/Weekly\s*3 of 7/, /New school\s*5 of 17/]);
   await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Top three', 'Due', 'Lab prep', 'Checklists']);
 
   await section(page, 'Checklists').getByRole('link', { name: /^New school/ }).click();

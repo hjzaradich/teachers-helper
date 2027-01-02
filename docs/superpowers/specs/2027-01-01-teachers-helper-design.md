@@ -202,7 +202,7 @@ The first build holds only a task list. The pieces above that act on students or
 
 **Repeating checklists.** A template has items and a repeat rule: weekly on a weekday, monthly, each grading period, start of year, end of year, or manual. A new instance starts automatically; the old one is kept in history. Grading-period and year dates are typed into Settings for now. Starter templates ship as drafts she edits.
 
-**School setup checklist.** About fourteen questions she needs answered in her first week. Each shows why it matters, an answer field, and what it will switch on. Answers are stored for the In a week build to use. Questions cover: gradebook, learning platform, who approves apps and what the AI policy allows, roster export, bell schedule, school calendar and term dates, grading categories and late policy, how students turn in work, science standards, whether the copier scans to PDF, family contact rules, conference dates, lab safety contracts and chemical inventory, and prep-room equipment.
+**School setup checklist.** Seventeen questions she needs answered in her first week. Each shows why it matters, an answer field, and what it will switch on. Answers are stored for the In a week build to use. Questions cover: gradebook, learning platform, who approves apps and what the AI policy allows, courses and class sizes, roster export, bell schedule, school calendar and term dates, grading categories and late policy, how students turn in work, science standards, whether the copier scans to PDF, family contact rules, whether grades may go in email, her email program, conference dates, lab safety contracts and chemical inventory, and prep-room equipment.
 
 **Data-handling summary.** A one-page printable description of what the app stores, where, how it is encrypted and backed up, that it makes no network connections, and exactly what the Claude hand-off sends. It is for whoever approves apps at her school.
 
@@ -328,7 +328,7 @@ The builder's call: a quiet, Mac-like app that follows system light and dark, us
 │ School     │                                              │
 │  setup     │ Lab prep            Checklists               │
 │ Settings   │  Thu  Enzymes: mix   Weekly        3 of 7    │
-│            │       3% peroxide    New school    5 of 14   │
+│            │       3% peroxide    New school    5 of 17   │
 │ ▢ Class    │                                              │
 │   view     │ 2 drafts from Claude are waiting             │
 └────────────┴──────────────────────────────────────────────┘

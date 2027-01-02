@@ -18,6 +18,12 @@
     "switchesOn": "Using the app with real classes, and whether help with student work from AI is ever turned on."
   },
   {
+    "key": "courses",
+    "question": "Which courses do you teach, how many sections of each, and about how many students are in each section?",
+    "why": "It decides which units you prepare first and how much to order for a lab. Write numbers here, not names.",
+    "switchesOn": "Units set up for each of your courses."
+  },
+  {
     "key": "roster-export",
     "question": "Can you download your class lists as a file, and who can show you how?",
     "why": "A file saves typing about 150 names, and avoids spelling mistakes. Ask what the file contains, so you can leave out details you do not need.",
@@ -64,6 +70,18 @@
     "question": "How should teachers contact families, and what has to be written down?",
     "why": "Schools often have rules about which email or messaging tool to use, when to call, how to reach an interpreter, and which contacts to log. Ask where to check who may be contacted.",
     "switchesOn": "A contact log, follow-up reminders, and email drafts."
+  },
+  {
+    "key": "grades-in-email",
+    "question": "May you put a student's grade or missing work in an email to their family?",
+    "why": "Some schools allow it, some only through their own system, and some not at all. Ask before you send the first one.",
+    "switchesOn": "Whether email drafts to families can mention grades or missing work."
+  },
+  {
+    "key": "email-program",
+    "question": "Which email does the school use, such as Gmail or Outlook? Do you open it in a browser or an app, and may you use it on your own Mac?",
+    "why": "You will write to families and colleagues from this address. Some schools limit which computers can open it.",
+    "switchesOn": "How an email draft gets from the app into your own email."
   },
   {
     "key": "conference-dates",

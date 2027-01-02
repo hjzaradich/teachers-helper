@@ -172,3 +172,4 @@ Copied from the milestone's four ledgers when it ended on 2027-01-01. The ledger
 ## After the merge
 
 - The Mac run on `main` at 5285134 failed one test of 202: the search box, asked for in the very moment it closed, did not open again. A true race in the app, made to fail each time by a new test, and fixed.
+- 2027-01-02: School setup gains three questions, 17 in all: courses and class sizes, whether grades may go in email, and the school's email program. Ruling: grades in email is a question of its own, not a longer `family-contact`, because someone who has answered that one already would not see that it changed — costs one more field. No new data version: answers are stored by key.

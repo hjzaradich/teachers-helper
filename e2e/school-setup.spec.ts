@@ -26,18 +26,18 @@ async function start(launchApp: () => Promise<{ app: ElectronApplication; page: 
 test('an answer typed just before Lock is there after unlocking', async ({ launchApp }) => {
   const { page } = await start(launchApp);
   await expect(page.getByText('Write about the school here, not about students.')).toBeVisible();
-  await expect(page.getByText('0 of 14 answered')).toBeVisible();
-  await expect(page.getByRole('textbox')).toHaveCount(14);
+  await expect(page.getByText('0 of 17 answered')).toBeVisible();
+  await expect(page.getByRole('textbox')).toHaveCount(17);
   await expect(field(page, GRADEBOOK)).toHaveAccessibleDescription(/Why it matters.*What it switches on/);
 
   await field(page, GRADEBOOK).fill('A gradebook that takes files');
   await lockButton(page).click();
   await unlock(page, PASSCODE);
   // Before going back to the screen, so that only a save made before the lock can count.
-  await expect(page.getByRole('link', { name: 'New school 1 of 14' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'New school 1 of 17' })).toBeVisible();
   await goTo(page, 'School setup');
   await expect(field(page, GRADEBOOK)).toHaveValue('A gradebook that takes files');
-  await expect(page.getByText('1 of 14 answered')).toBeVisible();
+  await expect(page.getByText('1 of 17 answered')).toBeVisible();
 });
 
 test('an answer is saved after a pause, on leaving the screen, and removed when cleared', async ({ launchApp }) => {
@@ -45,17 +45,17 @@ test('an answer is saved after a pause, on leaving the screen, and removed when 
   await field(page, GRADEBOOK).pressSequentially('Typed and left there');
   await expect.poll(() => saved(page, 'gradebook')).toBe('Typed and left there');
   await expect(field(page, GRADEBOOK)).toBeFocused();
-  await expect(page.getByText('1 of 14 answered')).toBeVisible();
+  await expect(page.getByText('1 of 17 answered')).toBeVisible();
 
   await field(page, PLATFORM).fill('Typed on the way out');
   await goTo(page, 'Today');
-  await expect(page.getByRole('link', { name: 'New school 2 of 14' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'New school 2 of 17' })).toBeVisible();
 
   await goTo(page, 'School setup');
   await expect(field(page, PLATFORM)).toHaveValue('Typed on the way out');
   await field(page, PLATFORM).fill('');
   await goTo(page, 'Today');
-  await expect(page.getByRole('link', { name: 'New school 1 of 14' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'New school 1 of 17' })).toBeVisible();
 });
 
 test('an answer that is too long says so, is kept on leaving the screen, and is dropped at a lock', async ({ launchApp }) => {
@@ -68,7 +68,7 @@ test('an answer that is too long says so, is kept on leaving the screen, and is 
   await expect(field(page, GRADEBOOK)).toHaveValue(long);
 
   await goTo(page, 'Today');
-  await expect(page.getByRole('link', { name: 'New school 0 of 14' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'New school 0 of 17' })).toBeVisible();
   await goTo(page, 'School setup');
   await expect(field(page, GRADEBOOK)).toHaveValue(long);
   await expect(alert).toBeVisible();
