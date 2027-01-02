@@ -1,5 +1,5 @@
 import { Link, Navigate, useParams, useSearchParams } from 'react-router';
-import type { Ask, JobTypeName } from '../../../../../shared/contract/handoff';
+import type { HandoffInvoke, JobTypeName } from '../../../../../shared/contract/handoff';
 import { ErrorText } from '../../../components/ErrorText';
 import { focusHeading } from '../../../focus-heading';
 import { useQuery } from '../../../hooks/useQuery';
@@ -17,6 +17,8 @@ export function AskScreen() {
   if (!Object.hasOwn(KIND_WORDS, type)) return <Navigate to="/claude-drafts" replace />;
   return <AskPage key={`${type} ${search}`} type={type as JobTypeName} jobId={jobId} unitId={search.get('unit')} outlineId={search.get('outline')} />;
 }
+
+type Before = HandoffInvoke['handoff:getAsk'][1];
 
 /** Where she came from. */
 interface From {
@@ -40,7 +42,7 @@ function AskPage({ type, jobId, ...from }: From & { type: JobTypeName; jobId: st
         <>
           <p className="help">Claude sees what you type here. Do not put in anything about a student.</p>
           {jobId === null ? (
-            <Fill type={type} jobId={null} ask={null} {...from} />
+            <Fill type={type} jobId={null} ask={null} files={[]} {...from} />
           ) : (
             <Change type={type} jobId={jobId} />
           )}
@@ -52,18 +54,27 @@ function AskPage({ type, jobId, ...from }: From & { type: JobTypeName; jobId: st
 
 /** Reads the request once. What she types then stays, whatever becomes of it. */
 function Change({ type, jobId }: { type: JobTypeName; jobId: string }) {
-  const { data: ask, error } = useQuery('handoff:getAsk', { jobId }, []);
-  if (ask && ask.type !== type) return <Navigate to={`/claude-drafts/ask/${ask.type}?${new URLSearchParams({ job: jobId })}`} replace />;
-  return ask ? <Fill type={type} jobId={jobId} ask={ask} unitId={null} outlineId={null} /> : <ErrorText text={error} />;
+  const { data: before, error } = useQuery('handoff:getAsk', { jobId }, []);
+  if (!before) return <ErrorText text={error} />;
+  const { ask } = before;
+  if (ask.type !== type) return <Navigate to={`/claude-drafts/ask/${ask.type}?${new URLSearchParams({ job: jobId })}`} replace />;
+  return <Fill type={type} jobId={jobId} {...before} unitId={null} outlineId={null} />;
+}
+
+interface FillProps extends From {
+  type: JobTypeName;
+  jobId: string | null;
+  ask: Before['ask'] | null;
+  files: Before['files'];
 }
 
 /** Waits for the units, because the form starts with the name of the one she came from. */
-function Fill({ type, jobId, ask, unitId, outlineId }: From & { type: JobTypeName; jobId: string | null; ask: Ask | null }) {
+function Fill({ type, jobId, ask, files, unitId, outlineId }: FillProps) {
   const library = useQuery('library:get', undefined, ['course', 'unit']);
   if (!library.data && !library.error) return null;
   const units = library.data?.courses.flatMap((course) =>
     course.units.map(({ id, name }) => ({ id, name, label: `${course.name}: ${name}` })),
   );
   const Form = formFor(type)!;
-  return <Form jobId={jobId} ask={ask} unit={units?.find(({ id }) => id === unitId) ?? null} outlineId={outlineId} units={units} />;
+  return <Form {...{ jobId, ask, files, outlineId, units }} unit={units?.find(({ id }) => id === unitId) ?? null} />;
 }

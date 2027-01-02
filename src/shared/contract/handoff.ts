@@ -103,7 +103,8 @@ export interface HandoffInvoke {
   'handoff:get': [void, HandoffView];
   /** With a job id, it changes one that is still in the outbox. */
   'handoff:ask': [{ jobId: string | null; ask: Ask }, { jobId: string }];
-  'handoff:getAsk': [{ jobId: string }, Ask];
+  /** `files` are those that the text was taken from, in her order, as they were then. `complete` is false for one that was cut. */
+  'handoff:getAsk': [{ jobId: string }, { ask: Ask; files: { materialId: string; name: string; complete: boolean }[] }];
   'handoff:askAgain': [{ jobId: string }, { jobId: string }];
   'handoff:removeJob': [{ jobId: string }, void];
   /** Everything that goes to Claude with these jobs. */

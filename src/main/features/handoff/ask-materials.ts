@@ -1,4 +1,4 @@
-import type { Ask } from '../../../shared/contract/handoff';
+import type { Ask, HandoffInvoke } from '../../../shared/contract/handoff';
 import { lessonOutlineInputSchema, type LessonOutlineInput } from '../../handoff/lesson-outline';
 import { PlainError } from '../../plain-error';
 import type { FeatureContext } from '../context';
@@ -20,12 +20,15 @@ const MAX_TOGETHER = 100_000;
 /** The beginning of a file is of no use if it is shorter than this. */
 const MIN_BEGINNING = 500;
 
-/** What the files of a request were called when it was made, by their id. One that is gone is on no list any more. */
-export function namesBefore(job: StoredJob | undefined): Map<string, string> {
-  if (job?.ask.type !== 'lesson-outline') return new Map();
-  const { materials } = job.job.input as LessonOutlineInput;
-  return new Map(job.ask.materialIds.map((id, i) => [id, materials[i]!.title]));
+/** The files whose text is in a request, as they were when it was made. One that is gone is on no list any more. */
+export function filesBefore({ ask, job }: StoredJob): HandoffInvoke['handoff:getAsk'][1]['files'] {
+  if (ask.type !== 'lesson-outline') return [];
+  const { materials } = job.input as LessonOutlineInput;
+  return ask.materialIds.map((materialId, i) => ({ materialId, name: materials[i]!.title, complete: materials[i]!.complete }));
 }
+
+export const namesBefore = (job: StoredJob | undefined): Map<string, string> =>
+  new Map(job && filesBefore(job).map(({ materialId, name }) => [materialId, name]));
 
 interface From extends Pick<FeatureContext, 'vault'>, Pick<HandoffParts, 'files'> {
   /** For files that are no longer in the library. */

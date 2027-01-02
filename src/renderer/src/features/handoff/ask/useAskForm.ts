@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useNavigate } from 'react-router';
-import type { Ask, JobTypeName } from '../../../../../shared/contract/handoff';
+import type { Ask, HandoffInvoke, JobTypeName } from '../../../../../shared/contract/handoff';
 import { invoke, messageOf } from '../../../api';
 import type { FieldProblem } from './limits';
 
@@ -17,6 +17,8 @@ export interface AskFormProps<T extends JobTypeName = JobTypeName> {
   jobId: string | null;
   /** What she asked for in it. */
   ask: Extract<Ask, { type: T }> | null;
+  /** The files whose text went into it, as they were then. */
+  files: HandoffInvoke['handoff:getAsk'][1]['files'];
   /** The unit that she came from. */
   unit: AskUnit | null;
   /** The id of the outline that she came from. */
@@ -71,6 +73,10 @@ const listeners = new Set<() => void>();
 function setRefused(key: string, refusal: Refusal | null): void {
   if (refusal) refused.set(key, refusal);
   else if (!refused.delete(key)) return;
+  tellRefusals();
+}
+
+function tellRefusals(): void {
   refusals = [...refused.values()];
   for (const listener of listeners) listener();
 }
@@ -124,6 +130,8 @@ export function useAskForm<Typed extends UnitTyped>({ type, props: { jobId, unit
     if (cameFrom === null || cameFrom === before.cameFrom) return typedBefore;
     const now = arrive ? arrive(typedBefore) : unit ? movedTo(typedBefore, unit) : typedBefore;
     kept.set(key, { typed: now, cameFrom, before: before.before ?? typedBefore });
+    // It was about the form as it was. The outbox hears of it below, not while this renders.
+    if (now !== typedBefore) refused.delete(key);
     return now;
   });
   const latest = useRef(typed);
@@ -133,6 +141,8 @@ export function useAskForm<Typed extends UnitTyped>({ type, props: { jobId, unit
   /** True once a request was added that lacks what she typed since. */
   const [addedWithout, setAddedWithout] = useState(false);
   const navigate = useNavigate();
+
+  useLayoutEffect(tellRefusals, []);
 
   // Before anything else can happen, so that the end of an add is never missed.
   useLayoutEffect(() => {
@@ -173,6 +183,8 @@ export function useAskForm<Typed extends UnitTyped>({ type, props: { jobId, unit
     if ('problem' in ask) return setProblem(ask.problem);
     setProblem(null);
     setBusy(true);
+    // Also if she has typed nothing, for when she comes back to it. What was there before this no longer counts.
+    kept.set(key, { typed: latest.current, cameFrom });
     void add(key, latest.current, jobId, ask);
   };
 

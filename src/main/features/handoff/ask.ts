@@ -4,14 +4,15 @@ import { requestSchema } from '../../handoff/formats';
 import type { JobTypeName } from '../../handoff/job-types';
 import { labDraftInputSchema, labDraftJob } from '../../handoff/lab-draft';
 import { lessonOutlineInputSchema, lessonOutlineJob } from '../../handoff/lesson-outline';
-import { questionSetInputSchema } from '../../handoff/question-set';
+import { questionSetInputSchema, questionSetJob } from '../../handoff/question-set';
 import { rubricDraftInputSchema } from '../../handoff/rubric-draft';
-import { slideDeckInputSchema } from '../../handoff/slide-deck';
+import { slideDeckInputSchema, slideDeckJob } from '../../handoff/slide-deck';
 import { handle } from '../../ipc/register';
 import { PlainError } from '../../plain-error';
 import type { FeatureContext } from '../context';
-import { namesBefore, readMaterials } from './ask-materials';
+import { filesBefore, namesBefore, readMaterials } from './ask-materials';
 import { openOwnFile, showFolder, showRequest } from './ask-open';
+import { readOutline } from './ask-outline';
 import { previewOf } from './ask-preview';
 import type { HandoffEngine } from './engine';
 import { notReady } from './not-ready';
@@ -37,7 +38,12 @@ const askSchema: z.ZodType<Ask> = z.discriminatedUnion('type', [
     input: lessonOutlineInputSchema.omit({ materials: true }),
     materialIds: z.array(idSchema).max(20),
   }),
-  z.strictObject({ type: z.literal('question-set'), unitId, input: questionSetInputSchema }),
+  z.strictObject({
+    type: z.literal('question-set'),
+    unitId,
+    // Without its rule about a unit or a topic, which is told in a sentence below.
+    input: z.strictObject(questionSetInputSchema.shape).refine(({ hooks, checkIns }) => hooks + checkIns > 0),
+  }),
   z.strictObject({
     type: z.literal('slide-deck'),
     unitId,
@@ -74,8 +80,19 @@ const BUILDERS: Builders = {
     const materials = await readMaterials(ask, { vault, files, names: namesBefore(before), again });
     return { ask, job: lessonOutlineJob(jobId, titleFrom(ask.input.topic), { ...ask.input, materials }), files: [] };
   },
-  'question-set': notReady,
-  'slide-deck': notReady,
+  'question-set': (ask, jobId) => {
+    const { input } = ask;
+    const about = input.topic || input.unit;
+    if (!about) throw new PlainError('Questions need a topic or the name of a unit. Fill in one of them.');
+    return { ask, job: questionSetJob(jobId, titleFrom(about), input), files: [] };
+  },
+  'slide-deck': (ask, jobId, { vault, again }) => {
+    const { day, maxSlides, notes } = ask;
+    const outline = vault.read((db) => readOutline(db, ask, again));
+    // She may ask for each day on its own.
+    const title = titleFrom(outline.title) + (day === null ? '' : `, day ${day}`);
+    return { ask, job: slideDeckJob(jobId, title, { outline, day, maxSlides, notes }), files: [] };
+  },
   'rubric-draft': notReady,
 };
 
@@ -111,7 +128,15 @@ export function registerAsk({ vault, clock, settings }: FeatureContext, { files 
     },
     UNLOCKED,
   );
-  handle('handoff:getAsk', jobSchema, ({ jobId }) => vault.read((db) => getJob(db, jobId).ask), UNLOCKED);
+  handle(
+    'handoff:getAsk',
+    jobSchema,
+    ({ jobId }) => {
+      const before = vault.read((db) => getJob(db, jobId));
+      return { ask: before.ask, files: filesBefore(before) };
+    },
+    UNLOCKED,
+  );
   handle(
     'handoff:askAgain',
     jobSchema,

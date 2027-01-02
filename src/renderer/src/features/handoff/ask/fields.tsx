@@ -1,4 +1,4 @@
-import { createContext, useContext, useId } from 'react';
+import { createContext, useContext, useId, type ReactNode } from 'react';
 import { ErrorText } from '../../../components/ErrorText';
 import { Field } from '../../../components/Field';
 import { limitText, type FieldProblem, type Limit } from './limits';
@@ -25,6 +25,55 @@ interface AskFieldProps {
   /** For a longer text. The field then has several lines, and grows with what is in it. */
   long?: boolean;
   onChange(value: string): void;
+}
+
+interface AskSelectProps {
+  label: string;
+  /** How a problem names it. */
+  field: string;
+  value: string;
+  options: readonly { value: string; label: string }[];
+  help?: string;
+  /** What she should know about her choice, if anything. */
+  about?: ReactNode;
+  onChange(value: string): void;
+}
+
+/** A menu that a problem can be about. */
+export function AskSelect({ label, field, value, options, help, about, onChange }: AskSelectProps) {
+  const id = useId();
+  const { errorId, error } = useFieldProblem(field, label);
+  const describedBy = [`${id}-about`, help && `${id}-help`, errorId].filter(Boolean).join(' ');
+  return (
+    <div>
+      <div className="field">
+        <label htmlFor={id}>{label}</label>
+        <select
+          id={id}
+          value={value}
+          data-field={field}
+          aria-invalid={errorId !== undefined}
+          aria-describedby={describedBy}
+          onChange={(event) => onChange(event.target.value)}
+        >
+          {options.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+        <p className="ask-about" id={`${id}-about`}>
+          {about}
+        </p>
+        {help && (
+          <p className="help" id={`${id}-help`}>
+            {help}
+          </p>
+        )}
+      </div>
+      <ErrorText text={error} id={errorId} />
+    </div>
+  );
 }
 
 /** A field of a form that asks Claude for something. Numbers are typed as text too, as in the lab editor. */

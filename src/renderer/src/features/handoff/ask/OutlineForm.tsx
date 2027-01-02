@@ -19,13 +19,13 @@ interface OutlineTyped extends UnitTyped {
 }
 
 export function OutlineForm(props: AskFormProps<'lesson-outline'>) {
-  const { ask, unit, units } = props;
+  const { ask, files, unit, units } = props;
   const library = useLibrary();
 
   const form = useAskForm<OutlineTyped>({
     type: 'lesson-outline',
     props,
-    start: () => (ask ? typedFrom(ask) : blank(unit)),
+    start: () => (ask ? typedFrom(ask, files) : blank(unit)),
     arrive: (typed) => (unit && unit.id !== typed.unitId ? { ...movedTo(typed, unit), ticked: [] } : typed),
     read: (typed) => {
       const unitId = unitStillThere(typed.unitId, units);
@@ -91,12 +91,12 @@ const blank = (unit: AskFormProps['unit']): OutlineTyped => ({
   ticked: [],
 });
 
-const typedFrom = ({ unitId, input, materialIds }: NonNullable<AskFormProps<'lesson-outline'>['ask']>): OutlineTyped => ({
+const typedFrom = ({ unitId, input }: NonNullable<AskFormProps<'lesson-outline'>['ask']>, files: AskFormProps['files']): OutlineTyped => ({
   unitId,
   unit: input.unit,
   topic: input.topic,
   classMinutes: numberText(input.classMinutes),
   days: numberText(input.days),
   notes: input.notes,
-  ticked: materialIds.map((id) => ({ id, name: null })),
+  ticked: files.map(({ materialId, name, complete }) => ({ id: materialId, name, cut: !complete })),
 });

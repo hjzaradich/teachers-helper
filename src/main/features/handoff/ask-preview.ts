@@ -65,7 +65,7 @@ const TELL: Tell = {
   'question-set': { unit, topic, hooks: count('Opening questions'), checkIns: count('Check-in questions'), notes },
   'slide-deck': {
     outline: tellOutline,
-    day: count('Slides for day', 'all days'),
+    day: (value) => row('Slides for', value === null ? 'all days' : `day ${value}`),
     maxSlides: count('Most slides'),
     notes,
   },
@@ -113,11 +113,12 @@ function tellOutline(outline: Input<'slide-deck'>['outline']): Told {
     ...row('What students can do by the end', outline.objectives.join('\n')),
     ...outline.days.flatMap((day, i) =>
       row(
-        `Day ${i + 1}: ${day.title}`,
+        // Many a title says it already.
+        new RegExp(`^day ${i + 1}\\b`, 'i').test(day.title) ? day.title : `Day ${i + 1}: ${day.title}`,
         day.segments
           .map((part) =>
             [
-              `${part.title} (${part.kind}, ${part.minutes} minutes)`,
+              `${part.title} (${part.kind}, ${part.minutes} ${part.minutes === 1 ? 'minute' : 'minutes'})`,
               `You: ${part.teacherDoes}`,
               `Students: ${part.studentsDo}`,
               `Uses: ${part.uses.join(', ') || 'nothing'}`,

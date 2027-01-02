@@ -29,6 +29,20 @@ export const OUTLINE_LIMITS = {
   notes: { max: 2000, needed: false },
 } satisfies Record<string, Limit>;
 
+export const QUESTION_LIMITS = {
+  // One of these two is enough, which the form sees to.
+  unit: { max: 200, needed: false },
+  topic: { max: 500, needed: false },
+  hooks: { from: 0, to: 20, whole: true },
+  checkIns: { from: 0, to: 30, whole: true },
+  notes: { max: 2000, needed: false },
+} satisfies Record<string, Limit>;
+
+export const SLIDE_LIMITS = {
+  maxSlides: { from: 3, to: 40, whole: true, optional: true },
+  notes: { max: 2000, needed: false },
+} satisfies Record<string, Limit>;
+
 /** How many files, and how many characters of their text. The main process holds each and all of them to these. */
 export const FILE_LIMITS = { files: 20, each: 20_000, together: 100_000 };
 

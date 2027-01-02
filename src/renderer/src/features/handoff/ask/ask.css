@@ -42,6 +42,15 @@
   color: var(--ink-quiet);
 }
 
+/* What she should know about her choice in a menu. Often empty. */
+.ask-about {
+  margin: var(--space-1) 0 0;
+}
+
+.ask-about:empty {
+  display: none;
+}
+
 .ask-number input {
   width: 7em;
 }

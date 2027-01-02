@@ -84,8 +84,8 @@ it.each<[string, object, object?]>([
   ['an outline', { type: 'lesson-outline', unitId: null, input: outline, materialIds: ['m'] }, {
     ok: false, message: 'A file that you ticked is no longer in this unit. Ask without it, or put the file back and tick it again.',
   }],
-  ['questions', { type: 'question-set', unitId: null, input: questions }],
-  ['slides', slides],
+  ['questions', { type: 'question-set', unitId: null, input: questions }, { ok: true, value: { jobId: expect.any(String) } }],
+  ['slides', slides, { ok: false, message: 'That outline is no longer there. Choose another one.' }],
   ['a rubric', rubric],
 ])('understands what is asked for %s', async (_, form, answer = NOT_READY) => {
   expect(await ask('handoff:ask', { jobId: null, ask: form })).toEqual(answer);
@@ -146,7 +146,7 @@ it('shows the outbox, and whether the hand-off folder is there', async () => {
   expect(await ask('handoff:get')).toMatchObject({ ok: true, value: { ...empty, folderOk: false, outbox: [{ id: jobId, title: 'Lab report' }] } });
   mkdirSync(handoffDir);
   expect(await ask('handoff:get')).toMatchObject({ value: { folderOk: true } });
-  expect(await ask('handoff:getAsk', { jobId })).toEqual({ ok: true, value: rubric });
+  expect(await ask('handoff:getAsk', { jobId })).toEqual({ ok: true, value: { ask: rubric, files: [] } });
 });
 
 it('reads a draft with what deserves a second look, also after an edit that does not fit', async () => {

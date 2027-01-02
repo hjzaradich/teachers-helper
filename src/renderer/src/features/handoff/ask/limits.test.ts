@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { labDraftInputSchema } from '../../../../../main/handoff/lab-draft';
 import { lessonOutlineInputSchema } from '../../../../../main/handoff/lesson-outline';
-import { EQUIPMENT_LIMITS, FILE_LIMITS, firstProblem, LAB_LIMITS, limitText, OUTLINE_LIMITS, problemWith, type Limit } from './limits';
+import { questionSetInputSchema } from '../../../../../main/handoff/question-set';
+import { slideDeckInputSchema } from '../../../../../main/handoff/slide-deck';
+import {
+  EQUIPMENT_LIMITS, FILE_LIMITS, firstProblem, LAB_LIMITS, limitText, OUTLINE_LIMITS, problemWith, QUESTION_LIMITS, SLIDE_LIMITS, type Limit,
+} from './limits';
 
 const input = {
   unit: 'Enzymes', idea: 'Foam', classMinutes: 50, periods: 1, groupsPerSection: 8, studentsPerGroup: 4,
@@ -10,11 +14,21 @@ const input = {
 const outline = { topic: 'Osmosis', unit: '', classMinutes: 50, days: 1, materials: [] as unknown[], misconceptions: [], notes: '' };
 const fits = (patch: object) => labDraftInputSchema.safeParse({ ...input, ...patch }).success;
 const fitsOutline = (patch: object) => lessonOutlineInputSchema.safeParse({ ...outline, ...patch }).success;
+const questions = { unit: 'Transport', topic: 'Osmosis', hooks: 3, checkIns: 8, notes: '' };
+const fitsQuestions = (patch: object) => questionSetInputSchema.safeParse({ ...questions, ...patch }).success;
+const segment = { minutes: 5, kind: 'hook', title: 'Eggs', teacherDoes: 'Asks.', studentsDo: 'Talk.', uses: [], checkIns: [] };
+const slides = {
+  outline: { title: 'Osmosis', topic: 'Osmosis', summary: 'Eggs.', objectives: ['Predict'], days: [{ title: 'Eggs', segments: [segment] }] },
+  day: null, maxSlides: null, notes: '',
+};
+const fitsSlides = (patch: object) => slideDeckInputSchema.safeParse({ ...slides, ...patch }).success;
 const long = (length: number) => 'x'.repeat(length);
 
 describe.each([
   ['lab', LAB_LIMITS, fits],
   ['outline', OUTLINE_LIMITS, fitsOutline],
+  ['questions', QUESTION_LIMITS, fitsQuestions],
+  ['slides', SLIDE_LIMITS, fitsSlides],
 ] as [string, Record<string, Limit>, typeof fits][])('the limits of the %s form', (_, limits, fits) => {
   it.each(Object.entries(limits))('are those of the job: %s', (field, limit) => {
     const step = 'max' in limit || limit.whole ? 1 : 0.01;
@@ -35,6 +49,11 @@ describe('the limits of the forms', () => {
     const file = (length = 1) => ({ title: 'Notes.txt', text: long(length), complete: true });
     expect([files, files + 1].map((count) => fitsOutline({ materials: Array(count).fill(file()) }))).toEqual([true, false]);
     expect([each, each + 1].map((length) => fitsOutline({ materials: [file(length)] }))).toEqual([true, false]);
+  });
+
+  it('cover every field of the questions, and of the slides but what is chosen from a menu', () => {
+    expect(Object.keys(QUESTION_LIMITS).sort()).toEqual(Object.keys(questionSetInputSchema.shape).sort());
+    expect([...Object.keys(SLIDE_LIMITS), 'outline', 'day'].sort()).toEqual(Object.keys(slideDeckInputSchema.shape).sort());
   });
 
   it('cover every field of a lab but the equipment, which has its own', () => {

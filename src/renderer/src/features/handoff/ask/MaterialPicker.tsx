@@ -7,8 +7,10 @@ import { isSurelyCut, whyNoText } from './teaching-files';
 
 export interface TickedFile {
   id: string;
-  /** As it was when she ticked it, or null if that is not known, as in a request that she changes. */
-  name: string | null;
+  /** As it was when she ticked it, or when the request that she changes was made. */
+  name: string;
+  /** Only its beginning went into that request. */
+  cut?: boolean;
 }
 
 const LABEL = 'Files from this unit';
@@ -22,10 +24,7 @@ export function problemWithFiles(ticked: TickedFile[], unitId: string | null, li
   const problem = (text: string) => ({ field: 'files', text });
   const files = library && filesOf(library, unitId);
   const gone = files && ticked.find(({ id }) => !files.some((file) => file.id === id));
-  if (gone) {
-    const which = gone.name === null ? 'a file ticked that' : `“${gone.name}” ticked, which`;
-    return problem(`has ${which} is no longer there. Take off its tick. If you put the file back, tick it again`);
-  }
+  if (gone) return problem(`has “${gone.name}” ticked, which is no longer there. Take off its tick. If you put the file back, tick it again`);
   if (ticked.length > FILE_LIMITS.files) return problem(`has ${ticked.length} files ticked. Keep it to ${FILE_LIMITS.files}`);
   return null;
 }
@@ -69,7 +68,8 @@ export function MaterialPicker({ library, unitId, ticked, onChange }: MaterialPi
         <ul>
           {files.map((file) => {
             const why = whyNoText(file);
-            const isTicked = ticked.some(({ id }) => id === file.id);
+            const tick = ticked.find(({ id }) => id === file.id);
+            const isTicked = tick !== undefined;
             return (
               <FileTick
                 key={file.id}
@@ -78,7 +78,7 @@ export function MaterialPicker({ library, unitId, ticked, onChange }: MaterialPi
                 ticked={isTicked}
                 // A tick that is there can always be taken off.
                 disabled={why !== null && !isTicked}
-                about={why ?? (isSurelyCut(file) ? 'Only the beginning of this file goes to Claude.' : null)}
+                about={why ?? (isSurelyCut(file) || tick?.cut ? 'Only the beginning of this file goes to Claude.' : null)}
                 onTick={(on) => onChange(on ? [...without(file.id), { id: file.id, name: file.name }] : without(file.id))}
               />
             );
@@ -86,7 +86,7 @@ export function MaterialPicker({ library, unitId, ticked, onChange }: MaterialPi
           {gone.map(({ id, name }) => (
             <FileTick
               key={id}
-              name={name ?? 'A file that you ticked before'}
+              name={name}
               ticked
               about="This file is no longer in this unit."
               onTick={() => {

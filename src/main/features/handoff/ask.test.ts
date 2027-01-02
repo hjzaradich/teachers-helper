@@ -11,6 +11,7 @@ import { requestSchema, type HandoffJob } from '../../handoff/formats';
 import { JOB_TYPES, type JobTypeName } from '../../handoff/job-types';
 import { labDraftJob } from '../../handoff/lab-draft';
 import { sampleRequests } from '../../handoff/samples';
+import type { LessonOutline } from '../../../shared/draft-formats';
 import { configureIpc } from '../../ipc/register';
 import { resolvePaths } from '../../paths';
 import { PlainError } from '../../plain-error';
@@ -119,7 +120,7 @@ it('changes one in the outbox under the same id', async () => {
   const id = await add();
   expect(await add(form('Gas in bread dough'), id)).toBe(id);
   expect(await view()).toMatchObject({ outbox: [{ id, title: 'Gas in bread dough' }] });
-  expect(await valueOf('handoff:getAsk', { jobId: id })).toEqual(form('Gas in bread dough'));
+  expect(await valueOf('handoff:getAsk', { jobId: id })).toEqual({ ask: form('Gas in bread dough'), files: [] });
 });
 
 it('makes a short title of a long idea, on one line and between two words', async () => {
@@ -215,6 +216,22 @@ describe('a lesson outline', () => {
     expect(job(id).job).toMatchObject({ type: 'lesson-outline', attachments: [], input: outline().input });
     const [shown] = await valueOf<HandoffInvoke['handoff:preview'][1]>('handoff:preview', { jobIds: [id] });
     expect(shown!.told.find(({ label }) => label === 'Your file “Book.pdf”')!.text).toBe(`Only the beginning of this file goes to Claude.\n\n${book!.text}`);
+  });
+
+  it('tells the form what each file was called and whether it was cut, also once it is gone', async () => {
+    put('m1', 'Week 1/Notes.txt', 'Cell walls.');
+    put('m2', 'Book.pdf', long(20_001));
+    put('m3', 'Notes.txt', 'Water.');
+    const id = await addOutline(outline(['m2', 'm1', 'm3']));
+    forget('m1');
+    expect(await valueOf('handoff:getAsk', { jobId: id })).toEqual({
+      ask: outline(['m2', 'm1', 'm3']),
+      files: [
+        { materialId: 'm2', name: 'Book.pdf', complete: false },
+        { materialId: 'm1', name: 'Notes.txt in Week 1', complete: true },
+        { materialId: 'm3', name: 'Notes.txt', complete: true },
+      ],
+    });
   });
 
   it('needs no unit and no files', async () => {
@@ -362,6 +379,103 @@ describe('a lesson outline', () => {
   });
 });
 
+describe('questions', () => {
+  type QuestionAsk = Extract<Ask, { type: 'question-set' }>;
+  const questions = (patch: Partial<QuestionAsk['input']> = {}): QuestionAsk => ({
+    type: 'question-set', unitId: null, input: { unit: 'Transport', topic: 'Osmosis', hooks: 3, checkIns: 8, notes: 'Short ones.', ...patch },
+  });
+  const askFor = (one: QuestionAsk) => ask('handoff:ask', { jobId: null, ask: one });
+
+  it('go as they were typed, under the topic, or under the unit if there is none', async () => {
+    for (const [patch, title] of [[{}, 'Osmosis'], [{ topic: ' ' }, 'Transport'], [{ unit: '' }, 'Osmosis']] as const) {
+      const { jobId } = await valueOf<{ jobId: string }>('handoff:ask', { jobId: null, ask: questions(patch) });
+      const { input } = questions(patch);
+      expect(job(jobId)).toMatchObject({ type: 'question-set', title, files: [], job: { title, input: { ...input, topic: input.topic.trim() } } });
+    }
+  });
+
+  it('need a topic or a unit, and say so', async () => {
+    expect(await askFor(questions({ unit: ' ', topic: '' }))).toEqual({ ok: false, message: 'Questions need a topic or the name of a unit. Fill in one of them.' });
+    expect((await view()).outbox).toEqual([]);
+  });
+
+  it.each<[string, Partial<QuestionAsk['input']>]>([
+    ['none of either kind', { hooks: 0, checkIns: 0 }],
+    ['21 hooks', { hooks: 21 }],
+    ['31 check-ins', { checkIns: 31 }],
+    ['a topic that is too long', { topic: long(501) }],
+  ])('refuse %s', async (_, patch) => {
+    expect(await askFor(questions(patch))).toEqual({ ok: false, message: 'That could not be done.' });
+  });
+});
+
+describe('slides', () => {
+  type SlideAsk = Extract<Ask, { type: 'slide-deck' }>;
+  const twoDays = (sampleRequests()['slide-deck']!.jobs[0]!.input as { outline: LessonOutline }).outline;
+  const slides = (patch: Partial<SlideAsk> = {}): SlideAsk => ({
+    type: 'slide-deck', unitId: null, outlineId: 'o1', day: null, maxSlides: null, notes: '', ...patch,
+  });
+  const askFor = (one: SlideAsk, jobId: string | null = null) => ask('handoff:ask', { jobId, ask: one });
+  const addSlides = async (one: SlideAsk) => (await valueOf<{ jobId: string }>('handoff:ask', { jobId: null, ask: one })).jobId;
+  const save = (content: LessonOutline, id = 'o1') => vault.write((db) => db.run(
+    `INSERT INTO lesson_outline(id, title, content, created_at, updated_at) VALUES(?1, ?2, ?3, 'then', 'now')
+     ON CONFLICT(id) DO UPDATE SET title = ?2, content = ?3`, [id, content.title, JSON.stringify(content)],
+  ), []);
+  const forget = () => vault.write((db) => db.run("DELETE FROM lesson_outline WHERE id = 'o1'"), []);
+
+  beforeEach(() => save(twoDays));
+
+  it('are made from the outline as it is saved, and a later edit of it changes nothing', async () => {
+    const id = await addSlides(slides({ day: 2, maxSlides: 12, notes: 'Few words.' }));
+    save({ ...twoDays, title: 'Changed since' });
+    const input = { outline: twoDays, day: 2, maxSlides: 12, notes: 'Few words.' };
+    expect(job(id)).toMatchObject({ type: 'slide-deck', title: `${twoDays.title}, day 2`, files: [], job: { type: 'slide-deck', input } });
+    expect(job(id).job.input).toEqual(input);
+    const [shown] = await valueOf<HandoffInvoke['handoff:preview'][1]>('handoff:preview', { jobIds: [id] });
+    expect(shown!.told).toContainEqual({ label: 'Outline', text: twoDays.title });
+    expect(shown!.told.slice(-3)).toEqual([
+      { label: 'Slides for', text: 'day 2' }, { label: 'Most slides', text: '12' }, { label: 'Anything else', text: 'Few words.' },
+    ]);
+  });
+
+  it('take the outline as it is then when the request is changed', async () => {
+    const id = await addSlides(slides());
+    expect(job(id).title).toBe(twoDays.title);
+    save({ ...twoDays, title: 'Changed since' });
+    expect(await askFor(slides({ maxSlides: 10 }), id)).toMatchObject({ ok: true });
+    expect(job(id)).toMatchObject({ title: 'Changed since', job: { input: { outline: { title: 'Changed since' }, day: null, maxSlides: 10 } } });
+  });
+
+  it('are not for a day that the outline does not have', async () => {
+    const message = (days: string) => ({ ok: false, message: `That outline has ${days}. Choose the day again.` });
+    expect(await askFor(slides({ day: 3 }))).toEqual(message('2 days'));
+    save({ ...twoDays, days: twoDays.days.slice(0, 1) });
+    expect(await askFor(slides({ day: 2 }))).toEqual(message('1 day'));
+    expect((await view()).outbox).toEqual([]);
+  });
+
+  it('say that the outline is gone, and keep what was asked before', async () => {
+    const id = await addSlides(slides());
+    forget();
+    const gone = { ok: false, message: 'That outline is no longer there. Choose another one.' };
+    expect(await askFor(slides())).toEqual(gone);
+    expect(await askFor(slides({ maxSlides: 5 }), id)).toEqual(gone);
+    expect(job(id).job.input).toEqual({ outline: twoDays, day: null, maxSlides: null, notes: '' });
+  });
+
+  it('say why they cannot be asked for again as they were', async () => {
+    const id = await addSlides(slides({ day: 2 }));
+    await valueOf('handoff:send', { jobIds: [id] });
+    vault.write((db) => markJob(db, id, 'failed', now, 'No.'), []);
+    const so = 'so this cannot be asked again as it was. Fill in a new request.';
+    save({ ...twoDays, days: twoDays.days.slice(0, 1) });
+    expect(await ask('handoff:askAgain', { jobId: id })).toEqual({ ok: false, message: `The outline now has 1 day, ${so}` });
+    forget();
+    expect(await ask('handoff:askAgain', { jobId: id })).toEqual({ ok: false, message: `The outline is no longer there, ${so}` });
+    expect(job(id).state).toBe('failed');
+  });
+});
+
 it.each<[string, Partial<ReturnType<typeof form>['input']>]>([
   ['no unit', { unit: ' ' }],
   ['a unit that is too long', { unit: long(201) }],
@@ -422,6 +536,17 @@ describe('what Claude gets', () => {
     const input = { ...sampleRequests()['lesson-outline']!.jobs[0]!.input, materials: [{ title: 'Notes.docx', text, complete: false }] };
     const found = toldTo('lesson-outline', input).find(({ label }) => label === 'Your file “Notes.docx”')!;
     expect(found.text).toBe(`Only the beginning of this file goes to Claude.\n\n${text}`);
+  });
+
+  it('tells an outline day by day, and the day and the most slides in words', () => {
+    const { input } = sampleRequests()['slide-deck']!.jobs[0]!;
+    const outline = (input as { outline: LessonOutline }).outline;
+    const [first] = outline.days;
+    const days = [{ title: 'Day 1: Water', segments: [{ ...first!.segments[0]!, minutes: 1 }] }, { title: 'The cell', segments: first!.segments }];
+    const told = toldTo('slide-deck', { ...input, outline: { ...outline, days }, day: null, maxSlides: null });
+    expect(told.map(({ label }) => label).slice(-5)).toEqual(['Day 1: Water', 'Day 2: The cell', 'Slides for', 'Most slides', 'Anything else']);
+    expect(told.at(-5)!.text).toContain(', 1 minute)');
+    expect(told.slice(-3, -1).map(({ text }) => text)).toEqual(['all days', 'not said']);
   });
 
   it('shows a field that it has no words for as it is', () => {

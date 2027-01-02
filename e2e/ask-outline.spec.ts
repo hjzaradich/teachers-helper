@@ -215,7 +215,7 @@ test('files belong to a unit, so no tick stays when she takes another one', asyn
   await add(page).click();
   await expect(page.getByText('You ask for a lesson outline, in Enzymes.')).toBeVisible();
   const [job] = await outbox(page);
-  expect(await invoke(page, 'handoff:getAsk', { jobId: job!.id })).toMatchObject({ unitId: units.Enzymes, materialIds: [] });
+  expect(await invoke(page, 'handoff:getAsk', { jobId: job!.id })).toMatchObject({ ask: { unitId: units.Enzymes, materialIds: [] }, files: [] });
 
   await rm(unitPath(documentsDir, 'Enzymes'), { recursive: true });
   await form(`?unit=${units.Enzymes}`);
@@ -225,7 +225,7 @@ test('files belong to a unit, so no tick stays when she takes another one', asyn
 test('a request in the outbox is changed with its ticks, and says if a file has gone since', async ({ launchApp, documentsDir }) => {
   const ctx = await launchApp(); await completeFirstRun(ctx, PASSCODE);
   const { page } = ctx;
-  const units = await fill(page, documentsDir, { 'Transport/Notes.txt': 'Cell walls.', 'Transport/Reading.docx': { sample: 'a.docx' }, 'Transport/More.txt': 'More.' });
+  const units = await fill(page, documentsDir, { 'Transport/Notes.txt': 'Cell walls. '.repeat(2000), 'Transport/Reading.docx': { sample: 'a.docx' }, 'Transport/More.txt': 'More.' });
   await open(page, `/claude-drafts/ask/lesson-outline?unit=${units.Transport}`);
   await page.getByLabel('Topic').fill(TOPIC);
   for (const name of ['Reading.docx', 'Notes.txt']) await tick(page, name).check();
@@ -236,18 +236,21 @@ test('a request in the outbox is changed with its ticks, and says if a file has 
   for (const [name, ticked] of [['Reading.docx', true], ['Notes.txt', true], ['More.txt', false]] as const) {
     await expect(tick(page, name)).toBeChecked({ checked: ticked });
   }
+  // Its size did not tell before it was read.
+  await expect(tick(page, 'Notes.txt')).toHaveAccessibleDescription(ONLY_THE_BEGINNING);
+  await expect(page.getByText(ONLY_THE_BEGINNING)).toHaveCount(1);
   await button(page, 'Cancel').click();
 
   await rm(unitPath(documentsDir, 'Transport', 'Notes.txt'));
   await expect.poll(async () => (await invoke<LibraryView>(page, 'library:get')).courses[0]!.units[0]!.materials.length).toBe(2);
   await link(page, 'Change').click();
   await expect(tick(page, 'Reading.docx')).toBeChecked();
-  const gone = tick(page, 'A file that you ticked before');
+  const gone = tick(page, 'Notes.txt');
   await expect(gone).toBeChecked();
   await expect(gone).toHaveAccessibleDescription('This file is no longer in this unit.');
   await button(page, 'Save the change').click();
   await expect(page.getByRole('alert')).toHaveText(
-    '“Files from this unit” has a file ticked that is no longer there. Take off its tick. If you put the file back, tick it again.',
+    '“Files from this unit” has “Notes.txt” ticked, which is no longer there. Take off its tick. If you put the file back, tick it again.',
   );
   await gone.click(); // and its row goes
   await expect(gone).toHaveCount(0);

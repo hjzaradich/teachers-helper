@@ -512,6 +512,47 @@ test('coming from another unit during an add is not taken for typing', async ({ 
   await expect(page.getByLabel('Idea')).toHaveValue('');
 });
 
+test('coming from a third unit during an add is not taken for typing either', async ({ launchApp }) => {
+  const ctx = await launchApp(); await completeFirstRun(ctx, PASSCODE);
+  const { app, page } = ctx;
+  const [enzymes, cells, genes] = [await addUnit(page, 'Enzymes'), await addUnit(page, 'Cells'), await addUnit(page, 'Genes')];
+  await open(page, `/claude-drafts/ask/lab-draft?unit=${enzymes}`);
+  await page.getByLabel('Idea').fill('Foam');
+  await goTo(page, 'Today');
+  await open(page, `/claude-drafts/ask/lab-draft?unit=${cells}`);
+  await expect(page.getByLabel('Name of the unit')).toHaveValue('Cells');
+  await holdUp(app, 'handoff:ask');
+  await button(page, 'Add to the outbox').click();
+  await goTo(page, 'Today');
+  await open(page, `/claude-drafts/ask/lab-draft?unit=${genes}`);
+  await expect(page.getByLabel('Name of the unit')).toHaveValue('Genes');
+  await letGo(app);
+  await expect(heading(page, 'Claude drafts')).toBeFocused();
+  await expect(page.getByText('You ask for a lab, in Cells.')).toBeVisible();
+});
+
+test('a refusal goes when she comes from another unit, and stays with the form as it was', async ({ launchApp }) => {
+  const ctx = await launchApp(); await completeFirstRun(ctx, PASSCODE);
+  const { app, page } = ctx;
+  const [enzymes, cells] = [await addUnit(page, 'Enzymes'), await addUnit(page, 'Cells')];
+  // Nothing typed, only what the form starts with.
+  await open(page, `/claude-drafts/ask/question-set?unit=${enzymes}`);
+  await failWith(app, 'handoff:ask', 'The file is gone.');
+  await button(page, 'Add to the outbox').click();
+  await expect(page.getByRole('alert')).toHaveText('The file is gone.');
+  await goTo(page, 'Claude drafts');
+  await link(page, 'Back to the form').click();
+  await expect(page.getByRole('alert')).toHaveText('The file is gone.');
+  await expect(page.getByLabel('Name of the unit')).toHaveValue('Enzymes');
+  await goTo(page, 'Today');
+  await open(page, `/claude-drafts/ask/question-set?unit=${cells}`);
+  await expect(page.getByLabel('Name of the unit')).toHaveValue('Cells');
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await goTo(page, 'Claude drafts');
+  await expect(link(page, 'Ask Claude for questions')).toBeVisible();
+  await expect(page.getByText('Your request for questions was not added.')).toHaveCount(0);
+});
+
 test('a unit name that she wrote stays when she comes from an outline of the same unit', async ({ launchApp }) => {
   const ctx = await launchApp(); await completeFirstRun(ctx, PASSCODE);
   const { page } = ctx;
