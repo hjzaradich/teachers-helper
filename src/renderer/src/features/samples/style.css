@@ -1,1 +1,236 @@
-/* Loaded after base.css, so a rule here wins over an equal one there. */
+/* Loaded after base.css, so a rule here wins over an equal one there. It applies to every screen, so
+   the names start with "samples". */
+
+/* A file field under a button's looks. It keeps the keyboard and the click. */
+.samples-attach {
+  position: relative;
+  display: inline-block;
+  padding: var(--space-1) var(--space-4);
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius);
+  background: var(--button);
+  white-space: nowrap;
+}
+
+.samples-attach:active {
+  background: var(--button-active);
+}
+
+.samples-attach:focus-within:has(:focus-visible) {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.samples-attach input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+}
+
+.samples-status {
+  margin: var(--space-2) 0 0;
+}
+
+.samples-status:empty {
+  margin: 0;
+}
+
+.samples-list {
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
+}
+
+.samples-card {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  padding: var(--space-4) 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.samples-thumb {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex: none;
+  width: 200px;
+  height: 200px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  white-space: normal;
+  overflow: hidden;
+}
+
+.samples-thumb:hover {
+  border-color: var(--control-line);
+}
+
+.samples-thumb img {
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.samples-thumb span {
+  padding: var(--space-3);
+  color: var(--ink-quiet);
+}
+
+.samples-about {
+  flex: 1;
+  min-width: 240px;
+}
+
+.samples-about select {
+  width: 100%;
+  padding: var(--space-2);
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius);
+  background: var(--button);
+  color: inherit;
+  font: inherit;
+}
+
+.samples-card .question {
+  flex: 1 0 100%;
+  margin: 0;
+}
+
+/* Over the whole window. The drag goes on to what is under it. */
+.samples-drop {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  border: 4px dashed var(--accent);
+  background: var(--backdrop);
+  pointer-events: none;
+}
+
+.samples-drop p {
+  margin: 0;
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-card);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: var(--text-heading);
+}
+
+/* The viewer, nearly as large as the window */
+
+.samples-viewer {
+  width: calc(100vw - 2 * var(--space-5));
+  max-width: none;
+  height: calc(100vh - 2 * var(--space-5));
+  max-height: none;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  color: inherit;
+  box-shadow: 0 12px 40px var(--shadow);
+  overflow: hidden;
+  /* What is selected could be dragged out or copied. */
+  user-select: none;
+}
+
+/* Only then, or it would show while it is closed. */
+.samples-viewer[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.samples-viewer::backdrop {
+  background: var(--backdrop);
+}
+
+.samples-viewer header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--line);
+}
+
+.samples-viewer header > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.samples-viewer h2 {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.samples-viewer header p {
+  margin: 0;
+  color: var(--ink-quiet);
+}
+
+/* The note lies against the header, from edge to edge. */
+.samples-viewer .practice-note {
+  margin: 0;
+  padding-inline: var(--space-4);
+  border-radius: 0;
+}
+
+.samples-viewer button[aria-disabled='true'] {
+  opacity: 0.45;
+}
+
+.samples-viewer-body {
+  flex: 1;
+  min-height: 0;
+  padding: var(--space-4);
+  background: var(--background);
+  /* Always room for the bar, or the width would change as the pages come. */
+  overflow: auto scroll;
+  /* The place is kept by the viewer itself. */
+  overflow-anchor: none;
+}
+
+.samples-viewer-body:focus-visible {
+  outline-offset: -3px;
+}
+
+/* In the middle, and still to be scrolled to its left edge when it is wider than the window. */
+.samples-viewer-body > * {
+  display: block;
+  margin-inline: auto;
+}
+
+.samples-fit {
+  width: 100%;
+}
+
+/* Paper is white, also at night. */
+.samples-page {
+  position: relative;
+  margin-bottom: var(--space-4);
+  color-scheme: light;
+  background: Canvas;
+  box-shadow: 0 1px 4px var(--shadow);
+}
+
+.samples-page > div,
+.samples-page canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.samples-page p {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: var(--space-4);
+  color: CanvasText;
+}

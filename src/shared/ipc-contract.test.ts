@@ -8,10 +8,10 @@ const STUDENT_CHANNELS: (keyof IpcInvoke)[] = [
   'classView:enter', 'classView:current', 'classView:leave', 'classView:pick', 'classView:makeGroups', 'classView:timer', 'classView:getPrivate', 'classView:setPrivate',
   'rubrics:list', 'rubrics:save', 'rubrics:delete', 'rubrics:accept', 'assignments:list', 'assignments:create', 'assignments:update', 'assignments:delete', 'scores:get', 'scores:setLevel', 'scores:setStatus', 'scores:setLate', 'scores:saveComment', 'scores:deleteComment', 'scores:setFinal', 'scores:cameUp', 'scores:printSlips', 'scores:exportCsv', 'comments:list', 'comments:save', 'comments:delete', 'comments:fromUse',
   'samples:list', 'samples:add', 'samples:setThumb', 'samples:thumb', 'samples:bytes', 'samples:update', 'samples:delete', 'samples:readHeic',
-  'conference:list', 'conference:get', 'conference:draft', 'conference:save', 'conference:setApproved', 'conference:print',
+  'conference:list', 'conference:get', 'conference:draft', 'conference:draftMissing', 'conference:refresh', 'conference:save', 'conference:setApproved', 'conference:print',
 ];
 
 it('lets the preload pass every channel of the student tools', () => {
   expect(STUDENT_CHANNELS.filter((channel) => !INVOKE_CHANNELS[channel])).toEqual([]);
-  expect(new Set(STUDENT_CHANNELS).size).toBe(83);
+  expect(new Set(STUDENT_CHANNELS).size).toBe(85);
 });

@@ -69,6 +69,7 @@ test('adds files, and keeps the kind she gives one', async ({ launchApp, documen
   await put(unitDir, ['later.pdf']);
   await expect(files(page)).toHaveCount(3);
   await expect(kind).toHaveValue('reading');
+  await page.waitForTimeout(500); // a message younger than this counts as not seen yet, and stays
   await page.getByRole('link', { name: 'Back to units' }).click();
   await page.getByRole('link', { name: 'Enzymes', exact: true }).click();
   await expect(kind).toHaveValue('reading');

@@ -58,10 +58,14 @@ export interface IpcInvoke
   'print:window': [void, void];
   'app:version': [void, string];
   /** Only checks. Unlike vault:unlock it can never open the vault. */
-  /** Writes everything, unencrypted, into a new folder in `targetDir`. */
+  /**
+   * Writes everything, unencrypted, into a new folder in `targetDir`. 'locked': a lock ended it, and the
+   * folder is gone. 'left-behind': it was ended, and what was written could not be removed.
+   */
   'export:all': [
     { passcode: string; targetDir: string },
-    { ok: true; path: string; fileCount: number } | { ok: false; reason: 'wrong-passcode' | 'write-failed' },
+    | { ok: true; path: string; fileCount: number }
+    | { ok: false; reason: 'wrong-passcode' | 'write-failed' | 'locked' | 'left-behind' },
   ];
   /** Shows the newest export of this run in Finder. A window cannot say which folder. */
   'export:reveal': [void, void];

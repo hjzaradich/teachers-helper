@@ -7,7 +7,6 @@ export interface Sample {
   title: string;
   type: 'image/jpeg' | 'application/pdf';
   day: string;
-  hasThumb: boolean;
 }
 
 export interface SamplesInvoke {

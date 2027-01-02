@@ -28,13 +28,12 @@ export function timeline(db: Db, studentId: string): TimelineEntry[] {
 
 function samples(db: Db, studentId: string): Dated[] {
   return db
-    .all<Omit<Sample, 'hasThumb'> & { at: string }>(
+    .all<Sample & { at: string }>(
       `SELECT id, student_id AS studentId, assignment_id AS assignmentId, title, type, day, at
        FROM sample WHERE student_id = ?`,
       [studentId],
     )
-    // The list does not show pictures. Whether there is a small one is known only from the files.
-    .map(({ at, ...sample }) => ({ day: sample.day, at, entry: { kind: 'sample', sample: { ...sample, hasThumb: false } } }));
+    .map(({ at, ...sample }) => ({ day: sample.day, at, entry: { kind: 'sample', sample } }));
 }
 
 // One row for each class through which an assignment is or was the student's: the classes they are in
