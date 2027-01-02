@@ -3,6 +3,7 @@ import { BrowserWindow, screen, type Rectangle } from 'electron';
 import path from 'node:path';
 import { isMac } from '../platform';
 import { APP_ORIGIN } from '../security/app-protocol';
+import { APP_PARTITION } from '../security/app-session';
 import { installNavigationGuard } from '../security/navigation-guard';
 import { openExternal } from './main-window';
 
@@ -54,6 +55,7 @@ export class CaptureWindow {
       ...(isMac ? { type: 'panel' } : {}),
       // The same as the main window's. The content policy comes with the page, from app://.
       webPreferences: {
+        partition: APP_PARTITION,
         preload: path.join(__dirname, '../preload/index.js'),
         contextIsolation: true,
         sandbox: true,

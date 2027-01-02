@@ -84,3 +84,5 @@ Each task against itself: N3's sums, N4's group sizes, N5's dates and heights an
 - Joined Track G (a93c6f1). Ruling: `isScoreFinal` in `features/people/final.ts` is the one answer for P3 and S3: the classes the student is in now, one Final is enough; else the classes they left; after a deleted class it is not final — costs one function if wrong.
 - For J1: `useKeptEdit` and `momentText` to shared places, labs using them.
 - Joined Track P (8fb673d). `backup.ts` logs error codes only, as P asked.
+- Mac run at 0d8321e: 285 of 286; `slips.spec.ts` pressed Ctrl+K, which is not the shortcut on a Mac. Fixed in the test.
+- Found by Track S: when memory runs short, Chromium writes the Blobs of a page to `blob_storage` in the app's folder, unencrypted. Shown by a test first. Ruling: every window uses the in-memory session of `security/app-session.ts` (`partition: APP_PARTITION`), with the same network block and refusals; the default session keeps both too — nothing in the app relied on Chromium's own storage — costs one line per window. A new window must name the partition, or its page is not served.

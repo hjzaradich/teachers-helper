@@ -43,3 +43,7 @@ Branch `claude/project-thread-uchd3n`, from `m2-students` at 9be20f6 (the track'
 - Ruling: pressing the shortcut again keeps the line, only Escape clears it. ⌃ with the usual command letters is refused as a shortcut — costs a few combinations.
 - Ruling: the capture window fits its height to what it holds, through a small channel `capture:fit` — 420 high and nearly empty looks broken — costs a channel.
 - Ruling: `shortcut` leaves `settingsPatchSchema` (`src/main/settings.ts`, shared): only `capture:setShortcut` may change it, which checks it.
+- Merged `m2-students` at f20b847 (in-memory session); `capture-window.ts` joined by hand.
+- Task Q2: review: one Important (Electron's `hide` event on a Mac does not mean hidden: the box could stay up), six minor. Fix round 1/5.
+- For J1: `features/library/index.ts` rescans the library whenever any window gets the focus, the capture box included; limit it to the main window.
+- For J2's Mac checklist: whether macOS reports a shortcut another app holds (second app with ⌃⌥N); a click in another app hides the box; over a full-screen app with the focus going back; the Dock icon stays; recording with ⌥ and ⌘; ⌥1 and ⌥T in the box; dictating over a line.

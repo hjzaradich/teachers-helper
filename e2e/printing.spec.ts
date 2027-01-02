@@ -34,13 +34,14 @@ test('a document can be on its side', async ({ launchApp }) => {
 
 test('the window it is drawn in is as shut in as the main one, and runs no scripts', async ({ launchApp }) => {
   const { app } = await launchApp();
-  await app.evaluate(({ app, session }) => {
+  await app.evaluate(({ app, BrowserWindow }) => {
+    const main = BrowserWindow.getAllWindows()[0]!;
     app.once('browser-window-created', (_event, win) => {
       const { webContents } = win;
       const { preload, sandbox, contextIsolation, nodeIntegration, javascript } = (webContents as any).getLastWebPreferences();
       (globalThis as any).__printWindow = {
         prefs: { preload, sandbox, contextIsolation, nodeIntegration, javascript },
-        behindNetworkBlock: webContents.session === session.defaultSession,
+        behindNetworkBlock: webContents.session === main.webContents.session,
         visible: win.isVisible(),
       };
       webContents.once('did-finish-load', () => {
