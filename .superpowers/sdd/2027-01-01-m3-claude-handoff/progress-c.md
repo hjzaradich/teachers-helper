@@ -37,3 +37,13 @@ Branch: `claude/project-thread-7hm1kg`, from `claude/project-thread-s839ru` at 2
 - Task C3: minor (deferred): if a scan of the library takes over 2 seconds and she leaves the page and comes back, it can say for a moment that the file is no longer where the app put it. For J1: let the library say that it is still looking.
 - Task C1: second important addressed (1668611, 82e1cc0, abd1aa6). Re-review next.
 - Task C3: polish (b6f563b): a point with a line break stays one point; no false retry. Minor (deferred, for J1): the picture of a title slide with many points can show the title layout where the file has the ordinary one, and the other way round; the measuring in `slides/build.ts` would have to move to `src/shared`.
+- Task C1: complete (b33bf6a, deaf792, 1668611, 82e1cc0, abd1aa6; fix round 1, clean). Minor (deferred): an unfinished edit that fits after a later version loosens a limit shows no notice until she edits again.
+- Task C3: complete (1e83abf, b6f563b; approved). Open minor, to fix: in `LinesField`, editing one point turns a line break inside another point into a space; give each unchanged line its original text back.
+- Task C2: built (e17da38), NOT reviewed yet. By its report lint, type check, 1,599 unit tests and 22 end-to-end tests pass. Its concerns: picking a choice on a question that was open replaces the written answer, with no undo (the brief to its builder said the answer must not be lost when choices are added); of two choices with the same text the first is marked after reopening. It also changed where `PlanRows` sets the focus.
+
+## Paused on 2027-01-02 at 00:05 UTC, to save usage. Resume here:
+
+1. Merge `origin/claude/project-thread-s839ru` (92a4d1a or later): finished Milestone 1, and Track B's B1, where `DraftPage` has a real `onChange`.
+2. Review C2 (diff 5e30e4a..e17da38), with the two concerns above, then its fix round, together with the open minor of C3.
+3. End-to-end tests of editing drafts on `DraftPage`: untick a question, lock, tick again, approve; edit, move and remove slides, approve, and read the file. Key the editors by version if `DraftPage` can replace content from outside.
+4. Whole-track review from 295bf26, one fix wave, full suite, merge again, push, and tell the joining thread. For J1: the two slide minors above (library still looking; layout of the title slide).
