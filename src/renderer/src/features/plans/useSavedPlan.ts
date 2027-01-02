@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import type { Plan } from '../../../../shared/contract/plans';
 import { invoke } from '../../api';
 import { useAutoSave } from '../../hooks/useAutoSave';
@@ -15,7 +15,8 @@ interface PlanEdit {
 /** Saves an outline or a question set while she edits it. For a component that has the id of the plan as its key. */
 export function useSavedPlan(channels: PlanChannels, plan: Plan<unknown>) {
   const { id } = plan;
-  const [missing, setMissing] = useState<string | null>(null);
+  // What was there when the page opened counts until a save answers.
+  const [missing, setMissing] = useState(plan.missing);
   const newestSave = useRef<Promise<unknown>>(Promise.resolve());
 
   const save = (text: string) => {
@@ -32,19 +33,12 @@ export function useSavedPlan(channels: PlanChannels, plan: Plan<unknown>) {
   const units = useUnits();
   const unitIsGone = units?.every((unit) => unit.id !== edit.unitId) ?? false;
 
-  // Only a save says what is missing, so an edit from before is saved once more as it is.
-  const unfinished = useRef(plan.unfinished === null ? null : text);
-  useEffect(() => {
-    if (unfinished.current !== null) save(unfinished.current).catch(() => {});
-    unfinished.current = null;
-  });
-
   return {
     content: edit.content,
     unitId: unitIsGone ? null : edit.unitId,
     units,
     change: (patch: Partial<PlanEdit>) => setText(JSON.stringify({ ...edit, ...patch })),
-    /** What keeps the newest edit from being the whole version, in a sentence. */
+    /** What keeps the newest edit that was saved from being the whole version, in a sentence. */
     missing,
     /** Why the newest edit could not be saved. */
     error,

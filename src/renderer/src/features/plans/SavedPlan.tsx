@@ -68,7 +68,8 @@ export function SavedPlan({ channels, plan, editing, uses, actions, children }: 
         <div role="status">
           {editing.missing && (
             <p>
-              <strong>{editing.missing}</strong> Your changes are kept. {uses} the last complete version.
+              <strong>{editing.missing}</strong> {!editing.error && 'Your changes are kept. '}
+              {uses} the last complete version.
             </p>
           )}
         </div>

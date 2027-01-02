@@ -158,6 +158,35 @@ test('what she types is there after a lock, and an unfinished edit leaves the la
   await expect(page.getByText('What you typed last is not saved. The disk is full.')).toBeVisible();
 });
 
+test('an unfinished outline says so also while saving fails, and Print tries again', async ({ launchApp, relaunch, appProcess, userDataDir, documentsDir }) => {
+  const ctx = await withOutline({ launchApp, relaunch, appProcess, userDataDir, documentsDir });
+  const { app, page } = ctx;
+  const title = part(page, 1, 3).getByLabel('Title');
+  await title.fill('');
+  await button(page, 'Lock').click();
+  await app.evaluate(({ ipcMain }) => { (globalThis as any).save = (ipcMain as any)._invokeHandlers.get('outlines:save'); });
+  await failWith(app, 'outlines:save', 'The disk is full.');
+  await unlock(page, PASSCODE);
+  await openOutline(page);
+  await expect(notice(page)).toContainText('Day 1, part 3 needs a title. Your changes are kept.');
+  expect(await printed(ctx)).toContain('What does "even" mean?');
+  await expect(page.getByRole('alert')).toHaveCount(0);
+
+  await title.fill('Even?');
+  await button(page, 'Print').click();
+  await expect(page.getByText('Nothing was printed, because what you typed last is not saved.')).toBeVisible();
+  await expect(page.getByText('What you typed last is not saved. The disk is full.')).toBeVisible();
+  await expect(notice(page)).not.toContainText('Your changes are kept');
+
+  await app.evaluate(({ ipcMain }) => {
+    ipcMain.removeHandler('outlines:save');
+    ipcMain.handle('outlines:save', (globalThis as any).save);
+  });
+  expect(await printed(ctx)).toContain('Even?');
+  await expect(notice(page)).toHaveCount(0);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
 test('parts are moved, added and removed by keyboard, and the focus goes along', async ({ launchApp, relaunch, appProcess, userDataDir, documentsDir }) => {
   const ctx = await withOutline({ launchApp, relaunch, appProcess, userDataDir, documentsDir });
   const { page } = ctx;
