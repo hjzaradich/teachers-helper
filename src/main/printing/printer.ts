@@ -4,6 +4,7 @@ import { atMost } from '../at-most';
 import { cleanName, shortened, withoutEnd } from '../file-name';
 import { PlainError } from '../plain-error';
 import { addPrintPage } from '../security/app-protocol';
+import { APP_PARTITION } from '../security/app-session';
 import { installNavigationGuard } from '../security/navigation-guard';
 import { testHooks } from '../test-hooks';
 import { writeChosenFile } from '../vault/atomic-write';
@@ -135,7 +136,13 @@ async function inHiddenWindow<T>(
   );
   const win = new BrowserWindow({
     show: false,
-    webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, javascript: false },
+    webPreferences: {
+      partition: APP_PARTITION,
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+      javascript: false,
+    },
   });
   try {
     installNavigationGuard(win, () => {});

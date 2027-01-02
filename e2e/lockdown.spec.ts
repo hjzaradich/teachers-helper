@@ -1,9 +1,9 @@
 import { createSocket } from 'node:dgram';
-import { readFile } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
-import { expect, test } from './fixtures';
+import { completeFirstRun, expect, openCapture, test } from './fixtures';
 
 // A server on this machine that allows any page to read it. Without the block both requests reach it,
 // so this test fails until the block exists. (Checked on Electron 45.8.3 before hand-over.)
@@ -134,4 +134,39 @@ test('a page is given no permissions', async ({ launchApp }) => {
     location: (await navigator.permissions.query({ name: 'geolocation' })).state,
   }));
   expect(answers).toEqual({ notifications: 'denied', microphone: 'denied', location: 'denied' });
+});
+
+test('what a page holds stays in memory when memory runs short', async ({ launchApp, userDataDir }) => {
+  const { app, page } = await launchApp();
+  await page.evaluate(() => {
+    // A picture of student work in the window is such a Blob.
+    const piece = 'zq-made-up-student-zq '.repeat(50_000);
+    Object.assign(window, { kept: Array.from({ length: 60 }, (_, n) => new Blob([`${n}${piece}`])) });
+  });
+  await app.evaluate(async ({ BrowserWindow }) => {
+    const { debugger: devTools } = BrowserWindow.getAllWindows()[0]!.webContents;
+    devTools.attach();
+    for (let n = 0; n < 3; n++) {
+      await devTools.sendCommand('Memory.simulatePressureNotification', { level: 'moderate' });
+      await new Promise((done) => setTimeout(done, 300));
+    }
+  });
+  const written: string[] = [];
+  for (const entry of await readdir(userDataDir, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile()) continue;
+    const file = path.join(entry.parentPath, entry.name);
+    if ((await readFile(file).catch(() => Buffer.alloc(0))).includes('zq-made-up-student-zq')) written.push(path.relative(userDataDir, file));
+  }
+  expect(written).toEqual([]);
+});
+
+test('both windows share one session, which is kept in memory', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  await completeFirstRun(ctx, 'correct horse');
+  await openCapture(ctx.app);
+  const seen = await ctx.app.evaluate(({ BrowserWindow }) => {
+    const sessions = BrowserWindow.getAllWindows().map((win) => win.webContents.session);
+    return { windows: sessions.length, different: new Set(sessions).size, onDisk: sessions.some((each) => each.isPersistent()) };
+  });
+  expect(seen).toEqual({ windows: 2, different: 1, onDisk: false });
 });
