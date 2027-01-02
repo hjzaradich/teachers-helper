@@ -480,6 +480,24 @@ test('data that cannot be opened here sends her to the app', async ({ launchApp 
   }
 });
 
+test('a wrong passcode after an unfinished change sends her to the app, which explains it', async ({ launchApp }) => {
+  const { app, page, box } = await start(launchApp);
+  await invoke(page, 'vault:lock');
+  await app.evaluate(({ ipcMain }) => {
+    ipcMain.removeHandler('vault:status');
+    ipcMain.handle('vault:status', () => ({ ok: true, value: { state: 'locked', recoveryCodeBroken: false, unfinishedChange: true } }));
+  });
+  const passcode = box.getByLabel('Passcode', { exact: true });
+  await passcode.fill('wrong one');
+  await passcode.press('Enter');
+  await expect(box.getByRole('alert')).toHaveText(
+    "Your data cannot be opened from here. Open Teacher's Helper and unlock it there to see what to do.",
+  );
+  await passcode.fill(PASSCODE);
+  await passcode.press('Enter');
+  await expect(field(box)).toBeFocused();
+});
+
 test('dictation is suggested only where the Mac keeps it', async ({ launchApp }) => {
   const { app, box } = await start(launchApp);
   const tip = 'Press the microphone key to speak.';

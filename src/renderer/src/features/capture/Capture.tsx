@@ -63,6 +63,8 @@ function UnlockForm() {
       const result = await invoke('vault:unlock', { passcode });
       if (result.ok) return; // the box comes in place of this
       if (result.reason !== 'wrong-passcode') return OPEN_THE_APP;
+      // After a change that was cut off, the passcode may be the one from before or after it. The app says so.
+      if ((await invoke('vault:status', undefined)).unfinishedChange) return OPEN_THE_APP;
       field.current?.select(); // ready to be typed over
       return WRONG_PASSCODE;
     });
