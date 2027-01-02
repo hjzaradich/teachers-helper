@@ -34,3 +34,13 @@ Branch: `claude/project-thread-j8gchd`, from `claude/project-thread-s839ru` (295
 - Task A1: fix round 1/5 built (fba57b6..eb01bad); scoped re-review runs beside A2.
 - Task A1: complete (3004b55..eb01bad; fix round 1, clean). Minors (deferred to A3 or the last review): moving to another unit during an add says "typed since" although nothing was; a unit name she changed is put back when she comes from an outline of the same unit; the guard against a double click has no test with a real double click.
 - Task A2: built (49258da..2e205ba), in review.
+- Task A2: review found one important gap (a refusal was lost when she had left the form) and minors. Fix round 1/5 built (2e205ba..30a0c76), lint, typecheck, 1603 unit tests and the ask, ask-outline, claude-shell and handoff-loop end-to-end files passed. Rulings: RA9 a file is refused when under 500 characters are left for it and it is longer — a scrap helps nobody; RA10 files that cannot be ticked stay natively disabled, as everywhere in the app.
+- For the joining session: `handoff:getAsk` gives only ids of files, so a gone file reads `A file that you ticked before`, and the form cannot say which Word or PDF file was cut (the preview page does). Returning `{ ask, files: { materialId, name, complete }[] }` would close both.
+
+## Paused on 2027-01-02 to save usage. Resume here
+
+1. Scoped re-review of A2's fixes: 2e205ba..30a0c76, against the findings in the line above.
+2. Merge `origin/claude/project-thread-s839ru` (92a4d1a or later: Milestone 1 from `main`, Track B's inbox, Track C's shared pieces).
+3. Tell the joining thread that A1 is reviewed (up to eb01bad), and A2 once re-reviewed: it takes them without waiting for A3.
+4. Task A3 (questions and slides): write its dispatch as for A1 and A2. The frame is `ask/forms.ts`, `useAskForm`, `AskForm`, `UnitMenu`; `?outline=` reaches a form as `outlineId`.
+5. Whole-track review, all tests once, report to the joining thread. Briefs and reports are not in git: the briefs are cut from the plan, and the shared rules are the rulings above.
