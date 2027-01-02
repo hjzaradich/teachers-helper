@@ -52,7 +52,7 @@ const addSample = (id: string, studentId: string, title: string, type = 'image/j
   ]);
 
 const bytesOf = async (id: string): Promise<Uint8Array> => Buffer.from(`bytes of ${id}`);
-const run = (readSample = bytesOf) => exportAll(db, tmp, now, '0.3.0', readSample);
+const run = (readSample = bytesOf) => exportAll(db, tmp, now, '0.3.0', { readSample, checkOpen: () => {} });
 const filesIn = (path: string) =>
   readdirSync(path, { recursive: true, encoding: 'utf8' }).filter((name) => statSync(join(path, name)).isFile()).sort();
 const studentFiles = (path: string) => filesIn(path).filter((name) => /^(students|work samples)\//.test(name));
@@ -236,6 +236,8 @@ describe('students in the export', () => {
     removal.fails = true;
     const failed = await run(async () => Promise.reject(new VaultLockedError())).catch((error: Error) => error);
     expect(failed).toBeInstanceOf(ExportLeftBehindError);
+    expect((failed as Error).cause).toBeInstanceOf(VaultLockedError);
+    expect((failed as ExportLeftBehindError).removal).toMatchObject({ message: expect.stringContaining('EPERM') });
     expect((failed as Error).message).not.toContain(tmp);
   });
 

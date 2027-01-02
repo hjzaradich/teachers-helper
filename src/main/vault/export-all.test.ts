@@ -33,7 +33,7 @@ const noSamples = async (): Promise<Uint8Array> => {
   throw new Error('There is no sample to read');
 };
 const exportAll = (from: Db, dir: string, at: Date, version: string, readSample = noSamples) =>
-  exportWith(from, dir, at, version, readSample);
+  exportWith(from, dir, at, version, { readSample, checkOpen: () => {} });
 
 const addLab = (title: string) => saveLab(db, { id: null, content: blankLab(title), unitId: null }, now);
 
@@ -72,7 +72,7 @@ describe('exportAll', () => {
     expect(readFileSync(join(path, 'tables/counted.csv'), 'utf8')).toBe('\ufeffid,zebra,apple\r\n');
   });
 
-  it('has read everything before it first waits, so a lock cannot interrupt it', async () => {
+  it('has read everything before it first waits, so the data can be closed from then on', async () => {
     db.run("INSERT INTO task(id,title,created_at) VALUES('1','Order yeast','2027-01-04T08:00:00Z')");
     addLab('Enzymes');
     const exporting = exportAll(db, tmp, now, '0.1.0');

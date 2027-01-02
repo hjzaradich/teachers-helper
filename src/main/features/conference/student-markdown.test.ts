@@ -16,7 +16,7 @@ const note = (text: string, tagId: string | null = null) =>
   addNote(db, { studentId: 'ada', tagId, text, source: 'page' }, now);
 
 /** What a reader of Markdown shows: escapes taken out, and a line break for two spaces at the end of a line. */
-const read = (markdown: string) => markdown.replace(/ {2}$/gm, '').replace(/\\([!-/:-@[-`{-~])/g, '$1');
+const read = (markdown: string) => markdown.replace(/ {2}$/gm, '').replace(/^\u00a0$/gm, '').replaceAll('\u00a0', ' ').replace(/\\([!-/:-@[-`{-~])/g, '$1');
 
 it('holds the whole timeline, newest first, with drafts marked', () => {
   db.run("UPDATE student SET preferred_name = 'Addie', pronunciation = 'AY-da' WHERE id = 'ada'");
@@ -103,6 +103,7 @@ it.each([
   '# Not a heading', '- not a list\n- nor this', '1. not\n2) numbered', '> quote', '*stars* and _lines_ and `code`',
   'Title\n===', 'Title\n---', 'a | b\n--|--\nc | d', '<b>bold</b> &amp; [link](x)', 'back\\slash\\', '~~~\nfence', '***',
   'one\n\ntwo\nthree', '+ plus', '~~gone~~', '<!-- hidden -->', '![x](y)',
+  'Plan:\n  - first\n      deeper\n\n  after', 'one\n\n\n\ntwo\n\n\n    # three',
 ])('gives the note %j back as typed', (text) => {
   note(text);
   const shown = page().split(': Note\n\n')[1]!.trimEnd();

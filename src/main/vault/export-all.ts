@@ -27,20 +27,31 @@ interface ExportFile {
 /** An export that was not finished, and whose folder, which is not encrypted, is still there. */
 export class ExportLeftBehindError extends Error {
   override name = 'ExportLeftBehindError';
+
+  /** `cause` ended the export, and `removal` kept the folder there. The message of each can hold a path. */
+  constructor(cause: unknown, readonly removal: unknown) {
+    super('A half-made export could not be removed', { cause });
+  }
+}
+
+export interface OpenVault {
+  /** The decrypted file of one work sample. One for which it throws a PlainError is left out. */
+  readSample(id: string): Promise<Uint8Array>;
+  /** Throws if the app has locked since the export began, also if it is open again. */
+  checkOpen(): void;
 }
 
 /**
  * Writes everything, unencrypted, into a new folder in `targetDir`. The database is read before the
- * first await, so a lock cannot interrupt that part. `readSample` gives the decrypted file of one work
- * sample: if it throws a PlainError that one is left out, and after any other error, such as after a
- * lock, the export ends. Whenever it ends early, the new folder is removed again.
+ * first await, so that it can be closed from then on. A lock at any time before the last file is written
+ * ends the export. Whenever it ends early, the new folder is removed again.
  */
 export async function exportAll(
   db: Db,
   targetDir: string,
   now: Date,
   appVersion: string,
-  readSample: (id: string) => Promise<Uint8Array>,
+  { readSample, checkOpen }: OpenVault,
 ): Promise<{ path: string; fileCount: number }> {
   const tables = tableFiles(db);
   const { files: labs, unreadable: unreadableLabs } = labFiles(db);
@@ -54,6 +65,7 @@ export async function exportAll(
   const folder = await makeNewFolder(targetDir, `Teacher's Helper export ${day(now)} ${time}`);
   let fileCount = 0;
   const write = async ({ name, content }: ExportFile) => {
+    checkOpen();
     await writeFile(join(folder, name), content, { flag: 'wx' });
     fileCount++;
   };
@@ -82,9 +94,10 @@ export async function exportAll(
     const has = { labs: labs.length > 0, rubrics: rubrics.length > 0, students: students.folders.length > 0, samples: made.size > 0 };
     const content = readmeText(tables, has, { labs: unreadableLabs, samples: [...unreadable.values()] }, now, appVersion);
     await write({ name: README, content });
+    checkOpen();
   } catch (error) {
-    await rm(folder, { recursive: true, force: true, maxRetries: 3 }).catch(() => {
-      throw new ExportLeftBehindError('A half-made export could not be removed');
+    await rm(folder, { recursive: true, force: true, maxRetries: 3 }).catch((removal) => {
+      throw new ExportLeftBehindError(error, removal);
     });
     throw error;
   }

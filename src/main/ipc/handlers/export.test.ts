@@ -1,7 +1,7 @@
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { generateRecoveryCode } from '../../crypto/recovery-code';
 import { resolvePaths } from '../../paths';
 import { Attachments, newFileKey } from '../../vault/attachments';
@@ -13,6 +13,26 @@ import { registerVaultHandlers } from './vault';
 type Listener = (event: unknown, payload: unknown) => Promise<unknown>;
 const { listeners } = vi.hoisted(() => ({ listeners: new Map<string, Listener>() }));
 
+/** Runs while a file whose path matches is being written. */
+const { during } = vi.hoisted(() => ({ during: { path: null as RegExp | null, run: async () => {} } }));
+vi.mock('node:fs/promises', async (importOriginal) => {
+  const real = await importOriginal<typeof import('node:fs/promises')>();
+  return {
+    ...real,
+    writeFile: async (...args: Parameters<typeof real.writeFile>) => {
+      if (during.path?.test(String(args[0]))) {
+        during.path = null;
+        await during.run();
+      }
+      return real.writeFile(...args);
+    },
+    rm: async (...args: Parameters<typeof real.rm>) => {
+      if (removal.fails) throw Object.assign(new Error(`EPERM: ${String(args[0])}`), { code: 'EPERM' });
+      return real.rm(...args);
+    },
+  };
+});
+
 vi.mock('electron', () => ({
   app: { isPackaged: true, getVersion: () => '0.1.0' },
   BrowserWindow: {},
@@ -20,6 +40,8 @@ vi.mock('electron', () => ({
   ipcMain: { handle: (channel: string, listener: Listener) => listeners.set(channel, listener) },
   shell: {},
 }));
+
+const { removal } = vi.hoisted(() => ({ removal: { fails: false } }));
 
 let root: string;
 let vault: Vault;
@@ -52,6 +74,8 @@ beforeEach(async () => {
   await vault.create('correct horse', generateRecoveryCode());
 });
 afterEach(() => {
+  during.path = null;
+  removal.fails = false;
   vi.restoreAllMocks();
   rmSync(root, { recursive: true, force: true });
 });
@@ -138,4 +162,59 @@ it('logs only the code of a failure, as its message holds a path', async () => {
     value: { ok: false, reason: 'write-failed' },
   });
   expect(logged.mock.calls).toEqual([['The export could not be written', 'ENOENT']]);
+});
+
+describe('a lock at any time before the last file is written', () => {
+  const LOCKED = { ok: true, value: { ok: false, reason: 'locked' } };
+  const lockAndUnlock = async () => {
+    await vault.lock();
+    await vault.unlock('correct horse');
+  };
+
+  it('ends it while the only sample is read', async () => {
+    await addSamples('one');
+    const read = attachments.read.bind(attachments);
+    vi.spyOn(attachments, 'read').mockImplementation(async (...args) => {
+      const bytes = await read(...args);
+      await vault.lock();
+      return bytes;
+    });
+    expect(await exportNow()).toEqual(LOCKED);
+    expect(exportsIn()).toEqual([]);
+  });
+
+  it.each([
+    ['a page', /students.*\.md$/],
+    ['the readme', /README\.txt$/],
+  ])('ends it while %s is written', async (_, path) => {
+    await addSamples('one');
+    Object.assign(during, { path, run: () => vault.lock() });
+    expect(await exportNow()).toEqual(LOCKED);
+    expect(during.path).toBeNull();
+    expect(exportsIn()).toEqual([]);
+  });
+
+  it.each([/task\.csv$/, /README\.txt$/])('ends it without any sample, also if she has unlocked again: %s', async (path) => {
+    Object.assign(during, { path, run: lockAndUnlock });
+    expect(await exportNow()).toEqual(LOCKED);
+    expect(vault.state()).toBe('unlocked');
+    expect(exportsIn()).toEqual([]);
+    // That lock does not count against the next one.
+    expect(await exportNow()).toMatchObject({ ok: true, value: { ok: true } });
+  });
+});
+
+it('logs the codes of both failures if what was written cannot be removed', async () => {
+  const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+  removal.fails = true;
+  Object.assign(during, {
+    path: /README\.txt$/,
+    run: async () => Promise.reject(Object.assign(new Error('ENOSPC: Ana Ruiz'), { code: 'ENOSPC' })),
+  });
+  expect(await exportNow()).toEqual({ ok: true, value: { ok: false, reason: 'left-behind' } });
+  removal.fails = false;
+  expect(logged.mock.calls).toEqual([
+    ['The export could not be written', 'ENOSPC'],
+    ['A half-made export could not be removed', 'EPERM'],
+  ]);
 });
