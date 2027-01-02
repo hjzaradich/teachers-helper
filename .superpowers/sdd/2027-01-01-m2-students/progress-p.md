@@ -41,3 +41,6 @@ Branch `claude/project-thread-fiut3y`, from the joining branch at 3e3ff81 and `m
 - Task P3: review: two Important (details, task, tag and contact forms lose typing at a lock), seven minor. Asked the joining thread for `people:getDraft` and `people:setDraft`; the fix round waits for its answer, and P2 is built meanwhile.
 - The joining thread allowed `people:getDraft`, `people:setDraft` (fields limited in size) and the `AboutLink` fix, each as a commit of its own. P5 clears these drafts too, also those with no student.
 - Task P2: first version 26cd749. Delete on a seated student sends them to the list: kept, as the keyboard form of dragging there.
+- Task P3: fix round 1/5 (two Important, minors and three P1 leftovers; 82fd119, b52b70b and the commit after them), in re-review.
+- Task P2: review: one Important (a drop on the open note panel moves the noted student), eight minor; all go into fix round 1, with the two rename forms of the class page that lose typing at a lock.
+- For P5: `dropFormDrafts` in form-drafts.ts and `dropRosterDrafts` in classes.ts.
