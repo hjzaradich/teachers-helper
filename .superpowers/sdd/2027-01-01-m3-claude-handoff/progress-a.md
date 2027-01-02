@@ -48,3 +48,8 @@ Branch: `claude/project-thread-j8gchd`, from `claude/project-thread-s839ru` (295
 Tracks' tasks A1 to A3 are done. A4 waits until the joining session says to start, after F4.
 - 2027-01-02: F4 done by the joining session; A4 started from b047891, merged in here.
 - Task A4: built (4cd9395..7179d77), in review.
+- Task A4: complete (4cd9395..46c061a). The review found one important gap (a file that goes as itself could change after she looked); fix round 1/5 closed it in `ask.ts` (`whyNotSent`), and the track's session read the fix through instead of a second reviewer, to save usage. Full unit suite (2659) and six end-to-end files passed at 7179d77; after the fix lint, typecheck, the hand-off unit tests (582) and the ask, ask-outline, ask-rubric and handoff-loop files.
+- RA13: `handoff:topicLabels` takes `{ unitId }`, to put the unit's topics first. RA14: one changed or missing file holds back the whole batch, because she pressed `Send` for a page that is no longer true.
+- Minors (deferred, for the joining session): two attachments with one name go as `name` and `name (2)`, which the page does not show (`nameFiles` in the engine); a file swapped between the check and the copy, or with the same size and time, is not noticed; a PDF with a password goes as the file itself, which Claude cannot open, and the page names a password as a possible reason; a scan that takes the library more than 30 seconds to read is refused, since `textOf` does not tell this case apart.
+
+Track A is done: A1 to A4.
