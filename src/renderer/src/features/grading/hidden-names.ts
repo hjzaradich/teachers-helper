@@ -4,6 +4,7 @@ import { useSyncExternalStore } from 'react';
 import type { StudentRef } from '../../../../shared/people/types';
 import { on } from '../../api';
 import { clearBanner, showBanner } from '../../components/Banners';
+import { mayBeOnProjector } from '../class-view/visit';
 import type { Sentence } from './sheet-store';
 
 const BANNER = 'grading-lost';
@@ -36,9 +37,11 @@ const subscribe = (listener: () => void) => {
 
 export const useNamesHidden = () => useSyncExternalStore(subscribe, () => hidden);
 
-// As the banners of saves that were lost: gone at the next lock.
+// As the banners of saves that were lost: gone at the next lock, unless that comes in class view, where it has
+// not been seen. It then stays, and names nobody.
 on('vault:state', ({ state }) => {
   if (state !== 'locked') return;
+  if (lost && mayBeOnProjector()) return tellLost(undefined, lost.say);
   lost = null;
   clearBanner(BANNER);
 });
