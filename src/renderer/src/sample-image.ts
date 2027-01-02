@@ -1,13 +1,9 @@
 // Gets a work sample ready in the window, where the pictures can be decoded and PDFs drawn.
 // Nothing here touches the disk. The messages of the errors are for her to read.
+import { BAD_PDF, BAD_PICTURE, LOCKED_PDF, MAX_SIDE } from '../../shared/samples/limits';
 
-const LONG_SIDE = 2000;
 const THUMB_SIDE = 600;
 const JPEG_QUALITY = 0.85;
-
-const BAD_PICTURE = 'That picture cannot be read. It may be damaged.';
-const BAD_PDF = 'That PDF cannot be read. It may be damaged.';
-const LOCKED_PDF = 'That PDF is locked with a password. Save a copy without one, and add that.';
 
 /** The picture as an upright JPEG no longer than 2000 pixels, and its thumbnail. */
 export async function prepareImage(bytes: Blob): Promise<{ bytes: Uint8Array; thumb: Uint8Array }> {
@@ -15,7 +11,7 @@ export async function prepareImage(bytes: Blob): Promise<{ bytes: Uint8Array; th
     throw new Error(BAD_PICTURE);
   });
   try {
-    return { bytes: await shrink(image, LONG_SIDE), thumb: await shrink(image, THUMB_SIDE) };
+    return { bytes: await shrink(image, MAX_SIDE), thumb: await shrink(image, THUMB_SIDE) };
   } finally {
     image.close();
   }
@@ -61,21 +57,28 @@ async function shrink(image: ImageBitmap, side: number): Promise<Uint8Array> {
 
 type Pdf = Awaited<ReturnType<(typeof import('unpdf'))['getDocumentProxy']>>;
 
-async function withPdf<T>(bytes: Uint8Array, work: (pdf: Pdf) => Promise<T>): Promise<T> {
+/** Opens a PDF for `work`, and closes it again. */
+export async function openPdf<T>(bytes: Uint8Array, work: (pdf: Pdf) => Promise<T>): Promise<T> {
   // Loaded when first needed: it is large, and most screens have no PDF.
-  const { getDocumentProxy, registerImageDecoders } = await import('unpdf');
+  const { getDocumentProxy } = await import('unpdf');
+  // A copy, because the reader takes the buffer it is given for itself.
+  const pdf = await getDocumentProxy(new Uint8Array(bytes));
+  try {
+    return await work(pdf);
+  } finally {
+    await pdf.loadingTask.destroy();
+  }
+}
+
+async function withPdf<T>(bytes: Uint8Array, work: (pdf: Pdf) => Promise<T>): Promise<T> {
+  const { registerImageDecoders } = await import('unpdf');
   // Without them a black and white scan draws as an empty page, and says nothing.
   registerImageDecoders();
-  let pdf: Pdf | undefined;
   try {
-    // A copy, because the reader takes the buffer it is given for itself.
-    pdf = await getDocumentProxy(new Uint8Array(bytes));
-    return await work(pdf);
+    return await openPdf(bytes, work);
   } catch (error) {
     console.error('A PDF could not be shown', (error as Error).name);
     throw new Error((error as Error).name === 'PasswordException' ? LOCKED_PDF : BAD_PDF, { cause: error });
-  } finally {
-    await pdf?.loadingTask.destroy();
   }
 }
 

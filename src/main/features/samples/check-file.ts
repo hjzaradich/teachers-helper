@@ -1,11 +1,17 @@
 // What may be kept as a work sample. The window checks too, but only here does it count.
 import type { Sample } from '../../../shared/contract/samples';
-import { MAX_SAMPLE_BYTES, TOO_LARGE, WRONG_TYPE } from '../../../shared/samples/limits';
+import {
+  BAD_PDF,
+  BAD_PICTURE,
+  LOCKED_PDF,
+  MAX_SAMPLE_BYTES,
+  MAX_SIDE,
+  TOO_LARGE,
+  WRONG_TYPE,
+} from '../../../shared/samples/limits';
 import { PlainError } from '../../plain-error';
 
 const MAX_PAGES = 50;
-/** What the window makes a picture smaller to, in pixels. */
-const MAX_SIDE = 2000;
 // A JPEG of 600 pixels is far smaller.
 const MAX_THUMB = 1024 * 1024;
 const HEIC_BRANDS = ['heic', 'heix', 'heim', 'heis', 'hevc', 'hevx', 'mif1', 'msf1'];
@@ -13,9 +19,6 @@ const HEIC_BRANDS = ['heic', 'heix', 'heim', 'heis', 'hevc', 'hevx', 'mif1', 'ms
 /** As many of the first bytes as `isHeic` looks at. */
 export const HEIC_HEAD = 12;
 
-export const BAD_PICTURE = 'That picture cannot be read. It may be damaged.';
-const BAD_PDF = 'That PDF cannot be read. It may be damaged.';
-const LOCKED_PDF = 'That PDF is locked with a password. Save a copy without one, and add that.';
 const TOO_MANY_PIXELS = `That picture is larger than ${MAX_SIDE} pixels on a side. Make a smaller copy, and add that.`;
 
 const isJpeg = (bytes: Uint8Array) => bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;

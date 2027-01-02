@@ -112,7 +112,7 @@ export function ByCriterion({ sheet, comments, store, hidden, locked, studentId,
             <p className="help" role="status">
               {criterion ? `Criterion ${at + 1} of ${criteria.length}` : 'After the criteria'}
               {/* The focus stays on the row, so this is how a change of criterion is heard. */}
-              <span className="grade-sr">: {title}</span>
+              <span className="read-out">: {title}</span>
             </p>
           </div>
           <div className="grade-buttons">

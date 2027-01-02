@@ -169,7 +169,7 @@ export function ClassView({ shown, goToday }: { shown: Shown; goToday(): Promise
           Leave class view
         </button>
       </header>
-      <p className="class-view-unseen" role="status" data-testid="time-said">
+      <p className="read-out" role="status" data-testid="time-said">
         {timer.at === 'up' && 'Time is up'}
       </p>
       <ErrorText text={error} />

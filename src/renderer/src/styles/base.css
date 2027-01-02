@@ -41,6 +41,18 @@ p {
   margin: 0 0 var(--space-4);
 }
 
+/* Read out, and not shown. */
+.read-out {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 a {
   color: var(--link);
 }

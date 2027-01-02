@@ -1,12 +1,13 @@
 import { nativeImage } from 'electron';
 import { open } from 'node:fs/promises';
 import { z } from 'zod';
+import { BAD_PICTURE } from '../../../shared/samples/limits';
 import { logFailure } from '../../failures';
 import { answer } from '../../ipc/answer';
 import { PlainError } from '../../plain-error';
 import { isMac } from '../../platform';
 import type { FeatureContext } from '../context';
-import { BAD_PICTURE, HEIC_HEAD, isHeic } from './check-file';
+import { HEIC_HEAD, isHeic } from './check-file';
 import {
   addSample,
   deleteSample,

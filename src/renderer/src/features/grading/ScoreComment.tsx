@@ -59,12 +59,12 @@ export function ScoreComment({ comment, label, bank, store, student, classmates,
     <div className="grade-given">
       {locked || why ? (
         <p id={textId} className="grade-given-text" data-comment={comment.key} tabIndex={-1}>
-          <span className="grade-sr">{label}: </span>
+          <span className="read-out">{label}: </span>
           {why ?? shown}
         </p>
       ) : (
         <>
-          <label className="grade-sr" htmlFor={textId}>
+          <label className="read-out" htmlFor={textId}>
             {label}
           </label>
           <textarea

@@ -294,7 +294,7 @@ export function CaptureBox({ suggestDictation }: { suggestDictation: boolean }) 
   const practice = done?.practice || student?.practice || options.some((option) => option.practice);
   return (
     <div onKeyDown={onKeyDown}>
-      <h1 className="capture-sr">Quick capture</h1>
+      <h1 className="read-out">Quick capture</h1>
       <Field
         label="Student, tag, note"
         type="text"
@@ -368,7 +368,7 @@ function Said({ text }: { text: string }) {
     return () => clearTimeout(timer);
   }, [text]);
   return (
-    <p role="status" className="capture-sr" data-testid="said">
+    <p role="status" className="read-out" data-testid="said">
       {said}
     </p>
   );

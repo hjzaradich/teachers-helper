@@ -57,7 +57,7 @@ export function Groups({ classId, data: { students }, members, onMade }: GroupsP
     >
       <form className="class-view-controls" onSubmit={make} noValidate>
         <fieldset>
-          <legend className="class-view-unseen">Make groups by</legend>
+          <legend className="read-out">Make groups by</legend>
           <label>
             <input type="radio" name="by" checked={size.by === 'size'} onChange={() => setSize({ by: 'size' })} />
             Students in a group
@@ -75,13 +75,13 @@ export function Groups({ classId, data: { students }, members, onMade }: GroupsP
       </form>
       <ErrorText text={error} />
       {/* Always there, so that a screen reader announces what is put in it. */}
-      <p role="status" className={failed ? 'class-view-again' : 'class-view-unseen'}>
+      <p role="status" className={failed ? 'class-view-again' : 'read-out'}>
         {failed && 'Try again with other sizes'}
       </p>
       {ticking ? (
         <Fit most={9}>
           <fieldset className="class-view-here">
-            <legend className="class-view-unseen">Who is here</legend>
+            <legend className="read-out">Who is here</legend>
             {students.map(({ id, shownName }) => (
               <label key={id} data-fit="">
                 <input type="checkbox" checked={!absent.has(id)} onChange={(event) => tick(id, event.target.checked)} />

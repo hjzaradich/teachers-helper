@@ -8,7 +8,7 @@ import { ErrorText } from '../../components/ErrorText';
 import { Question } from '../../components/Question';
 import { useAction } from '../../hooks/useAction';
 import { useQuery } from '../../hooks/useQuery';
-import { momentText } from './when';
+import { momentText } from '../../moment-text';
 
 const DRAFT_NOTE = 'Draft, not yet verified by you.';
 

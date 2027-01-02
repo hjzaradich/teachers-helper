@@ -642,7 +642,7 @@ test('everything fits the projector: nothing is cut off and nothing scrolls', as
   const look = async (name: string) => {
     const wrong = await page.evaluate(() => {
       const clipped = [...document.querySelectorAll<HTMLElement>('.class-view, .class-view *')]
-        .filter((each) => !each.matches('.class-view-unseen, .class-view-unseen *, input'))
+        .filter((each) => !each.matches('.read-out, .read-out *, input'))
         .filter((each) => getComputedStyle(each).display !== 'inline' && each.clientWidth > 0)
         .filter((each) => each.scrollWidth > each.clientWidth + 1 || each.scrollHeight > each.clientHeight + 1)
         .map((each) => `${each.tagName}.${each.className} ${each.scrollWidth}>${each.clientWidth} ${each.scrollHeight}>${each.clientHeight}`);

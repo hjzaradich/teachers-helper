@@ -1,5 +1,5 @@
-import { localDate } from '../../../../shared/dates';
-import { longDate } from '../../../../shared/labs/words';
+import { localDate } from '../../shared/dates';
+import { longDate } from '../../shared/labs/words';
 
 /** "Friday, January 8 at 3:00 PM" */
 export function momentText(iso: string): string {

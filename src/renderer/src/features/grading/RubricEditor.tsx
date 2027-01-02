@@ -21,11 +21,11 @@ import { ErrorText } from '../../components/ErrorText';
 import { Field } from '../../components/Field';
 import { Question } from '../../components/Question';
 import { useAction } from '../../hooks/useAction';
+import { useKeptEdit } from '../../hooks/useKeptEdit';
 import { useQuery } from '../../hooks/useQuery';
+import { momentText } from '../../moment-text';
 import { onEscape } from '../../on-escape';
 import { CriterionFields } from './CriterionFields';
-import { useKeptEdit } from './useKeptEdit';
-import { momentText } from './when';
 
 const NOT_KEPT = 'What you type is not being kept at the moment. Save your changes so that you do not lose them.';
 
@@ -120,6 +120,7 @@ function Editor({ details, kept, onDiscarded }: EditorProps) {
     edit,
     changed: changed || narrowed,
     wasKept: kept !== null,
+    sendOnLeave: true,
     keep: useCallback((edit: RubricEdit) => invoke('rubrics:keepEdit', { id, edit }), [id]),
     drop: useCallback(() => invoke('rubrics:dropEdit', { id }), [id]),
   });

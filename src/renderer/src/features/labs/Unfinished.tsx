@@ -1,17 +1,9 @@
 import { useId, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { localDate } from '../../../../shared/dates';
-import { longDate } from '../../../../shared/labs/words';
 import { ErrorText } from '../../components/ErrorText';
 import { Question } from '../../components/Question';
 import { useQuery } from '../../hooks/useQuery';
-
-/** "Friday, January 8 at 3:00 PM" */
-function momentText(iso: string): string {
-  const moment = new Date(iso);
-  const time = moment.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
-  return `${longDate(localDate(moment), localDate(new Date()))} at ${time}`;
-}
+import { momentText } from '../../moment-text';
 
 /** Says on a lab's page, or in the list for a new lab, that there is an edit she has not saved. */
 export function UnfinishedEdit({ id }: { id: string | null }) {
