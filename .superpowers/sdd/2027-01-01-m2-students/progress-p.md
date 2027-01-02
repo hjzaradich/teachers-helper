@@ -54,3 +54,8 @@ Branch `claude/project-thread-fiut3y`, from the joining branch at 3e3ff81 and `m
 - Task P4: first version 2bed0b3, in review.
 - Ruling: `Who haven't I noticed?` starts closed on the class page — the roster is right above it and would be listed twice — costs her one click.
 - From the joining thread: the timeline uses `isScoreFinal` from `final.ts`, and lists a score whose class was deleted (`classId` null, not final).
+- Merged grading from the joining branch (5c1f272).
+- Task P4: review approved, eight minor. Task P4: complete. To fix with P5: size changes that undo each other, a note form that vanishes from the unnoticed list, old results under a failed search, "to" before "from", preferred names in the search. Deferred: the speed of the search is tested loosely (67 to 92 ms measured); new students head the unnoticed list, as the plan says; the list does not move on at midnight by itself.
+- Task P5: first version 224a07f, 4b676c3, 707525c, in review.
+- Ruling: after Delete all student data, empty practice classes and practice assignments stay until `Remove the practice class` — what stays is classes without students — costs one more press.
+- Ruling: with the box ticked a new backup is made before the old ones go, as for new keys — she is never without one — costs a second try when the folder is not there.
