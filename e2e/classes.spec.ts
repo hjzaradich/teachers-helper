@@ -103,6 +103,11 @@ test('the practice class is loaded from the empty screen, says it is made up, an
   await goTo(page, 'Classes');
   await expect(page.getByRole('link', { name: /Biology|Period 4/ })).toHaveText(['Period 4']);
   await expect(page.getByText(PRACTICE_LINE)).toHaveCount(0);
+
+  // It can come back beside a class of hers.
+  await goTo(page, 'Settings');
+  await button(page, 'Load the practice class').click();
+  await expect(button(page, 'Remove the practice class')).toBeVisible();
 });
 
 test('a student in two classes, renaming, leaving and coming back, and deleting', async ({ launchApp }) => {

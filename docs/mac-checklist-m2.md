@@ -75,7 +75,7 @@ Notes:
 
 ## 7. Your own shortcut
 
-In **Settings**, change the quick note shortcut: press a combination with **⌥** or **⌘**. Try it. Change it back if you like.
+In **Settings**, under **Quick capture**, press **Change shortcut** and then a combination with **⌥** or **⌘**. Try it. Change it back if you like.
 
 Should happen: the new keys open the box and the old ones do not.
 
@@ -117,7 +117,7 @@ Notes:
 
 ## 11. Slips
 
-Score the rest of that class, or choose a practice assignment that is scored already. Press **Mark as final**, then **Print slips**. Print one page, or cancel.
+In **Grading**, open **Do all your cells have the same DNA?** for Period 6, which is scored already. Press **Mark as final**, then **Print slips**. Print one page, or cancel.
 
 Should happen: the print window opens, and the slips look right and can be cut apart.
 
@@ -211,7 +211,7 @@ Notes:
 
 ## 20. Remove the practice class
 
-You can keep it for as long as you want to try things. To remove it, open **Classes** and press **Remove the practice class**.
+You can keep it for as long as you want to try things. To remove it, open **Settings** and, under **Student data**, press **Remove the practice class**, then **Remove it**. You can load it again in the same place.
 
 Should happen: its students, notes and scores are gone, and anything of your own is still there.
 

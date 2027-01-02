@@ -31,6 +31,8 @@ const clickElsewhere = async (app: ElectronApplication, box: Page) => {
   const main = await mainWindow(app);
   await expect(async () => {
     // A test beside this one may have taken the focus. A locked window goes once it is hidden.
+    // A Mac gives a window the focus only if its app is in front.
+    await app.evaluate(({ app }) => process.platform === 'darwin' && app.focus({ steal: true }));
     await win.evaluate((w) => !w.isDestroyed() && w.isVisible() && w.focus());
     await main.evaluate((w) => w.focus());
     await expect.poll(() => isShown(app, box), { timeout: 500 }).toBe(false);

@@ -11,6 +11,7 @@ import { html } from '../../printing/html';
 import { dropDraft, keepDraft, readDraft } from '../../repos/drafts';
 import type { PrintDoc } from '../../printing/printer';
 import type { Db } from '../../vault/db';
+import { dropRubricDrafts } from '../grading/edits';
 import { newStudentCode } from './seed';
 
 const NO_CLASS = 'That class is not there any more. Go back to Classes.';
@@ -289,6 +290,7 @@ export function deleteClass(db: Db, id: string): { sampleIds: string[] } {
   dropDraft(db, rosterDraftKey(id));
   // Else they would still count as a loaded practice class, which could then not be loaded again.
   db.run('DELETE FROM assignment WHERE practice AND id NOT IN (SELECT assignment_id FROM assignment_class)');
+  dropRubricDrafts(db);
   return { sampleIds };
 }
 

@@ -2,6 +2,7 @@ import { nativeImage } from 'electron';
 import { z } from 'zod';
 import { localDate } from '../../../shared/dates';
 import { practiceClasses } from '../../content/practice';
+import { logFailure } from '../../failures';
 import { handle } from '../../ipc/register';
 import { PlainError } from '../../plain-error';
 import type { FeatureContext } from '../context';
@@ -86,6 +87,9 @@ function toJpeg(png: Buffer): Buffer {
   return jpeg;
 }
 
+const FILES_LEFT =
+  'That is deleted, but the encrypted file of a work sample could not be removed yet. The app removes it by itself later.';
+
 /** Called once, at start-up. */
 export function registerPeople(context: FeatureContext): void {
   const { vault, clock, onDay, attachments, printer } = context;
@@ -99,7 +103,12 @@ export function registerPeople(context: FeatureContext): void {
   /** Rows before files, and saved, so that a crash cannot bring back a row without its file. */
   const removeFiles = async ({ sampleIds }: { sampleIds: string[] }) => {
     await vault.flush();
-    await attachments.remove(sampleIds);
+    try {
+      await attachments.remove(sampleIds);
+    } catch (error) {
+      logFailure('The files of deleted work samples could not be removed', error);
+      throw new PlainError(FILES_LEFT);
+    }
   };
 
   handle('classes:list', z.void(), () => vault.read(listClasses), UNLOCKED);
@@ -133,7 +142,7 @@ export function registerPeople(context: FeatureContext): void {
   handle(
     'classes:delete',
     byId,
-    (req) => removeFiles(vault.write((db) => deleteClass(db, req.id), DELETE_TABLES)),
+    (req) => context.holdQuit(removeFiles(vault.write((db) => deleteClass(db, req.id), DELETE_TABLES))),
     UNLOCKED,
   );
   handle(
@@ -185,7 +194,7 @@ export function registerPeople(context: FeatureContext): void {
   handle(
     'students:delete',
     byId,
-    (req) => removeFiles(vault.write((db) => deleteStudent(db, req.id), DELETE_TABLES)),
+    (req) => context.holdQuit(removeFiles(vault.write((db) => deleteStudent(db, req.id), DELETE_TABLES))),
     UNLOCKED,
   );
 
@@ -213,34 +222,30 @@ export function registerPeople(context: FeatureContext): void {
   handle('students:leaveDeletion', z.void(), () => studentData.leave(), UNLOCKED);
 
   handle('practice:status', z.void(), () => ({ loaded: vault.read(hasPractice) }), UNLOCKED);
-  handle(
-    'practice:load',
-    z.void(),
-    async () => {
-      // Asked first, so that no file is written for nothing.
-      if (vault.read(hasPractice)) throw new PlainError('The practice class is already loaded.');
-      const samples = planSamples(practiceClasses, toJpeg);
-      const ids = samples.map((s) => s.id);
-      try {
-        // Files before rows, so that no row is ever without its file.
-        for (const s of samples) await attachments.write(s.id, 'file', s.key, s.bytes);
-        const now = clock.now();
-        vault.write((db) => {
-          // The notes need the tags.
-          seedStarters(db, now);
-          loadPractice(db, practiceClasses, samples, localDate(now), now);
-        }, [...new Set([...PRACTICE_TABLES, ...STARTER_TABLES])]);
-      } catch (error) {
-        await attachments.remove(ids);
-        throw error;
-      }
-    },
-    UNLOCKED,
-  );
+  const loadPracticeClass = async () => {
+    // Asked first, so that no file is written for nothing.
+    if (vault.read(hasPractice)) throw new PlainError('The practice class is already loaded.');
+    const samples = planSamples(practiceClasses, toJpeg);
+    const ids = samples.map((s) => s.id);
+    try {
+      // Files before rows, so that no row is ever without its file.
+      for (const s of samples) await attachments.write(s.id, 'file', s.key, s.bytes);
+      const now = clock.now();
+      vault.write((db) => {
+        // The notes need the tags.
+        seedStarters(db, now);
+        loadPractice(db, practiceClasses, samples, localDate(now), now);
+      }, [...new Set([...PRACTICE_TABLES, ...STARTER_TABLES])]);
+    } catch (error) {
+      await attachments.remove(ids);
+      throw error;
+    }
+  };
+  handle('practice:load', z.void(), () => context.holdQuit(loadPracticeClass()), UNLOCKED);
   handle(
     'practice:remove',
     z.void(),
-    async () => {
+    () => {
       const removed = vault.write(
         (db) => {
           dropPracticeDrafts(db);
@@ -248,7 +253,7 @@ export function registerPeople(context: FeatureContext): void {
         },
         [...PRACTICE_TABLES, 'draft'],
       );
-      await removeFiles(removed);
+      return context.holdQuit(removeFiles(removed));
     },
     UNLOCKED,
   );

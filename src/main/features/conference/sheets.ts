@@ -31,7 +31,8 @@ type Comment = SheetEvidence['comments'][number];
 /** Notes and final work of one student. Nothing that is not final gets as far as a draft. */
 export function evidenceFor(db: Db, studentId: string): SheetEvidence {
   const entries = timeline(db, studentId);
-  const final = entries.filter((entry): entry is Score => entry.kind === 'score' && entry.final);
+  // `open` is what was only begun, as for a student who left before the class was marked final.
+  const final = entries.filter((entry): entry is Score => entry.kind === 'score' && entry.final && entry.status !== 'open');
   return {
     notes: entries.flatMap((entry) =>
       entry.kind === 'note'

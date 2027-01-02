@@ -22,6 +22,11 @@ export function keepEdit(db: Db, rubricId: string | null, edit: RubricEdit, now:
 
 export const dropEdit = (db: Db, rubricId: string | null): void => dropDraft(db, keyOf(rubricId));
 
+/** To be called once rubrics have gone with their assignments. */
+export function dropRubricDrafts(db: Db): void {
+  db.run("DELETE FROM draft WHERE key LIKE 'rubric:%' AND key <> ? AND substr(key, 8) NOT IN (SELECT id FROM rubric)", [keyOf(null)]);
+}
+
 // An error from JSON.parse quotes the text, so it must not get as far as the log.
 function parsed(json: string): unknown {
   try {

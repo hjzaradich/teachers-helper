@@ -55,6 +55,13 @@ describe('the evidence', () => {
     }
   });
 
+  it('uses nothing of work that was only begun, as by a student who left before it was final', () => {
+    const student = idOf(FULL);
+    db.run("UPDATE score SET status = 'open' WHERE student_id = ?", [student]);
+    const { comments, results } = evidenceFor(db, student);
+    expect({ comments, results }).toEqual({ comments: [], results: [] });
+  });
+
   it('charts only what is scored and final, and lists what is missing by itself', () => {
     let missing = 0;
     for (const { id } of allStudents()) {

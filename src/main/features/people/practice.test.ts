@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import comments from '../../content/comments.json';
 import { practiceClasses, practiceTime, readSample, type PracticeClass } from '../../content/practice';
 import { addTask } from '../../repos/tasks';
+import { keepDraft } from '../../repos/drafts';
 import { PlainError } from '../../plain-error';
 import { Db } from '../../vault/db';
 import { migrate } from '../../vault/migrations';
@@ -87,6 +88,15 @@ describe('loadPractice', () => {
     load();
     remove();
     expect(dump()).toEqual(before);
+  });
+
+  it('takes along what was half typed in a rubric of it, and nothing else of that kind', () => {
+    addRealClassWithNotes();
+    load();
+    const { id } = db.get<{ id: string }>("SELECT rubric.id FROM rubric JOIN assignment ON assignment.id = assignment_id WHERE practice")!;
+    for (const key of [id, 'r', 'new']) keepDraft(db, `rubric:${key}`, '{}', now);
+    remove();
+    expect(db.all('SELECT key FROM draft ORDER BY key')).toEqual([{ key: 'rubric:new' }, { key: 'rubric:r' }]);
   });
 
   it('never touches a real class', () => {

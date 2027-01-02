@@ -7,6 +7,7 @@ import { starterComments, starterRubrics } from '../../content';
 import { practiceTime, readSample, type PracticeClass } from '../../content/practice';
 import { PlainError } from '../../plain-error';
 import type { Db } from '../../vault/db';
+import { dropRubricDrafts } from '../grading/edits';
 import { insertRubric, newStudentCode, STARTER_TAGS, type InsertedCriterion } from './seed';
 
 type PracticeStudent = PracticeClass['students'][number];
@@ -223,5 +224,6 @@ export function removePractice(db: Db): { sampleIds: string[] } {
   db.run('DELETE FROM assignment WHERE practice');
   db.run('DELETE FROM class WHERE practice');
   db.run('DELETE FROM student WHERE practice');
+  dropRubricDrafts(db);
   return { sampleIds };
 }

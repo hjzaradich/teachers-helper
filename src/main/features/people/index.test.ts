@@ -29,6 +29,8 @@ let root: string;
 let vault: Vault;
 let changed: string[][];
 let steps: string[];
+let held: Promise<unknown>[];
+let removing: () => void;
 let printed: { title: string; to: string }[];
 let time: Date;
 
@@ -50,6 +52,8 @@ beforeEach(async () => {
   changed = [];
   steps = [];
   printed = [];
+  held = [];
+  removing = () => {};
   time = new Date('2027-01-08T15:00:00');
   const write = vault.write.bind(vault);
   vi.spyOn(vault, 'write').mockImplementation((fn, tables) => {
@@ -68,8 +72,14 @@ beforeEach(async () => {
     clock: { now: () => time },
     paths: resolvePaths(join(root, 'user'), join(root, 'documents')),
     onDay: () => {},
-    holdQuit: (work: Promise<unknown>) => work,
-    attachments: { remove: async (ids: string[]) => void steps.push(`files ${ids.join()}`) },
+    holdQuit: (work: Promise<unknown>) => (held.push(work), work),
+    attachments: {
+      write: async () => {},
+      remove: async (ids: string[]) => {
+        removing();
+        steps.push(`files ${ids.join()}`);
+      },
+    },
     printer: {
       output: async (doc: PrintDoc, to: string) => {
         printed.push({ title: doc.title, to });
@@ -129,6 +139,21 @@ describe('the people channels', () => {
     steps.length = 0;
     await value(channel, { id: channel === 'classes:delete' ? classId : studentId });
     expect(steps).toEqual(['rows', 'flushed', 'files sm']);
+    expect(held).toHaveLength(1); // a quit waits for it
+    expect(await value('students:list')).toEqual([]);
+  });
+
+  it('says that only a file was left, and not that the deletion failed', async () => {
+    await makeClass();
+    const studentId = await onlyStudent();
+    addSample(studentId);
+    removing = () => {
+      throw Object.assign(new Error('no'), { code: 'EACCES' });
+    };
+    expect(await ask('students:delete', { id: studentId })).toMatchObject({
+      ok: false,
+      message: expect.stringMatching(/^That is deleted, but the encrypted file of a work sample could not be removed yet\./),
+    });
     expect(await value('students:list')).toEqual([]);
   });
 

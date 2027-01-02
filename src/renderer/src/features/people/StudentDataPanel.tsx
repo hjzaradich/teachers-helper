@@ -35,7 +35,14 @@ export function StudentDataPanel() {
   return (
     <section className="panel">
       <h2>Student data</h2>
-      {status.data?.loaded === false && <p className="help">The practice class is not loaded.</p>}
+      {status.data?.loaded === false && (
+        <>
+          <p className="help">The practice class is not loaded.</p>
+          <button type="button" onClick={() => void run(() => invoke('practice:load', undefined))}>
+            Load the practice class
+          </button>
+        </>
+      )}
       {status.data?.loaded && (
         <button type="button" ref={removeButton} onClick={() => setAsking(true)}>
           Remove the practice class
