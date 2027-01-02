@@ -127,14 +127,16 @@ test('a student in two classes, renaming, leaving and coming back, and deleting'
   await page.getByLabel('Name', { exact: true }).fill('Bo van Dyke');
   await expect(page.getByLabel('Sorted by (last name first)')).toHaveValue('Dyke, Bo van');
   await page.getByLabel('Sorted by (last name first)').fill('van Dyke, Bo');
-  await button(page, 'Save name').click();
+  await button(page, 'Done').click();
   await expect(roster(page)).toHaveText(['Ana Ruiz', 'Bo van Dyke']);
 
   // A sort name of her own is not worked out again from the name.
   await button(page, 'Rename Bo van Dyke').click();
   await page.getByLabel('Name', { exact: true }).fill('Beau van Dyke');
   await expect(page.getByLabel('Sorted by (last name first)')).toHaveValue('van Dyke, Bo');
+  await page.getByLabel('Name', { exact: true }).fill('Bo van Dyke');
   await page.keyboard.press('Escape');
+  await expect(button(page, 'Rename Bo van Dyke')).toBeFocused();
 
   await button(page, 'Remove Ana Ruiz').click();
   await expect(page.getByRole('alertdialog')).toContainText('Notes and scores are kept.');
@@ -159,10 +161,10 @@ test('a student in two classes, renaming, leaving and coming back, and deleting'
 
   await button(page, 'Rename class').click();
   await page.getByLabel('Class name').fill('Period 1');
-  await button(page, 'Save name').click();
+  await button(page, 'Done').click();
   await expect(page.getByRole('alert')).toHaveText('You already have a class with that name. Type another name.');
   await page.getByLabel('Class name').fill('Period 6');
-  await button(page, 'Save name').click();
+  await button(page, 'Done').click();
   await expect(heading(page, 'Period 6')).toBeVisible();
 
   await button(page, 'Add students').click();
@@ -293,6 +295,46 @@ test('a restored add-students form gives back the focus, and is still kept after
   expect(await sent()).toBe(1);
   await paste(page).fill('Sam Lee');
   await expect.poll(sent).toBe(2);
+});
+
+test('a new name for a student or a class is saved as it is typed, and a lock does not lose it', async ({
+  launchApp,
+}) => {
+  const ctx = await launchApp();
+  const { page } = ctx;
+  await completeFirstRun(ctx, 'correct horse');
+  await newClass(page, 'Period 1', 'Ana Ruiz\nBo Lind', { first: true });
+  await save(page, 'Period 1');
+  await newClass(page, 'Period 2', '');
+  await save(page, 'Period 2');
+  const lockAndReturn = async (name: string) => {
+    await button(page, 'Lock').click();
+    await unlock(page, 'correct horse');
+    await goTo(page, 'Classes');
+    await page.getByRole('link', { name, exact: true }).click();
+  };
+
+  await lockAndReturn('Period 1');
+  await button(page, 'Rename Ana Ruiz').click();
+  const name = page.getByLabel('Name', { exact: true });
+  // Typed letter by letter, while the list puts the row in its new place.
+  await name.fill('');
+  await expect(page.getByText('Type a name. An empty name is not saved.')).toBeVisible();
+  await name.pressSequentially('Ana Abbott', { delay: 120 });
+  await expect(name).toBeFocused();
+  await lockAndReturn('Period 1');
+  await expect(roster(page)).toHaveText(['Ana Abbott', 'Bo Lind']);
+
+  await button(page, 'Rename class').click();
+  await page.getByLabel('Class name').fill('Period 2');
+  await page.getByLabel('Class name').blur();
+  await expect(page.getByRole('alert')).toHaveText('You already have a class with that name. Type another name.');
+  await expect(heading(page, 'Period 1')).toBeVisible();
+  await page.getByLabel('Class name').fill('');
+  await expect(page.getByText('Type a name. An empty name is not saved.')).toBeVisible();
+  await page.getByLabel('Class name').fill('Period 5');
+  await lockAndReturn('Period 5');
+  await expect(heading(page, 'Period 5')).toBeVisible();
 });
 
 test('the code list puts names beside codes', async ({ launchApp }) => {

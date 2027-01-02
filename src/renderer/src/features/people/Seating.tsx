@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type FocusEvent, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
 import type { PeopleInvoke, RosterStudent } from '../../../../shared/contract/people';
 import { shownNames } from '../../../../shared/people/names';
@@ -72,20 +72,41 @@ function Chart({ info, students }: ClassDetail) {
   const screen = useRef<HTMLElement>(null);
   const find = (selector: string) => screen.current?.querySelector<HTMLElement>(selector);
   const focusSeat = (seat: Seat) => find(`[data-seat="${seatKey(seat)}"] > button`)?.focus();
+  const noted = students.find((each) => each.id === noting);
+  // A student who loses the seat takes the note form along, and it does not come back by itself.
+  if (noting && !noted?.seat) setNoting(null);
+
+  // One change at a time, in the order they were made. None is dropped because another is being saved.
+  const queue = useRef(Promise.resolve());
+  const later = (step: () => Promise<void>) => {
+    queue.current = queue.current.then(() => run(step));
+  };
+  /** As it is now, which may be newer than what is on screen when changes follow each other closely. */
+  const latest = async () => (await invoke('classes:get', { id: classId })).students;
 
   const move = (studentId: string, to: Place) =>
-    run(async () => {
-      const student = students.find((each) => each.id === studentId);
-      // Nothing to do for one from the list who is put back on it.
-      if (!student || (!to && !student.seat)) return;
-      const there = to && sitting.get(seatKey(to));
-      if (there?.id === studentId) return say(`${nameOf(studentId)} stays in ${inWords(to!)}.`);
-      await invoke('classes:setSeat', { id: classId, studentId, seat: to });
-      const name = nameOf(studentId);
-      if (!to) say(`${name} went to the list.`);
-      else if (!there) say(`${name} is in ${inWords(to)}.`);
-      else if (student.seat) say(`${name} and ${nameOf(there.id)} changed places.`);
-      else say(`${name} is in ${inWords(to)}. ${nameOf(there.id)} went to the list.`);
+    later(async () => {
+      try {
+        const now = await latest();
+        const shown = shownNames(now);
+        const student = now.find((each) => each.id === studentId);
+        if (!student) return say(CANCELLED);
+        const name = shown.get(studentId)!;
+        if (!to && !student.seat) return say(`${name} stays on the list.`);
+        const there = to && now.find((each) => each.seat && seatKey(each.seat) === seatKey(to));
+        if (there?.id === studentId) return say(`${name} stays in ${inWords(to!)}.`);
+        await invoke('classes:setSeat', { id: classId, studentId, seat: to });
+        // What had the focus in the list is gone.
+        if (to && !student.seat) focusSeat(to);
+        const other = there && shown.get(there.id)!;
+        if (!to) say(`${name} went to the list.`);
+        else if (!other) say(`${name} is in ${inWords(to)}.`);
+        else if (student.seat) say(`${name} and ${other} changed places.`);
+        else say(`${name} is in ${inWords(to)}. ${other} went to the list.`);
+      } catch (thrown) {
+        say(CANCELLED);
+        throw thrown;
+      }
     });
 
   const cancelHeld = () => {
@@ -101,7 +122,7 @@ function Chart({ info, students }: ClassDetail) {
   const putDown = (to: Seat) => {
     const studentId = held!;
     setHeld(null);
-    void move(studentId, to);
+    move(studentId, to);
   };
   const openNote = (studentId: string) => {
     if (held) cancelHeld();
@@ -114,8 +135,11 @@ function Chart({ info, students }: ClassDetail) {
   };
 
   const { drag, startPress, wasDragged } = useDrag({
-    onStart: () => setHeld(null),
-    onDrop: (studentId, to) => void move(studentId, to),
+    onStart: (studentId) => {
+      setHeld(null);
+      say(`Dragging ${nameOf(studentId)}.`);
+    },
+    onDrop: move,
     onCancel: () => say(CANCELLED),
   });
 
@@ -153,7 +177,7 @@ function Chart({ info, students }: ClassDetail) {
     if (!studentId) return;
     event.preventDefault();
     setHeld(null);
-    void move(studentId, null);
+    move(studentId, null);
   };
 
   /** What is picked up is let go when the focus leaves the chart. */
@@ -161,14 +185,32 @@ function Chart({ info, students }: ClassDetail) {
     if (held && !event.currentTarget.contains(event.relatedTarget)) cancelHeld();
   };
 
-  const fill = () =>
-    run(async () => {
-      setHeld(null);
-      const { placed, left } = fillSeats(students, rows, cols);
-      for (const { id, seat } of placed) await invoke('classes:setSeat', { id: classId, studentId: id, seat });
+  const fill = () => {
+    setHeld(null);
+    later(async () => {
+      const { placed, left } = fillSeats(await latest(), rows, cols);
+      let done = 0;
+      try {
+        for (const { id, seat } of placed) {
+          await invoke('classes:setSeat', { id: classId, studentId: id, seat });
+          done += 1;
+        }
+      } catch (thrown) {
+        say(`Seated ${done} of ${placed.length} students, then stopped.`);
+        throw thrown;
+      }
       const seated = `Seated ${placed.length} ${placed.length === 1 ? 'student' : 'students'}.`;
       if (left) say(`${seated} ${left} ${left === 1 ? 'is' : 'are'} left without a seat.`);
       else say(placed.length ? seated : 'Everyone has a seat.');
+    });
+  };
+
+  const resize = (size: { rows: number; cols: number }) =>
+    later(async () => {
+      say('');
+      const lost = outsideGrid(await latest(), size.rows, size.cols).length;
+      await invoke('classes:setGrid', { id: classId, ...size });
+      if (lost) say(`${lost} ${lost === 1 ? 'student' : 'students'} went to the list.`);
     });
 
   const escape = () => {
@@ -182,8 +224,8 @@ function Chart({ info, students }: ClassDetail) {
       <h1>Seating</h1>
       <p className="people-quiet">{info.name}</p>
       {info.practice && <PracticeNote />}
-      <GridSize classId={classId} rows={rows} cols={cols} students={students}>
-        <button type="button" onClick={() => void fill()}>
+      <GridSize rows={rows} cols={cols} students={students} onResize={resize}>
+        <button type="button" onClick={fill}>
           Fill by last name
         </button>
       </GridSize>
@@ -222,52 +264,59 @@ function Chart({ info, students }: ClassDetail) {
         </section>
         <div className="people-chart">
           <p className="people-front">Front of the room</p>
-          <div
-            className="people-seats"
-            role="group"
-            aria-label="Seats"
-            style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
-            onBlur={onLeave}
-          >
-            {Array.from({ length: rows * cols }, (_, i) => {
-              const seat = { row: Math.floor(i / cols), col: i % cols };
-              const key = seatKey(seat);
-              const student = sitting.get(key);
-              const tabbable = key === seatKey(inside);
-              const over = drag?.over && seatKey(drag.over) === key;
-              return (
-                <div key={key} className="people-seat" data-seat={key} data-drop={key}>
-                  <button
-                    type="button"
-                    className={[student && 'people-taken', student && held === student.id && 'people-held', over && 'people-over']
-                      .filter(Boolean)
-                      .join(' ')}
-                    aria-label={`${capital(inWords(seat))}: ${student?.name ?? 'empty'}`}
-                    data-student={student?.id}
-                    tabIndex={tabbable ? 0 : -1}
-                    onFocus={() => setCurrent(seat)}
-                    onPointerDown={student && ((event) => startPress(event, student.id))}
-                    onClick={(event) => clickSeat(event, seat)}
-                    onKeyDown={(event) => onSeatKey(event, seat)}
-                  >
-                    {student && nameOf(student.id)}
-                  </button>
-                  {student && tabbable && !held && !drag && noting !== student.id && (
-                    <button type="button" className="people-add-note" onClick={() => openNote(student.id)}>
-                      Add note
+          <div className="people-scroll">
+            <div
+              className="people-seats"
+              role="group"
+              aria-label="Seats"
+              style={{ gridTemplateColumns: `repeat(${cols}, minmax(72px, 1fr))` }}
+              onBlur={onLeave}
+            >
+              {Array.from({ length: rows * cols }, (_, i) => {
+                const seat = { row: Math.floor(i / cols), col: i % cols };
+                const key = seatKey(seat);
+                const student = sitting.get(key);
+                const tabbable = key === seatKey(inside);
+                const over = drag?.over && seatKey(drag.over) === key;
+                return (
+                  <div key={key} className="people-seat" data-seat={key}>
+                    <button
+                      type="button"
+                      data-drop={key}
+                      className={[student && 'people-taken', student && held === student.id && 'people-held', over && 'people-over']
+                        .filter(Boolean)
+                        .join(' ')}
+                      aria-label={`${capital(inWords(seat))}: ${student?.name ?? 'empty'}`}
+                      data-student={student?.id}
+                      tabIndex={tabbable ? 0 : -1}
+                      onFocus={() => setCurrent(seat)}
+                      onPointerDown={student && ((event) => startPress(event, student.id))}
+                      onClick={(event) => clickSeat(event, seat)}
+                      onKeyDown={(event) => onSeatKey(event, seat)}
+                    >
+                      {student && nameOf(student.id)}
                     </button>
-                  )}
-                  {student && noting === student.id && (
-                    // On the side of the seat with more room.
-                    <div className={seat.col < cols / 2 ? 'people-beside' : 'people-beside people-beside-left'}>
-                      <h2>{student.name}</h2>
-                      <NoteForm studentId={student.id} source="seat" onDone={closeNote} />
-                    </div>
-                  )}
-                </div>
-              );
-            })}
+                    {student && tabbable && !held && !drag && noting !== student.id && (
+                      <button
+                        type="button"
+                        className="people-add-note"
+                        aria-label={`Add note for ${student.name}`}
+                        onClick={() => openNote(student.id)}
+                      >
+                        Add note
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
           </div>
+          {noted?.seat && (
+            <Beside key={noted.id} at={noted.seat}>
+              <h2>{noted.name}</h2>
+              <NoteForm studentId={noted.id} source="seat" onDone={closeNote} />
+            </Beside>
+          )}
         </div>
       </div>
       {drag && (
@@ -279,23 +328,50 @@ function Chart({ info, students }: ClassDetail) {
   );
 }
 
+/** The note form under a seat, moved sideways as far as it takes to stay within the chart's width. */
+function Beside({ at, children }: { at: Seat; children: ReactNode }) {
+  const panel = useRef<HTMLElement>(null);
+  const key = seatKey(at);
+  // After every render, because the seats move when the chart changes.
+  useLayoutEffect(() => {
+    const own = panel.current!;
+    const chart = own.parentElement!;
+    const place = () => {
+      const seat = chart.querySelector(`[data-seat="${key}"]`)!.getBoundingClientRect();
+      const around = chart.getBoundingClientRect();
+      own.style.left = `${Math.max(0, Math.min(seat.left - around.left, around.width - own.offsetWidth))}px`;
+      own.style.top = `${seat.bottom - around.top}px`;
+    };
+    place();
+    // Scrolling does not bubble, so it is caught on the way down.
+    chart.addEventListener('scroll', place, true);
+    window.addEventListener('resize', place);
+    return () => {
+      chart.removeEventListener('scroll', place, true);
+      window.removeEventListener('resize', place);
+    };
+  });
+  return (
+    <section ref={panel} className="people-beside" aria-label="Note">
+      {children}
+    </section>
+  );
+}
+
 interface GridSizeProps {
-  classId: string;
   rows: number;
   cols: number;
   students: RosterStudent[];
+  onResize(size: { rows: number; cols: number }): void;
   children: ReactNode;
 }
 
 /** Rows and seats in a row. A smaller size asks first if someone would lose their seat. */
-function GridSize({ classId, rows, cols, students, children }: GridSizeProps) {
+function GridSize({ rows, cols, students, onResize, children }: GridSizeProps) {
   const [asking, setAsking] = useState<{ rows: number; cols: number; from: HTMLSelectElement } | null>(null);
-  const { error, run } = useAction();
-  const resize = (size: { rows: number; cols: number }) =>
-    void run(() => invoke('classes:setGrid', { id: classId, ...size }));
   const choose = (size: { rows: number; cols: number }, from: HTMLSelectElement) => {
     if (outsideGrid(students, size.rows, size.cols).length) setAsking({ ...size, from });
-    else resize(size);
+    else onResize(size);
   };
   const answered = () => {
     asking?.from.focus();
@@ -318,13 +394,12 @@ function GridSize({ classId, rows, cols, students, children }: GridSizeProps) {
           yes="Make it smaller"
           no="Keep the size"
           onYes={() => {
-            resize({ rows: asking.rows, cols: asking.cols });
+            onResize({ rows: asking.rows, cols: asking.cols });
             answered();
           }}
           onNo={answered}
         />
       )}
-      <ErrorText text={error} />
     </>
   );
 }
@@ -360,8 +435,9 @@ interface Drag {
 }
 
 interface DragActions {
-  onStart(): void;
+  onStart(studentId: string): void;
   onDrop(studentId: string, to: Place): void;
+  /** A drag that ends without a drop. */
   onCancel(): void;
 }
 
@@ -394,7 +470,7 @@ function useDrag(actions: DragActions) {
       if (!dragging) {
         if (Math.hypot(x - press.clientX, y - press.clientY) <= DRAG_PIXELS) return;
         dragging = true;
-        latest.current.onStart();
+        latest.current.onStart(studentId);
       }
       setDrag({ studentId, x, y, over: placeAt(x, y) });
     };
@@ -407,10 +483,15 @@ function useDrag(actions: DragActions) {
         setTimeout(() => (dragged.current = false));
       }
     };
+    const abandon = () => {
+      end();
+      if (dragging && !cancelled) latest.current.onCancel();
+    };
     const onUp = ({ clientX, clientY }: globalThis.PointerEvent) => {
       const to = dragging && !cancelled ? placeAt(clientX, clientY) : undefined;
+      if (to === undefined) return abandon();
       end();
-      if (to !== undefined) latest.current.onDrop(studentId, to);
+      latest.current.onDrop(studentId, to);
     };
     const onKey = (event: globalThis.KeyboardEvent) => {
       if (event.key !== 'Escape' || !dragging || cancelled) return;
@@ -423,12 +504,12 @@ function useDrag(actions: DragActions) {
 
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
-    window.addEventListener('pointercancel', end);
+    window.addEventListener('pointercancel', abandon);
     window.addEventListener('keydown', onKey, true);
     stop.current = () => {
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
-      window.removeEventListener('pointercancel', end);
+      window.removeEventListener('pointercancel', abandon);
       window.removeEventListener('keydown', onKey, true);
     };
   };

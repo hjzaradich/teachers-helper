@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { ElectronApplication, Locator, Page } from '@playwright/test';
 import { completeFirstRun, expect, goTo, lastNotes, loadPractice, test, unlock } from './fixtures';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
@@ -17,6 +17,39 @@ async function openChart(page: Page, className: string) {
   await page.getByRole('link', { name: 'Seating', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Seating' })).toBeVisible();
 }
+
+const addNote = (page: Page, name: string) => button(page, `Add note for ${name}`);
+const notePanel = (page: Page) => page.getByRole('region', { name: 'Note' });
+
+const centre = async (target: Locator) => {
+  const box = (await target.boundingBox())!;
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+};
+
+/** Presses on one thing and moves to a point, without letting go. */
+async function dragTo(page: Page, from: Locator, to: { x: number; y: number }) {
+  const start = await centre(from);
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 5 });
+}
+
+/** From here on each `classes:setSeat` takes `ms`, and the one numbered `failing` is refused. */
+const meddleWithMoves = (app: ElectronApplication, { ms = 0, failing = 0 }) =>
+  app.evaluate(
+    ({ ipcMain }, [delay, bad]) => {
+      const real = (ipcMain as any)._invokeHandlers.get('classes:setSeat');
+      let calls = 0;
+      ipcMain.removeHandler('classes:setSeat');
+      ipcMain.handle('classes:setSeat', async (event, req) => {
+        calls += 1;
+        if (calls === bad) return { ok: false, message: 'Something went wrong. Try again.' };
+        await new Promise((resolve) => setTimeout(resolve, delay));
+        return real(event, req);
+      });
+    },
+    [ms, failing] as const,
+  );
 
 /** A class of made-up students, the first `seated` of them in the front row, on its seating chart. */
 async function withClass(page: Page, names: string[], seated = 0) {
@@ -138,7 +171,9 @@ test('a note is written beside a seat, by mouse and by keyboard', async ({ launc
   await expect(seat(page, 1, 1, 'Ana Ruiz')).toBeFocused();
 
   await seat(page, 1, 2, 'Bo Lind').focus();
-  await button(page, 'Add note').focus();
+  await page.keyboard.press('Tab');
+  await expect(addNote(page, 'Bo Lind')).toBeFocused();
+  await expect(addNote(page, 'Bo Lind')).toHaveText('Add note');
   await page.keyboard.press('Enter');
   await expect(noteField(page)).toBeFocused();
   await page.keyboard.press('Escape');
@@ -202,4 +237,128 @@ test('a practice class says that it is made up', async ({ launchApp }) => {
   await loadPractice(page);
   await openChart(page, 'Period 3 Biology');
   await expect(page.getByText('Practice class: these students are made up.')).toBeVisible();
+});
+
+test('letting go over the note panel, outside the chart or on the same seat moves nobody else', async ({
+  launchApp,
+}) => {
+  const ctx = await launchApp();
+  const { page } = ctx;
+  await completeFirstRun(ctx, 'correct horse');
+  await withClass(page, ['Ana Ruiz', 'Bo Lind', 'Cy Zhou'], 2);
+
+  await seat(page, 1, 1, 'Ana Ruiz').click();
+  await expect(noteField(page)).toBeVisible();
+  await dragTo(page, button(page, 'Cy Zhou'), await centre(noteField(page)));
+  await page.mouse.up();
+  await expect(said(page)).toHaveText('Cancelled. Nothing moved.');
+  await expect(waiting(page)).toHaveText(['Cy']);
+  await expect(seat(page, 1, 1, 'Ana Ruiz')).toBeVisible();
+  await button(page, 'Cancel').click();
+
+  await seat(page, 1, 2, 'Bo Lind').focus();
+  await page.keyboard.press('Enter');
+  await dragTo(page, seat(page, 1, 1, 'Ana Ruiz'), await centre(page.getByRole('heading', { name: 'Seating' })));
+  await expect(said(page)).toHaveText('Dragging Ana.');
+  await page.mouse.up();
+  await expect(said(page)).toHaveText('Cancelled. Nothing moved.');
+  await expect(seat(page, 1, 1, 'Ana Ruiz')).toBeVisible();
+
+  const own = await centre(seat(page, 1, 1, 'Ana Ruiz'));
+  await dragTo(page, seat(page, 1, 1, 'Ana Ruiz'), { x: own.x + 20, y: own.y });
+  await page.mouse.up();
+  await expect(said(page)).toHaveText('Ana stays in row 1, seat 1.');
+  await expect(noteField(page)).toHaveCount(0);
+
+  await dragTo(page, seat(page, 1, 1, 'Ana Ruiz'), await centre(seat(page, 2, 1, 'empty')));
+  await page.evaluate(() => window.dispatchEvent(new PointerEvent('pointercancel')));
+  await page.mouse.up();
+  await expect(said(page)).toHaveText('Cancelled. Nothing moved.');
+  await expect(seat(page, 1, 1, 'Ana Ruiz')).toBeVisible();
+
+  // Delete on one picked up from the list.
+  await button(page, 'Cy Zhou').focus();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Delete');
+  await expect(said(page)).toHaveText('Cy stays on the list.');
+
+  await button(page, 'Cy Zhou').dragTo(seat(page, 2, 2, 'empty'));
+  await expect(seat(page, 2, 2, 'Cy Zhou')).toBeFocused();
+});
+
+test('a student who loses their seat takes the note panel with them for good', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  const { page } = ctx;
+  await completeFirstRun(ctx, 'correct horse');
+  await withClass(page, ['Ana Ruiz', 'Bo Lind'], 2);
+
+  await seat(page, 1, 2, 'Bo Lind').click();
+  await expect(noteField(page)).toBeVisible();
+  await page.getByLabel('Seats in a row').selectOption('1');
+  await button(page, 'Make it smaller').click();
+  await expect(noteField(page)).toHaveCount(0);
+  await expect(said(page)).toHaveText('1 student went to the list.');
+  await button(page, 'Bo Lind').dragTo(seat(page, 2, 1, 'empty'));
+  await expect(seat(page, 2, 1, 'Bo Lind')).toBeVisible();
+  await expect(noteField(page)).toHaveCount(0);
+});
+
+test('a move made while another is being saved is made after it', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  const { app, page } = ctx;
+  await completeFirstRun(ctx, 'correct horse');
+  await withClass(page, ['Ana Ruiz', 'Bo Lind'], 2);
+  await meddleWithMoves(app, { ms: 1500 });
+
+  await seat(page, 1, 1, 'Ana Ruiz').dragTo(seat(page, 2, 1, 'empty'));
+  await seat(page, 1, 2, 'Bo Lind').dragTo(seat(page, 2, 2, 'empty'));
+  await expect(seat(page, 2, 1, 'Ana Ruiz')).toBeVisible();
+  await expect(seat(page, 2, 2, 'Bo Lind')).toBeVisible();
+  await expect(said(page)).toHaveText('Bo is in row 2, seat 2.');
+});
+
+test('a fill that fails part of the way says how many were seated', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  const { app, page } = ctx;
+  await completeFirstRun(ctx, 'correct horse');
+  await withClass(page, ['Ana Ruiz', 'Bo Lind', 'Cy Zhou']);
+  await meddleWithMoves(app, { failing: 2 });
+
+  await button(page, 'Fill by last name').click();
+  await expect(page.getByRole('alert')).toHaveText('Something went wrong. Try again.');
+  await expect(said(page)).toHaveText('Seated 1 of 3 students, then stopped.');
+});
+
+test('in a small window the chart scrolls sideways and the note panel stays inside', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  const { app, page } = ctx;
+  await completeFirstRun(ctx, 'correct horse');
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(800, 600));
+  const names = Array.from({ length: 12 }, (_, i) => `Pupil${i + 1} Test`);
+  const { id, idOf } = await withClass(page, names);
+  await invoke(page, 'classes:setGrid', { id, rows: 2, cols: 12 });
+  for (const col of [0, 11]) {
+    await invoke(page, 'classes:setSeat', { id, studentId: idOf(names[col]!), seat: { row: 0, col } });
+  }
+  const first = seat(page, 1, 1, 'Pupil1 Test');
+  const last = seat(page, 1, 12, 'Pupil12 Test');
+  expect((await first.boundingBox())!.width).toBeGreaterThanOrEqual(72);
+
+  for (const each of [last, first]) {
+    await each.click();
+    await expect(noteField(page)).toBeVisible();
+    const box = (await notePanel(page).boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(800);
+    await button(page, 'Cancel').click();
+  }
+
+  // Add note covers no other seat.
+  await first.focus();
+  const add = (await addNote(page, 'Pupil1 Test').boundingBox())!;
+  const below = (await seat(page, 2, 1, 'empty').boundingBox())!;
+  const beside = (await seat(page, 1, 2, 'empty').boundingBox())!;
+  expect(add.y + add.height).toBeLessThanOrEqual(below.y);
+  expect(add.x + add.width).toBeLessThanOrEqual(beside.x);
+  await page.screenshot({ path: 'test-results/seating-narrow.png' });
 });

@@ -1,6 +1,6 @@
-import { useRef, useState, type FormEvent, type MouseEvent, type RefObject } from 'react';
+import { useRef, useState, type FormEvent, type MouseEvent, type ReactNode, type RefObject } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import type { ClassInfo, PeopleInvoke, RosterEntry, RosterStudent } from '../../../../shared/contract/people';
+import type { ClassInfo, PeopleInvoke, RosterEntry, RosterStudent, Student } from '../../../../shared/contract/people';
 import { sortNameOf } from '../../../../shared/people/names';
 import { EMPTY_ROSTER, rosterEntries, type RosterForm } from '../../../../shared/people/roster';
 import type { StudentRef } from '../../../../shared/people/types';
@@ -10,6 +10,7 @@ import { Field } from '../../components/Field';
 import { PracticeNote } from '../../components/PracticeNote';
 import { Question } from '../../components/Question';
 import { useAction } from '../../hooks/useAction';
+import { useAutoSave } from '../../hooks/useAutoSave';
 import { useQuery } from '../../hooks/useQuery';
 import { onEscape } from '../../on-escape';
 import { savedText } from '../../saved-text';
@@ -134,28 +135,52 @@ async function deleteQuestion(id: string, name: string): Promise<string> {
 }
 
 function RenameClass({ id, name, onDone }: { id: string; name: string; onDone(): void }) {
-  const [typed, setTyped] = useState(name);
+  // Kept while the name is empty.
+  const [opened] = useState(name);
+  const send = (next: string) => invoke('classes:rename', { id, name: next.trim() ? next : opened });
+  const field = useAutoSave({ value: opened, target: id, save: send });
   const { error, run } = useAction();
-  const save = (event: FormEvent) => {
-    event.preventDefault();
+  const done = () =>
     void run(async () => {
-      await invoke('classes:rename', { id, name: typed });
+      await send(field.text);
       onDone();
     });
-  };
   return (
-    <form className="narrow-form" onSubmit={save} onKeyDown={onEscape(onDone)} noValidate>
-      <Field label="Class name" type="text" maxLength={100} autoFocus value={typed} onChange={setTyped} />
+    <RenameForm error={error ?? field.error} onDone={done}>
+      <Field label="Class name" type="text" maxLength={100} autoFocus value={field.text} onChange={field.setText} />
+      {!field.text.trim() && <EmptyName />}
+    </RenameForm>
+  );
+}
+
+/** The names of a student or a class are saved as they are typed, so the only button is Done. */
+function RenameForm({ error, onDone, children }: { error: string | null; onDone(): void; children: ReactNode }) {
+  return (
+    <form
+      className="narrow-form"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onDone();
+      }}
+      onKeyDown={onEscape(onDone)}
+      noValidate
+    >
+      {children}
       <ErrorText text={error} />
       <div className="actions">
-        <button type="button" onClick={onDone}>
-          Cancel
-        </button>
         <button type="submit" className="primary">
-          Save name
+          Done
         </button>
       </div>
     </form>
+  );
+}
+
+function EmptyName() {
+  return (
+    <p className="help" role="status">
+      Type a name. An empty name is not saved.
+    </p>
   );
 }
 
@@ -350,36 +375,45 @@ function StudentRow({ classId, student, onRemoved }: StudentRowProps) {
 }
 
 function RenameStudent({ student, onDone }: { student: RosterStudent; onDone(): void }) {
-  const [name, setName] = useState(student.name);
-  const [sortName, setSortName] = useState(student.sortName);
+  // For the rest of what `students:update` takes. Not asked for again, as nothing else changes it here.
+  const { data, error } = useQuery('students:get', { id: student.id }, []);
+  return data ? <StudentNames student={data} onDone={onDone} /> : <ErrorText text={error} />;
+}
+
+function StudentNames({ student, onDone }: { student: Student; onDone(): void }) {
+  const { id, name, sortName, preferredName, pronunciation } = student;
+  // Kept while the name is empty.
+  const [opened] = useState({ name, sortName });
+  const send = (next: typeof opened) =>
+    invoke('students:update', { id, preferredName, pronunciation, ...(next.name.trim() ? next : opened) });
+  const field = useAutoSave({
+    value: JSON.stringify(opened),
+    target: id,
+    save: (json) => send(JSON.parse(json) as typeof opened),
+  });
+  const typed = JSON.parse(field.text) as typeof opened;
+  const change = (next: Partial<typeof opened>) => field.setText(JSON.stringify({ ...typed, ...next }));
+  // A sort name of her own stays.
+  const typeName = (text: string) =>
+    change({ name: text, ...(typed.sortName === sortNameOf(typed.name) && { sortName: sortNameOf(text) }) });
   const { error, run } = useAction();
-  const type = (text: string) => {
-    setName(text);
-    // A sort name of her own stays.
-    if (sortName === sortNameOf(name)) setSortName(sortNameOf(text));
-  };
-  const save = (event: FormEvent) => {
-    event.preventDefault();
+  const done = () =>
     void run(async () => {
-      const { preferredName, pronunciation } = await invoke('students:get', { id: student.id });
-      await invoke('students:update', { id: student.id, name, sortName, preferredName, pronunciation });
+      await send(typed);
       onDone();
     });
-  };
   return (
-    <form className="narrow-form" onSubmit={save} onKeyDown={onEscape(onDone)} noValidate>
-      <Field label="Name" type="text" maxLength={100} autoFocus value={name} onChange={type} />
-      <Field label="Sorted by (last name first)" type="text" maxLength={200} value={sortName} onChange={setSortName} />
-      <ErrorText text={error} />
-      <div className="actions">
-        <button type="button" onClick={onDone}>
-          Cancel
-        </button>
-        <button type="submit" className="primary">
-          Save name
-        </button>
-      </div>
-    </form>
+    <RenameForm error={error ?? field.error} onDone={done}>
+      <Field label="Name" type="text" maxLength={100} autoFocus value={typed.name} onChange={typeName} />
+      {!typed.name.trim() && <EmptyName />}
+      <Field
+        label="Sorted by (last name first)"
+        type="text"
+        maxLength={200}
+        value={typed.sortName}
+        onChange={(value) => change({ sortName: value })}
+      />
+    </RenameForm>
   );
 }
 
