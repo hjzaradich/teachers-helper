@@ -155,7 +155,8 @@ test('a failed save is shown, also in a window that loads later, until a save wo
   const { page } = ctx;
   await completeFirstRun(ctx, 'correct horse');
   const inTheWay = `${userDataDir}/vault.thdb.tmp`;
-  mkdirSync(inTheWay);
+  // A save from first run may be using that name just now.
+  await expect(() => mkdirSync(inTheWay)).toPass();
   await addTask(page, 'Order yeast');
   await expect(page.getByText(NOT_SAVED)).toBeVisible();
   await page.reload();
