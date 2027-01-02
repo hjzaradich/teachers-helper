@@ -307,6 +307,10 @@ kbd {
   color: var(--ink-quiet);
 }
 
+.palette .practice-note {
+  margin: var(--space-1) 0;
+}
+
 /* Something to answer first */
 
 .question {

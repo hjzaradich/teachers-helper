@@ -8,9 +8,11 @@ import { invoke, messageOf } from '../../api';
 import { ErrorText } from '../../components/ErrorText';
 import { PracticeNote } from '../../components/PracticeNote';
 import { Question } from '../../components/Question';
+import { useAction } from '../../hooks/useAction';
 import { useQuery } from '../../hooks/useQuery';
 import { onEscape } from '../../on-escape';
 import { NoteForm } from './NoteForm';
+import { useUndo } from './useUndo';
 import './style.css';
 
 /** A pointer that moves this far while pressed is dragging, and no longer clicking. */
@@ -141,6 +143,8 @@ function Chart({ info, students }: ClassDetail) {
     if (held) cancelHeld();
     setNoting(studentId);
   };
+  const { error: undoError, run } = useAction();
+  const undo = useUndo(run);
   const closeNote = () => {
     const studentId = noting;
     setNoting(null);
@@ -253,7 +257,8 @@ function Chart({ info, students }: ClassDetail) {
       <p className="people-said" aria-live="polite" data-testid="seating-said">
         {said}
       </p>
-      <ErrorText text={error} />
+      {undo.lines}
+      <ErrorText text={error ?? undoError} />
       <div className="people-room">
         <section
           className={drag?.over === null ? 'people-waiting people-over' : 'people-waiting'}
@@ -331,7 +336,13 @@ function Chart({ info, students }: ClassDetail) {
           {noted?.seat && (
             <Beside key={noted.id} at={noted.seat}>
               <h2>{fullNames.get(noted.id)}</h2>
-              <NoteForm studentId={noted.id} source="seat" onDone={closeNote} />
+              <NoteForm
+                key={undo.formKey}
+                studentId={noted.id}
+                source="seat"
+                onDone={closeNote}
+                onSaved={(note) => undo.offerNote(note, () => openNote(note.studentId))}
+              />
             </Beside>
           )}
         </div>

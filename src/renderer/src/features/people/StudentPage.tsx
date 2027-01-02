@@ -1,7 +1,6 @@
-import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import type { Note, Student } from '../../../../shared/contract/people';
-import { UNDO_MS } from '../../../../shared/people/undo';
+import type { Student } from '../../../../shared/contract/people';
 import { invoke } from '../../api';
 import { ErrorText } from '../../components/ErrorText';
 import { Field } from '../../components/Field';
@@ -18,6 +17,7 @@ import { namesToSave, StudentNameFields } from './StudentNameFields';
 import { Timeline } from './Timeline';
 import { useFormDraft, type Fields } from './useFormDraft';
 import { useKeepTyping } from './useKeepTyping';
+import { useUndo } from './useUndo';
 import './style.css';
 
 // Everything that the timeline is made from.
@@ -42,16 +42,6 @@ export function StudentPage() {
   );
 }
 
-/** What can be taken back for a few seconds. */
-interface Undoable {
-  /** Counts up, so that the next one is told from this one even if it says the same. */
-  turn: number;
-  done: string;
-  /** Of a deletion, whose Undo takes the focus from what has just gone. */
-  deletion: boolean;
-  undo(): Promise<void>;
-}
-
 function StudentContent({ student }: { student: Student }) {
   const { id } = student;
   const timeline = useQuery('students:timeline', { id }, TIMELINE_TABLES);
@@ -64,43 +54,23 @@ function StudentContent({ student }: { student: Student }) {
   const [contacting, setContacting] = useState<boolean | null>(null);
   const [tasking, setTasking] = useState<boolean | null>(null);
   const [taskAdded, setTaskAdded] = useState(false);
-  const [undoables, setUndoables] = useState<Undoable[]>([]);
   const { error, run } = useAction();
-  // Counts up, so that the note form is made anew with a note that was put back into it.
-  const [putBack, setPutBack] = useState(0);
   const noteButton = useRef<HTMLButtonElement>(null);
   const contactButton = useRef<HTMLButtonElement>(null);
   const addingNote = noting ?? !!unsaved.data;
   const addingContact = contacting ?? !!unsavedContact.data;
   const addingTask = tasking ?? !!unsavedTask.data;
 
-  const offerUndo = (offer: Omit<Undoable, 'turn'>) =>
-    setUndoables((last) => [...last, { turn: (last.at(-1)?.turn ?? 0) + 1, ...offer }]);
-  const gone = useCallback((turn: number) => setUndoables((last) => last.filter((each) => each.turn !== turn)), []);
+  const undo = useUndo(run);
   const remove = (kind: 'note' | 'contact', entryId: string) =>
     void run(async () => {
       await invoke(`${kind}s:delete`, { id: entryId });
-      offerUndo({
+      undo.offer({
         done: kind === 'note' ? 'Note deleted.' : 'Contact deleted.',
         deletion: true,
         undo: () => invoke(`${kind}s:undoDelete`, { id: entryId }),
       });
     });
-
-  /** Puts a note just saved back into the form, before anything she has typed since. */
-  const takeBack = async (saved: Note) => {
-    // As it says now: she may have changed it. If she has deleted it, there is nothing to take back.
-    const entries = await invoke('students:timeline', { id });
-    const note = entries.flatMap((each) => (each.kind === 'note' && each.note.id === saved.id ? [each.note] : []))[0];
-    if (!note) return;
-    const since = await invoke('notes:getDraft', { studentId: id });
-    const text = since?.text ? `${note.text}\n${since.text}` : note.text;
-    // The words are kept before the note goes, so that they are never nowhere.
-    await invoke('notes:setDraft', { studentId: id, text, tagId: note.tag?.id ?? since?.tagId ?? null });
-    await invoke('notes:delete', { id: note.id });
-    setPutBack((times) => times + 1);
-    setNoting(true);
-  };
 
   return (
     <>
@@ -126,12 +96,12 @@ function StudentContent({ student }: { student: Student }) {
       </div>
       {addingNote && (
         <NoteForm
-          key={putBack}
+          key={undo.formKey}
           studentId={id}
           source="page"
           onDone={() => setNoting(false)}
           onSaved={(note) => {
-            offerUndo({ done: 'Note saved.', deletion: false, undo: () => takeBack(note) });
+            undo.offerNote(note, () => setNoting(true));
             // Not to Undo, where what she types next would take the note back.
             noteButton.current?.focus();
           }}
@@ -142,7 +112,7 @@ function StudentContent({ student }: { student: Student }) {
           studentId={id}
           onDone={() => setContacting(false)}
           onAdded={(contactId) => {
-            offerUndo({
+            undo.offer({
               done: 'Contact added.',
               deletion: false,
               undo: () => invoke('contacts:delete', { id: contactId }),
@@ -164,49 +134,10 @@ function StudentContent({ student }: { student: Student }) {
       <p className="help" role="status">
         {taskAdded && 'Task added. You find it on Today.'}
       </p>
-      {/* The element stays, so that a screen reader announces what is put in it. */}
-      <div role="status">
-        {undoables.map((undoable) => (
-          <UndoLine
-            key={undoable.turn}
-            undoable={undoable}
-            onUndo={() =>
-              void run(async () => {
-                gone(undoable.turn);
-                await undoable.undo();
-              })
-            }
-            onGone={gone}
-          />
-        ))}
-      </div>
+      {undo.lines}
       <ErrorText text={error ?? timeline.error} />
       {timeline.data && <Timeline entries={timeline.data} onDelete={remove} />}
     </>
-  );
-}
-
-interface UndoLineProps {
-  undoable: Undoable;
-  onUndo(): void;
-  onGone(turn: number): void;
-}
-
-/** One thing that can be taken back, for a few seconds from when it appears. */
-function UndoLine({ undoable: { turn, done, deletion }, onUndo, onGone }: UndoLineProps) {
-  const textId = useId();
-  useEffect(() => {
-    const timer = setTimeout(() => onGone(turn), UNDO_MS);
-    return () => clearTimeout(timer);
-  }, [turn, onGone]);
-
-  return (
-    <p className="people-undo">
-      <span id={textId}>{done}</span>{' '}
-      <button type="button" autoFocus={deletion} aria-describedby={textId} onClick={onUndo}>
-        Undo
-      </button>
-    </p>
   );
 }
 

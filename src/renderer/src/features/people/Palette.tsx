@@ -26,16 +26,19 @@ export function Palette() {
   useAddPaletteCommands(
     useMemo(() => {
       const labels = paletteLabels(TAKEN, (classes ?? []).map(({ name }) => name), students ?? []);
-      const command = (id: string, label: string, to: string) => ({
+      const command = (id: string, label: string, to: string, practice = false) => ({
         id,
         label,
         run: () => void navigate(to),
         onlyWhenTyped: true,
+        practice,
       });
       return [
         { id: 'find notes', label: FIND_NOTES, run: () => void navigate('/classes/notes') },
         ...(classes ?? []).map(({ id }, i) => command(`class ${id}`, labels.classes[i]!, `/classes/${id}`)),
-        ...(students ?? []).map(({ id }, i) => command(`student ${id}`, labels.students[i]!, `/classes/students/${id}`)),
+        ...(students ?? []).map(({ id, practice }, i) =>
+          command(`student ${id}`, labels.students[i]!, `/classes/students/${id}`, practice),
+        ),
       ];
     }, [classes, students, navigate]),
   );

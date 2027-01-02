@@ -25,7 +25,7 @@ export function CameUp() {
   return (
     <main className="screen">
       <p className="back">
-        <Link to={`/grading/${assignmentId}/${classId}`}>Scoring</Link>
+        <Link to={`/grading/${assignmentId}/${classId}`}>Back to scoring</Link>
       </p>
       <h1>What came up</h1>
       {sheet && (

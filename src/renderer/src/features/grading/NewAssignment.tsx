@@ -23,7 +23,7 @@ export function NewAssignment() {
   return (
     <main className="screen">
       <p className="back">
-        <Link to="/grading">Assignments</Link>
+        <Link to="/grading">Back to assignments</Link>
       </p>
       <h1>New assignment</h1>
       <ErrorText text={classes.error ?? rubrics.error} />

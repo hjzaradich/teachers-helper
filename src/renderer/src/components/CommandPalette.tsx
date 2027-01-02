@@ -2,6 +2,7 @@ import { Command } from 'cmdk';
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { listedCommands, ROUTES, TEACHING_PLACES, usePaletteCommands, type PaletteCommand } from '../routes';
+import { PracticeNote } from './PracticeNote';
 
 const onMac = navigator.platform.startsWith('Mac');
 
@@ -51,17 +52,25 @@ export function CommandPalette({ onLock, onClose }: { onLock(): void; onClose():
     if (event.target === dialog.current) dialog.current?.close();
   };
 
+  const items = (practice: boolean) =>
+    listedCommands(commands, typed)
+      .filter((command) => !!command.practice === practice)
+      .map((command) => (
+        <Command.Item key={command.id} value={command.label} onSelect={() => choose(command)}>
+          {command.label}
+        </Command.Item>
+      ));
+  const madeUp = items(true);
+
   return (
     <dialog className="palette" aria-label="Search" ref={dialog} onClose={onClose} onClick={closeIfOutside}>
       <Command label="Search" vimBindings={false}>
         <Command.Input ref={field} placeholder="Go to a screen or run a command" value={typed} onValueChange={type} />
         <Command.List label="Results" ref={list}>
           <Command.Empty>Nothing matches that.</Command.Empty>
-          {listedCommands(commands, typed).map((command) => (
-            <Command.Item key={command.id} value={command.label} onSelect={() => choose(command)}>
-              {command.label}
-            </Command.Item>
-          ))}
+          {/* Two groups, as cmdk puts the one with the best match first, and hides one without any. */}
+          <Command.Group>{items(false)}</Command.Group>
+          {madeUp.length > 0 && <Command.Group heading={<PracticeNote />}>{madeUp}</Command.Group>}
         </Command.List>
       </Command>
     </dialog>

@@ -1,8 +1,8 @@
 import type { ElectronApplication, Page } from '@playwright/test';
 import { completeFirstRun, expect, failWith, loadPractice, openCapture, test } from './fixtures';
 
-const invoke = <T>(page: Page, channel: string): Promise<T> =>
-  page.evaluate((name) => (window as any).th.invoke(name), channel);
+const invoke = <T>(page: Page, channel: string, req?: unknown): Promise<T> =>
+  page.evaluate(([name, payload]) => (window as any).th.invoke(name, payload), [channel, req] as const);
 const classes = (page: Page) => invoke<{ id: string; name: string; practice: boolean; students: number }[]>(page, 'classes:list');
 const loaded = (page: Page) => invoke<{ loaded: boolean }>(page, 'practice:status');
 
@@ -120,4 +120,43 @@ test('the capture window opens after first run, shut in as the main window is', 
   expect(await windowCount(app)).toBe(2);
   const picture = await app.evaluate(() => (globalThis as any).__thTest.capturePicture());
   expect(Buffer.from(picture, 'base64').subarray(1, 4).toString()).toBe('PNG');
+});
+
+test('Today and the search box say that a made-up student is made up, and only then', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  await completeFirstRun(ctx, 'correct horse');
+  const { page } = ctx;
+  const line = page.getByText('Practice class: these students are made up.');
+  await loadPractice(page);
+  await invoke(page, 'classes:create', { name: 'Period 9', students: [{ name: 'Ana Ruiz', sortName: 'Ruiz, Ana' }], schoolOk: true });
+  const students = await invoke<{ id: string; name: string }[]>(page, 'students:list');
+  const addAbout = (title: string, name: string) =>
+    invoke(page, 'tasks:add', { title, link: { kind: 'student', id: students.find((s) => s.name === name)!.id } });
+
+  await addAbout('Call back', 'Ana Ruiz');
+  await expect(page.getByRole('link', { name: 'Ana Ruiz' })).toBeVisible();
+  await expect(line).toHaveCount(0);
+  await addAbout('Find the goggles', 'Ada Lockhart');
+  await expect(line).toBeVisible();
+  // Done ones are folded away, and the name with them.
+  await page.getByRole('checkbox', { name: 'Find the goggles' }).check();
+  await expect(page.getByRole('link', { name: 'Ada Lockhart' })).toHaveCount(0);
+  await expect(line).toHaveCount(0);
+  await page.getByRole('button', { name: 'Done' }).click();
+  await expect(line).toBeVisible();
+  await page.getByRole('button', { name: 'Done' }).click();
+
+  const box = page.getByRole('dialog', { name: 'Search' });
+  const field = box.getByRole('combobox');
+  await page.keyboard.press('ControlOrMeta+K');
+  await expect(line).toBeHidden();
+  await field.fill('ana ruiz');
+  await expect(box.getByRole('option').first()).toHaveText('Ana Ruiz, Period 9');
+  await field.fill('ada lockhart');
+  await expect(box.getByRole('option').first()).toHaveText('Ada Lockhart, Period 3 Biology');
+  await expect(box.getByRole('option').first()).toHaveAttribute('aria-selected', 'true');
+  await expect(line).toBeVisible();
+  await field.fill('settings');
+  await expect(box.getByRole('option', { name: 'Settings' })).toBeVisible();
+  await expect(line).toBeHidden();
 });

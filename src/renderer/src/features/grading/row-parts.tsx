@@ -6,6 +6,7 @@ import type { Criterion, Level } from '../../../../shared/grading/percent';
 import { keyOfLevel } from '../../../../shared/grading/score-keys';
 import { onEscape } from '../../on-escape';
 import { NoteForm } from '../people/NoteForm';
+import type { useUndo } from '../people/useUndo';
 import { CommentPicker } from './CommentPicker';
 import { ScoreComment } from './ScoreComment';
 import type { CommentField, SheetStore } from './sheet-store';
@@ -154,8 +155,17 @@ export function RowComments(props: RowCommentsProps) {
   );
 }
 
+interface NoteProps {
+  name: string;
+  studentId: string;
+  undo: ReturnType<typeof useUndo>;
+  onClose(): void;
+  /** Opens it again, after an undo. */
+  onReopen(): void;
+}
+
 /** Where a note about the student is written. */
-export function Note({ name, studentId, onClose }: { name: string; studentId: string; onClose(): void }) {
+export function Note({ name, studentId, undo, onClose, onReopen }: NoteProps) {
   const headingId = useId();
   const area = useRef<HTMLElement>(null);
   const close = useRef<HTMLButtonElement>(null);
@@ -166,7 +176,13 @@ export function Note({ name, studentId, onClose }: { name: string; studentId: st
   return (
     <section className="grade-note" ref={area} aria-labelledby={headingId} data-own-keys onKeyDown={onEscape(onClose)}>
       <h3 id={headingId}>Note about {name}</h3>
-      <NoteForm studentId={studentId} source="grading" onDone={onClose} />
+      <NoteForm
+        key={undo.formKey}
+        studentId={studentId}
+        source="grading"
+        onDone={onClose}
+        onSaved={(note) => undo.offerNote(note, onReopen)}
+      />
       <button type="button" ref={close} onClick={onClose}>
         Close
       </button>

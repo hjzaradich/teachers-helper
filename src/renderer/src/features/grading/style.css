@@ -573,6 +573,12 @@ main.screen > .grade-assignment-form {
   font-size: var(--text-small);
 }
 
+.grade-undo {
+  position: sticky;
+  bottom: 0;
+  background: var(--background);
+}
+
 /* Which way of scoring, hidden names and Final */
 
 .grade-ways {

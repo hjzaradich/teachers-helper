@@ -198,6 +198,22 @@ test('a note is written beside a seat, by mouse and by keyboard', async ({ launc
   await expect(page.getByRole('list', { name: 'Timeline' })).toContainText('Shared the microscope');
 });
 
+test('Undo after a note puts its words back into the form beside the seat', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  const { page } = ctx;
+  await completeFirstRun(ctx, 'correct horse');
+  const { idOf } = await withClass(page, ['Ana Ruiz', 'Bo Lind'], 2);
+  await seat(page, 1, 1, 'Ana Ruiz').click();
+  await noteField(page).fill('Shared the microscope');
+  await button(page, 'Save note').click();
+  await expect(page.getByText('Note saved.')).toBeVisible();
+  await button(page, 'Undo').click();
+  await expect(noteField(page)).toBeFocused();
+  await expect(noteField(page)).toHaveValue('Shared the microscope');
+  await expect(button(page, 'Undo')).toHaveCount(0);
+  expect(await lastNotes(page, idOf('Ana Ruiz'))).toEqual([]);
+});
+
 test('the chart is filled by last name, and asks before a smaller size unseats anyone', async ({ launchApp }) => {
   const ctx = await launchApp();
   const { page } = ctx;

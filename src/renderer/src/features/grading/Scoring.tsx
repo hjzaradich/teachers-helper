@@ -85,7 +85,7 @@ function Sheet({ assignmentId, classId }: { assignmentId: string; classId: strin
   return (
     <main className="screen grade-scoring">
       <p className="back">
-        <Link to="/grading">Assignments</Link>
+        <Link to="/grading">Back to assignments</Link>
       </p>
       {sheet ? (
         <>

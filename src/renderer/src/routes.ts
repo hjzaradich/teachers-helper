@@ -26,6 +26,8 @@ export interface PaletteCommand {
   run(): void;
   /** Not listed until she has typed two letters: there are too many of these to scroll past. */
   onlyWhenTyped?: boolean;
+  /** About a made-up student. */
+  practice?: boolean;
 }
 
 /** The commands to list when `typed` is in the search box. */

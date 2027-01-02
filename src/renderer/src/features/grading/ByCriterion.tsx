@@ -4,7 +4,10 @@ import type { ScoreEntry, ScoreSheet } from '../../../../shared/contract/grading
 import type { Level } from '../../../../shared/grading/percent';
 import { fullNames } from '../../../../shared/grading/full-names';
 import { keyOfLevel, levelForKey } from '../../../../shared/grading/score-keys';
+import { ErrorText } from '../../components/ErrorText';
+import { useAction } from '../../hooks/useAction';
 import { useQuery } from '../../hooks/useQuery';
+import { useUndo } from '../people/useUndo';
 import { headingOfCriterion, Levels, markOf, Marks, Note, pointsOf, RowComments } from './row-parts';
 import type { CommentField, SheetStore } from './sheet-store';
 import { stateOf } from './state-of';
@@ -37,6 +40,8 @@ export function ByCriterion({ sheet, comments, store, hidden, locked, studentId,
   // The student for whom the bank or the note is open, so that neither goes on to another.
   const [picking, setPicking] = useState<string | null>(null);
   const [noting, setNoting] = useState<string | null>(null);
+  const { error, run } = useAction();
+  const undo = useUndo(run);
   // What gets the focus once the screen is drawn: a row, or a comment.
   const [focus, setFocus] = useState<{ row: string } | { comment: string }>({ row: studentId });
   const screen = useRef<HTMLDivElement>(null);
@@ -226,15 +231,25 @@ export function ByCriterion({ sheet, comments, store, hidden, locked, studentId,
                 <Note
                   name={name}
                   studentId={id}
+                  undo={undo}
                   onClose={() => {
                     setNoting(null);
                     setFocus({ row: id });
+                  }}
+                  onReopen={() => {
+                    onGo(id, at);
+                    setNoting(id);
                   }}
                 />
               )}
             </div>
           );
         })}
+      </div>
+      {/* In sight wherever she is in the class. */}
+      <div className="grade-undo">
+        {undo.lines}
+        <ErrorText text={error} />
       </div>
       <p className="help grade-keys">
         {locked

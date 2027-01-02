@@ -794,6 +794,13 @@ test('who has had no note is listed on the class page, and noted there', async (
   // The button that had the focus is gone with its row.
   await expect(button(page, "Who haven't I noticed?")).toBeFocused();
   expect(await lastNotes(page, bo)).toMatchObject([{ text: 'Helped set up', source: 'page' }]);
+  // Undo brings back the row, with the words in its form.
+  await undoOf(page, 'Note saved.').click();
+  await expect(listed).toHaveText([/Bo Lind/]);
+  await expect(noteField(page)).toHaveValue('Helped set up');
+  await expect(noteField(page)).toBeFocused();
+  await button(page, 'Save note').click();
+  await expect(listed).toHaveCount(0);
 
   await button(page, 'Lock').click();
   await unlock(page, 'correct horse');

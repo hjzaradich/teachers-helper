@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { completeFirstRun, expect, failWith, goTo, loadPractice, test, unlock } from './fixtures';
+import { completeFirstRun, expect, failWith, goTo, lastNotes, loadPractice, test, unlock } from './fixtures';
 
 const PASSCODE = 'correct horse';
 const LAB = 'Gel electrophoresis lab report';
@@ -279,7 +279,7 @@ test('an assignment is written, changed and deleted, and its rubric takes only w
   await expect(weight).toHaveValue('1');
   await expect(weight).not.toBeEditable();
   await expect(page.getByRole('button', { name: /^(Add|Remove) / })).toHaveCount(0);
-  await page.locator('.back').getByRole('link', { name: 'Scoring' }).click();
+  await page.locator('.back').getByRole('link', { name: 'Back to scoring' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Aa poster' })).toBeVisible();
   // It is still there until she discards it.
   await editRubric.click();
@@ -290,7 +290,7 @@ test('an assignment is written, changed and deleted, and its rubric takes only w
   await button(page, 'Save').click();
   await expect(criterion(page, /^Question/)).toBeVisible();
 
-  await page.locator('.back').getByRole('link', { name: 'Assignments' }).click();
+  await page.locator('.back').getByRole('link', { name: 'Back to assignments' }).click();
   await button(page, 'Edit Aa poster').click();
   await edit.getByLabel(/Period 1/).uncheck();
   await edit.getByRole('button', { name: 'Save' }).click();
@@ -577,4 +577,32 @@ test('a key held down changes one thing only, in both ways of scoring', async ({
   await expect.poll(async () => (await first()).status).toBe('excused');
   await hold('l');
   await expect.poll(async () => (await first()).late).toBe(false);
+});
+
+test('a note written while scoring can be taken back, in both ways of scoring', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  await completeFirstRun(ctx, PASSCODE, { practice: true });
+  const { page } = ctx;
+  await openScoring(page);
+  const { id } = (await stored(page)).entries[0].student;
+  const earlier = (await lastNotes(page, id)).length;
+  const words = page.getByRole('textbox', { name: 'Note', exact: true });
+  const saveAndUndo = async () => {
+    await expect(current(page)).toBeFocused();
+    await page.keyboard.press('n');
+    await words.fill('Labeled every well');
+    await button(page, 'Save note').click();
+    await expect(page.getByText('Note saved.')).toBeInViewport();
+    await expect(current(page)).toBeFocused();
+    expect(await lastNotes(page, id)).toHaveLength(earlier + 1);
+    await button(page, 'Undo').click();
+    await expect(words).toBeFocused();
+    await expect(words).toHaveValue('Labeled every well');
+    expect(await lastNotes(page, id)).toHaveLength(earlier);
+    await button(page, 'Cancel').click();
+    await button(page, 'Discard').click();
+  };
+  await saveAndUndo();
+  await toggle(page, 'By criterion').click();
+  await saveAndUndo();
 });

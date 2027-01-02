@@ -107,9 +107,11 @@ export function CommentForm({ comment, bank, onChanged, onSaved, onCancel }: Pro
       <ErrorText text={error} />
       {asking && (
         <Question
-          text="Discard what you typed?"
+          text={
+            comment ? 'Discard your changes? The comment stays as it was.' : 'Discard this comment? What you typed is lost.'
+          }
           yes="Discard"
-          no="Keep editing"
+          no="Keep typing"
           onYes={onCancel}
           onNo={() => {
             setAsking(false);

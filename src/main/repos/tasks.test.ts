@@ -158,6 +158,8 @@ it('links a task to a student by name', () => {
   const t = addTask(db, { title: 'Call back', link: { kind: 'student', id: 's' } }, now);
   expect(t.link).toEqual({ kind: 'student', id: 's', title: 'Ana Ruiz' });
   expect(only()).toEqual(t);
+  db.run('UPDATE student SET practice = 1');
+  expect(only().link).toEqual({ kind: 'student', id: 's', title: 'Ana Ruiz', practice: true });
 });
 
 it('moves a link between a student and a lab, holding one at a time', () => {

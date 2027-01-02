@@ -76,7 +76,7 @@ test('slips and the scores file wait for Final, and What came up counts students
   await button(page, 'Hide names').click();
   expect((await topic.getByRole('listitem').allInnerTexts()).sort()).toEqual([students[0].code, students[3].code].sort());
   await expect(page.locator('main')).not.toContainText(students[0].name);
-  await page.getByRole('link', { name: 'Scoring', exact: true }).click();
+  await page.getByRole('link', { name: 'Back to scoring', exact: true }).click();
   // The switch of the scoring screen was not changed.
   await expect(button(page, 'Hide names')).toHaveAttribute('aria-pressed', 'false');
 

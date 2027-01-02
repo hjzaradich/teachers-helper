@@ -38,9 +38,10 @@ interface TaskRow {
   unit_name: string | null;
   lab_title: string | null;
   student_name: string | null;
+  practice: number | null;
 }
 
-const SELECT_TASKS = `SELECT task.*, unit.name AS unit_name, lab.title AS lab_title, student.name AS student_name
+const SELECT_TASKS = `SELECT task.*, unit.name AS unit_name, lab.title AS lab_title, student.name AS student_name, student.practice
   FROM task LEFT JOIN unit ON unit.id = task.unit_id LEFT JOIN lab ON lab.id = task.lab_id
   LEFT JOIN student ON student.id = task.student_id`;
 
@@ -140,7 +141,9 @@ function toTask(row: TaskRow): Task {
 function linkOf(row: TaskRow): TaskLink | null {
   if (row.unit_id !== null) return { kind: 'unit', id: row.unit_id, title: row.unit_name! };
   if (row.lab_id !== null) return { kind: 'lab', id: row.lab_id, title: row.lab_title! };
-  if (row.student_id !== null) return { kind: 'student', id: row.student_id, title: row.student_name! };
+  if (row.student_id !== null) {
+    return { kind: 'student', id: row.student_id, title: row.student_name!, ...(row.practice && { practice: true }) };
+  }
   return null;
 }
 

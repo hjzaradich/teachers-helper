@@ -46,7 +46,7 @@ export function EditRubric() {
   return (
     <main className="screen">
       <p className="back">
-        <Link to="/grading/rubrics">Rubrics</Link>
+        <Link to="/grading/rubrics">Back to rubrics</Link>
       </p>
       {details.error && <h1>Edit rubric</h1>}
       <ErrorText text={details.error} />
@@ -107,7 +107,7 @@ function Editor({ details, kept, onDiscarded }: EditorProps) {
   // Where she came from if that is a scoring screen, or the list of templates, or for a copy the assignments.
   const cameFrom = (useLocation().state as { back?: string } | null)?.back;
   const back = cameFrom ?? (assignment ? '/grading' : '/grading/rubrics');
-  const backLabel = cameFrom ? 'Scoring' : assignment ? 'Assignments' : 'Rubrics';
+  const backLabel = cameFrom ? 'Back to scoring' : assignment ? 'Back to assignments' : 'Back to rubrics';
 
   const changed = !sameDraft(draft, first);
   const [broughtBack, setBroughtBack] = useState(kept);

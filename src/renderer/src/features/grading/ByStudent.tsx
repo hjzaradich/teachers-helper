@@ -3,7 +3,10 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { ScoreEntry, ScoreSheet } from '../../../../shared/contract/grading';
 import type { Level } from '../../../../shared/grading/percent';
 import { levelForKey } from '../../../../shared/grading/score-keys';
+import { ErrorText } from '../../components/ErrorText';
+import { useAction } from '../../hooks/useAction';
 import { useQuery } from '../../hooks/useQuery';
+import { useUndo } from '../people/useUndo';
 import { headingOfCriterion, Levels, markOf, Marks, Note, RowComments, type Classmates } from './row-parts';
 import type { CommentField, SheetStore } from './sheet-store';
 import { useScoreKeys } from './useScoreKeys';
@@ -32,6 +35,8 @@ export function ByStudent({ sheet, entry, name, comments, store, classmates, loc
   const bank = useQuery('comments:list', undefined, ['comment']).data ?? [];
   const [picking, setPicking] = useState(false);
   const [noting, setNoting] = useState(false);
+  const { error, run } = useAction();
+  const undo = useUndo(run);
   // What gets the focus once the screen is drawn: a row, or a comment.
   const [focus, setFocus] = useState<{ row: number } | { comment: string }>({ row: at });
   const screen = useRef<HTMLDivElement>(null);
@@ -152,12 +157,16 @@ export function ByStudent({ sheet, entry, name, comments, store, classmates, loc
         <Note
           name={name}
           studentId={student.id}
+          undo={undo}
           onClose={() => {
             setNoting(false);
             setFocus({ row: at });
           }}
+          onReopen={() => setNoting(true)}
         />
       )}
+      {undo.lines}
+      <ErrorText text={error} />
       {criteria.map((criterion, i) =>
         row(
           i,

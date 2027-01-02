@@ -8,6 +8,7 @@ import { useAction } from '../../hooks/useAction';
 import { useQuery } from '../../hooks/useQuery';
 import { NoteForm } from './NoteForm';
 import { dayWords } from './Timeline';
+import { useUndo } from './useUndo';
 import './style.css';
 
 const TITLE = "Who haven't I noticed?";
@@ -57,6 +58,7 @@ function GapList({ days, students, names, title }: PeopleInvoke['notes:unnoticed
   const daysId = useId();
   const opener = useRef<HTMLButtonElement | null>(null);
   const { error, run } = useAction();
+  const undo = useUndo(run);
   const close = () => {
     // The row goes with its button, so the focus goes to the title.
     if (!listed) opener.current = title.current;
@@ -83,6 +85,7 @@ function GapList({ days, students, names, title }: PeopleInvoke['notes:unnoticed
           ))}
         </select>
       </p>
+      {undo.lines}
       <ErrorText text={error} />
       {rows.length === 0 && (
         <p className="help" role="status">
@@ -112,11 +115,15 @@ function GapList({ days, students, names, title }: PeopleInvoke['notes:unnoticed
               </div>
               {noting?.row.student.id === id && (
                 <NoteForm
+                  key={undo.formKey}
                   studentId={id}
                   source="page"
                   onDone={close}
-                  // The row goes with its button, so the focus goes to the title.
-                  onSaved={() => (opener.current = title.current)}
+                  onSaved={(note) => {
+                    // The row goes with its button, so the focus goes to the title.
+                    opener.current = title.current;
+                    undo.offerNote(note, () => setNoting({ row, at }));
+                  }}
                 />
               )}
             </li>
