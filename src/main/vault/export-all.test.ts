@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { blankLab } from '../../shared/lab-record';
 import { saveLab } from '../features/labs/labs';
 import { Db } from './db';
-import { exportAll } from './export-all';
+import { exportAll as exportWith } from './export-all';
 import { migrate } from './migrations';
 
 const now = new Date(2027, 0, 4, 15, 5);
@@ -29,6 +29,12 @@ beforeEach(async () => {
 
 afterEach(() => rmSync(tmp, { recursive: true, force: true }));
 
+const noSamples = async (): Promise<Uint8Array> => {
+  throw new Error('There is no sample to read');
+};
+const exportAll = (from: Db, dir: string, at: Date, version: string, readSample = noSamples) =>
+  exportWith(from, dir, at, version, readSample);
+
 const addLab = (title: string) => saveLab(db, { id: null, content: blankLab(title), unitId: null }, now);
 
 describe('exportAll', () => {
@@ -51,7 +57,7 @@ describe('exportAll', () => {
     }
   });
 
-  it('says in the readme that the database copy is exact, and why some cells start with an apostrophe', async () => {
+  it('says in the readme what the database copy is, and why some cells start with an apostrophe', async () => {
     const { path } = await exportAll(db, tmp, now, '0.1.0');
     const readme = readFileSync(join(path, 'README.txt'), 'utf8');
     expect(readme).toContain('database.sqlite is an exact copy');
