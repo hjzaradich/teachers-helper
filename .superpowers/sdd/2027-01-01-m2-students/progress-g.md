@@ -1,0 +1,24 @@
+# SDD ledger — plan: docs/superpowers/plans/2027-01-01-m2-students.md, Track G (grading)
+
+Branch `claude/project-thread-mu8xdx`, made from `claude/project-thread-0wl7bf` at 3e3ff81. The joining session is told when the track is done. Tasks run one after the other, one subagent at a time, and the full end-to-end suite is left to the joining session: the project owner is watching usage.
+
+## Pre-flight
+
+| Pair | Names or rule they share | Result |
+|---|---|---|
+| G1, contract | Unfinished rubric edits, one rubric with its assignment | Channels missing; asked of the joining session |
+| G2, contract | Accepting a starter comment as it is | Channel missing; asked of the joining session |
+| G5, `printer.ts` | Save window for a CSV file | Helper asked of the joining session, as the plan says |
+| G1, G3 | The copy on an assignment is edited "from the assignment", which G3 builds | G1 builds the page for any rubric id; G3 links to it |
+| G3, P3 | `NoteForm`, the student's page | Both stubs until track P is joined |
+| G3, G4 | `scores.ts`, the scoring screen | G4 extends; G3 keeps every write behind one check so that Final can lock them |
+| G3, `App.tsx` | Every unlock lands on Today, yet scoring resumes at the same student | See ruling |
+
+### Rulings
+
+- Ruling: what the student's page shows of a score is tested in J1, when tracks P and G are together; G3 tests what is stored — P3 builds that page at the same time — costs a fix at the join if wrong.
+- Ruling: after a lock, opening the same class's scoring again starts at the student and criterion she was at. The window remembers only their ids, until the app quits — the app opens on Today after every unlock — costs a few key presses after a quit.
+- Ruling: the wording of an assignment's rubric can still be changed while a class is Final — no score changes, and a typing error on a slip must be mendable — costs a check if wrong.
+- Ruling: a student who has left the class is not on the score sheet, so not in What came up, slips or the scores file either; the scores stay with the student — spec and plan say they are not needed for Final — costs a filter if wrong.
+
+## Tasks
