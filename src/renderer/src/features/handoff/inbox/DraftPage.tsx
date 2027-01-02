@@ -65,8 +65,8 @@ function DraftView({ draft }: { draft: Draft }) {
       }
       focusTitle(); // the buttons go, and focus would go with them
     });
-  const approve = () => {
-    if (!needsUnit || unit.value !== null) return void decide('approve');
+  const approve = (how: 'approve' | 'approveAndEdit') => {
+    if (!needsUnit || unit.value !== null) return void decide(how);
     unit.setError('Which unit is this for? Choose one first.');
     menu.current?.focus();
   };
@@ -123,11 +123,11 @@ function DraftView({ draft }: { draft: Draft }) {
               Discard
             </button>
             {waitingLab && (
-              <button type="button" onClick={oneClick(() => decide('approveAndEdit'))}>
+              <button type="button" onClick={oneClick(() => approve('approveAndEdit'))}>
                 Add and edit
               </button>
             )}
-            <button type="button" className="primary" onClick={oneClick(approve)}>
+            <button type="button" className="primary" onClick={oneClick(() => approve('approve'))}>
               {approveLabel}
             </button>
           </div>
@@ -161,7 +161,7 @@ function useUnitOf({ id, unitId }: Draft) {
     saving.catch((thrown: unknown) => {
       if (newest.current !== saving) return;
       // No menu is left to say it, so the top of the screen does.
-      if (gone.current) return showBanner('autosave', `The unit you chose last was not saved. ${messageOf(thrown)}`);
+      if (gone.current) return showBanner('draft-unit', `The unit you chose last was not saved. ${messageOf(thrown)}`);
       newest.current = Promise.resolve(); // the menu shows what is stored again
       setChosen(null);
       setError(messageOf(thrown));
@@ -204,13 +204,34 @@ function StateOf({ draft: { type, state, newerId, becameId } }: { draft: Draft }
   return (
     <>
       You approved this draft.{' '}
-      {type === 'lab-draft' && becameId && <ToTheLab id={becameId} />}
+      {type in BECAME && becameId && <WayOn type={type as keyof typeof BECAME} id={becameId} />}
     </>
   );
 }
 
-/** Or why she cannot go there, such as that she has deleted it. */
-function ToTheLab({ id }: { id: string }) {
-  const { error } = useQuery('labs:get', { id }, ['lab']);
-  return error ?? <Link to={`/teaching/labs/${id}`}>Go to the lab</Link>;
+/** What an approved draft became and where that is. Slides are not here, because their view offers the file. */
+const BECAME = {
+  'lab-draft': { list: 'labs:list', table: 'lab', address: '/teaching/labs', go: 'Go to the lab', gone: 'That lab is no longer there.' },
+  'lesson-outline': {
+    list: 'outlines:list',
+    table: 'lesson_outline',
+    address: '/teaching/outlines',
+    go: 'Go to the outline',
+    gone: 'That outline is no longer there.',
+  },
+  'question-set': {
+    list: 'questions:list',
+    table: 'question_set',
+    address: '/teaching/questions',
+    go: 'Go to the questions',
+    gone: 'That question set is no longer there.',
+  },
+} as const;
+
+/** The link stays if it cannot be found out whether she has deleted it. */
+function WayOn({ type, id }: { type: keyof typeof BECAME; id: string }) {
+  const { list, table, address, go, gone } = BECAME[type];
+  const all = useQuery(list, undefined, [table]).data;
+  if (all && !all.some((one) => one.id === id)) return gone;
+  return <Link to={`${address}/${id}`}>{go}</Link>;
 }

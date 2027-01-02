@@ -193,7 +193,7 @@
   margin-top: var(--space-5);
 }
 
-.handoff-draft .lab-facts dd {
+.handoff-draft :is(.lab-driving-question, .lab-facts dd) {
   overflow-wrap: anywhere;
 }
 

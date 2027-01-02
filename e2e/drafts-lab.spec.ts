@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { ElectronApplication, Page } from '@playwright/test';
-import { labContentSchema } from '../src/shared/content-formats';
+import { labContentSchema, type LabContent } from '../src/shared/content-formats';
 import type { Draft, DraftInfo } from '../src/shared/contract/handoff';
 import type { Lab, LabSummary } from '../src/shared/contract/labs';
 import { sampleResult } from '../src/main/handoff/fixtures';
@@ -15,6 +15,7 @@ const PASSCODE = 'correct horse';
 const CHECKER = path.resolve(__dirname, '../skill/teachers-helper/scripts/check_result.py');
 const UNVERIFIED = 'It arrives unverified. Its handout will not print until you have read it and done the safety check.';
 const NOT_YET = 'Finish the steps under Before you print first.';
+const READ = 'I have read this lab and it suits my class';
 const STEPS = ['Review the Safety Data Sheets', 'Assess the risks', 'Choose safety actions', 'Do a trial run'];
 
 const invoke = <T>(page: Page, channel: string, payload?: unknown): Promise<T> =>
@@ -27,7 +28,7 @@ const labsLikeIt = async (page: Page) =>
   (await invoke<LabSummary[]>(page, 'labs:list')).filter((lab) => lab.title.startsWith(BIG_LAB.title));
 
 /** Asks for a lab on enzymes, and answers through the folder once the skill's own checker has passed the answer. */
-async function bringIn(page: Page, documentsDir: string): Promise<string> {
+async function bringIn(page: Page, documentsDir: string, lab: LabContent): Promise<string> {
   const dir = path.join(documentsDir, "Teacher's Helper", 'Claude hand-off');
   const input = {
     unit: 'Enzymes', idea: 'How temperature changes an enzyme', classMinutes: 50, periods: 2, groupsPerSection: 8,
@@ -38,7 +39,7 @@ async function bringIn(page: Page, documentsDir: string): Promise<string> {
   const batchId = readdirSync(path.join(dir, 'requests')).find((name) => !name.startsWith('.'))!;
   const requestFile = path.join(dir, 'requests', batchId, 'request.json');
   const request = requestSchema.parse(JSON.parse(readFileSync(requestFile, 'utf8')));
-  const result = sampleResult(batchId, request.jobs[0]!.id, BIG_LAB);
+  const result = sampleResult(batchId, request.jobs[0]!.id, lab);
   Object.assign(result.jobs[0]!, { note: BIG_LAB_NOTE });
   const written = path.join(documentsDir, 'claude-is-writing.json');
   writeFileSync(written, JSON.stringify(result));
@@ -50,8 +51,8 @@ async function bringIn(page: Page, documentsDir: string): Promise<string> {
 }
 
 /** Ends on the page of the draft. Gives its id. */
-async function openDraft(page: Page, documentsDir: string): Promise<string> {
-  const id = await bringIn(page, documentsDir);
+async function openDraft(page: Page, documentsDir: string, lab = BIG_LAB): Promise<string> {
+  const id = await bringIn(page, documentsDir, lab);
   await open(page, `/claude-drafts/${id}`);
   await expect(title(page)).toBeFocused();
   return id;
@@ -62,6 +63,9 @@ async function makeSmallest(app: ElectronApplication, page: Page): Promise<void>
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(100, 100));
   await expect.poll(() => page.evaluate(() => window.innerWidth)).toBeLessThanOrEqual(800);
 }
+
+const tooWide = (page: Page) =>
+  page.locator('.content').evaluate((element) => element.scrollWidth > element.clientWidth);
 
 /** Every text in a draft. The names of units of measure are shown in other words. */
 function textsIn(value: unknown): string[] {
@@ -97,7 +101,7 @@ test('a lab on enzymes comes from Claude, is approved and found, and prints once
 
   const [{ id }] = (await labsLikeIt(page)) as [LabSummary];
   const printing = { labId: id, what: 'handout', level: 'full', to: 'printer' };
-  for (const step of [...STEPS, 'I have read this lab and it suits my class']) {
+  for (const step of [READ, ...STEPS]) {
     await expect(button(page, 'Print handout')).toBeDisabled();
     await expect(invoke(page, 'labs:print', printing)).rejects.toThrow(NOT_YET);
     await box(page, step).press('Space');
@@ -124,8 +128,7 @@ test('she sees everything she approves, in the smallest window too', async ({ la
     await expect(page.locator('dl > div').filter({ has: page.getByText(name!, { exact: true }) }).locator('dd')).toHaveText(value!);
   }
 
-  const content = page.locator('.content');
-  const isTooWide = () => content.evaluate((element) => element.scrollWidth > element.clientWidth);
+  const isTooWide = () => tooWide(page);
   let seen = '';
   for (const level of ['Full procedure', 'Question only', 'Student-designed']) {
     await page.getByRole('radio', { name: level }).check();
@@ -154,6 +157,19 @@ test('she sees everything she approves, in the smallest window too', async ({ la
     range.selectNodeContents(cell);
     return range.getClientRects().length;
   })).toBe(1);
+});
+
+test('texts without a space do not make the page wider than the smallest window', async ({ launchApp, documentsDir }) => {
+  const ctx = await launchApp(); await completeFirstRun(ctx, PASSCODE);
+  const { app, page } = ctx;
+  const unbroken = JSON.parse(JSON.stringify(BIG_LAB), (key, value: unknown) =>
+    typeof value === 'string' && key !== 'unit' && key !== 'per' ? 'x'.repeat(100) : value) as LabContent;
+  await openDraft(page, documentsDir, unbroken);
+  await makeSmallest(app, page);
+  expect(await tooWide(page)).toBe(false);
+  await button(page, 'Add to the lab kit').click();
+  await expect(page.getByText('You approved this draft.')).toBeVisible();
+  expect(await tooWide(page)).toBe(false);
 });
 
 test('Add and edit takes the newest title to the editor, and leaves her there', async ({ launchApp, documentsDir }) => {

@@ -469,6 +469,74 @@ test('a unit that could not be saved is told of also after she has left the page
   await expect(page.getByText('The unit you chose last was not saved. The disk is full.')).toBeVisible();
 });
 
+test('a unit and a title that both could not be saved are both told of', async ({ launchApp, documentsDir }) => {
+  const ctx = await launchApp(); await completeFirstRun(ctx, PASSCODE);
+  const { app, page } = ctx;
+  await openDraft(page, documentsDir);
+  await breakChannel(app, 'drafts:save', true);
+  // It fails when the test says so.
+  await app.evaluate(({ ipcMain }) => {
+    ipcMain.removeHandler('drafts:setUnit');
+    ipcMain.handle('drafts:setUnit', async () => {
+      await new Promise((resolve) => ((globalThis as any).__failUnit = resolve));
+      return { ok: false, message: 'The disk is full.' };
+    });
+  });
+  // There is no unit to choose yet, so the page is given one.
+  await page.getByLabel('Unit', { exact: true }).evaluate((select) => select.append(new Option('Enzymes', 'u')));
+  await page.getByLabel('Unit', { exact: true }).selectOption('Enzymes');
+  await titleField(page).fill('Foam, not saved');
+  await goTo(page, 'Today');
+  await page.getByRole('button', { name: 'Leave anyway' }).click();
+  const lostTitle = page.getByText('What you typed last was not saved. The disk is full.');
+  await expect(lostTitle).toBeVisible();
+  await app.evaluate(() => (globalThis as any).__failUnit());
+  await expect(page.getByText('The unit you chose last was not saved. The disk is full.')).toBeVisible();
+  await expect(lostTitle).toBeVisible();
+});
+
+for (const { type, channel, address, link, gone } of [
+  { type: 'lesson-outline', channel: 'outlines:list', address: 'outlines', link: 'Go to the outline', gone: 'That outline is no longer there.' },
+  { type: 'question-set', channel: 'questions:list', address: 'questions', link: 'Go to the questions', gone: 'That question set is no longer there.' },
+]) {
+  test(`an approved ${type} leads on to what it became, or says that it is gone`, async ({ launchApp, documentsDir }) => {
+    const ctx = await launchApp(); await completeFirstRun(ctx, PASSCODE);
+    const { app, page } = ctx;
+    const { id } = await openDraft(page, documentsDir);
+    // Approving one is not built yet, so the main process says that this draft is one and is approved.
+    await app.evaluate(({ ipcMain }, asType) => {
+      const handlers = (ipcMain as any)._invokeHandlers as Map<string, any>;
+      const get = handlers.get('drafts:get')!;
+      handlers.set('drafts:get', async (...args: unknown[]) => {
+        const answer = await get(...args);
+        return { ...answer, value: { ...answer.value, type: asType, state: 'approved', becameId: 'became-1' } };
+      });
+    }, type);
+    const answerWith = (answer: unknown) =>
+      app.evaluate(({ ipcMain }, [name, given]) => {
+        ipcMain.removeHandler(name as string);
+        ipcMain.handle(name as string, () => given);
+      }, [channel, answer] as const);
+    const reopen = async () => {
+      await open(page, '/claude-drafts');
+      await expect(title(page)).toHaveText('Claude drafts');
+      await open(page, `/claude-drafts/${id}`);
+    };
+    const state = page.getByRole('status').filter({ hasText: 'You approved this draft.' });
+
+    await reopen(); // there is no such thing in the data
+    await expect(state).toHaveText(`You approved this draft. ${gone}`);
+    await answerWith({ ok: false, message: 'This is not ready yet.' });
+    await reopen();
+    await expect(state).toHaveText(`You approved this draft. ${link}`);
+    await answerWith({ ok: true, value: [{ id: 'became-1', unitId: null, title: 'Foam', updatedAt: '2027-01-06T09:00:00Z' }] });
+    await reopen();
+    await expect(state).toHaveText(`You approved this draft. ${link}`);
+    await page.getByRole('link', { name: link }).click();
+    await expect(page).toHaveURL(new RegExp(`#/teaching/${address}/became-1$`));
+  });
+}
+
 test('the clock goes on while the list is open', async ({ launchApp, documentsDir }) => {
   const ctx = await launchApp(); await completeFirstRun(ctx, PASSCODE);
   const { page } = ctx;
