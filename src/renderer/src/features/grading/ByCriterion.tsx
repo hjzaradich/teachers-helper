@@ -42,6 +42,11 @@ export function ByCriterion({ sheet, comments, store, hidden, locked, studentId,
   const [noting, setNoting] = useState<string | null>(null);
   const { error, run } = useAction();
   const undo = useUndo(run);
+  // For an undo, which comes when she may have gone on to another criterion.
+  const atNow = useRef(at);
+  useEffect(() => {
+    atNow.current = at;
+  }, [at]);
   // What gets the focus once the screen is drawn: a row, or a comment.
   const [focus, setFocus] = useState<{ row: string } | { comment: string }>({ row: studentId });
   const screen = useRef<HTMLDivElement>(null);
@@ -237,7 +242,7 @@ export function ByCriterion({ sheet, comments, store, hidden, locked, studentId,
                     setFocus({ row: id });
                   }}
                   onReopen={() => {
-                    onGo(id, at);
+                    onGo(id, atNow.current);
                     setNoting(id);
                   }}
                 />

@@ -881,6 +881,8 @@ test('what was not saved is still said after a lock in class view', async ({ lau
     for (const secret of [name, code, shown.get(studentId)!]) expect(said).not.toContain(secret);
   }
   expect(said).not.toContain('Open the page of that student');
+  // Nobody is named, so nobody is said to be made up.
+  expect(said).not.toContain('Practice class');
   // Seen by now, they go at the next lock as always.
   await lockFromMenu(app, page);
   await unlock(page, 'correct horse');

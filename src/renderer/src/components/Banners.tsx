@@ -1,13 +1,15 @@
-import { useSyncExternalStore } from 'react';
+import { Fragment, useSyncExternalStore } from 'react';
 import { invoke, on } from '../api';
 import { mayBeOnProjector } from '../features/class-view/visit';
+import { PracticeNote } from './PracticeNote';
 
 const RECOVERY_CODE_BROKEN =
   'Your recovery code may no longer work, because a file was damaged. Make a new one in Settings, under Security.';
 
 export const KEYS_CHANGED = 'Your new passcode and code are saved. The old ones no longer work here.';
 
-let banners: readonly { id: string; text: string }[] = [];
+/** `practice`: it is about a made-up student. */
+let banners: readonly { id: string; text: string; practice: boolean }[] = [];
 const listeners = new Set<() => void>();
 
 function setBanners(next: typeof banners) {
@@ -16,8 +18,8 @@ function setBanners(next: typeof banners) {
 }
 
 /** Shows a line across the top of every screen until it is cleared. The same id again replaces it. */
-export function showBanner(id: string, text: string): void {
-  setBanners([...banners.filter((banner) => banner.id !== id), { id, text }]);
+export function showBanner(id: string, text: string, practice = false): void {
+  setBanners([...banners.filter((banner) => banner.id !== id), { id, text, practice }]);
 }
 
 export function clearBanner(id: string): void {
@@ -69,8 +71,11 @@ export function Banners({ only }: { only?: string[] }) {
   // The empty element stays, so that a screen reader announces what is put in it.
   return (
     <div className="banners" role="status">
-      {shown.map(({ id, text }) => (
-        <p key={id}>{text}</p>
+      {shown.map(({ id, text, practice }) => (
+        <Fragment key={id}>
+          <p>{text}</p>
+          {practice && <PracticeNote />}
+        </Fragment>
       ))}
     </div>
   );

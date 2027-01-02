@@ -606,3 +606,51 @@ test('a note written while scoring can be taken back, in both ways of scoring', 
   await toggle(page, 'By criterion').click();
   await saveAndUndo();
 });
+
+test('Undo of a note stays at the criterion she has gone on to', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  await completeFirstRun(ctx, PASSCODE, { practice: true });
+  const { page } = ctx;
+  await openScoring(page);
+  const second = (await stored(page)).rubric.criteria[1];
+  await toggle(page, 'By criterion').click();
+  await expect(current(page)).toBeFocused();
+  const who = (await current(page).getAttribute('data-student'))!;
+  await page.keyboard.press('n');
+  await page.getByRole('textbox', { name: 'Note', exact: true }).fill('Labeled every well');
+  await button(page, 'Save note').click();
+  await expect(current(page)).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowRight');
+  const title = page.getByRole('heading', { level: 2, name: new RegExp(second.name) });
+  await expect(title).toBeVisible();
+  await button(page, 'Undo').click();
+  await expect(page.getByRole('textbox', { name: 'Note', exact: true })).toHaveValue('Labeled every well');
+  await expect(current(page)).toHaveAttribute('data-student', who);
+  await expect(title).toBeVisible();
+});
+
+test('a change lost after she has left says that the student is made up', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  await completeFirstRun(ctx, PASSCODE, { practice: true });
+  const { app, page } = ctx;
+  await openScoring(page);
+  const { name } = (await stored(page)).entries[0].student;
+  await app.evaluate(({ ipcMain }) => {
+    ipcMain.removeHandler('scores:setLevel');
+    ipcMain.handle('scores:setLevel', async () => {
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      return { ok: false, message: 'The disk is full.' };
+    });
+  });
+  await expect(current(page)).toBeFocused();
+  await page.keyboard.press('3');
+  await goTo(page, 'Settings');
+  const banners = page.locator('.banners');
+  await expect(banners).toContainText(`The change for ${name} was not saved. The disk is full.`);
+  await expect(banners.getByText('Practice class: these students are made up.')).toBeVisible();
+  await goTo(page, 'Today');
+  await button(page, 'Lock').click();
+  await unlock(page, PASSCODE);
+  await expect(banners.getByText('Practice class: these students are made up.')).toHaveCount(0);
+});

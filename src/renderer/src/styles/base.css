@@ -213,6 +213,7 @@ kbd {
   margin: 0;
   padding: var(--space-2) var(--space-6);
   border-bottom: 1px solid var(--line);
+  border-radius: 0;
   background: var(--notice);
   color: var(--on-notice);
 }

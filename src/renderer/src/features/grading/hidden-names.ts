@@ -17,7 +17,7 @@ let lost: { student: StudentRef | undefined; say: Sentence } | null = null;
 export const calledBy = (student: StudentRef | undefined) =>
   (hidden ? student?.code : student?.name) ?? 'a student';
 
-const draw = () => lost && showBanner(BANNER, lost.say(calledBy(lost.student)));
+const draw = () => lost && showBanner(BANNER, lost.say(calledBy(lost.student)), lost.student?.practice ?? false);
 
 export function tellLost(student: StudentRef | undefined, say: Sentence): void {
   lost = { student, say };
