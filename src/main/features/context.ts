@@ -25,7 +25,9 @@ export interface FeatureContext {
   clock: Clock;
   paths: Paths;
   printer: Printer;
-  backups: Pick<Backups, 'status'>;
+  backups: Pick<Backups, 'status' | 'run' | 'list' | 'removeAll' | 'whileKeeping'>;
+  /** Keeps a quit waiting until the work has ended, as long as a quit can be held. */
+  holdQuit<T>(work: Promise<T>): Promise<T>;
   /**
    * Calls `fn` after every unlock, and whenever the local date changes while unlocked. It runs before
    * any window hears of the unlock, and may write to the vault.

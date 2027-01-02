@@ -172,6 +172,7 @@ function start() {
     paths,
     printer,
     backups,
+    holdQuit,
     onDay: (fn) => days.onDay(fn),
     mainWindow: () => mainWindow,
     openMainWindow: open,

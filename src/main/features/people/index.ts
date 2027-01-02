@@ -4,7 +4,6 @@ import { localDate } from '../../../shared/dates';
 import { practiceClasses } from '../../content/practice';
 import { handle } from '../../ipc/register';
 import { PlainError } from '../../plain-error';
-import type { Backups } from '../../vault/backup';
 import type { FeatureContext } from '../context';
 import {
   addStudents,
@@ -194,13 +193,12 @@ export function registerPeople(context: FeatureContext): void {
     vault,
     attachments,
     attachmentsDir: context.paths.attachmentsDir,
-    // The app passes the whole of it, though the context names only what other features use.
-    backups: context.backups as Backups,
+    backups: context.backups,
   });
   handle(
     'students:deleteAll',
     z.strictObject({ passcode: z.string(), backupsToo: z.boolean() }),
-    deleteStudentData,
+    (req) => context.holdQuit(deleteStudentData(req)),
     UNLOCKED,
   );
 

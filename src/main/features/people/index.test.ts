@@ -65,6 +65,7 @@ beforeEach(async () => {
     clock: { now: () => time },
     paths: resolvePaths(join(root, 'user'), join(root, 'documents')),
     onDay: () => {},
+    holdQuit: (work: Promise<unknown>) => work,
     attachments: { remove: async (ids: string[]) => void steps.push(`files ${ids.join()}`) },
     printer: {
       output: async (doc: PrintDoc, to: string) => {

@@ -3,11 +3,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IpcInvoke, IpcReply } from '../../../shared/ipc-contract';
+import { keepBackups } from '../../backup-schedule';
 import { decryptBytes } from '../../crypto/envelope';
 import { parseKeyFile, unlockWithPasscode } from '../../crypto/keyfile';
 import { configureIpc } from '../../ipc/register';
 import { PlainError } from '../../plain-error';
 import { resolvePaths, type Paths } from '../../paths';
+import { SafeQuit } from '../../quit';
 import { keepDraft } from '../../repos/drafts';
 import { Attachments, newFileKey, owedFile } from '../../vault/attachments';
 import { Backups } from '../../vault/backup';
@@ -65,15 +67,39 @@ beforeEach(async () => {
   backups = new Backups({ paths, getBackupDir: () => backupDir, clock, appVersion: '0' });
   sent.length = 0;
   configureIpc({ isUnlocked: () => vault.state() === 'unlocked' });
+  register((work) => work);
+});
+
+const register = (holdQuit: FeatureContext['holdQuit']) =>
   registerPeople({
     vault,
-    clock,
+    clock: { now: () => time },
     paths,
     backups,
+    holdQuit,
     onDay: () => {},
     attachments: new Attachments({ dir: paths.attachmentsDir }),
   } as Partial<FeatureContext> as FeatureContext);
-});
+
+/** Registers again with the app's own way of holding a quit, and says how to ask for one. */
+function quitting(limitMs: number) {
+  const { holdQuit, finishBackups } = keepBackups({ vault, backups, tellChanged: () => {}, tellFailed: () => {} });
+  register(holdQuit);
+  const quit = vi.fn();
+  const killAtQuit = vi.fn();
+  const safeQuit = new SafeQuit({
+    vault,
+    backups,
+    saveStatus: { lockRefused: () => {} },
+    finishBackups,
+    limitMs: () => limitMs,
+    open: () => {},
+    hideWindow: () => {},
+    quit,
+    killAtQuit,
+  });
+  return { ask: () => safeQuit.beforeQuit({ preventDefault: () => {} }), quit, killAtQuit };
+}
 
 afterEach(async () => {
   await vault.lock().catch(() => {});
@@ -384,6 +410,39 @@ describe('Delete all student data', () => {
     expect(ownCopies()).toEqual([]);
     expect(filesIn(paths.attachmentsDir)).toEqual([]);
     expect(filesIn(backupDir).filter((file) => file.endsWith('.thdb'))).toHaveLength(1);
+  });
+
+  it('holds a quit until it has ended', async () => {
+    const app = quitting(10_000);
+    await fill();
+    const { backup } = await oldCopies();
+    const removeAll = backups.removeAll.bind(backups);
+    vi.spyOn(backups, 'removeAll').mockImplementationOnce(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      return removeAll();
+    });
+    let there: boolean | undefined;
+    app.quit.mockImplementation(() => (there = existsSync(backup)));
+    const deleted = deleteAll(true);
+    app.ask();
+    await vi.waitFor(() => expect(app.quit).toHaveBeenCalled(), { timeout: 5000 });
+    expect(there).toBe(false);
+    expect(app.killAtQuit).not.toHaveBeenCalled();
+    expect(await deleted).toEqual(DONE);
+  });
+
+  it('holds a quit no longer than the limit when the backup folder hangs', async () => {
+    const app = quitting(1000);
+    await fill();
+    await oldCopies();
+    const removeAll = vi.spyOn(backups, 'removeAll').mockReturnValue(new Promise(() => {}));
+    void deleteAll(true);
+    await vi.waitFor(() => expect(removeAll).toHaveBeenCalled(), { timeout: 5000 });
+    const asked = Date.now();
+    app.ask();
+    await vi.waitFor(() => expect(app.quit).toHaveBeenCalled(), { timeout: 5000 });
+    expect(Date.now() - asked).toBeLessThan(2000);
+    expect(app.killAtQuit).toHaveBeenCalled();
   });
 
   it('refuses a second one while the first runs', async () => {
