@@ -5,7 +5,8 @@ import { ErrorText } from '../../components/ErrorText';
 import { useAction } from '../../hooks/useAction';
 import { useQuery } from '../../hooks/useQuery';
 import { AddSample } from './AddSample';
-import { SampleCard } from './SampleCard';
+import { openButtonId, SampleCard } from './SampleCard';
+import { SampleViewer } from './SampleViewer';
 import './style.css';
 
 /** The work samples of one student, on their page. */
@@ -15,6 +16,8 @@ export function SamplesPanel({ studentId }: { studentId: string }) {
   const assignments = useQuery('assignments:list', undefined, ['assignment', 'assignment_class', 'class']);
   const { error, run } = useAction();
   const [deleted, setDeleted] = useState(false);
+  const [viewedId, setViewedId] = useState<string | null>(null);
+  const viewed = samples?.find(({ id }) => id === viewedId);
   const attachButton = useRef<HTMLInputElement>(null);
 
   const classIds = new Set(student.data?.classes.map(({ id }) => id));
@@ -53,10 +56,22 @@ export function SamplesPanel({ studentId }: { studentId: string }) {
               sample={sample}
               // The one it has stays to be chosen, also when the student has left that class.
               assignments={student.data && all?.filter(({ id, theirs }) => theirs || id === sample.assignmentId)}
+              onOpen={() => setViewedId(sample.id)}
               onDelete={() => remove(sample.id)}
             />
           ))}
         </ul>
+      )}
+      {samples && viewed && (
+        <SampleViewer
+          samples={samples}
+          sample={viewed}
+          onShow={setViewedId}
+          onClose={() => {
+            setViewedId(null);
+            document.getElementById(openButtonId(viewed.id))?.focus();
+          }}
+        />
       )}
     </section>
   );

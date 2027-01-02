@@ -1,7 +1,7 @@
 // Work samples on the page of a student, with files made on the spot.
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -91,6 +91,9 @@ const redAndBlue = (width: number, height: number) => {
   const line = Buffer.concat([Buffer.alloc(half * 3, Buffer.from([255, 0, 0])), Buffer.alloc(half * 3, Buffer.from([0, 0, 255]))]);
   return makePng(width, height, () => line);
 };
+
+// A camera's mark that the picture is to be turned a quarter clockwise to be seen. It goes after the first two bytes of a JPEG.
+const TURNED = Buffer.from([0xff, 0xe1, 0, 34, 69, 120, 105, 102, 0, 0, 77, 77, 0, 42, 0, 0, 0, 8, 0, 1, 1, 18, 0, 3, 0, 0, 0, 1, 0, 6, 0, 0, 0, 0, 0, 0]);
 
 const put = (dir: string, name: string, bytes: Buffer | string): string => {
   writeFileSync(path.join(dir, name), bytes);
@@ -356,9 +359,7 @@ test('a HEIC photo taken sideways shows upright', async ({ launchApp, desktop })
     return path.join(desktop, to);
   };
   const plain = readFileSync(convert('jpeg', put(desktop, 'flat.png', redAndBlue(1200, 800)), 'flat.jpg'));
-  // A camera's mark that the picture is to be turned a quarter clockwise to be seen.
-  const mark = [0xff, 0xe1, 0, 34, 69, 120, 105, 102, 0, 0, 77, 77, 0, 42, 0, 0, 0, 8, 0, 1, 1, 18, 0, 3, 0, 0, 0, 1, 0, 6, 0, 0, 0, 0, 0, 0];
-  const marked = put(desktop, 'marked.jpg', Buffer.concat([plain.subarray(0, 2), Buffer.from(mark), plain.subarray(2)]));
+  const marked = put(desktop, 'marked.jpg', Buffer.concat([plain.subarray(0, 2), TURNED, plain.subarray(2)]));
   await drop(page, [convert('heic', marked, 'photo.heic')]);
   await isLoaded(page, 'photo');
 
@@ -387,4 +388,229 @@ test('a HEIC photo is refused where it cannot be read', async ({ launchApp, desk
   await expect(page.getByRole('alert')).toHaveText(
     'photo.jpg: HEIC photos can only be read on a Mac. Save the photo as a JPEG, and add that.',
   );
+});
+
+// The viewer
+
+const openButton = (page: Page, title: string) => button(page, `Open “${title}”`);
+const viewer = (page: Page, title: string) => page.getByRole('dialog', { name: title, exact: true });
+const pdfPage = (page: Page, name: string) => page.getByRole('dialog').getByRole('img', { name, exact: true });
+/** How many dark points are drawn of a page. 0 where nothing is drawn yet. */
+const ink = (page: Page, name: string) =>
+  pdfPage(page, name).evaluate((box) => {
+    const canvas = box.querySelector('canvas');
+    if (!canvas?.width) return 0;
+    const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height);
+    let dark = 0;
+    for (let i = 0; i < data.length; i += 4) if (data[i] < 100 && data[i + 3] > 200) dark++;
+    return dark;
+  });
+const pictureIn = (page: Page, title: string) => viewer(page, title).getByRole('img');
+const naturalSize = (page: Page, title: string) =>
+  pictureIn(page, title).evaluate((img: HTMLImageElement) => [img.naturalWidth, img.naturalHeight]);
+
+/** Counts the object URLs that are not let go. */
+async function countUrls(page: Page): Promise<() => Promise<number>> {
+  await page.evaluate(() => {
+    const live = new Set<string>();
+    const { createObjectURL, revokeObjectURL } = URL;
+    URL.createObjectURL = (blob) => {
+      const url = createObjectURL.call(URL, blob);
+      live.add(url);
+      return url;
+    };
+    URL.revokeObjectURL = (url) => {
+      live.delete(url);
+      revokeObjectURL.call(URL, url);
+    };
+    Object.assign(window, { liveUrls: live });
+  });
+  return () => page.evaluate(() => (window as any).liveUrls.size);
+}
+
+test('a picture and the pages of a PDF are looked at by keyboard', async ({ launchApp, desktop }) => {
+  const ctx = await launchApp();
+  const { page } = ctx;
+  await completeFirstRun(ctx, PASSCODE);
+  await withStudent(page);
+  const urls = await countUrls(page);
+  await attachButton(page).setInputFiles([
+    put(desktop, 'Cell model.png', redAndBlue(1600, 1200)),
+    put(desktop, 'Enzyme report.pdf', makePdf({ pages: 3 })),
+  ]);
+  await expect(status(page, '2 files attached.')).toBeVisible();
+  await isLoaded(page, 'Cell model');
+  await isLoaded(page, 'Enzyme report');
+  expect(await urls()).toBe(2);
+  const titles = await cards(page).evaluateAll((all) => all.map((each) => each.getAttribute('aria-label')));
+  // From the picture to the PDF, whichever way that is.
+  const [there, back] = titles[0] === 'Cell model' ? ['ArrowRight', 'ArrowLeft'] : ['ArrowLeft', 'ArrowRight'];
+
+  await openButton(page, 'Cell model').focus();
+  await page.keyboard.press('Enter');
+  await expect.poll(() => naturalSize(page, 'Cell model')).toEqual([1600, 1200]);
+  await expect(pictureIn(page, 'Cell model')).toHaveAttribute('draggable', 'false');
+  expect(await urls()).toBe(3);
+  const width = async () => (await pictureIn(page, 'Cell model').boundingBox())!.width;
+  expect(await width()).toBeLessThan(1200);
+  await button(page, 'Actual size').click();
+  await expect.poll(width).toBe(1600);
+  await button(page, 'Fit to width').click();
+  await expect.poll(width).toBeLessThan(1200);
+
+  // Nothing behind it can be reached, however often Tab is pressed.
+  for (const key of ['Tab', 'Shift+Tab']) {
+    for (let i = 0; i < 8; i++) {
+      await page.keyboard.press(key);
+      expect(await page.evaluate(() => document.activeElement?.closest('dialog') != null), `${key} ${i}`).toBe(true);
+    }
+  }
+
+  await page.keyboard.press(there);
+  await expect(viewer(page, 'Enzyme report')).toBeVisible();
+  await expect.poll(() => ink(page, 'Page 1 of 3')).toBeGreaterThan(1000);
+  expect(await urls()).toBe(2);
+  expect(await ink(page, 'Page 3 of 3')).toBe(0);
+  await pdfPage(page, 'Page 3 of 3').scrollIntoViewIfNeeded();
+  await expect.poll(() => ink(page, 'Page 3 of 3')).toBeGreaterThan(1000);
+  // Far away again, and let go.
+  await expect.poll(() => ink(page, 'Page 1 of 3')).toBe(0);
+  // 300 points are 400 pixels. She stays at the page she was reading.
+  await button(page, 'Actual size').click();
+  await expect.poll(async () => (await pdfPage(page, 'Page 3 of 3').boundingBox())!.width).toBe(400);
+  await expect(pdfPage(page, 'Page 3 of 3')).toBeInViewport();
+
+  await page.keyboard.press(back);
+  await expect(viewer(page, 'Cell model')).toBeVisible();
+  // There is none before it.
+  await page.keyboard.press(back);
+  await expect(viewer(page, 'Cell model')).toBeVisible();
+  await page.keyboard.press(there);
+  await expect(viewer(page, 'Enzyme report')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(openButton(page, 'Enzyme report')).toBeFocused();
+  expect(await urls()).toBe(2);
+});
+
+test('a page of a PDF fits a window that is made narrower', async ({ launchApp, desktop }) => {
+  const ctx = await launchApp();
+  const { page } = ctx;
+  await completeFirstRun(ctx, PASSCODE);
+  await withStudent(page);
+  await attachButton(page).setInputFiles([put(desktop, 'poster.pdf', makePdf())]);
+  await openButton(page, 'poster').click();
+  const look = () =>
+    pdfPage(page, 'Page 1 of 1').evaluate((box) => [
+      Math.round(box.getBoundingClientRect().width * devicePixelRatio),
+      box.querySelector('canvas')?.width,
+    ]);
+  await expect.poll(async () => new Set(await look()).size).toBe(1);
+  const [before] = await look();
+  await ctx.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(800, 600));
+  await expect.poll(async () => (await look())[0]).toBeLessThan(before! - 200);
+  await expect.poll(async () => new Set(await look()).size).toBe(1);
+});
+
+test('a sample that is damaged or gone says so, and the next one still shows', async ({ launchApp, userDataDir, desktop }) => {
+  const ctx = await launchApp();
+  const { page } = ctx;
+  await completeFirstRun(ctx, PASSCODE);
+  const { ana } = await withStudent(page);
+  await attachButton(page).setInputFiles(
+    ['one', 'two', 'three'].map((name) => put(desktop, `${name}.png`, redAndBlue(300, 200))),
+  );
+  await expect(cards(page)).toHaveCount(3);
+  const [first, second, third] = await invoke(page, 'samples:list', { studentId: ana });
+  const fileOf = ({ id }: { id: string }) => path.join(userDataDir, 'attachments', `${id}.tha`);
+  writeFileSync(fileOf(first), 'damaged');
+  rmSync(fileOf(second));
+
+  await openButton(page, first.title).click();
+  await expect(viewer(page, first.title).getByText('This work sample could not be opened.')).toBeVisible();
+  await page.keyboard.press('ArrowRight');
+  await expect(viewer(page, second.title).getByText('This work sample could not be opened.')).toBeVisible();
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(() => naturalSize(page, third.title)).toEqual([300, 200]);
+  await expect(page.getByRole('dialog').getByText('could not be opened')).toHaveCount(0);
+  await button(page, 'Close').click();
+  await expect(openButton(page, third.title)).toBeFocused();
+});
+
+test('samples that load slowly never show under another title, and a lock lets go of everything', async ({ launchApp, desktop }) => {
+  const ctx = await launchApp();
+  const { page, app } = ctx;
+  await completeFirstRun(ctx, PASSCODE);
+  const { ana } = await withStudent(page);
+  const urls = await countUrls(page);
+  await attachButton(page).setInputFiles(
+    [100, 200, 300, 400].map((width) => put(desktop, `${width} wide.png`, redAndBlue(width, 100))),
+  );
+  await expect(cards(page)).toHaveCount(4);
+  const samples: { title: string }[] = await invoke(page, 'samples:list', { studentId: ana });
+  for (const { title } of samples) await isLoaded(page, title);
+  // The first answers last, if they are all asked for at once.
+  await app.evaluate(({ ipcMain }) => {
+    const handler = (ipcMain as any)._invokeHandlers.get('samples:bytes');
+    const asked = { count: 0 };
+    Object.assign(globalThis, { asked });
+    ipcMain.removeHandler('samples:bytes');
+    ipcMain.handle('samples:bytes', async (event, req) => {
+      await new Promise((done) => setTimeout(done, asked.count++ === 0 ? 800 : 50));
+      return handler(event, req);
+    });
+  });
+
+  await openButton(page, samples[0].title).click();
+  await expect(viewer(page, samples[0].title)).toBeVisible();
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight');
+  const last = samples[3].title;
+  await expect.poll(() => naturalSize(page, last)).toEqual([parseInt(last), 100]);
+  // Those she went past are not even read.
+  expect(await app.evaluate(() => (globalThis as any).asked.count)).toBe(2);
+  expect(await urls()).toBe(5);
+
+  await invoke(page, 'vault:lock');
+  await expect(page.getByRole('heading', { name: "Teacher's Helper is locked" })).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(await urls()).toBe(0);
+});
+
+test('a photo taken sideways shows upright in the viewer', async ({ launchApp, desktop }) => {
+  const ctx = await launchApp();
+  const { page } = ctx;
+  await completeFirstRun(ctx, PASSCODE);
+  const { ana } = await withStudent(page);
+  const plain = Buffer.from(
+    await page.evaluate(async () => {
+      const canvas = new OffscreenCanvas(4000, 3000);
+      const context = canvas.getContext('2d')!;
+      context.fillStyle = '#f00';
+      context.fillRect(0, 0, 2000, 3000);
+      context.fillStyle = '#00f';
+      context.fillRect(2000, 0, 2000, 3000);
+      return [...new Uint8Array(await (await canvas.convertToBlob({ type: 'image/jpeg' })).arrayBuffer())];
+    }),
+  );
+  await drop(page, [put(desktop, 'photo.jpg', Buffer.concat([plain.subarray(0, 2), TURNED, plain.subarray(2)]))]);
+  await isLoaded(page, 'photo');
+  await openButton(page, 'photo').click();
+  await expect.poll(() => naturalSize(page, 'photo')).toEqual([1500, 2000]);
+  const colours = await pictureIn(page, 'photo').evaluate((img: HTMLImageElement) => {
+    const canvas = new OffscreenCanvas(img.naturalWidth, img.naturalHeight);
+    const context = canvas.getContext('2d')!;
+    context.drawImage(img, 0, 0);
+    return [0.2, 0.8].map((y) => {
+      const [red, , blue] = context.getImageData(img.naturalWidth / 2, img.naturalHeight * y, 1, 1).data;
+      return red > blue ? 'red' : 'blue';
+    });
+  });
+  expect(colours).toEqual(['red', 'blue']);
+  // And so it is kept, in the encrypted file.
+  const [{ id }] = await invoke(page, 'samples:list', { studentId: ana });
+  const kept = await page.evaluate(async (sampleId) => {
+    const image = await createImageBitmap(new Blob([await (window as any).th.invoke('samples:bytes', { id: sampleId })]));
+    return [image.width, image.height];
+  }, id);
+  expect(kept).toEqual([1500, 2000]);
 });

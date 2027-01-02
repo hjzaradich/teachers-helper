@@ -16,11 +16,15 @@ interface SampleCardProps {
   sample: Sample;
   /** Undefined until they are known. */
   assignments: AssignmentOption[] | undefined;
+  onOpen(): void;
   onDelete(): void;
 }
 
+/** The id of the button that opens a sample, which gets the focus back when the viewer closes. */
+export const openButtonId = (sampleId: string) => `samples-open-${sampleId}`;
+
 /** One sample. Its title and assignment are saved as she changes them. */
-export function SampleCard({ sample, assignments, onDelete }: SampleCardProps) {
+export function SampleCard({ sample, assignments, onOpen, onDelete }: SampleCardProps) {
   const { id, title, assignmentId } = sample;
   const [asking, setAsking] = useState(false);
   const deleteButton = useRef<HTMLButtonElement>(null);
@@ -35,7 +39,7 @@ export function SampleCard({ sample, assignments, onDelete }: SampleCardProps) {
 
   return (
     <li className="samples-card" role="group" aria-label={title}>
-      <Thumb sample={sample} />
+      <Thumb sample={sample} onOpen={onOpen} />
       <div className="samples-about">
         <Field
           label="Title"
@@ -85,7 +89,7 @@ export function SampleCard({ sample, assignments, onDelete }: SampleCardProps) {
   );
 }
 
-function Thumb({ sample: { id, type, title } }: { sample: Sample }) {
+function Thumb({ sample: { id, type, title }, onOpen }: { sample: Sample; onOpen(): void }) {
   const [shown, setShown] = useState<{ url: string } | 'failed' | null>(null);
 
   useEffect(() => {
@@ -108,10 +112,16 @@ function Thumb({ sample: { id, type, title } }: { sample: Sample }) {
   }, [id, type]);
 
   return (
-    <div className="samples-thumb">
-      {shown === 'failed' && <p>This work sample could not be opened.</p>}
+    <button
+      type="button"
+      id={openButtonId(id)}
+      className="samples-thumb"
+      aria-label={`Open “${title}”`}
+      onClick={onOpen}
+    >
+      {shown === 'failed' && <span>This work sample could not be opened.</span>}
       {/* Not to be dragged: that would put a readable copy on the desktop, or attach it once more. */}
       {shown && shown !== 'failed' && <img src={shown.url} alt={title} draggable={false} />}
-    </div>
+    </button>
   );
 }
