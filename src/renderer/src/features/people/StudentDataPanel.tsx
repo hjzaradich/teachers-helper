@@ -7,6 +7,7 @@ import { Question } from '../../components/Question';
 import { useAction } from '../../hooks/useAction';
 import { useQuery } from '../../hooks/useQuery';
 import { onEscape } from '../../on-escape';
+import { useDeletionLeft } from './deletion-left';
 import './style.css';
 
 const DELETE_ALL = 'Delete all student data';
@@ -52,11 +53,19 @@ export function StudentDataPanel() {
 
 function DeleteAll() {
   const [step, setStep] = useState<'closed' | 'cancelled' | 'asking' | 'deleted'>('closed');
+  const { left, words } = useDeletionLeft();
   if (step === 'asking') {
-    return <DeleteAllForm onDeleted={() => setStep('deleted')} onCancel={() => setStep('cancelled')} />;
+    return (
+      <DeleteAllForm
+        backupsOwed={left === 'backups'}
+        onDeleted={() => setStep('deleted')}
+        onCancel={() => setStep('cancelled')}
+      />
+    );
   }
   return (
     <>
+      <ErrorText text={words ?? null} />
       <div className="actions">
         <button
           type="button"
@@ -78,9 +87,16 @@ function DeleteAll() {
   );
 }
 
-function DeleteAllForm({ onDeleted, onCancel }: { onDeleted(): void; onCancel(): void }) {
+interface DeleteAllFormProps {
+  /** An earlier deletion left old backups to delete, so the box starts ticked. */
+  backupsOwed: boolean;
+  onDeleted(): void;
+  onCancel(): void;
+}
+
+function DeleteAllForm({ backupsOwed, onDeleted, onCancel }: DeleteAllFormProps) {
   const [passcode, setPasscode] = useState('');
-  const [backupsToo, setBackupsToo] = useState(false);
+  const [backupsToo, setBackupsToo] = useState(backupsOwed);
   const [busy, setBusy] = useState(false);
   const { error, run } = useAction();
   const headingId = useId();

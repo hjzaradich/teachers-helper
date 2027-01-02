@@ -1,3 +1,4 @@
+import { rename, rm, writeFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
 import { completeFirstRun, expect, goTo, loadPractice, test, unlock } from './fixtures';
 
@@ -77,4 +78,62 @@ test('a lock right after the button still ends with it done, and said', async ({
   await unlock(page, 'correct horse');
   await expect(page.getByText(DONE)).toBeVisible();
   expect(await students(page)).toEqual([]);
+});
+
+test('a deletion that did not finish is said after a restart, until pressing again finishes it', async ({
+  launchApp,
+  relaunch,
+}) => {
+  const ctx = await launchApp();
+  await completeFirstRun(ctx, 'correct horse');
+  await withStudents(ctx.page);
+  const { backupDir } = await invoke(ctx.page, 'settings:get');
+  await invoke(ctx.page, 'backup:runNow');
+  // A file where the backup folder was: no backup can be made, so no old one is removed.
+  await rename(backupDir, `${backupDir}-away`);
+  await writeFile(backupDir, '');
+
+  await button(ctx.page, 'Delete all student data').click();
+  await passcode(ctx.page).fill('correct horse');
+  await ctx.page.getByLabel('Delete those backups too').check();
+  await confirm(ctx.page).click();
+  await expect(form(ctx.page)).toContainText('Your earlier backups were not deleted');
+
+  await rm(backupDir);
+  await rename(`${backupDir}-away`, backupDir);
+  const { page } = await relaunch();
+  await unlock(page, 'correct horse');
+  expect(await students(page)).toEqual([]);
+
+  const said = 'Old backups may still hold student data. To finish, open Settings, Student data, and press';
+  const banner = page.getByRole('status').filter({ hasText: said });
+  await expect(banner).toBeVisible();
+
+  // Nothing of it may be on the projector: opening class view, and unlocking while it is up.
+  await page.evaluate(() => void (location.hash = '/class-view/any'));
+  await expect(page.getByRole('heading', { name: 'Class view' })).toBeVisible();
+  await expect(page.getByText('student data')).toHaveCount(0);
+  await invoke(page, 'vault:lock');
+  await expect(page.getByRole('heading', { name: "Teacher's Helper is locked" })).toBeVisible();
+  await expect(page.getByText('student data')).toHaveCount(0);
+  await page.evaluate(() => void (location.hash = '/class-view/any'));
+  await page.getByLabel('Passcode', { exact: true }).fill('correct horse');
+  await button(page, 'Unlock').click();
+  await expect(page.getByRole('heading', { name: 'Class view' })).toBeVisible();
+  // Long enough for a banner to have come, as the one above did.
+  await page.waitForTimeout(500);
+  await expect(page.getByText('student data')).toHaveCount(0);
+  await page.getByRole('link', { name: 'Leave class view' }).click();
+  await expect(banner).toBeVisible();
+
+  await goTo(page, 'Settings');
+  const panel = page.locator('section.panel').filter({ has: page.getByRole('heading', { name: 'Student data' }) });
+  await expect(panel).toContainText(said);
+  await button(page, 'Delete all student data').click();
+  await expect(page.getByLabel('Delete those backups too')).toBeChecked();
+  await passcode(page).fill('correct horse');
+  await confirm(page).click();
+  await expect(page.getByText(DONE)).toBeVisible();
+  await expect(page.getByText(said)).toHaveCount(0);
+  expect(await invoke(page, 'backup:list', {})).toHaveLength(1);
 });

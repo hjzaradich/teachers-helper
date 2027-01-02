@@ -189,7 +189,7 @@ export function registerPeople(context: FeatureContext): void {
     UNLOCKED,
   );
 
-  const deleteStudentData = studentDataDeleter({
+  const studentData = studentDataDeleter({
     vault,
     attachments,
     attachmentsDir: context.paths.attachmentsDir,
@@ -198,9 +198,10 @@ export function registerPeople(context: FeatureContext): void {
   handle(
     'students:deleteAll',
     z.strictObject({ passcode: z.string(), backupsToo: z.boolean() }),
-    (req) => context.holdQuit(deleteStudentData(req)),
+    (req) => context.holdQuit(studentData.remove(req)),
     UNLOCKED,
   );
+  handle('students:deletionLeft', z.void(), () => studentData.left(), UNLOCKED);
 
   handle('practice:status', z.void(), () => ({ loaded: vault.read(hasPractice) }), UNLOCKED);
   handle(

@@ -407,6 +407,25 @@ describe('Delete all student data', () => {
     await next.lock();
   });
 
+  it('tells what is still owed, but not while one is running', async () => {
+    const left = async () => (await value('students:deletionLeft')).left;
+    await fill();
+    expect(await left()).toBeNull();
+    vi.spyOn(vault, 'removeSetAside').mockRejectedValueOnce(new Error('busy'));
+    await deleteAll();
+    expect(await left()).toBe('copies');
+    vi.spyOn(backups, 'run').mockResolvedValueOnce({ ok: false, error: 'The disk is full.' });
+    const running = deleteAll(true);
+    expect(await left()).toBeNull();
+    sent.length = 0;
+    await running;
+    // The screens are told to ask again, as nothing in the data changed at the end.
+    expect(sent.at(-1)).toBe('data:changed');
+    expect(await left()).toBe('backups');
+    expect(await deleteAll(true)).toEqual(DONE);
+    expect(await left()).toBeNull();
+  });
+
   it('keeps the old backups when no new one can be made', async () => {
     await fill();
     const { backup } = await oldCopies();
@@ -428,7 +447,7 @@ describe('Delete all student data', () => {
     await fill();
     const removeAll = vi.spyOn(backups, 'removeAll');
     vi.spyOn(backups, 'run').mockReturnValueOnce(new Promise(() => {}));
-    const remove = studentDataDeleter({
+    const { remove } = studentDataDeleter({
       vault,
       attachments: new Attachments({ dir: paths.attachmentsDir }),
       attachmentsDir: paths.attachmentsDir,

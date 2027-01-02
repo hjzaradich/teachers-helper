@@ -54,7 +54,7 @@ function deleteStudentRows(db: Db, backupsToo: boolean): boolean {
 interface DeleteAllOptions {
   vault: Pick<
     Vault,
-    'verifyPasscode' | 'write' | 'flush' | 'removeSetAside' | 'renewSnapshots' | 'saveForCopy' | 'state' | 'once'
+    'verifyPasscode' | 'read' | 'write' | 'flush' | 'removeSetAside' | 'renewSnapshots' | 'saveForCopy' | 'state' | 'once'
   >;
   attachments: AttachmentStore;
   attachmentsDir: string;
@@ -65,10 +65,22 @@ interface DeleteAllOptions {
 
 type Request = PeopleInvoke['students:deleteAll'][0];
 
-/** What answers `students:deleteAll`. One at a time. Running it again finishes what did not work. */
+/**
+ * What answers `students:deleteAll` and `students:deletionLeft`. One deletion at a time. Running it
+ * again finishes what did not work.
+ */
 export function studentDataDeleter(options: DeleteAllOptions) {
   let running = false;
-  return async ({ passcode, backupsToo }: Request): Promise<{ ok: boolean }> => {
+
+  /** What an earlier deletion still owes. Nothing while one is running, which may yet finish it. */
+  const left = (): PeopleInvoke['students:deletionLeft'][1] => {
+    const kept = options.vault.read((db) =>
+      db.get<{ value: 'backups' | 'copies' }>('SELECT value FROM app_value WHERE key = ?', [UNFINISHED]),
+    );
+    return { left: (!running && kept?.value) || null };
+  };
+
+  const remove = async ({ passcode, backupsToo }: Request): Promise<{ ok: boolean }> => {
     if (running) throw new PlainError('Your student data is already being deleted. Wait for it to finish.');
     if (!options.vault.verifyPasscode(passcode)) return { ok: false };
     running = true;
@@ -77,8 +89,12 @@ export function studentDataDeleter(options: DeleteAllOptions) {
       return { ok: true };
     } finally {
       running = false;
+      // To ask again what is left: the data may not have changed at the end.
+      broadcast('data:changed', { tables: ['app_value'] });
     }
   };
+
+  return { remove, left };
 }
 
 async function deleteAll(options: DeleteAllOptions, backupsToo: boolean): Promise<void> {
