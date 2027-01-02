@@ -37,3 +37,8 @@ Branch `claude/project-thread-mu8xdx`, made from `claude/project-thread-0wl7bf` 
 - Task G4: Ruling: a score row belongs to the assignment, so a student who is in two of its classes is locked as soon as one of the two is Final — else a final score could change — costs a reopen in a rare case.
 - Task G4: Ruling: while names are hidden, comments show `{name}` and can be edited; one that names a classmate is not shown until names are back; notes (N) are off, because a note belongs to a named student — costs a key press to show names.
 - Task G4: Ruling: a class with no students cannot be made Final; an assignment that is Final can still be renamed or deleted, and a comment from it can be saved to the bank — none of these changes a score.
+- Task G4: Ruling: with names hidden, a comment that names someone no longer in the class, or a first name in lower case, still shows — catching these would also hide words such as grace and will — costs a name seen in a rare case.
+- Task G4: Ruling: a note can still be written while a class is Final, because it is not part of the score.
+- Task G4: minor (deferred): for J1 or P3: the note area closes when she moves to another row; NoteForm must keep the half-typed note (its draft does) and no banner of it may show a name while names are hidden.
+- Task G4: minor (deferred): a missing row below the last one that is not marked is reached by mouse or from below only; the sentence about a last name also shows for a middle name; no test for an edit that grows past the limit.
+- Task G4: fix round 1/5 (7 addressed, 0 open; commit bd35d72, diff read by the managing session). Task G4: complete (commits d2c3305..bd35d72)
