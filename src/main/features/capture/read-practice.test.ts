@@ -11,6 +11,7 @@ it.each(practiceClasses.map((c) => [c.title, c] as const))('%s: never puts a not
     name: student.name,
     preferredName: student.preferredName,
     className: title,
+    practice: true,
   }));
   const wrong: string[] = [];
   for (const student of students) {
@@ -30,7 +31,7 @@ it.each(practiceClasses.map((c) => [c.title, c] as const))('%s: never puts a not
 });
 
 it.each(practiceClasses.map((c) => [c.title, c] as const))('%s: asks about a shared first name in a sentence', (title, practice) => {
-  const students = practice.students.map(({ key, name, preferredName }) => ({ id: key, name, preferredName, className: title }));
+  const students = practice.students.map(({ key, name, preferredName }) => ({ id: key, name, preferredName, className: title, practice: true }));
   const firsts = students.map((student) => student.name.split(' ')[0]!);
   for (const first of new Set(firsts.filter((name, i) => firsts.indexOf(name) !== i))) {
     for (const rest of ['was late', 'is late', 'so happy', 'in lab late', 'an excellent lab', 'a bit late', 'had help']) {

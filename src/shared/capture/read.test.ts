@@ -6,6 +6,7 @@ const s = (name: string, preferredName = '', className = 'Period 1'): CaptureStu
   name,
   preferredName,
   className,
+  practice: false,
 });
 const students = [s('Jordan Kim'), s('Jordan Kaur'), s('Ana Ruiz'), s('Maximilian Ott', 'Max'), s("Sam O'Neil"), s('Zoë Hart-Lee')];
 const tags = ['Lab skills', 'Participation', 'Praise', 'Concern'].map((name) => ({ name }));

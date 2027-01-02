@@ -36,3 +36,7 @@ export function openCaptureWindow(): void {
   installNavigationGuard(win, openExternal);
   void win.loadURL(`${APP_ORIGIN}capture.html`);
 }
+
+export function closeCaptureWindow(): void {
+  captureWindow?.close();
+}

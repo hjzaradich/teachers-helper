@@ -1,1 +1,79 @@
 /* Loaded after base.css, so a rule here wins over an equal one there. */
+
+.capture {
+  min-height: 100vh;
+  padding: var(--space-4);
+}
+
+.capture p {
+  margin: 0 0 var(--space-2);
+}
+
+.capture .field {
+  margin-bottom: var(--space-3);
+}
+
+.capture h1 {
+  font-size: var(--text-heading);
+}
+
+.capture .actions {
+  margin-top: var(--space-3);
+}
+
+.capture-line {
+  overflow-wrap: anywhere;
+}
+
+/* Hidden only if the new answer is late. */
+.capture-old {
+  visibility: hidden;
+  transition: visibility 0s 200ms;
+}
+
+.capture-options {
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  list-style: none;
+}
+
+.capture-options li {
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius);
+  cursor: default;
+}
+
+.capture-options kbd {
+  display: inline-block;
+  width: 1.5em;
+}
+
+.capture-options li[aria-selected='true'] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.capture-done {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-2);
+}
+
+.capture-done:has(p:empty) {
+  margin: 0;
+}
+
+.capture-done p {
+  margin: 0;
+}
+
+/* Read out, and not shown. */
+.capture-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

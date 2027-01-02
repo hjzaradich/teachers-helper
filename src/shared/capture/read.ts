@@ -6,7 +6,10 @@ export interface CaptureStudent {
   id: string;
   name: string;
   preferredName: string;
+  /** All of them, joined, if there are several. */
   className: string;
+  /** Made up, for the practice class. */
+  practice: boolean;
 }
 
 export type WhoReading =
