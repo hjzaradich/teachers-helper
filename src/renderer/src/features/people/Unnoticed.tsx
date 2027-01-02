@@ -1,6 +1,7 @@
 import { useId, useRef, useState, type RefObject } from 'react';
 import { Link } from 'react-router';
-import type { PeopleInvoke } from '../../../../shared/contract/people';
+import type { PeopleInvoke, RosterStudent } from '../../../../shared/contract/people';
+import { namesWithCodes } from '../../../../shared/people/labels';
 import { invoke } from '../../api';
 import { ErrorText } from '../../components/ErrorText';
 import { useAction } from '../../hooks/useAction';
@@ -13,7 +14,7 @@ const TITLE = "Who haven't I noticed?";
 const MOST_DAYS = 120;
 
 /** Closed until asked for, so that a class page does not list everyone twice. */
-export function Unnoticed({ classId }: { classId: string }) {
+export function Unnoticed({ classId, students }: { classId: string; students: RosterStudent[] }) {
   const [open, setOpen] = useState(false);
   const title = useRef<HTMLButtonElement>(null);
   return (
@@ -23,29 +24,31 @@ export function Unnoticed({ classId }: { classId: string }) {
           {TITLE}
         </button>
       </h2>
-      {open && <Gaps classId={classId} title={title} />}
+      {open && <Gaps classId={classId} names={namesWithCodes(students)} title={title} />}
     </section>
   );
 }
 
 interface GapsProps {
   classId: string;
+  /** What to call each student of the class, by id. */
+  names: Map<string, string>;
   title: RefObject<HTMLButtonElement | null>;
 }
 
-function Gaps({ classId, title }: GapsProps) {
+function Gaps({ classId, names, title }: GapsProps) {
   const { data, error } = useQuery('notes:unnoticed', { classId }, [
     'class', 'enrolment', 'student', 'note', 'app_value',
   ]);
   return (
     <>
       <ErrorText text={error} />
-      {data && <GapList {...data} title={title} />}
+      {data && <GapList {...data} names={names} title={title} />}
     </>
   );
 }
 
-function GapList({ days, students, title }: PeopleInvoke['notes:unnoticed'][1] & Pick<GapsProps, 'title'>) {
+function GapList({ days, students, names, title }: PeopleInvoke['notes:unnoticed'][1] & Omit<GapsProps, 'classId'>) {
   /** Whose note is being written, as their row was and where it stood. */
   const [noting, setNoting] = useState<{ row: (typeof students)[number]; at: number } | null>(null);
   // One who has left the list, such as by a note from elsewhere, keeps their row until the form is done.
@@ -88,7 +91,9 @@ function GapList({ days, students, title }: PeopleInvoke['notes:unnoticed'][1] &
       )}
       <ul className="people-list" aria-label={TITLE}>
         {rows.map((row, at) => {
-          const { student: { id, name }, lastNoteDay } = row;
+          const { student: { id }, lastNoteDay } = row;
+          // One who has left the class keeps a row only while the form is open.
+          const name = names.get(id) ?? row.student.name;
           return (
             <li key={id}>
               <div className="people-row">

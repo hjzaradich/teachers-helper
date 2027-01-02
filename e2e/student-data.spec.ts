@@ -80,7 +80,7 @@ test('a lock right after the button still ends with it done, and said', async ({
   expect(await students(page)).toEqual([]);
 });
 
-test('a deletion that did not finish is said after a restart, until pressing again finishes it', async ({
+test('a deletion that did not finish is said after a restart, until it is finished', async ({
   launchApp,
   relaunch,
 }) => {
@@ -105,7 +105,7 @@ test('a deletion that did not finish is said after a restart, until pressing aga
   await unlock(page, 'correct horse');
   expect(await students(page)).toEqual([]);
 
-  const said = 'Old backups may still hold student data. To finish, open Settings, Student data, and press';
+  const said = 'Old backups may still hold student data. To finish, open Settings, Student data.';
   const banner = page.getByRole('status').filter({ hasText: said });
   await expect(banner).toBeVisible();
 
@@ -126,14 +126,67 @@ test('a deletion that did not finish is said after a restart, until pressing aga
   await page.getByRole('link', { name: 'Leave class view' }).click();
   await expect(banner).toBeVisible();
 
+  // A class made since, with a student of hers, is hers to keep.
+  await invoke(page, 'classes:create', {
+    name: 'Period 2',
+    students: [{ name: 'Ada Later', sortName: 'Later, Ada' }],
+    schoolOk: true,
+  });
   await goTo(page, 'Settings');
   const panel = page.locator('section.panel').filter({ has: page.getByRole('heading', { name: 'Student data' }) });
   await expect(panel).toContainText(said);
+  await expect(button(page, 'Leave them')).toBeVisible();
   await button(page, 'Delete all student data').click();
-  await expect(page.getByLabel('Delete those backups too')).toBeChecked();
+  await expect(form(page)).toContainText('This deletes every student, also those you added since');
+  await button(page, 'Cancel').click();
+
+  await button(page, 'Finish deleting').click();
+  const finishing = page.getByRole('form', { name: 'Finish deleting' });
+  await expect(passcode(page)).toBeFocused();
+  await passcode(page).fill('wrong horse');
+  await finishing.getByRole('button', { name: 'Finish deleting' }).click();
+  await expect(finishing).toContainText('That passcode is not right, so nothing was deleted.');
   await passcode(page).fill('correct horse');
-  await confirm(page).click();
-  await expect(page.getByText(DONE)).toBeVisible();
+  await finishing.getByRole('button', { name: 'Finish deleting' }).click();
+  await expect(page.getByText('What was left is deleted.')).toBeFocused();
   await expect(page.getByText(said)).toHaveCount(0);
+  await expect(button(page, 'Finish deleting')).toHaveCount(0);
+  expect(await students(page)).toMatchObject([{ name: 'Ada Later' }]);
   expect(await invoke(page, 'backup:list', {})).toHaveLength(1);
+});
+
+test('Leave them takes the note of an unfinished deletion away, and removes nothing', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  await completeFirstRun(ctx, 'correct horse');
+  const { page } = ctx;
+  await withStudents(page);
+  const { backupDir } = await invoke(page, 'settings:get');
+  await invoke(page, 'backup:runNow');
+  await rename(backupDir, `${backupDir}-away`);
+  await writeFile(backupDir, '');
+  await button(page, 'Delete all student data').click();
+  await passcode(page).fill('correct horse');
+  await page.getByLabel('Delete those backups too').check();
+  await confirm(page).click();
+  await expect(form(page)).toContainText('press Finish deleting');
+  await button(page, 'Cancel').click();
+  await rm(backupDir);
+  await rename(`${backupDir}-away`, backupDir);
+  const backups = (await invoke(page, 'backup:list', {})).length;
+
+  await button(page, 'Leave them').click();
+  await expect(page.getByText('Old backups may still hold student data.')).toHaveCount(0);
+  await expect(button(page, 'Leave them')).toHaveCount(0);
+  await expect(button(page, 'Delete all student data')).toBeFocused();
+  expect(await invoke(page, 'backup:list', {})).toHaveLength(backups);
+});
+
+test('Keep it after asking to remove the practice class returns to the button', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  await completeFirstRun(ctx, 'correct horse');
+  const { page } = ctx;
+  await withStudents(page);
+  await button(page, 'Remove the practice class').click();
+  await button(page, 'Keep it').click();
+  await expect(button(page, 'Remove the practice class')).toBeFocused();
 });

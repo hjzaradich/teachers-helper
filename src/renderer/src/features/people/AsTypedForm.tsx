@@ -4,6 +4,7 @@ import { Question } from '../../components/Question';
 import { useAction } from '../../hooks/useAction';
 import { useAutoSave } from '../../hooks/useAutoSave';
 import { onEscape } from '../../on-escape';
+import { useKeepTyping } from './useKeepTyping';
 
 interface AsTyped<T> {
   /** What is there when the form opens. */
@@ -66,11 +67,11 @@ interface AsTypedFormProps {
 export function AsTypedForm({ form, className, label, children }: AsTypedFormProps) {
   const [asking, setAsking] = useState(false);
   const cancelButton = useRef<HTMLButtonElement>(null);
-  const lastField = useRef<HTMLElement>(null);
+  const stay = useKeepTyping(cancelButton);
   const cancel = () => (form.isChanged ? setAsking(true) : form.close());
   const keepTyping = () => {
     setAsking(false);
-    (lastField.current ?? cancelButton.current)?.focus();
+    stay.back();
   };
 
   return (
@@ -82,9 +83,7 @@ export function AsTypedForm({ form, className, label, children }: AsTypedFormPro
         form.done();
       }}
       onKeyDown={onEscape(cancel)}
-      onFocus={({ target }) => {
-        if (target.matches('input, textarea, select')) lastField.current = target;
-      }}
+      onFocus={stay.onFocus}
       noValidate
     >
       {children}

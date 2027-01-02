@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent, type ReactNode } from 'react';
+import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import type { Contact } from '../../../../shared/contract/people';
 import type { ContactMethod } from '../../../../shared/people/types';
 import { invoke } from '../../api';
@@ -6,10 +6,11 @@ import { ErrorText } from '../../components/ErrorText';
 import { Field } from '../../components/Field';
 import { Question } from '../../components/Question';
 import { useAction } from '../../hooks/useAction';
-import { useAutoSave } from '../../hooks/useAutoSave';
 import { useQuery } from '../../hooks/useQuery';
 import { onEscape } from '../../on-escape';
+import { AsTypedForm, useAsTyped } from './AsTypedForm';
 import { useFormDraft, type Fields } from './useFormDraft';
+import { useKeepTyping } from './useKeepTyping';
 
 export const METHOD_WORDS: Record<ContactMethod, string> = {
   phone: 'Phone',
@@ -54,6 +55,8 @@ function NewContact({ studentId, onDone, onAdded, kept }: NewContactProps & { ke
   const draft = useFormDraft('contact', studentId);
   const [asking, setAsking] = useState(false);
   const { error, run } = useAction();
+  const cancelButton = useRef<HTMLButtonElement>(null);
+  const stay = useKeepTyping(cancelButton);
   const isEmpty = (each: Typed) => JSON.stringify(each) === JSON.stringify(EMPTY);
 
   const change = (next: Typed) => {
@@ -78,7 +81,14 @@ function NewContact({ studentId, onDone, onAdded, kept }: NewContactProps & { ke
   const cancel = () => (isEmpty(typed) ? discard() : setAsking(true));
 
   return (
-    <form className="people-note" aria-label="New family contact" onSubmit={save} onKeyDown={onEscape(cancel)} noValidate>
+    <form
+      className="people-note"
+      aria-label="New family contact"
+      onSubmit={save}
+      onKeyDown={onEscape(cancel)}
+      onFocus={stay.onFocus}
+      noValidate
+    >
       <ContactFields typed={typed} onChange={change} dayHelp="Leave empty for today." />
       <ErrorText text={error ?? draft.error} />
       {asking && (
@@ -87,11 +97,14 @@ function NewContact({ studentId, onDone, onAdded, kept }: NewContactProps & { ke
           yes="Discard"
           no="Keep typing"
           onYes={discard}
-          onNo={() => setAsking(false)}
+          onNo={() => {
+            setAsking(false);
+            stay.back();
+          }}
         />
       )}
       <div className="actions">
-        <button type="button" onClick={cancel}>
+        <button type="button" ref={cancelButton} onClick={cancel}>
           Cancel
         </button>
         <button type="submit" className="primary">
@@ -104,50 +117,24 @@ function NewContact({ studentId, onDone, onAdded, kept }: NewContactProps & { ke
 
 /** Changes a contact that is there. Each change is saved as it is typed. */
 export function ContactEditor({ contact, onDone }: { contact: Contact; onDone(): void }) {
-  const { id, studentId } = contact;
-  const send = (typed: Typed) => invoke('contacts:save', { id, studentId, ...typed });
-  const field = useAutoSave({
-    value: JSON.stringify({
-      method: contact.method,
-      topic: contact.topic,
-      outcome: contact.outcome,
-      day: contact.day,
-    }),
+  const { id, studentId, method, topic, outcome, day } = contact;
+  const form = useAsTyped<Typed>({
+    opened: { method, topic, outcome, day },
     target: id,
-    // Without a topic, as while she types a new one, the contact stays as it was.
-    save: (json) => {
-      const typed = JSON.parse(json) as Typed;
-      return typed.topic.trim() ? send(typed) : Promise.resolve();
-    },
+    // An empty topic is not saved: it stays as it was, and the rest of what she types is kept.
+    send: (next, opened) =>
+      invoke('contacts:save', { id, studentId, ...next, topic: next.topic.trim() ? next.topic : opened.topic }),
+    onDone,
   });
-  const typed = JSON.parse(field.text) as Typed;
-  const { error, run } = useAction();
-
-  const done = () =>
-    void run(async () => {
-      await send(typed);
-      onDone();
-    });
-
   return (
-    <form
-      className="people-note"
-      aria-label="Edit family contact"
-      onSubmit={(event) => {
-        event.preventDefault();
-        done();
-      }}
-      onKeyDown={onEscape(() => (typed.topic.trim() ? done() : onDone()))}
-      noValidate
-    >
-      <ContactFields typed={typed} onChange={(next) => field.setText(JSON.stringify(next))} />
-      <ErrorText text={error ?? field.error} />
-      <div className="actions">
-        <button type="submit" className="primary">
-          Done
-        </button>
-      </div>
-    </form>
+    <AsTypedForm form={form} className="people-note" label="Edit family contact">
+      <ContactFields typed={form.typed} onChange={form.change} />
+      {!form.typed.topic.trim() && (
+        <p className="help" role="status">
+          Say what it was about. An empty topic is not saved.
+        </p>
+      )}
+    </AsTypedForm>
   );
 }
 

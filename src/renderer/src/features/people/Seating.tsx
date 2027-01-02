@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
 import type { PeopleInvoke, RosterStudent } from '../../../../shared/contract/people';
+import { namesWithCodes } from '../../../../shared/people/labels';
 import { shownNames } from '../../../../shared/people/names';
 import { fillSeats, MOST_SEATS_EACH_WAY, outsideGrid, type Seat } from '../../../../shared/people/seating';
 import { invoke, messageOf } from '../../api';
@@ -56,6 +57,8 @@ function Chart({ info, students }: ClassDetail) {
   const { id: classId, seatRows: rows, seatCols: cols } = info;
   const names = shownNames(students);
   const nameOf = (studentId: string) => names.get(studentId) ?? '';
+  // In full, with the code where two have one name.
+  const fullNames = namesWithCodes(students);
   const sitting = new Map(students.flatMap((each) => (each.seat ? [[seatKey(each.seat), each] as const] : [])));
   const waiting = students.filter((each) => !each.seat);
 
@@ -265,7 +268,7 @@ function Chart({ info, students }: ClassDetail) {
                 <button
                   type="button"
                   className={held === student.id ? 'people-held' : undefined}
-                  aria-label={student.name}
+                  aria-label={fullNames.get(student.id)}
                   data-student={student.id}
                   onPointerDown={(event) => startPress(event, student.id)}
                   onClick={(event) => byKeyboard(event) && pickUp(student)}
@@ -300,7 +303,7 @@ function Chart({ info, students }: ClassDetail) {
                       className={[student && 'people-taken', student && held === student.id && 'people-held', over && 'people-over']
                         .filter(Boolean)
                         .join(' ')}
-                      aria-label={`${capital(inWords(seat))}: ${student?.name ?? 'empty'}`}
+                      aria-label={`${capital(inWords(seat))}: ${student ? fullNames.get(student.id) : 'empty'}`}
                       data-student={student?.id}
                       tabIndex={tabbable ? 0 : -1}
                       onFocus={() => setCurrent(seat)}
@@ -314,7 +317,7 @@ function Chart({ info, students }: ClassDetail) {
                       <button
                         type="button"
                         className="people-add-note"
-                        aria-label={`Add note for ${student.name}`}
+                        aria-label={`Add note for ${fullNames.get(student.id)}`}
                         onClick={() => openNote(student.id)}
                       >
                         Add note
@@ -327,7 +330,7 @@ function Chart({ info, students }: ClassDetail) {
           </div>
           {noted?.seat && (
             <Beside key={noted.id} at={noted.seat}>
-              <h2>{noted.name}</h2>
+              <h2>{fullNames.get(noted.id)}</h2>
               <NoteForm studentId={noted.id} source="seat" onDone={closeNote} />
             </Beside>
           )}

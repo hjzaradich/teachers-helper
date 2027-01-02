@@ -2,6 +2,7 @@ import { useId, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import type { NoteFilter, PeopleInvoke } from '../../../../shared/contract/people';
 import { isRealDate } from '../../../../shared/dates';
+import { namesWithCodes } from '../../../../shared/people/labels';
 import { ErrorText } from '../../components/ErrorText';
 import { Field } from '../../components/Field';
 import { PracticeNote } from '../../components/PracticeNote';
@@ -111,14 +112,15 @@ function Results({ filter }: { filter: NoteFilter }) {
   const madeUp = new Set(students.data.filter((student) => student.practice).map((student) => student.id));
   const own = found.notes.filter((note) => !madeUp.has(note.studentId));
   const practice = found.notes.filter((note) => madeUp.has(note.studentId));
+  const names = namesWithCodes(students.data);
   return (
     <>
       <ErrorText text={error} />
       {found.notes.length === 0 && <p className="help">No notes found.</p>}
       {found.more && <p className="help">Showing the newest 200. Narrow it down to see others.</p>}
-      {own.length > 0 && <Notes label="Found notes" notes={own} />}
+      {own.length > 0 && <Notes label="Found notes" notes={own} names={names} />}
       {practice.length > 0 && (
-        <Notes label={own.length ? 'Found practice notes' : 'Found notes'} notes={practice}>
+        <Notes label={own.length ? 'Found practice notes' : 'Found notes'} notes={practice} names={names}>
           <PracticeNote />
         </Notes>
       )}
@@ -126,14 +128,22 @@ function Results({ filter }: { filter: NoteFilter }) {
   );
 }
 
-function Notes({ label, notes, children }: { label: string; notes: Found; children?: ReactNode }) {
+interface NotesProps {
+  label: string;
+  notes: Found;
+  /** What to call each student, by id. */
+  names: Map<string, string>;
+  children?: ReactNode;
+}
+
+function Notes({ label, notes, names, children }: NotesProps) {
   return (
     <>
       {children}
       <ul className="people-list" aria-label={label}>
         {notes.map((note) => (
           <li key={note.id}>
-            <Link to={`/classes/students/${note.studentId}`}>{note.studentName}</Link>
+            <Link to={`/classes/students/${note.studentId}`}>{names.get(note.studentId) ?? note.studentName}</Link>
             <p className="people-quiet">{[dayWords(note.day), note.tag?.name].filter(Boolean).join(' · ')}</p>
             <p className="people-text">{note.text}</p>
           </li>

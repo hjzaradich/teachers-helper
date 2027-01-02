@@ -1,4 +1,5 @@
 import type { ElectronApplication, Locator, Page } from '@playwright/test';
+import { UNDO_MS } from '../src/shared/people/undo';
 import { completeFirstRun, expect, failWith, goTo, lastNotes, loadPractice, setNow, test, unlock } from './fixtures';
 
 const HINT = 'Write what you saw. Leave out health, accommodations and discipline.';
@@ -25,6 +26,24 @@ async function open(page: Page, id: string) {
 
 const setIdleSeconds = (app: ElectronApplication, seconds: number) =>
   app.evaluate((_, n) => (globalThis as any).__thTest.setIdleSeconds(n), seconds);
+
+/**
+ * Puts off for an hour the two timers that end the offer to undo, in the window and in the main process,
+ * so that a slow machine does not lose the offer in the middle of a test.
+ */
+async function keepUndoOffered(app: ElectronApplication, page: Page) {
+  const patch = (ms: number) => {
+    const real = globalThis.setTimeout;
+    globalThis.setTimeout = ((run: () => void, delay?: number, ...rest: []) =>
+      real(run, delay === ms ? 3_600_000 : delay, ...rest)) as typeof setTimeout;
+  };
+  await page.evaluate(patch, UNDO_MS);
+  await app.evaluate((_, ms) => {
+    const real = globalThis.setTimeout;
+    globalThis.setTimeout = ((run: () => void, delay?: number, ...rest: []) =>
+      real(run, delay === ms ? 3_600_000 : delay, ...rest)) as typeof setTimeout;
+  }, UNDO_MS);
+}
 
 /** A class of her own with two made-up students, and the page of the first. */
 async function withStudent(page: Page) {
@@ -103,6 +122,9 @@ test('notes are added, undone, edited, deleted, filtered and kept in order', asy
   await addNote(page, 'Set up the microscope alone');
   await undo(page).click();
   await expect(entries(page)).toHaveCount(0);
+  await expect(noteField(page)).toHaveValue('Set up the microscope alone');
+  await button(page, 'Cancel').click();
+  await button(page, 'Discard').click();
 
   await addNote(page, 'Asked a sharp question');
   await setNow(app, '2027-01-06T09:00');
@@ -254,6 +276,7 @@ test('the page edits the student, adds a task, links the sheet and deletes', asy
   await expect(page.getByRole('alertdialog')).toContainText(
     'Delete Ana Ruiz Vale? Their notes, scores, family contacts, work samples and the tasks about them are deleted too.',
   );
+  await expect(page.getByRole('alertdialog')).toContainText('Backups made before now still hold them.');
   await button(page, 'Keep student').click();
   await button(page, 'Delete student').click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Delete student' }).click();
@@ -420,7 +443,8 @@ test('what Done refused is not said about other words, and Keep typing returns t
 test('two things undone in turn can both be taken back, and a digit chooses from a tag button', async ({ launchApp }) => {
   const ctx = await launchApp();
   await completeFirstRun(ctx, 'correct horse');
-  const { page } = ctx;
+  const { app, page } = ctx;
+  await keepUndoOffered(app, page);
   await withStudent(page);
   await addNote(page, 'First note');
   await addNote(page, 'Second note');
@@ -513,6 +537,7 @@ test('a new task and a new tag are still there after a lock', async ({ launchApp
   await expect(taskField).toHaveValue('');
   await taskField.fill('Not this one');
   await button(page, 'Cancel').click();
+  await button(page, 'Discard').click();
   expect(await invoke(page, 'people:getDraft', { form: 'task', studentId: ana })).toBeNull();
   await goTo(page, 'Settings');
   await expect(page.getByLabel('New tag')).toHaveValue('');
@@ -590,6 +615,7 @@ test('what is typed while a draft is being dropped does not bring it back', asyn
   const typeWhileClosing = async (close: string, field: Locator, form: string, studentId: string | null) => {
     await field.fill('Half');
     await button(page, close).click();
+    if (close === 'Cancel') await button(page, 'Discard').click();
     await expect.poll(() => draft(form, studentId)).toBeNull();
     await field.press('End');
     await field.pressSequentially('x');
@@ -781,4 +807,184 @@ test('who has had no note is listed on the class page, and noted there', async (
   await page.keyboard.press('Escape');
   await expect(noteField(page)).toHaveCount(0);
   await expect(button(page, 'Add note for Ana Ruiz')).toBeFocused();
+});
+
+test('Keep typing on the scoring screen returns to the note, so that the next words score nothing', async ({
+  launchApp,
+}) => {
+  const ctx = await launchApp();
+  await completeFirstRun(ctx, 'correct horse', { practice: true });
+  const { page } = ctx;
+  await goTo(page, 'Grading');
+  const lab = 'Gel electrophoresis lab report';
+  await page.getByRole('listitem', { name: lab }).getByRole('link', { name: /Period 1/ }).click();
+  await expect(heading(page, lab)).toBeVisible();
+  /** The first student's sheet, as it is kept. */
+  const sheet = async () => {
+    const assignment = (await invoke(page, 'assignments:list')).find((a: any) => a.title === lab);
+    const scores = await invoke(page, 'scores:get', { assignmentId: assignment.id, classId: assignment.classes[0].id });
+    return scores.entries[0];
+  };
+  const untouched = await sheet();
+  await page.keyboard.press('3');
+  await expect.poll(sheet).not.toEqual(untouched);
+  const scored = await sheet();
+
+  await page.keyboard.press('n');
+  await expect(noteField(page)).toBeFocused();
+  await page.keyboard.type('Measured');
+  await page.keyboard.press('Escape');
+  await expect(button(page, 'Keep typing')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await page.keyboard.type(' and 2 more');
+  await expect(noteField(page)).toHaveValue('Measured and 2 more');
+  await page.keyboard.press('ControlOrMeta+Enter');
+  await expect(noteField(page)).toHaveCount(0);
+  expect((await lastNotes(page, scored.student.id)).map((note) => note.text)).toContain('Measured and 2 more');
+  expect(await sheet()).toEqual(scored);
+});
+
+test('Keep typing returns to the field of a new contact and of a task, which asks before it is dropped', async ({
+  launchApp,
+}) => {
+  const ctx = await launchApp();
+  await completeFirstRun(ctx, 'correct horse');
+  const { page } = ctx;
+  const { ana } = await withStudent(page);
+  const forms = [
+    { open: 'Add family contact', field: page.getByLabel('Outcome'), form: 'contact' },
+    { open: 'Add a task', field: page.getByLabel('Task', { exact: true }), form: 'task' },
+  ];
+  for (const { open: name, field, form } of forms) {
+    await button(page, name).click();
+    await field.fill('Call');
+    for (const leave of [() => page.keyboard.press('Escape'), () => button(page, 'Cancel').click()]) {
+      await field.focus();
+      await leave();
+      await expect(page.getByRole('alertdialog')).toContainText('What you typed is lost.');
+      await button(page, 'Keep typing').click();
+      await expect(field).toBeFocused();
+    }
+    await button(page, 'Cancel').click();
+    await button(page, 'Discard').click();
+    await expect(field).toHaveCount(0);
+    expect(await invoke(page, 'people:getDraft', { form, studentId: ana })).toBeNull();
+  }
+  // With nothing typed there is nothing to ask.
+  await button(page, 'Add a task').click();
+  await page.keyboard.press('Escape');
+  await expect(page.getByLabel('Task', { exact: true })).toHaveCount(0);
+});
+
+test('an edit of a contact has Cancel, and holds back only an empty topic', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  await completeFirstRun(ctx, 'correct horse');
+  const { page } = ctx;
+  const { ana } = await withStudent(page);
+  await invoke(page, 'contacts:save', {
+    id: null, studentId: ana, method: 'phone', topic: 'Goggles', outcome: '', day: '2027-01-05',
+  });
+  const kept = async () =>
+    (await invoke(page, 'students:timeline', { id: ana })).find((e: any) => e.kind === 'contact').contact;
+  const topic = page.getByLabel('What it was about');
+  const outcome = page.getByLabel('Outcome');
+  const said = page.getByText('Say what it was about. An empty topic is not saved.');
+  const edit = () => entry(page, 'Goggles').getByRole('button', { name: 'Edit' }).click();
+
+  await edit();
+  await topic.fill('');
+  await expect(said).toBeVisible();
+  await outcome.fill('Will bring them');
+  await expect.poll(kept).toMatchObject({ topic: 'Goggles', outcome: 'Will bring them' });
+  await lockWhenIdle(ctx);
+  await open(page, ana);
+  await expect(entry(page, 'Goggles')).toContainText('Outcome: Will bring them');
+
+  await edit();
+  await outcome.fill('Something else');
+  await page.getByLabel('How').selectOption('email');
+  await expect.poll(kept).toMatchObject({ method: 'email', outcome: 'Something else' });
+  await discardChanges(page);
+  await expect(topic).toHaveCount(0);
+  expect(await kept()).toMatchObject({ method: 'phone', topic: 'Goggles', outcome: 'Will bring them' });
+
+  // Done with an empty topic keeps the old one and the rest.
+  await edit();
+  await topic.fill('');
+  await outcome.fill('Brought them');
+  await button(page, 'Done').click();
+  await expect(topic).toHaveCount(0);
+  expect(await kept()).toMatchObject({ topic: 'Goggles', outcome: 'Brought them' });
+});
+
+test('after a save the focus is on Add note, and Undo puts the note back in the form', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  await completeFirstRun(ctx, 'correct horse');
+  const { app, page } = ctx;
+  await keepUndoOffered(app, page);
+  const { ana } = await withStudent(page);
+
+  await button(page, 'Add note').click();
+  await noteField(page).fill('Wired the gel');
+  await tag(page, 'Praise').click();
+  await button(page, 'Save note').click();
+  await expect(entry(page, 'Wired the gel')).toBeVisible();
+  await expect(undoOf(page, 'Note saved.')).toBeVisible();
+  await expect(button(page, 'Add note')).toBeFocused();
+  // Typing on takes nothing back.
+  await page.keyboard.type('and then');
+  await expect(entries(page)).toHaveCount(1);
+
+  // The typing may have opened the form, as the space bar does on a button.
+  await button(page, 'Add note').click();
+  await noteField(page).fill('Since then');
+  await undoOf(page, 'Note saved.').click();
+  await expect(entries(page)).toHaveCount(0);
+  await expect(noteField(page)).toHaveValue('Wired the gel\nSince then');
+  await expect(noteField(page)).toBeFocused();
+  await expect(tag(page, 'Praise')).toHaveAttribute('aria-pressed', 'true');
+  expect(await invoke(page, 'notes:getDraft', { studentId: ana })).toMatchObject({ text: 'Wired the gel\nSince then' });
+
+  await button(page, 'Cancel').click();
+  await button(page, 'Discard').click();
+  await button(page, 'Add family contact').click();
+  await page.getByLabel('What it was about').fill('Homework');
+  await button(page, 'Save contact').click();
+  await expect(undoOf(page, 'Contact added.')).toBeVisible();
+  await expect(button(page, 'Add family contact')).toBeFocused();
+});
+
+test('two students with one name are told apart by their codes', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  await completeFirstRun(ctx, 'correct horse');
+  const { page } = ctx;
+  const named = (name: string) => ({ name, sortName: name });
+  const { id } = await invoke(page, 'classes:create', {
+    name: 'Period 1',
+    students: [named('Jordan Kim'), named('Jordan Kim'), named('Bo Lind')],
+    schoolOk: true,
+  });
+  const { students } = await invoke(page, 'classes:get', { id });
+  const labels = students
+    .filter((s: any) => s.name === 'Jordan Kim')
+    .map((s: any) => `Jordan Kim (${s.code})`);
+
+  await goTo(page, 'Classes');
+  await page.getByRole('link', { name: 'Period 1', exact: true }).click();
+  await button(page, "Who haven't I noticed?").click();
+  const gaps = page.getByRole('list', { name: "Who haven't I noticed?" });
+  await expect(gaps.getByRole('link', { name: 'Bo Lind', exact: true })).toBeVisible();
+  for (const label of labels) {
+    await expect(gaps.getByRole('link', { name: label, exact: true })).toBeVisible();
+    await expect(gaps.getByRole('button', { name: `Add note for ${label}`, exact: true })).toBeVisible();
+  }
+
+  for (const student of students) {
+    await invoke(page, 'notes:add', { studentId: student.id, tagId: null, text: 'Seen', source: 'page' });
+  }
+  await page.getByRole('link', { name: 'Find notes' }).click();
+  await expect(found(page)).toHaveCount(3);
+  for (const label of [...labels, 'Bo Lind']) {
+    await expect(found(page).getByRole('link', { name: label, exact: true })).toBeVisible();
+  }
 });

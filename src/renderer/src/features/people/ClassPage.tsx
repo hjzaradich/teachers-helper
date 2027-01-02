@@ -16,6 +16,7 @@ import { AsTypedForm, EmptyName, useAsTyped } from './AsTypedForm';
 import { NameList, useRoster } from './NameList';
 import { namesToSave, StudentNameFields } from './StudentNameFields';
 import { Unnoticed } from './Unnoticed';
+import { useKeepTyping } from './useKeepTyping';
 import { useRosterDraft, type RosterDraft } from './useRosterDraft';
 
 type ClassDetail = PeopleInvoke['classes:get'][1];
@@ -53,7 +54,7 @@ function ClassContent({ info, students, former }: ClassDetail) {
         <Link to={`/classes/notes?class=${id}`}>Find notes</Link>
       </nav>
       <CodeList id={id} />
-      <Unnoticed key={id} classId={id} />
+      <Unnoticed key={id} classId={id} students={students} />
       <Students classId={id} practice={practice} students={students} />
       {former.length > 0 && <Former classId={id} former={former} />}
     </>
@@ -134,7 +135,7 @@ async function deleteQuestion(id: string, name: string): Promise<string> {
   if (all.length === 0) return `Delete “${name}”? It has no students.`;
   if (deleted === 0) return `Delete “${name}”? No student is deleted with it, because each is in another class.`;
   const who = deleted === 1 ? '1 student is' : `${deleted} students are`;
-  return `Delete “${name}”? ${who} in no other class and ${deleted === 1 ? 'is' : 'are'} deleted with it, with their notes, scores and work samples. You cannot get them back.`;
+  return `Delete “${name}”? ${who} in no other class and ${deleted === 1 ? 'is' : 'are'} deleted with it, with their notes, scores and work samples. You cannot get them back. Backups made before now still hold them.`;
 }
 
 function RenameClass({ id, name, onDone }: { id: string; name: string; onDone(): void }) {
@@ -246,6 +247,8 @@ function AddForm({ classId, practice, students, onDone, kept }: AddStudentsProps
   const [asking, setAsking] = useState(false);
   const { roster, error: loadError } = useRoster(form, practice);
   const { error, run } = useAction();
+  const cancelButton = useRef<HTMLButtonElement>(null);
+  const stay = useKeepTyping(cancelButton);
   const type = (next: RosterForm) => {
     setForm(next);
     kept.keep('', next);
@@ -274,7 +277,7 @@ function AddForm({ classId, practice, students, onDone, kept }: AddStudentsProps
     });
   };
   return (
-    <form onSubmit={save} onKeyDown={onEscape(cancel)}>
+    <form onSubmit={save} onKeyDown={onEscape(cancel)} onFocus={stay.onFocus}>
       <NameList form={form} onChange={type} roster={roster} />
       <ErrorText text={error ?? kept.error ?? loadError} />
       {asking && (
@@ -283,11 +286,14 @@ function AddForm({ classId, practice, students, onDone, kept }: AddStudentsProps
           yes="Discard"
           no="Keep typing"
           onYes={discard}
-          onNo={() => setAsking(false)}
+          onNo={() => {
+            setAsking(false);
+            stay.back();
+          }}
         />
       )}
       <div className="actions">
-        <button type="button" onClick={cancel}>
+        <button type="button" ref={cancelButton} onClick={cancel}>
           Cancel
         </button>
         <button type="submit" className="primary">

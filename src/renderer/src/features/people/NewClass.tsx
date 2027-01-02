@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { EMPTY_ROSTER, rosterEntries, type RosterForm } from '../../../../shared/people/roster';
 import { invoke } from '../../api';
@@ -9,6 +9,7 @@ import { useAction } from '../../hooks/useAction';
 import { useQuery } from '../../hooks/useQuery';
 import { onEscape } from '../../on-escape';
 import { NameList, useRoster } from './NameList';
+import { useKeepTyping } from './useKeepTyping';
 import { useRosterDraft, type RosterDraft } from './useRosterDraft';
 
 export function NewClass() {
@@ -33,6 +34,8 @@ function NewClassForm({ kept }: { kept: RosterDraft }) {
   const { roster, error: loadError } = useRoster(form, false);
   const { error, run } = useAction();
   const navigate = useNavigate();
+  const cancelButton = useRef<HTMLButtonElement>(null);
+  const stay = useKeepTyping(cancelButton);
 
   const save = (event: FormEvent) => {
     event.preventDefault();
@@ -61,7 +64,7 @@ function NewClassForm({ kept }: { kept: RosterDraft }) {
     <main className="screen">
       <h1>New class</h1>
       {/* noValidate: the main process says what is missing, in our words. */}
-      <form className="people-new" onSubmit={save} onKeyDown={onEscape(cancel)} noValidate>
+      <form className="people-new" onSubmit={save} onKeyDown={onEscape(cancel)} onFocus={stay.onFocus} noValidate>
         {confirmed.data === false && (
           <>
             <p>Before you enter real students, check that your school allows it.</p>
@@ -80,11 +83,14 @@ function NewClassForm({ kept }: { kept: RosterDraft }) {
             yes="Discard"
             no="Keep typing"
             onYes={leave}
-            onNo={() => setAsking(false)}
+            onNo={() => {
+              setAsking(false);
+              stay.back();
+            }}
           />
         )}
         <div className="actions">
-          <button type="button" onClick={cancel}>
+          <button type="button" ref={cancelButton} onClick={cancel}>
             Cancel
           </button>
           <button type="submit" className="primary">

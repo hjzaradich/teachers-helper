@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useId, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import type { Student } from '../../../../shared/contract/people';
+import type { Note, Student } from '../../../../shared/contract/people';
 import { UNDO_MS } from '../../../../shared/people/undo';
 import { invoke } from '../../api';
 import { ErrorText } from '../../components/ErrorText';
@@ -17,6 +17,7 @@ import { NoteForm } from './NoteForm';
 import { namesToSave, StudentNameFields } from './StudentNameFields';
 import { Timeline } from './Timeline';
 import { useFormDraft, type Fields } from './useFormDraft';
+import { useKeepTyping } from './useKeepTyping';
 import './style.css';
 
 // Everything that the timeline is made from.
@@ -46,6 +47,8 @@ interface Undoable {
   /** Counts up, so that the next one is told from this one even if it says the same. */
   turn: number;
   done: string;
+  /** Of a deletion, whose Undo takes the focus from what has just gone. */
+  deletion: boolean;
   undo(): Promise<void>;
 }
 
@@ -63,30 +66,47 @@ function StudentContent({ student }: { student: Student }) {
   const [taskAdded, setTaskAdded] = useState(false);
   const [undoables, setUndoables] = useState<Undoable[]>([]);
   const { error, run } = useAction();
+  // Counts up, so that the note form is made anew with a note that was put back into it.
+  const [putBack, setPutBack] = useState(0);
+  const noteButton = useRef<HTMLButtonElement>(null);
+  const contactButton = useRef<HTMLButtonElement>(null);
   const addingNote = noting ?? !!unsaved.data;
   const addingContact = contacting ?? !!unsavedContact.data;
   const addingTask = tasking ?? !!unsavedTask.data;
 
-  const offerUndo = (done: string, undo: () => Promise<void>) =>
-    setUndoables((last) => [...last, { turn: (last.at(-1)?.turn ?? 0) + 1, done, undo }]);
+  const offerUndo = (offer: Omit<Undoable, 'turn'>) =>
+    setUndoables((last) => [...last, { turn: (last.at(-1)?.turn ?? 0) + 1, ...offer }]);
   const gone = useCallback((turn: number) => setUndoables((last) => last.filter((each) => each.turn !== turn)), []);
   const remove = (kind: 'note' | 'contact', entryId: string) =>
     void run(async () => {
       await invoke(`${kind}s:delete`, { id: entryId });
-      offerUndo(kind === 'note' ? 'Note deleted.' : 'Contact deleted.', () =>
-        invoke(`${kind}s:undoDelete`, { id: entryId }),
-      );
+      offerUndo({
+        done: kind === 'note' ? 'Note deleted.' : 'Contact deleted.',
+        deletion: true,
+        undo: () => invoke(`${kind}s:undoDelete`, { id: entryId }),
+      });
     });
+
+  /** Puts a note just saved back into the form, before anything she has typed since. */
+  const takeBack = async (note: Note) => {
+    const since = await invoke('notes:getDraft', { studentId: id });
+    const text = since?.text ? `${note.text}\n${since.text}` : note.text;
+    // The words are kept before the note goes, so that they are never nowhere.
+    await invoke('notes:setDraft', { studentId: id, text, tagId: note.tag?.id ?? since?.tagId ?? null });
+    await invoke('notes:delete', { id: note.id });
+    setPutBack((times) => times + 1);
+    setNoting(true);
+  };
 
   return (
     <>
       <Heading student={student} />
       {student.practice && <PracticeNote />}
       <div className="people-buttons people-actions">
-        <button type="button" onClick={() => setNoting(true)}>
+        <button type="button" ref={noteButton} onClick={() => setNoting(true)}>
           Add note
         </button>
-        <button type="button" onClick={() => setContacting(true)}>
+        <button type="button" ref={contactButton} onClick={() => setContacting(true)}>
           Add family contact
         </button>
         <button
@@ -102,17 +122,29 @@ function StudentContent({ student }: { student: Student }) {
       </div>
       {addingNote && (
         <NoteForm
+          key={putBack}
           studentId={id}
           source="page"
           onDone={() => setNoting(false)}
-          onSaved={(note) => offerUndo('Note saved.', () => invoke('notes:delete', { id: note.id }))}
+          onSaved={(note) => {
+            offerUndo({ done: 'Note saved.', deletion: false, undo: () => takeBack(note) });
+            // Not to Undo, where what she types next would take the note back.
+            noteButton.current?.focus();
+          }}
         />
       )}
       {addingContact && (
         <NewContactForm
           studentId={id}
           onDone={() => setContacting(false)}
-          onAdded={(contactId) => offerUndo('Contact added.', () => invoke('contacts:delete', { id: contactId }))}
+          onAdded={(contactId) => {
+            offerUndo({
+              done: 'Contact added.',
+              deletion: false,
+              undo: () => invoke('contacts:delete', { id: contactId }),
+            });
+            contactButton.current?.focus();
+          }}
         />
       )}
       {addingTask && (
@@ -157,7 +189,7 @@ interface UndoLineProps {
 }
 
 /** One thing that can be taken back, for a few seconds from when it appears. */
-function UndoLine({ undoable: { turn, done }, onUndo, onGone }: UndoLineProps) {
+function UndoLine({ undoable: { turn, done, deletion }, onUndo, onGone }: UndoLineProps) {
   const textId = useId();
   useEffect(() => {
     const timer = setTimeout(() => onGone(turn), UNDO_MS);
@@ -167,8 +199,7 @@ function UndoLine({ undoable: { turn, done }, onUndo, onGone }: UndoLineProps) {
   return (
     <p className="people-undo">
       <span id={textId}>{done}</span>{' '}
-      {/* It takes the focus from what has just gone. */}
-      <button type="button" autoFocus aria-describedby={textId} onClick={onUndo}>
+      <button type="button" autoFocus={deletion} aria-describedby={textId} onClick={onUndo}>
         Undo
       </button>
     </p>
@@ -218,7 +249,7 @@ function Heading({ student }: { student: Student }) {
       {step === 'editing' && <EditDetails student={student} onDone={close} />}
       {step === 'deleting' && (
         <Question
-          text={`Delete ${name}? Their notes, scores, family contacts, work samples and the tasks about them are deleted too. You cannot get them back.`}
+          text={`Delete ${name}? Their notes, scores, family contacts, work samples and the tasks about them are deleted too. You cannot get them back. Backups made before now still hold them.`}
           yes="Delete student"
           no="Keep student"
           onYes={() => void remove()}
@@ -277,6 +308,9 @@ function NewTask({ studentId, onAdded, onCancel, kept }: TaskFormProps & { kept:
   const [typed, setTyped] = useState({ title: kept?.title ?? '', dueDate: kept?.dueDate ?? '' });
   const draft = useFormDraft('task', studentId);
   const { error, run } = useAction();
+  const [asking, setAsking] = useState(false);
+  const cancelButton = useRef<HTMLButtonElement>(null);
+  const stay = useKeepTyping(cancelButton);
   const change = (next: Partial<typeof typed>) => {
     const all = { ...typed, ...next };
     setTyped(all);
@@ -291,14 +325,16 @@ function NewTask({ studentId, onAdded, onCancel, kept }: TaskFormProps & { kept:
       onAdded();
     });
   };
-  const cancel = () =>
+  const discard = () =>
     void run(async () => {
+      setAsking(false);
       await draft.drop();
       onCancel();
     });
+  const cancel = () => (typed.title || typed.dueDate ? setAsking(true) : discard());
 
   return (
-    <form className="narrow-form" onSubmit={save} onKeyDown={onEscape(cancel)} noValidate>
+    <form className="narrow-form" onSubmit={save} onKeyDown={onEscape(cancel)} onFocus={stay.onFocus} noValidate>
       <Field
         label="Task"
         type="text"
@@ -309,8 +345,20 @@ function NewTask({ studentId, onAdded, onCancel, kept }: TaskFormProps & { kept:
       />
       <Field label="Due date" type="date" value={typed.dueDate} onChange={(dueDate) => change({ dueDate })} />
       <ErrorText text={error ?? draft.error} />
+      {asking && (
+        <Question
+          text="Discard this task? What you typed is lost."
+          yes="Discard"
+          no="Keep typing"
+          onYes={discard}
+          onNo={() => {
+            setAsking(false);
+            stay.back();
+          }}
+        />
+      )}
       <div className="actions">
-        <button type="button" onClick={cancel}>
+        <button type="button" ref={cancelButton} onClick={cancel}>
           Cancel
         </button>
         <button type="submit" className="primary">

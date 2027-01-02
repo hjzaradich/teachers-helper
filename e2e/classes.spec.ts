@@ -188,6 +188,7 @@ test('a student in two classes, renaming, leaving and coming back, and deleting'
   await expect(page.getByRole('alertdialog')).toContainText(
     'Delete “Period 6”? 2 students are in no other class and are deleted with it',
   );
+  await expect(page.getByRole('alertdialog')).toContainText('Backups made before now still hold them.');
   await page.getByRole('alertdialog').getByRole('button', { name: 'Delete class' }).click();
   await expect(heading(page, 'Classes')).toBeVisible();
   await expect(page.getByRole('link', { name: /Period/ })).toHaveText(['Period 1']);
@@ -411,4 +412,31 @@ test('a rename that cannot be opened can be closed', async ({ launchApp }) => {
     await expect(page.getByRole('alert')).toHaveCount(0);
     await expect(button(page, 'Rename Ana Ruiz')).toBeFocused();
   }
+});
+
+test('Keep typing returns to the field of a new class and of names to add', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  const { page } = ctx;
+  await completeFirstRun(ctx, 'correct horse');
+  const keepTyping = async (field: ReturnType<Page['getByLabel']>) => {
+    for (const leave of [() => page.keyboard.press('Escape'), () => button(page, 'Cancel').click()]) {
+      await field.focus();
+      await leave();
+      await button(page, 'Keep typing').click();
+      await expect(field).toBeFocused();
+    }
+  };
+  await goTo(page, 'Classes');
+  await button(page, 'New class').click();
+  await page.getByLabel('Class name').fill('Period 1');
+  await keepTyping(page.getByLabel('Class name'));
+  await page.getByLabel('Names, one on a line').fill('Cy Zhou');
+  await keepTyping(page.getByLabel('Names, one on a line'));
+  await page.getByLabel('My school allows me to keep class records in this app').check();
+  await button(page, 'Save class').click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Period 1' })).toBeVisible();
+
+  await button(page, 'Add students').click();
+  await page.getByLabel('Names, one on a line').fill('Bo Lind');
+  await keepTyping(page.getByLabel('Names, one on a line'));
 });

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { invoke, messageOf } from '../../api';
 import { clearBanner, showBanner } from '../../components/Banners';
 import { ErrorText } from '../../components/ErrorText';
@@ -8,10 +8,13 @@ import { useAction } from '../../hooks/useAction';
 import { useQuery } from '../../hooks/useQuery';
 import { onEscape } from '../../on-escape';
 import { useDeletionLeft } from './deletion-left';
+import { useKeepTyping } from './useKeepTyping';
 import './style.css';
 
 const DELETE_ALL = 'Delete all student data';
 const DELETED = 'All student data is deleted.';
+const FINISH = 'Finish deleting';
+const FINISHED = 'What was left is deleted.';
 const WRONG_PASSCODE = 'That passcode is not right, so nothing was deleted.';
 const BANNER = 'student-data';
 
@@ -22,6 +25,8 @@ export function StudentDataPanel() {
   const status = useQuery('practice:status', undefined, ['class', 'student', 'assignment']);
   const [asking, setAsking] = useState(false);
   const { error, run } = useAction();
+  const removeButton = useRef<HTMLButtonElement>(null);
+  const stay = useKeepTyping(removeButton);
   const remove = () =>
     run(async () => {
       setAsking(false);
@@ -32,7 +37,7 @@ export function StudentDataPanel() {
       <h2>Student data</h2>
       {status.data?.loaded === false && <p className="help">The practice class is not loaded.</p>}
       {status.data?.loaded && (
-        <button type="button" onClick={() => setAsking(true)}>
+        <button type="button" ref={removeButton} onClick={() => setAsking(true)}>
           Remove the practice class
         </button>
       )}
@@ -42,7 +47,10 @@ export function StudentDataPanel() {
           yes="Remove it"
           no="Keep it"
           onYes={() => void remove()}
-          onNo={() => setAsking(false)}
+          onNo={() => {
+            setAsking(false);
+            stay.back();
+          }}
         />
       )}
       <ErrorText text={error ?? status.error} />
@@ -51,36 +59,54 @@ export function StudentDataPanel() {
   );
 }
 
+type Step = 'closed' | 'cancelled' | 'deleting' | 'deleted' | 'finishing' | 'finished';
+
 function DeleteAll() {
-  const [step, setStep] = useState<'closed' | 'cancelled' | 'asking' | 'deleted'>('closed');
+  const [step, setStep] = useState<Step>('closed');
   const { left, words } = useDeletionLeft();
-  if (step === 'asking') {
-    return (
-      <DeleteAllForm
-        backupsOwed={left === 'backups'}
-        onDeleted={() => setStep('deleted')}
-        onCancel={() => setStep('cancelled')}
-      />
-    );
+  const { error, run } = useAction();
+  const deleteButton = useRef<HTMLButtonElement>(null);
+  // Back on the button that opened the form she cancelled.
+  useEffect(() => {
+    if (step === 'cancelled') deleteButton.current?.focus();
+  }, [step]);
+  const leave = () =>
+    run(async () => {
+      await invoke('students:leaveDeletion', undefined);
+      deleteButton.current?.focus(); // the button that stays
+    });
+  const open = (next: Step) => () => {
+    clearBanner(BANNER);
+    setStep(next);
+  };
+  const cancel = () => setStep('cancelled');
+
+  if (step === 'deleting') {
+    return <DeleteAllForm owed={left} onDeleted={() => setStep('deleted')} onCancel={cancel} />;
   }
+  if (step === 'finishing') return <FinishForm onFinished={() => setStep('finished')} onCancel={cancel} />;
   return (
     <>
       <ErrorText text={words ?? null} />
+      <ErrorText text={error} />
+      {left && (
+        <div className="actions">
+          <button type="button" onClick={open('finishing')}>
+            {FINISH}
+          </button>
+          <button type="button" onClick={() => void leave()}>
+            Leave them
+          </button>
+        </div>
+      )}
       <div className="actions">
-        <button
-          type="button"
-          ref={step === 'cancelled' ? focus : undefined}
-          onClick={() => {
-            clearBanner(BANNER);
-            setStep('asking');
-          }}
-        >
+        <button type="button" ref={deleteButton} onClick={open('deleting')}>
           {DELETE_ALL}
         </button>
       </div>
-      {step === 'deleted' && (
+      {(step === 'deleted' || step === 'finished') && (
         <p className="changed" role="status" tabIndex={-1} ref={focus}>
-          {DELETED}
+          {step === 'deleted' ? DELETED : FINISHED}
         </p>
       )}
     </>
@@ -88,50 +114,29 @@ function DeleteAll() {
 }
 
 interface DeleteAllFormProps {
-  /** An earlier deletion left old backups to delete, so the box starts ticked. */
-  backupsOwed: boolean;
+  /** What an earlier deletion left. Old backups to delete start the box ticked. */
+  owed: 'backups' | 'copies' | null;
   onDeleted(): void;
   onCancel(): void;
 }
 
-function DeleteAllForm({ backupsOwed, onDeleted, onCancel }: DeleteAllFormProps) {
-  const [passcode, setPasscode] = useState('');
-  const [backupsToo, setBackupsToo] = useState(backupsOwed);
-  const [busy, setBusy] = useState(false);
-  const { error, run } = useAction();
-  const headingId = useId();
-  const errorId = useId();
-  // A lock takes this off the page while it still waits. What she must know then goes to a banner.
-  const onPage = useRef(true);
-  useEffect(() => {
-    onPage.current = true;
-    return () => void (onPage.current = false);
-  }, []);
-
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    void run(async () => {
-      setBusy(true);
-      try {
-        const { ok } = await invoke('students:deleteAll', { passcode, backupsToo });
-        if (!onPage.current) showBanner(BANNER, ok ? DELETED : WRONG_PASSCODE);
-        else if (!ok) return WRONG_PASSCODE;
-        else onDeleted();
-      } catch (thrown) {
-        if (!onPage.current) showBanner(BANNER, messageOf(thrown));
-        throw thrown;
-      } finally {
-        setBusy(false);
-      }
-    });
-  };
-  const cancel = () => {
-    if (!busy) onCancel();
-  };
-
+function DeleteAllForm({ owed, onDeleted, onCancel }: DeleteAllFormProps) {
+  const [backupsToo, setBackupsToo] = useState(owed === 'backups');
   return (
-    <form className="narrow-form" aria-labelledby={headingId} onSubmit={submit} onKeyDown={onEscape(cancel)}>
-      <h3 id={headingId}>{DELETE_ALL}</h3>
+    <PasscodeForm
+      title={DELETE_ALL}
+      submitLabel="Delete all student data for good"
+      done={DELETED}
+      send={(passcode) => invoke('students:deleteAll', { passcode, backupsToo })}
+      onDone={onDeleted}
+      onCancel={onCancel}
+    >
+      {owed && (
+        <p>
+          This deletes every student, also those you added since the deletion that has not finished. To delete only what
+          that one left, press Cancel and then {FINISH}.
+        </p>
+      )}
       <p>
         This deletes, for good: every student, with their notes, scores, family contacts, work samples and conference
         sheets, and the tasks about a student. What you have half typed about students goes too, and no assignment stays
@@ -155,6 +160,77 @@ function DeleteAllForm({ backupsOwed, onDeleted, onCancel }: DeleteAllFormProps)
         your backup folder are deleted. Copies of backups that you keep somewhere else are yours to delete, and so are
         exports and PDFs that you saved yourself.
       </p>
+    </PasscodeForm>
+  );
+}
+
+function FinishForm({ onFinished, onCancel }: { onFinished(): void; onCancel(): void }) {
+  return (
+    <PasscodeForm
+      title={FINISH}
+      submitLabel={FINISH}
+      done={FINISHED}
+      send={(passcode) => invoke('students:finishDeletion', { passcode })}
+      onDone={onFinished}
+      onCancel={onCancel}
+    >
+      <p>
+        This deletes only what the deletion left behind: old files of the students who were deleted, and the backups if
+        they were to go too, once a new one is made. No student you have now is deleted.
+      </p>
+    </PasscodeForm>
+  );
+}
+
+interface PasscodeFormProps {
+  title: string;
+  submitLabel: string;
+  /** What to say once it has worked. */
+  done: string;
+  send(passcode: string): Promise<{ ok: boolean }>;
+  onDone(): void;
+  onCancel(): void;
+  children: ReactNode;
+}
+
+function PasscodeForm({ title, submitLabel, done, send, onDone, onCancel, children }: PasscodeFormProps) {
+  const [passcode, setPasscode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const { error, run } = useAction();
+  const headingId = useId();
+  const errorId = useId();
+  // A lock takes this off the page while it still waits. What she must know then goes to a banner.
+  const onPage = useRef(true);
+  useEffect(() => {
+    onPage.current = true;
+    return () => void (onPage.current = false);
+  }, []);
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    void run(async () => {
+      setBusy(true);
+      try {
+        const { ok } = await send(passcode);
+        if (!onPage.current) showBanner(BANNER, ok ? done : WRONG_PASSCODE);
+        else if (!ok) return WRONG_PASSCODE;
+        else onDone();
+      } catch (thrown) {
+        if (!onPage.current) showBanner(BANNER, messageOf(thrown));
+        throw thrown;
+      } finally {
+        setBusy(false);
+      }
+    });
+  };
+  const cancel = () => {
+    if (!busy) onCancel();
+  };
+
+  return (
+    <form className="narrow-form" aria-labelledby={headingId} onSubmit={submit} onKeyDown={onEscape(cancel)}>
+      <h3 id={headingId}>{title}</h3>
+      {children}
       <Field
         label="Your passcode"
         value={passcode}
@@ -169,7 +245,7 @@ function DeleteAllForm({ backupsOwed, onDeleted, onCancel }: DeleteAllFormProps)
           Cancel
         </button>
         <button type="submit" disabled={busy || !passcode}>
-          Delete all student data for good
+          {submitLabel}
         </button>
       </div>
     </form>

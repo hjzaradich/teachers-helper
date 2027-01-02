@@ -425,3 +425,48 @@ test('in a small window the chart scrolls sideways and the note panel stays insi
   expect(add.x + add.width).toBeLessThanOrEqual(beside.x);
   await page.screenshot({ path: 'test-results/seating-narrow.png' });
 });
+
+test('two students with one name are told apart by their codes on the chart', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  const { page } = ctx;
+  await completeFirstRun(ctx, 'correct horse');
+  const { id } = await withClass(page, ['Jordan Kim', 'Jordan Kim']);
+  const { students } = await invoke(page, 'classes:get', { id });
+  const [first, second] = students.map((s: any) => `Jordan Kim (${s.code})`);
+  await invoke(page, 'classes:setSeat', { id, studentId: students[0].id, seat: { row: 0, col: 0 } });
+
+  await expect(seat(page, 1, 1, first)).toBeVisible();
+  await expect(button(page, second)).toBeVisible();
+  await seat(page, 1, 1, first).focus();
+  await addNote(page, first).click();
+  await expect(notePanel(page).getByRole('heading', { name: first, exact: true })).toBeVisible();
+});
+
+test('a note saved late does not close the form of the next student', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  const { app, page } = ctx;
+  await completeFirstRun(ctx, 'correct horse');
+  await withClass(page, ['Ana Ruiz', 'Bo Lind'], 2);
+  await app.evaluate(({ ipcMain }) => {
+    const real = (ipcMain as any)._invokeHandlers.get('notes:add');
+    ipcMain.removeHandler('notes:add');
+    ipcMain.handle('notes:add', async (event, req) => {
+      await new Promise((resolve) => ((globalThis as any).saveNow = resolve));
+      const reply = await real(event, req);
+      (globalThis as any).saved = true;
+      return reply;
+    });
+  });
+
+  await seat(page, 1, 1, 'Ana Ruiz').click();
+  await noteField(page).fill('Clear labels');
+  await button(page, 'Save note').click();
+  await expect.poll(() => app.evaluate(() => !!(globalThis as any).saveNow)).toBe(true);
+  await seat(page, 1, 2, 'Bo Lind').click();
+  await expect(notePanel(page).getByRole('heading', { name: 'Bo Lind' })).toBeVisible();
+  await app.evaluate(() => (globalThis as any).saveNow());
+  await expect.poll(() => app.evaluate(() => !!(globalThis as any).saved)).toBe(true);
+  // Long enough for the window to have acted on the answer.
+  await page.waitForTimeout(500);
+  await expect(notePanel(page).getByRole('heading', { name: 'Bo Lind' })).toBeVisible();
+});

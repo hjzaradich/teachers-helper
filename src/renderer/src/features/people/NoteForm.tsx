@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import type { Note } from '../../../../shared/contract/people';
 import type { NoteSource } from '../../../../shared/people/types';
 import { invoke } from '../../api';
@@ -9,6 +9,7 @@ import { useAutoSave } from '../../hooks/useAutoSave';
 import { useQuery } from '../../hooks/useQuery';
 import { onEscape } from '../../on-escape';
 import { AsTypedForm, useAsTyped } from './AsTypedForm';
+import { useKeepTyping } from './useKeepTyping';
 import './style.css';
 
 export interface NoteFormProps {
@@ -55,6 +56,14 @@ function NewNote({ studentId, source, onDone, onSaved, kept }: NoteFormProps & {
   const change = (next: Typed) => draft.setText(JSON.stringify(next));
   const [asking, setAsking] = useState(false);
   const { error, run } = useAction();
+  const cancelButton = useRef<HTMLButtonElement>(null);
+  const stay = useKeepTyping(cancelButton);
+  // A save can end after the form has gone, such as when she has turned to another student meanwhile.
+  const onPage = useRef(true);
+  useEffect(() => {
+    onPage.current = true;
+    return () => void (onPage.current = false);
+  }, []);
 
   const save = (event: FormEvent) => {
     event.preventDefault();
@@ -69,7 +78,8 @@ function NewNote({ studentId, source, onDone, onSaved, kept }: NoteFormProps & {
       change(EMPTY);
       held.current = false;
       onSaved?.(note);
-      onDone();
+      // The caller would close what is open now, which may be the form of the next student.
+      if (onPage.current) onDone();
     });
   };
   const discard = () => {
@@ -79,7 +89,13 @@ function NewNote({ studentId, source, onDone, onSaved, kept }: NoteFormProps & {
   const cancel = () => (typed.text ? setAsking(true) : discard());
 
   return (
-    <form className="people-note" aria-label="New note" onSubmit={save} onKeyDown={onEscape(cancel)}>
+    <form
+      className="people-note"
+      aria-label="New note"
+      onSubmit={save}
+      onKeyDown={onEscape(cancel)}
+      onFocus={stay.onFocus}
+    >
       <NoteFields typed={typed} onChange={change} />
       <ErrorText text={error ?? draft.error} />
       {asking && (
@@ -88,11 +104,14 @@ function NewNote({ studentId, source, onDone, onSaved, kept }: NoteFormProps & {
           yes="Discard"
           no="Keep typing"
           onYes={discard}
-          onNo={() => setAsking(false)}
+          onNo={() => {
+            setAsking(false);
+            stay.back();
+          }}
         />
       )}
       <div className="actions">
-        <button type="button" onClick={cancel}>
+        <button type="button" ref={cancelButton} onClick={cancel}>
           Cancel
         </button>
         <button type="submit" className="primary">
