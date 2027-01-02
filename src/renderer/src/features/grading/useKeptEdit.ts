@@ -34,6 +34,8 @@ export function useKeptEdit<Edit>({ edit, changed, wasKept, keep, drop }: Option
   const ended = useRef(false);
   const failures = useRef(0);
   const timer = useRef<number>(undefined);
+  /** Sends what the timer is waiting to send. */
+  const sendWaiting = useRef<() => void>(undefined);
 
   const stopTimer = useCallback(() => {
     window.clearTimeout(timer.current);
@@ -72,6 +74,7 @@ export function useKeptEdit<Edit>({ edit, changed, wasKept, keep, drop }: Option
       );
     };
 
+    sendWaiting.current = send;
     if (held.current || ended.current) return;
     if (!newest.current.changed) {
       stopTimer();
@@ -93,6 +96,17 @@ export function useKeptEdit<Edit>({ edit, changed, wasKept, keep, drop }: Option
     ended.current = false;
     return end;
   }, [end]);
+
+  // Leaving a field sends at once, so that pressing Lock right after typing loses nothing.
+  useEffect(() => {
+    const sendNow = () => {
+      if (timer.current === undefined) return;
+      stopTimer();
+      sendWaiting.current?.();
+    };
+    document.addEventListener('focusout', sendNow);
+    return () => document.removeEventListener('focusout', sendNow);
+  }, [stopTimer]);
 
   useEffect(() => {
     newest.current = { edit, changed };

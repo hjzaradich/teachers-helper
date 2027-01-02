@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type FocusEvent } from 'react';
-import { Link, useBlocker, useNavigate, useParams } from 'react-router';
+import { Link, useBlocker, useLocation, useNavigate, useParams } from 'react-router';
 import type { KeptRubricEdit, Rubric, RubricEdit } from '../../../../shared/contract/grading';
 import {
   changesMoreThanWording,
@@ -104,18 +104,21 @@ function Editor({ details, kept, onDiscarded }: EditorProps) {
   const focusNext = useRef<string | null>(null);
   const problemId = useId();
   const broughtBackId = useId();
-  // The list of templates, or for a copy the assignments.
-  const back = assignment ? '/grading' : '/grading/rubrics';
+  // Where she came from if that is a scoring screen, or the list of templates, or for a copy the assignments.
+  const cameFrom = (useLocation().state as { back?: string } | null)?.back;
+  const back = cameFrom ?? (assignment ? '/grading' : '/grading/rubrics');
+  const backLabel = cameFrom ? 'Scoring' : assignment ? 'Assignments' : 'Rubrics';
 
   const changed = !sameDraft(draft, first);
   const [broughtBack, setBroughtBack] = useState(kept);
-  // Once she has undone all of it, there is nothing left of it.
-  if (broughtBack && !changed) setBroughtBack(null);
+  // Once she has undone all of it, there is nothing left of it. But what cannot be brought back any more,
+  // because scores exist now, stays until she discards it, even if nothing of it is on the screen.
+  if (broughtBack && !changed && !narrowed) setBroughtBack(null);
   const from = broughtBack?.from ?? first;
   const edit = useMemo<RubricEdit>(() => ({ draft, from }), [draft, from]);
   const keeping = useKeptEdit({
     edit,
-    changed,
+    changed: changed || narrowed,
     wasKept: kept !== null,
     keep: useCallback((edit: RubricEdit) => invoke('rubrics:keepEdit', { id, edit }), [id]),
     drop: useCallback(() => invoke('rubrics:dropEdit', { id }), [id]),
@@ -203,7 +206,7 @@ function Editor({ details, kept, onDiscarded }: EditorProps) {
   return (
     <main className="screen grade-editor" ref={screen} onFocus={noteFocus} onKeyDown={onEscape(cancel)}>
       <p className="back">
-        <Link to={back}>{assignment ? 'Assignments' : 'Rubrics'}</Link>
+        <Link to={back}>{backLabel}</Link>
       </p>
       <h1 ref={heading} tabIndex={-1} aria-describedby={broughtBack ? broughtBackId : undefined}>
         {details ? 'Edit rubric' : 'New rubric'}

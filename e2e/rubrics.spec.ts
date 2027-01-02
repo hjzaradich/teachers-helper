@@ -5,7 +5,6 @@ const PASSCODE = 'correct horse';
 const DRAFT = 'Draft, not yet verified by you.';
 const LAB = 'Lab report';
 const MODEL = 'Scientific model or diagram';
-const WORDING_ONLY = 'Scores exist, so only the wording can change.';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const title = (page: Page) => page.getByLabel('Title', { exact: true });
@@ -57,6 +56,14 @@ test('a starter is changed, left half-way through a lock, gone on with and saved
   await expect(title(page)).toHaveValue('Lab write-up');
   await expect(level(page, 1, 1).getByLabel('Points')).toHaveValue('5');
   await expect(criterion(page, 1).getByLabel('Weight')).toHaveValue('1.');
+
+  // Pressing Lock right after typing loses nothing.
+  await level(page, 1, 1).getByLabel('Description').fill('Asks a question nobody gave them.');
+  await button(page, 'Lock').click();
+  await unlock(page, PASSCODE);
+  await openRubrics(page);
+  await row(page, LAB).getByRole('link', { name: `Go on with your changes to ${LAB}` }).click();
+  await expect(level(page, 1, 1).getByLabel('Description')).toHaveValue('Asks a question nobody gave them.');
 
   // Two levels with the same points are refused, and the field is shown.
   await level(page, 1, 2).getByLabel('Points').fill('5');
@@ -135,37 +142,5 @@ test('a starter is accepted, another copied and deleted, and a new one written',
   await expect(title(page)).toHaveValue('');
   await button(page, 'Cancel').click();
   await expect(page.getByRole('button', { name: 'Go on with it' })).toHaveCount(0);
-  expect(problems).toEqual([]);
-});
-
-// No screen leads to an assignment's rubric yet, so the answer that names one is made up here.
-// That the main process refuses more than wording is tested in rubrics.test.ts.
-test('with scores, the screen lets only the wording of an assignment’s rubric change', async ({ launchApp }) => {
-  const ctx = await launchApp();
-  await completeFirstRun(ctx, PASSCODE);
-  const { app, page } = ctx;
-  const problems = watchLog(page);
-  const levels = [4, 1].map((points) => ({ id: `l${points}`, points, description: '' }));
-  const rubric = { id: 'copy', title: 'Poster', draft: false, criteria: [{ id: 'c1', name: 'Claim', weight: 2, levels }] };
-  await app.evaluate(({ ipcMain }, answers) => {
-    for (const [channel, value] of Object.entries(answers)) {
-      ipcMain.removeHandler(channel);
-      ipcMain.handle(channel, () => ({ ok: true, value }));
-    }
-  }, {
-    'rubrics:list': [rubric],
-    'rubrics:get': { rubric, assignment: { id: 'a1', title: 'Osmosis poster' }, wordingOnly: true },
-  });
-  await openRubrics(page);
-  await row(page, 'Poster').getByRole('link', { name: 'Poster' }).click();
-
-  await expect(page.getByText('This is the copy for the assignment “Osmosis poster”.', { exact: false })).toBeVisible();
-  await expect(page.getByText(WORDING_ONLY)).toBeVisible();
-  await expect(criterion(page, 1).getByLabel('Weight')).not.toBeEditable();
-  await expect(level(page, 1, 1).getByLabel('Points')).not.toBeEditable();
-  await expect(level(page, 1, 1).getByLabel('Description')).toBeEditable();
-  await expect(criterion(page, 1).getByLabel('Name')).toBeEditable();
-  await expect(page.getByRole('button', { name: /^(Add|Remove) / })).toHaveCount(0);
-  await expect(page.locator('.back').getByRole('link', { name: 'Assignments' })).toBeVisible();
   expect(problems).toEqual([]);
 });

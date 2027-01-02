@@ -13,6 +13,8 @@ export const RUBRIC_LIMITS = {
   description: 2000,
 } as const;
 
+export const ASSIGNMENT_TITLE_LENGTH = 200;
+
 export const WORDING_ONLY = 'Scores exist, so only the wording can change.';
 
 const text = (max: number) => z.string().trim().max(max);

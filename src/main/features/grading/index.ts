@@ -3,6 +3,7 @@ import { rubricInputSchema } from '../../../shared/grading/rubric';
 import { rubricEditSchema } from '../../../shared/grading/rubric-draft';
 import { handle } from '../../ipc/register';
 import type { FeatureContext } from '../context';
+import { createAssignment, createSchema, deleteAssignment, listAssignments, updateAssignment, updateSchema } from './assignments';
 import {
   acceptComment,
   commentFromUse,
@@ -14,10 +15,17 @@ import {
 } from './comments';
 import { dropEdit, getEdit, keepEdit } from './edits';
 import { acceptRubric, deleteRubric, getRubric, listRubrics, saveRubric } from './rubrics';
+import { deleteComment as deleteUse, saveComment as saveUse, saveCommentSchema, scoreSheet, setLate, setLevel, setStatus } from './scores';
 
 const UNLOCKED = { requiresUnlocked: true };
 // With a criterion or level go its scores, and the place of a comment on it.
 const RUBRIC_TABLES = ['rubric', 'criterion', 'level', 'criterion_score', 'comment_use', 'draft'];
+
+// An assignment comes with a rubric, and takes it and every score with it.
+const ASSIGNMENT_TABLES = ['assignment', 'assignment_class', 'rubric', 'criterion', 'level', 'score', 'criterion_score', 'comment_use', 'sample', 'draft'];
+const SCORE_TABLES = ['score', 'criterion_score'];
+
+const ofStudent = z.strictObject({ assignmentId: z.string(), studentId: z.string() });
 
 const byId = z.strictObject({ id: z.string() });
 /** Null is a new rubric. */
@@ -73,4 +81,51 @@ export function registerGrading({ vault, clock }: FeatureContext): void {
     (input) => vault.write((db) => commentFromUse(db, input, clock.now()), ['comment', 'comment_use']),
     UNLOCKED,
   );
+
+  handle('assignments:list', z.void(), () => vault.read(listAssignments), UNLOCKED);
+  handle(
+    'assignments:create',
+    createSchema,
+    (input) => vault.write((db) => createAssignment(db, input, clock.now()), ASSIGNMENT_TABLES),
+    UNLOCKED,
+  );
+  handle(
+    'assignments:update',
+    updateSchema,
+    (input) => vault.write((db) => updateAssignment(db, input), ASSIGNMENT_TABLES),
+    UNLOCKED,
+  );
+  handle('assignments:delete', byId, ({ id }) => vault.write((db) => deleteAssignment(db, id), ASSIGNMENT_TABLES), UNLOCKED);
+
+  handle(
+    'scores:get',
+    z.strictObject({ assignmentId: z.string(), classId: z.string() }),
+    ({ assignmentId, classId }) => vault.read((db) => scoreSheet(db, assignmentId, classId)),
+    UNLOCKED,
+  );
+  handle(
+    'scores:setLevel',
+    ofStudent.extend({ criterionId: z.string(), levelId: z.string().nullable() }),
+    (r) => vault.write((db) => setLevel(db, r.assignmentId, r.studentId, r.criterionId, r.levelId, clock.now()), SCORE_TABLES),
+    UNLOCKED,
+  );
+  handle(
+    'scores:setStatus',
+    ofStudent.extend({ status: z.enum(['open', 'missing', 'excused']) }),
+    (r) => vault.write((db) => setStatus(db, r.assignmentId, r.studentId, r.status, clock.now()), SCORE_TABLES),
+    UNLOCKED,
+  );
+  handle(
+    'scores:setLate',
+    ofStudent.extend({ late: z.boolean() }),
+    (r) => vault.write((db) => setLate(db, r.assignmentId, r.studentId, r.late, clock.now()), SCORE_TABLES),
+    UNLOCKED,
+  );
+  handle(
+    'scores:saveComment',
+    saveCommentSchema,
+    (input) => vault.write((db) => saveUse(db, input, clock.now()), ['comment_use']),
+    UNLOCKED,
+  );
+  handle('scores:deleteComment', byId, ({ id }) => vault.write((db) => deleteUse(db, id), ['comment_use']), UNLOCKED);
 }

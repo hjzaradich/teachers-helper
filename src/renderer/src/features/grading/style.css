@@ -316,3 +316,257 @@
   background: var(--accent);
   color: var(--on-accent);
 }
+
+/* Read out, and not shown. */
+.grade-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Assignments */
+
+.grade-classes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-5);
+  margin-top: var(--space-1);
+}
+
+.grade-assignment-form fieldset {
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  border: 0;
+}
+
+.grade-assignment-form legend {
+  margin-bottom: var(--space-1);
+  padding: 0;
+  font-weight: 500;
+}
+
+.grade-assignment-form select {
+  width: 100%;
+  padding: var(--space-2);
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius);
+  background: var(--field);
+  color: inherit;
+  font: inherit;
+}
+
+.grade-check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.grade-check input {
+  accent-color: var(--accent);
+}
+
+main.screen > .grade-assignment-form {
+  margin-top: var(--space-4);
+}
+
+/* Scoring */
+
+.screen.grade-scoring {
+  max-width: 1080px;
+}
+
+.grade-scoring .grade-head {
+  align-items: flex-end;
+}
+
+.grade-columns {
+  display: grid;
+  grid-template-columns: 250px minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-5);
+}
+
+.grade-columns h2 {
+  margin-bottom: 0;
+}
+
+.grade-roster {
+  position: sticky;
+  top: 0;
+  max-height: calc(100vh - 80px);
+  overflow-y: auto;
+  border-right: 1px solid var(--line);
+}
+
+.grade-roster ol {
+  margin: 0;
+  padding: 0 var(--space-2) 0 0;
+  list-style: none;
+}
+
+.grade-roster button {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-2);
+  width: 100%;
+  padding: 2px var(--space-2);
+  border-color: transparent;
+  background: none;
+  text-align: left;
+  white-space: normal;
+}
+
+.grade-roster button[aria-current] {
+  background: var(--selected);
+  font-weight: 600;
+}
+
+.grade-state {
+  color: var(--ink-quiet);
+  font-size: var(--text-small);
+  font-weight: 400;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.grade-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 var(--space-3);
+}
+
+/* Pressed and chosen show by a heavy edge and a tick, not by color alone. */
+:is(.grade-toggles, .grade-choices) button[aria-pressed='true'] {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 2px var(--accent);
+  font-weight: 600;
+}
+
+:is(.grade-toggles, .grade-choices) button[aria-pressed='true']::before {
+  /* Nothing for a screen reader, which is told that the button is pressed. */
+  content: '✓ ' / '';
+}
+
+.grade-toggles kbd,
+.grade-buttons kbd {
+  margin-left: var(--space-1);
+  color: var(--ink-quiet);
+}
+
+.grade-score-row {
+  margin-bottom: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  scroll-margin-block: var(--space-4);
+}
+
+.grade-score-row[aria-current] {
+  border-color: var(--accent);
+  background: var(--surface);
+}
+
+.grade-score-row h3 {
+  margin-bottom: var(--space-1);
+}
+
+/* One line for each criterion that is not in focus, with anything else under it. */
+.grade-score-row:not([aria-current]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-3);
+}
+
+.grade-score-row:not([aria-current]) > h3 {
+  flex: 1 1 180px;
+  margin: 0;
+}
+
+.grade-score-row > .grade-given {
+  flex-basis: 100%;
+}
+
+.grade-score-row > .grade-buttons {
+  margin-top: var(--space-2);
+}
+
+.grade-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.grade-choices button {
+  min-width: 4.5em;
+}
+
+.grade-choice-about {
+  display: none;
+}
+
+.grade-score-row[aria-current] .grade-choices {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+}
+
+.grade-score-row[aria-current] .grade-choices button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: var(--space-1) var(--space-2);
+  text-align: left;
+  white-space: normal;
+}
+
+.grade-score-row[aria-current] .grade-choice-about {
+  display: block;
+  font-size: var(--text-small);
+  font-weight: 400;
+}
+
+.grade-given {
+  margin-top: var(--space-2);
+}
+
+.grade-given textarea {
+  display: block;
+  width: 100%;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius);
+  background: var(--field);
+  color: inherit;
+  font: inherit;
+  field-sizing: content;
+  resize: vertical;
+}
+
+.grade-given-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+
+.grade-given-buttons button {
+  padding: 0 var(--space-2);
+  font-size: var(--text-small);
+}
+
+.grade-note {
+  margin-bottom: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+}
+
+.grade-keys {
+  font-size: var(--text-small);
+}

@@ -1,0 +1,158 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { ScoreSheet } from '../../../../shared/contract/grading';
+import { SheetStore } from './sheet-store';
+
+const empty = (): ScoreSheet => ({
+  assignmentId: 'a',
+  classId: 'c',
+  title: 'T',
+  className: 'C',
+  practice: true,
+  final: false,
+  rubric: { id: 'r', title: 'R', draft: false, criteria: [{ id: 'x', name: 'X', weight: 1, levels: [2, 1].map((p) => ({ id: `x${p}`, points: p, description: '' })) }] },
+  entries: [{ student: { id: 'ada', code: 'A', name: 'Ada Test', preferredName: '', practice: true }, status: 'open', late: false, levels: {}, comments: [], percent: null }],
+});
+
+interface Call {
+  channel: string;
+  payload: Record<string, unknown>;
+  answer(value?: unknown): Promise<void>;
+  fail(message: string): Promise<void>;
+}
+
+/** Every call waits until the test answers it. */
+function port() {
+  const calls: Call[] = [];
+  const invoke = (channel: string, payload: unknown) =>
+    new Promise((resolve, reject) => {
+      const settle = async () => void (await vi.advanceTimersByTimeAsync(0));
+      calls.push({
+        channel,
+        payload: payload as Record<string, unknown>,
+        answer: (value) => (resolve(value), settle()),
+        fail: (message) => (reject(new Error(message)), settle()),
+      });
+    });
+  const of = (channel: string) => calls.filter((call) => call.channel === channel);
+  return { invoke: invoke as never, of };
+}
+
+beforeEach(() => void vi.useFakeTimers());
+afterEach(() => void vi.useRealTimers());
+
+async function opened() {
+  const p = port();
+  const lost = vi.fn();
+  const store = new SheetStore('a', 'c', p.invoke, lost);
+  store.open();
+  await p.of('scores:get')[0]!.answer(empty());
+  return { p, store, lost, entry: () => store.view().sheet!.entries[0]! };
+}
+const level = (levelId: string | null) => ({ kind: 'level', studentId: 'ada', criterionId: 'x', levelId }) as const;
+
+it('shows a choice at once, and an older answer does not take it back', async () => {
+  const { p, store, entry } = await opened();
+  store.refresh();
+  store.change(level('x2'));
+  store.change(level('x1'));
+  expect(entry().levels).toEqual({ x: 'x1' });
+  await p.of('scores:get')[1]!.answer(empty());
+  expect(entry().levels).toEqual({ x: 'x1' });
+  await p.of('scores:setLevel')[0]!.answer();
+  expect(entry().levels).toEqual({ x: 'x1' });
+  await p.of('scores:setLevel')[1]!.answer();
+  expect(entry()).toMatchObject({ levels: { x: 'x1' }, status: 'scored', percent: 50 });
+});
+
+it('puts a choice back, with a sentence, if it cannot be saved', async () => {
+  const { p, store, entry, lost } = await opened();
+  store.change(level('x2'));
+  await p.of('scores:setLevel')[0]!.fail('The disk is full.');
+  expect(entry().levels).toEqual({});
+  expect(store.view().failed).toBe('The change for Ada Test was not saved. The disk is full.');
+  expect(lost).not.toHaveBeenCalled();
+  store.change(level('x2'));
+  expect(store.view().failed).toBeNull();
+  store.close();
+  await p.of('scores:setLevel')[1]!.fail('Locked.');
+  expect(lost).toHaveBeenCalledWith('The change for Ada Test was not saved. Locked.');
+});
+
+const saves = (p: ReturnType<typeof port>) => p.of('scores:saveComment');
+
+it('makes one comment however fast she types, and later saves wait for its id', async () => {
+  const { p, store } = await opened();
+  const key = store.addComment('ada', 'x');
+  expect(saves(p)).toHaveLength(0);
+  store.type(key, 'G');
+  await vi.advanceTimersByTimeAsync(800);
+  store.type(key, 'Good');
+  store.flush();
+  store.type(key, 'Good work');
+  await vi.advanceTimersByTimeAsync(800);
+  expect(saves(p).map((c) => c.payload.id)).toEqual([null]);
+  await saves(p)[0]!.answer({ id: 'u1' });
+  await saves(p)[1]!.answer({ id: 'u1' });
+  await saves(p)[2]!.answer({ id: 'u1' });
+  expect(saves(p).map((c) => [c.payload.id, c.payload.text])).toEqual([[null, 'G'], ['u1', 'Good'], ['u1', 'Good work']]);
+  expect(store.view().comments).toMatchObject([{ id: 'u1', text: 'Good work' }]);
+});
+
+it('does not show a new comment twice when the sheet is read before its id is back', async () => {
+  const { p, store } = await opened();
+  store.addComment('ada', null, { commentId: 'b', text: 'Add a control.' });
+  expect(saves(p)[0]!.payload).toMatchObject({ id: null, commentId: 'b', text: 'Add a control.' });
+  const stored = empty();
+  stored.entries[0]!.comments = [{ id: 'u1', criterionId: null, commentId: 'b', kind: 'next-step', topic: 'Controls', text: 'Add a control.' }];
+  store.refresh();
+  await p.of('scores:get')[1]!.answer(stored);
+  expect(store.view().comments).toHaveLength(1);
+  await saves(p)[0]!.answer({ id: 'u1' });
+  // The screen reads again when told that the comments changed.
+  store.refresh();
+  await p.of('scores:get')[2]!.answer(stored);
+  expect(store.view().comments).toMatchObject([{ id: 'u1', kind: 'next-step', topic: 'Controls' }]);
+});
+
+it('deletes an emptied comment, and starts another row if she types again', async () => {
+  const { p, store } = await opened();
+  const key = store.addComment('ada', null);
+  store.type(key, 'Good');
+  store.flush();
+  await saves(p)[0]!.answer({ id: 'u1' });
+  store.type(key, '');
+  store.flush();
+  await saves(p)[1]!.answer({ id: 'u1' });
+  store.type(key, 'Again');
+  store.flush();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(saves(p)[2]!.payload.id).toBeNull();
+});
+
+it('keeps the words of a comment that cannot be saved, and tries again', async () => {
+  const { p, store } = await opened();
+  const key = store.addComment('ada', null);
+  store.type(key, 'Good');
+  store.flush();
+  await saves(p)[0]!.fail('The disk is full.');
+  expect(store.view().comments).toMatchObject([{ text: 'Good', error: 'The disk is full.' }]);
+  store.flush();
+  await vi.advanceTimersByTimeAsync(0);
+  await saves(p)[1]!.answer({ id: 'u1' });
+  expect(store.view().comments).toMatchObject([{ id: 'u1', error: null }]);
+});
+
+it('deletes a comment after what is on its way, and brings it back if that fails', async () => {
+  const { p, store } = await opened();
+  const key = store.addComment('ada', null);
+  store.type(key, 'Good');
+  store.flush();
+  store.deleteComment(key);
+  expect(store.view().comments).toEqual([]);
+  expect(p.of('scores:deleteComment')).toHaveLength(0);
+  await saves(p)[0]!.answer({ id: 'u1' });
+  expect(p.of('scores:deleteComment')[0]!.payload).toEqual({ id: 'u1' });
+  await p.of('scores:deleteComment')[0]!.fail('No.');
+  expect(store.view().comments).toMatchObject([{ id: 'u1', text: 'Good' }]);
+  expect(store.view().failed).toContain('was not deleted');
+});

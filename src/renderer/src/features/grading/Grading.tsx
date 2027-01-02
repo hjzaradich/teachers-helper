@@ -1,7 +1,10 @@
 import { Navigate, NavLink, Route, Routes } from 'react-router';
+import { Assignments } from './Assignments';
 import { CommentBank } from './CommentBank';
+import { NewAssignment } from './NewAssignment';
 import { Rubrics } from './Rubrics';
 import { EditRubric, NewRubric } from './RubricEditor';
+import { Scoring } from './Scoring';
 import './style.css';
 
 const PARTS = [
@@ -23,6 +26,8 @@ export function Grading() {
       </nav>
       <Routes>
         <Route index element={<Assignments />} />
+        <Route path="new" element={<NewAssignment />} />
+        <Route path=":assignmentId/:classId" element={<Scoring />} />
         <Route path="rubrics" element={<Rubrics />} />
         <Route path="rubrics/new" element={<NewRubric />} />
         <Route path="rubrics/:id" element={<EditRubric />} />
@@ -30,14 +35,5 @@ export function Grading() {
         <Route path="*" element={<Navigate to="/grading" replace />} />
       </Routes>
     </>
-  );
-}
-
-function Assignments() {
-  return (
-    <main className="screen">
-      <h1>Grading</h1>
-      <p className="help">No assignments yet.</p>
-    </main>
   );
 }
