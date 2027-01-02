@@ -1,10 +1,12 @@
 import { app, Menu, powerMonitor, session, type BrowserWindow } from 'electron';
 import path from 'node:path';
+import { DEFAULT_SHORTCUT } from '../shared/capture/shortcut';
 import { atMost } from './at-most';
 import { classViewState } from './class-view-state';
 import { keepBackups } from './backup-schedule';
 import { DayWatch } from './day';
 import { registerCapture } from './features/capture';
+import { CaptureShortcut } from './features/capture/shortcut';
 import { registerClassView } from './features/class-view';
 import { registerConference } from './features/conference';
 import type { FeatureContext } from './features/context';
@@ -42,7 +44,7 @@ import { Attachments, sweepAttachments } from './vault/attachments';
 import { BACKUP_LIMIT_MS, Backups } from './vault/backup';
 import { Vault } from './vault/vault';
 import { buildAppMenu } from './windows/app-menu';
-import { openCaptureWindow, theCaptureWindow } from './windows/capture-window';
+import { CaptureWindow } from './windows/capture-window';
 import { bringForward, createMainWindow, hideWindow } from './windows/main-window';
 import { createTray } from './windows/tray';
 
@@ -62,7 +64,13 @@ const ready = app.whenReady().then(() => {
 });
 
 // Brings the window forward, making it first if there is none.
-async function showMainWindow(settings: SettingsStore, backups: Backups, saveStatus: SaveStatus, safeQuit: SafeQuit) {
+async function showMainWindow(
+  settings: SettingsStore,
+  backups: Backups,
+  saveStatus: SaveStatus,
+  safeQuit: SafeQuit,
+  loaded: () => void,
+) {
   await ready;
   if (mainWindow) return bringForward(mainWindow);
   mainWindow = createMainWindow({ settings, mayClose: () => safeQuit.isReady() });
@@ -71,6 +79,7 @@ async function showMainWindow(settings: SettingsStore, backups: Backups, saveSta
   mainWindow.webContents.on('did-finish-load', () => {
     if (saveStatus.hasProblem()) saveStatus.tell();
     if (backups.status().lastError) tellBackupFailed();
+    loaded();
   });
 }
 
@@ -82,7 +91,7 @@ function start() {
     backupDir: paths.defaultBackupDir,
     handoffDir: paths.defaultHandoffDir,
     autoLockMinutes: 15,
-    shortcut: 'Control+Alt+N',
+    shortcut: DEFAULT_SHORTCUT,
     windowBounds: null,
     reminderTime: '07:30',
   });
@@ -110,7 +119,7 @@ function start() {
   const open = () => {
     // Locked for a quit: the window still shows what was open, and is about to go.
     if (safeQuit.isQuitting() && vault.state() !== 'unlocked') return;
-    void showMainWindow(settings, backups, saveStatus, safeQuit);
+    void showMainWindow(settings, backups, saveStatus, safeQuit, makeCaptureWindow);
   };
   const safeQuit: SafeQuit = new SafeQuit({
     vault,
@@ -135,11 +144,24 @@ function start() {
   const newNote = () => {
     // Not during first run, on the projector, or when the app is about to go.
     if (vault.state() === 'none' || classView.isOn() || safeQuit.isQuitting()) return;
-    void ready.then(openCaptureWindow);
+    void ready.then(() => captureWindow.show());
   };
+  const captureWindow = new CaptureWindow({
+    isLocked: () => vault.state() !== 'unlocked',
+    isQuitting: () => safeQuit.isQuitting(),
+    mayClose: () => safeQuit.isReady(),
+  });
+  // After the main window, so that the app starts as fast as without it. Not needed during first run.
+  const makeCaptureWindow = () => {
+    if (vault.state() !== 'none') captureWindow.make();
+  };
+  vault.on('state', (state) => (state === 'locked' ? captureWindow.locked() : makeCaptureWindow()));
+  const pressShortcut = () => (captureWindow.isShown() ? captureWindow.hide() : newNote());
+  const captureShortcut = new CaptureShortcut({ settings, press: pressShortcut });
+  app.on('will-quit', () => captureShortcut.stop());
   onCapture({
-    shortcut: newNote,
-    picture: async () => (await theCaptureWindow()!.webContents.capturePage()).toPNG().toString('base64'),
+    shortcut: pressShortcut,
+    picture: async () => (await captureWindow.current()!.webContents.capturePage()).toPNG().toString('base64'),
   });
 
   const isUnlocked = () => vault.state() === 'unlocked';
@@ -184,7 +206,7 @@ function start() {
   registerLibrary(features);
   registerLabs(features);
   registerPeople(features);
-  registerCapture(features);
+  registerCapture(features, { shortcut: captureShortcut, hide: () => captureWindow.hide() });
   registerClassView(features);
   registerGrading(features);
   registerSamples(features);
@@ -196,9 +218,21 @@ function start() {
   void ready.then(() => {
     lockWhenAway(vault, settings, safeQuit, () => lockHolds.some((holds) => holds()));
     Menu.setApplicationMenu(Menu.buildFromTemplate(buildAppMenu({ lock, quit })));
-    const showInTray = createTray(trayIconFile(), vault.state(), { open, newNote, lock, quit, isClassView: classView.isOn });
+    captureShortcut.start();
+    const showInTray = createTray(trayIconFile(), vault.state(), {
+      open,
+      newNote,
+      lock,
+      quit,
+      isClassView: classView.isOn,
+      takenShortcut: () => {
+        const { shortcut, shortcutTaken } = captureShortcut.state();
+        return shortcutTaken ? shortcut : null;
+      },
+    });
     vault.on('state', showInTray);
     classView.onChange(() => showInTray(vault.state()));
+    captureShortcut.onChange(() => showInTray(vault.state()));
   });
   app.on('second-instance', open);
   app.on('activate', open); // a click on the Dock icon
