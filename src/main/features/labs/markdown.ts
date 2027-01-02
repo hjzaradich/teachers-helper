@@ -25,7 +25,8 @@ import {
   writtenPrepSteps,
 } from '../../../shared/labs/words';
 import { safetySteps } from '../../content';
-import { cleanName, shortened, withoutEnd } from '../../file-name';
+import { nameFromTitle } from '../../file-name';
+import { headingText, notNumbered, rawLinesOf } from '../../markdown-text';
 
 /** Two labs can have the same file name. What is empty is left out, with its heading. */
 export function labMarkdown(lab: Lab): { fileName: string; text: string } {
@@ -65,7 +66,7 @@ function page(title: string, blocks: string[]): { fileName: string; text: string
     // Two lists with nothing between them would be read as one.
     block.startsWith('- ') && /^- /m.test(blocks[i - 1] ?? '') ? ['<!-- -->', block] : [block],
   );
-  return { fileName: `${fileBase(title)}.md`, text: `${apart.join('\n\n')}\n` };
+  return { fileName: `${nameFromTitle(title, 'Lab') || 'Lab'}.md`, text: `${apart.join('\n\n')}\n` };
 }
 
 const facts = ({ topic, periods, studentsPerGroup, costPerGroup }: LabContent): string[] => [
@@ -151,8 +152,7 @@ function table(rows: string[][]): string {
   return [head, `| ${widths.map((width) => '-'.repeat(width)).join(' | ')} |`, ...body].join('\n');
 }
 
-/** On one line. A # at the end would be taken for the end of the heading. */
-const heading = (text: string): string => escaped(linesOf(text).join(' ')).replace(/(?<=^| )#+$/, '\\$&');
+const heading = (text: string): string => headingText(text, escaped);
 
 /** A line that is meant as an item of a list. One with nothing but marks is not. */
 const LIST_ITEM = /^-\s+(.*[^-:|\s].*)$/;
@@ -186,12 +186,6 @@ function typed(text: string): string {
   return out;
 }
 
-const rawLinesOf = (text: string): string[] =>
-  text
-    .replaceAll('\0', '')
-    .trim()
-    .split(/\r\n|[\n\r\v\f\u0085\u2028\u2029]/);
-
 const linesOf = (text: string): string[] => rawLinesOf(text).map((line) => line.trim());
 
 /** What only has a meaning at the start of a line: headings, lists, quotes, rules, and the line under a heading or in a table. */
@@ -200,7 +194,7 @@ const LINE_START = /^(?:#{1,6}(?=\s|$)|[-+*](?=\s|$)|>|=+$|[-:|\s]*-[-:|\s]*$|[*
 const escapedLine = (line: string): string =>
   LINE_START.test(line) && !escaped(line).startsWith('\\')
     ? `\\${escaped(line)}`
-    : escaped(line).replace(/^(\d{1,9})(?=[.)](?:\s|$))/, '$1\\');
+    : notNumbered(escaped(line));
 
 /** Puts a backslash only where Markdown would see something else than she typed, to keep it readable as plain text. */
 function escaped(line: string): string {
@@ -215,18 +209,4 @@ function escaped(line: string): string {
         (/^~~?$/.test(found) && /(?:^|\s)$/.test(before));
       return asTyped ? found : found.replace(/./g, '\\$&');
     });
-}
-
-// Without the ending and the number that one of two equal names gets. File systems allow 255, but Windows
-// limits the whole path too, and she may choose a folder deep inside others.
-const MAX_NAME_BYTES = 100;
-
-// What Windows keeps for itself, also with something after a dot.
-const RESERVED = /^(?:con|prn|aux|nul|conin\$|conout\$|(?:com|lpt)[0-9¹²³]) *(?:\.|$)/i;
-
-/** A title without what a Mac or Windows refuses in a file name. */
-function fileBase(title: string): string {
-  const clean = cleanName(title, ' ');
-  const safe = RESERVED.test(clean) ? `Lab ${clean}` : clean;
-  return withoutEnd(shortened(safe, MAX_NAME_BYTES)) || 'Lab';
 }

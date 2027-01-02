@@ -1,12 +1,5 @@
 // Names of files and folders in the export, made from names and titles of hers.
-import { cleanName, shortened, withoutEnd } from '../file-name';
-
-// Without the code, the number and the ending that can follow. File systems allow 255, but Windows limits the
-// whole path too, and she may choose a folder deep inside others.
-const MAX_NAME_BYTES = 100;
-
-// What Windows keeps for itself, also with something after a dot.
-const RESERVED = /^(?:con|prn|aux|nul|conin\$|conout\$|(?:com|lpt)[0-9¹²³]) *(?:\.|$)/i;
+import { nameFromTitle } from '../file-name';
 
 /**
  * Equal for two names that a Mac takes for the same file: it ignores case, how accents are stored, and
@@ -22,8 +15,7 @@ export const asOnDisk = (name: string): string =>
 
 /** A name without what a Mac or Windows refuses. `kind`, such as "Student", stands in where nothing is left. */
 export function safeName(title: string, kind: string): string {
-  const clean = cleanName(title, ' ');
-  const safe = withoutEnd(shortened(RESERVED.test(clean) ? `${kind} ${clean}` : clean, MAX_NAME_BYTES));
+  const safe = nameFromTitle(title, kind);
   return asOnDisk(safe) ? safe : kind;
 }
 

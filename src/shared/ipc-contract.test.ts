@@ -18,7 +18,7 @@ it('lets the preload pass every channel of the student tools', () => {
 
 it('lets no window set the shortcut with the other settings', () => {
   // A type error if the patch takes it: only capture:setShortcut may, which tries it first.
-  // @ts-expect-error
+  // @ts-expect-error: the shortcut is not part of the patch
   const patch: IpcInvoke['settings:update'][0] = { shortcut: 'Alt+N' };
   expect(patch).toBeDefined();
 });

@@ -1,8 +1,8 @@
 import { nativeImage } from 'electron';
 import { open } from 'node:fs/promises';
 import { z } from 'zod';
-import type { SamplesInvoke } from '../../../shared/contract/samples';
-import { handle } from '../../ipc/register';
+import { logFailure } from '../../failures';
+import { answer } from '../../ipc/answer';
 import { PlainError } from '../../plain-error';
 import { isMac } from '../../platform';
 import type { FeatureContext } from '../context';
@@ -10,9 +10,7 @@ import { BAD_PICTURE, HEIC_HEAD, isHeic } from './check-file';
 import {
   addSample,
   deleteSample,
-  isLocked,
   listSamples,
-  logFailure,
   readSampleBytes,
   readThumb,
   setThumb,
@@ -33,28 +31,6 @@ const title = z.string().max(10_000);
 /** Called once, at start-up. */
 export function registerSamples(ctx: FeatureContext): void {
   const { vault, holdQuit } = ctx;
-
-  /** Answers a channel. Its errors are logged by their code, because a message can hold a path. */
-  const answer = <K extends keyof SamplesInvoke>(
-    channel: K,
-    schema: z.ZodType<SamplesInvoke[K][0]>,
-    fn: (req: SamplesInvoke[K][0]) => Promise<SamplesInvoke[K][1]> | SamplesInvoke[K][1],
-  ) =>
-    handle<keyof SamplesInvoke>(
-      channel,
-      schema,
-      async (req) => {
-        try {
-          return await fn(req as SamplesInvoke[K][0]);
-        } catch (error) {
-          if (error instanceof PlainError) throw error;
-          if (isLocked(error)) throw new PlainError("Teacher's Helper is locked.");
-          logFailure(`${channel} failed`, error);
-          throw new PlainError('Something went wrong. Try again.');
-        }
-      },
-      { requiresUnlocked: true },
-    );
 
   let lastAdd: Promise<unknown> = Promise.resolve();
 

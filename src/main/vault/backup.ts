@@ -7,6 +7,7 @@ import { atMost } from '../at-most';
 import { assertEnvelope } from '../crypto/envelope';
 import { IntegrityError } from '../crypto/errors';
 import { parseKeyFile } from '../crypto/keyfile';
+import { codeOf } from '../failures';
 import type { Paths } from '../paths';
 import { PlainError } from '../plain-error';
 import { removeFile, writeFileAtomic } from './atomic-write';
@@ -452,9 +453,6 @@ function stopped(error: unknown): never {
   const why = codeOf(error) === 'ENOSPC' ? ', because the disk on this Mac is full' : '';
   throw new PlainError(`The backup could not be restored${why}. Nothing was changed.`);
 }
-
-/** For the log: never the message, which can hold a path. */
-const codeOf = (error: unknown) => (error as NodeJS.ErrnoException).code ?? (error as Error).name;
 
 function explain(error: unknown): string {
   if (error instanceof PlainError) return error.message;

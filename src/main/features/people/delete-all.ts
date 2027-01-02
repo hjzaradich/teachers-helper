@@ -4,6 +4,7 @@ import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { PeopleInvoke } from '../../../shared/contract/people';
 import { broadcast } from '../../ipc/register';
+import { logFailure } from '../../failures';
 import { PlainError } from '../../plain-error';
 import { removeFile } from '../../vault/atomic-write';
 import { owedFile, readOwed } from '../../vault/attachments';
@@ -229,7 +230,7 @@ async function removeLeftovers(
   const saved = await vault.flush().then(
     () => true,
     (error) => {
-      console.error('Deleted student data could not be saved', codeOf(error));
+      logFailure('Deleted student data could not be saved', error);
       return false;
     },
   );
@@ -286,15 +287,12 @@ function setNote(vault: DeleteAllOptions['vault'], left: Left | null): void {
   });
 }
 
-/** All that is logged of an error: its message can hold a path, and with it a name. */
-const codeOf = (error: unknown) => (error as NodeJS.ErrnoException).code ?? (error as Error).name;
-
 /** What to tell her if `step` fails. */
 const problemOf = (step: Promise<unknown>, words: string): Promise<string | undefined> =>
   step.then(
     () => undefined,
     (error) => {
-      console.error('Student data was not all deleted', codeOf(error));
+      logFailure('Student data was not all deleted', error);
       return words;
     },
   );

@@ -3,6 +3,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Sample, SamplesInvoke } from '../../../shared/contract/samples';
 import { localDate } from '../../../shared/dates';
+import { isLocked, logFailure } from '../../failures';
 import { PlainError } from '../../plain-error';
 import { newFileKey, type AttachmentPart } from '../../vault/attachments';
 import type { Db } from '../../vault/db';
@@ -142,12 +143,4 @@ export async function setThumb({ vault, attachments }: Files, id: string, thumb:
   await attachments.write(id, 'thumb', row.key, thumb);
   // The sample can be deleted, with its files, while this one waits for its turn.
   if (!vault.read((db) => hasSample(db, id))) await attachments.remove([id]);
-}
-
-export const isLocked = (error: unknown): boolean => (error as Error).name === 'VaultLockedError';
-
-/** By its code only: the message can hold a path. */
-export function logFailure(what: string, error: unknown): void {
-  const { code, name } = error as NodeJS.ErrnoException;
-  console.error(what, code ?? name);
 }

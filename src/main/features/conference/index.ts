@@ -1,10 +1,8 @@
 import { z } from 'zod';
-import type { ConferenceInvoke } from '../../../shared/contract/conference';
 import { localDate } from '../../../shared/dates';
-import { handle } from '../../ipc/register';
-import { PlainError } from '../../plain-error';
+import { answer } from '../../ipc/answer';
 import type { FeatureContext } from '../context';
-import { isLocked, logFailure, readThumb } from '../samples/samples';
+import { readThumb } from '../samples/samples';
 import { sheetDocument, type PrintedSheet } from './document';
 import { approvedSheets, draftMissing, draftNew, getSheet, listSheets, refreshSheet, saveSheet, setApproved } from './sheets';
 
@@ -26,28 +24,6 @@ const content = z.strictObject({
 /** Called once, at start-up. */
 export function registerConference(ctx: FeatureContext): void {
   const { vault, clock, printer } = ctx;
-
-  /** Answers a channel. An error is logged by its code only, because a message can hold what is on a sheet. */
-  const answer = <K extends keyof ConferenceInvoke>(
-    channel: K,
-    schema: z.ZodType<ConferenceInvoke[K][0]>,
-    fn: (req: ConferenceInvoke[K][0]) => Promise<ConferenceInvoke[K][1]> | ConferenceInvoke[K][1],
-  ) =>
-    handle<keyof ConferenceInvoke>(
-      channel,
-      schema,
-      async (req) => {
-        try {
-          return await fn(req as ConferenceInvoke[K][0]);
-        } catch (error) {
-          if (error instanceof PlainError) throw error;
-          if (isLocked(error)) throw new PlainError("Teacher's Helper is locked.");
-          logFailure(`${channel} failed`, error);
-          throw new PlainError('Something went wrong. Try again.');
-        }
-      },
-      { requiresUnlocked: true },
-    );
 
   answer('conference:list', z.strictObject({ classId: z.string() }), ({ classId }) => vault.read((db) => listSheets(db, classId)));
   answer('conference:get', ofStudent, (req) => vault.read((db) => getSheet(db, req.studentId)));
