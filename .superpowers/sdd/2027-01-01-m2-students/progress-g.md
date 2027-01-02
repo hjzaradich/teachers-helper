@@ -50,3 +50,6 @@ Branch `claude/project-thread-mu8xdx`, made from `claude/project-thread-0wl7bf` 
 - Ruling: in the scores file a criterion whose weight is not 1 says so in its heading, because the points shown are the level's own.
 - Minor (deferred): a second page of one very long slip carries no name; level texts print without their line breaks; scores left from a deleted class still lock the wording-only rule; masking comments with names hidden is redone at every drawing (about 35 ms with 30 comments), to be remembered between drawings later.
 - For J1: `e2e/students-shell.spec.ts` line 83 needs `exact: true`. P3 and S3 need one shared answer to "is this student's score final?" for a student who left, moved, or whose class was deleted; the track checks only classes the student is in now.
+- Fix wave after the final review: 4 addressed, 0 open (commit d3cc9a2, diff read by the managing session).
+- Minor (deferred): a topic with a word that is also a student's last name, such as `Brown algae`, is refused when a comment goes to the bank; What came up shows no reason if the class itself cannot be read.
+- TRACK G COMPLETE, ready to join: 1685 unit tests, lint, type check, and the track's four end-to-end files pass. The whole end-to-end suite is left to the join. `students-shell.spec.ts` needs its one-word change there.
