@@ -35,17 +35,14 @@ function Sheet({ assignmentId, classId }: { assignmentId: string; classId: strin
   const found = place?.criterionId === null ? criteria.length : criteria.findIndex((c) => c.id === place?.criterionId);
   const at = Math.max(found, 0);
 
-  const go = (studentId: string, row: number) => {
-    const next = { studentId, criterionId: criteria[row]?.id ?? null };
-    places.set(key, next);
-    setPlace(next);
-  };
+  const go = (studentId: string, row: number) => setPlace({ studentId, criterionId: criteria[row]?.id ?? null });
 
-  // Where she starts counts too, before she has moved.
-  const studentId = entry?.student.id;
+  // Who she starts on is fixed as soon as the sheet is there: a mark would otherwise change who is first to score.
+  if (entry && entry.student.id !== place?.studentId) go(entry.student.id, at);
+
   useEffect(() => {
-    if (studentId && !places.has(key)) places.set(key, { studentId, criterionId: criteria[0]?.id ?? null });
-  });
+    if (place) places.set(key, place);
+  }, [key, place]);
 
   const number = sheet && entry ? sheet.entries.indexOf(entry) : -1;
 
@@ -69,7 +66,14 @@ function Sheet({ assignmentId, classId }: { assignmentId: string; classId: strin
             </Link>
           </div>
           {sheet.practice && <PracticeNote />}
-          <ErrorText text={view.failed} />
+          {view.failed.map((failure) => (
+            <div key={failure.key} className="grade-failure">
+              <ErrorText text={failure.message} />
+              <button type="button" onClick={() => store.dismiss(failure.key)}>
+                Dismiss
+              </button>
+            </div>
+          ))}
           <ErrorText text={view.loadError} />
           {entry ? (
             <div className="grade-columns">

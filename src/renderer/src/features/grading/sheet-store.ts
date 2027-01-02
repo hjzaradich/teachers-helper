@@ -17,17 +17,25 @@ export interface CommentField extends Omit<CommentUse, 'id'> {
   error: string | null;
 }
 
+/** Something that could not be saved. */
+export interface Failure {
+  /** Names what it was about, so that saving that again takes the sentence away. */
+  key: string;
+  message: string;
+}
+
 export interface SheetView {
   sheet: ScoreSheet | undefined;
   comments: CommentField[];
   loadError: string | null;
-  /** A change that could not be saved, and has been put back. */
-  failed: string | null;
+  /** What could not be saved, until it is saved after all or she dismisses the sentence. */
+  failed: Failure[];
 }
 
 interface Held extends CommentField {
   typed: boolean;
-  hidden: boolean;
+  /** She has left it. Empty, and with nothing to say, it is then not shown. */
+  left: boolean;
   deleted: boolean;
   /** How many writes are on their way. */
   busy: number;
@@ -39,19 +47,22 @@ interface Held extends CommentField {
 const messageOf = (thrown: unknown) => (thrown instanceof Error ? thrown.message : String(thrown));
 const ignore = () => {};
 
+const thingOf = (change: ScoreChange) =>
+  `${change.kind}:${change.studentId}${change.kind === 'level' ? `:${change.criterionId}` : ''}`;
+
 export class SheetStore {
   private server: ScoreSheet | undefined;
   /** Changes that are shown and not yet known to be stored, oldest first. */
   private pending: ScoreChange[] = [];
   private fields: Held[] = [];
   private loadError: string | null = null;
-  private failed: string | null = null;
+  private failed: Failure[] = [];
   private asked = 0;
   private answered = 0;
   private added = 0;
   private closed = false;
   private listeners = new Set<() => void>();
-  private shown: SheetView = { sheet: undefined, comments: [], loadError: null, failed: null };
+  private shown: SheetView = { sheet: undefined, comments: [], loadError: null, failed: [] };
 
   constructor(
     private readonly assignmentId: string,
@@ -111,7 +122,6 @@ export class SheetStore {
   change(change: ScoreChange): void {
     const of = { assignmentId: this.assignmentId, studentId: change.studentId };
     this.pending.push(change);
-    this.failed = null;
     this.emit();
     const stored =
       change.kind === 'level'
@@ -125,11 +135,11 @@ export class SheetStore {
         // The answers come in the order asked, so every later reading of the sheet has this in it.
         if (this.server) this.server = applyChange(this.server, change);
         settle();
-        this.emit();
+        this.dismiss(thingOf(change));
       },
       (thrown) => {
         settle();
-        this.report(`The change for ${this.nameOf(change.studentId)} was not saved. ${messageOf(thrown)}`);
+        this.report(thingOf(change), `The change for ${this.nameOf(change.studentId)} was not saved. ${messageOf(thrown)}`);
       },
     );
   }
@@ -154,7 +164,7 @@ export class SheetStore {
         topic: null,
         text: '',
       });
-    field.hidden = false;
+    field.left = false;
     if (from) {
       this.type(field.key, from.text);
       field.saver.flush();
@@ -168,7 +178,7 @@ export class SheetStore {
     if (!field) return;
     field.text = text;
     field.typed = true;
-    field.hidden = false;
+    field.left = false;
     field.saver.change(text, (words) => this.save(field, words));
     this.emit();
   }
@@ -177,9 +187,8 @@ export class SheetStore {
   leaveComment(key: string): void {
     const field = this.field(key);
     if (!field) return;
+    field.left = true;
     field.saver.flush();
-    if (field.text.trim()) return;
-    field.hidden = true;
     this.emit();
   }
 
@@ -187,15 +196,14 @@ export class SheetStore {
     const field = this.field(key);
     if (!field) return;
     field.deleted = true;
-    this.failed = null;
     this.emit();
     this.inOrder(field, async () => {
-      if (field.id === null) return;
       try {
-        await this.invoke('scores:deleteComment', { id: field.id });
+        if (field.id !== null) await this.invoke('scores:deleteComment', { id: field.id });
+        this.dismiss(field.key);
       } catch (thrown) {
         field.deleted = false;
-        this.report(`The comment for ${this.nameOf(field.studentId)} was not deleted. ${messageOf(thrown)}`);
+        this.report(field.key, `The comment for ${this.nameOf(field.studentId)} was not deleted. ${messageOf(thrown)}`);
       }
     });
   }
@@ -235,13 +243,19 @@ export class SheetStore {
       key: `comment-${++this.added}`,
       error: null,
       typed: false,
-      hidden: false,
+      left: false,
       deleted: false,
       busy: 0,
       chain: Promise.resolve(),
       saver: autoSaver(
         (message) => {
           field.error = message;
+          if (message === null) return this.dismiss(field.key);
+          // The words she took out are still stored. She may be on another student by now.
+          if (!field.text.trim()) {
+            const name = this.nameOf(field.studentId);
+            return this.report(field.key, `The emptied comment for ${name} is not deleted yet. ${message}`);
+          }
           this.emit();
         },
         (message) => this.lost(`A comment for ${this.nameOf(field.studentId)} was not saved. ${message}`),
@@ -271,9 +285,15 @@ export class SheetStore {
   private nameOf = (studentId: string) =>
     this.server?.entries.find(({ student }) => student.id === studentId)?.student.name ?? 'a student';
 
-  private report(message: string): void {
+  /** Takes away the sentence about this, if there is one. */
+  dismiss(key: string): void {
+    this.failed = this.failed.filter((failure) => failure.key !== key);
+    this.emit();
+  }
+
+  private report(key: string, message: string): void {
     if (this.closed) return this.lost(message);
-    this.failed = message;
+    this.failed = [...this.failed.filter((failure) => failure.key !== key), { key, message }];
     this.emit();
   }
 
@@ -281,7 +301,7 @@ export class SheetStore {
     this.shown = {
       sheet: this.server && this.pending.reduce(applyChange, this.server),
       comments: this.fields
-        .filter((field) => !field.hidden && !field.deleted)
+        .filter((field) => !field.deleted && !(field.left && !field.text.trim() && !field.error))
         .map(({ key, id, studentId, criterionId, commentId, kind, topic, text, error }) => ({
           key, id, studentId, criterionId, commentId, kind, topic, text, error,
         })),

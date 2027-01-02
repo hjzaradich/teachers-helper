@@ -65,12 +65,6 @@ function progress({ final, counts }: AssignmentSummary['classes'][number]): stri
   return [done, missing && `${missing} missing`, excused && `${excused} excused`].filter(Boolean).join(', ');
 }
 
-function deleteQuestion({ title, classes }: AssignmentSummary): string {
-  const scores = classes.reduce((sum, { counts }) => sum + counts.scored + counts.missing + counts.excused, 0);
-  const how = scores === 0 ? '' : scores === 1 ? ' 1 score goes with it.' : ` ${scores} scores go with it.`;
-  return `Delete “${title}”?${how} Its levels and comments are deleted too, and you cannot get them back.`;
-}
-
 interface RowProps {
   assignment: AssignmentSummary;
   classes: ClassInfo[];
@@ -128,7 +122,7 @@ function Row({ assignment, classes, onDelete }: RowProps) {
       )}
       {asking && (
         <Question
-          text={deleteQuestion(assignment)}
+          text={`Delete “${title}”? Every score and comment given on it is deleted too, and you cannot get them back.`}
           yes="Delete assignment"
           no="Keep it"
           onYes={onDelete}

@@ -88,6 +88,13 @@ describe('changing', () => {
     expect(listAssignments(db)[0]!.classes.map((c) => c.id)).toEqual(['c2']);
   });
 
+  it('does not count a class that the student has left as one that stays', () => {
+    db.run("INSERT INTO enrolment(class_id, student_id, left_on) VALUES('c2', 'ada', '2027-01-07')");
+    const id = create(['c1', 'c2']);
+    setLevel(db, id, 'ada', ...levelOf(id), now);
+    expect(() => update(id, ['c2'])).toThrow(/cannot be taken off/);
+  });
+
   it('keeps an assignment whose class was deleted, and gives it another', () => {
     const id = create();
     db.run("DELETE FROM class WHERE id = 'c1'");

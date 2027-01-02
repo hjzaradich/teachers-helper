@@ -382,6 +382,18 @@ main.screen > .grade-assignment-form {
   align-items: flex-end;
 }
 
+.grade-failure {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-2);
+}
+
+.grade-failure p {
+  margin: 0;
+}
+
 .grade-columns {
   display: grid;
   grid-template-columns: 250px minmax(0, 1fr);

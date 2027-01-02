@@ -6,6 +6,7 @@ import { ErrorText } from '../../components/ErrorText';
 import { Question } from '../../components/Question';
 import { SaveToBank } from './SaveToBank';
 import type { CommentField, SheetStore } from './sheet-store';
+import { useAfterPointer } from './useAfterPointer';
 
 interface Props {
   comment: CommentField;
@@ -21,6 +22,7 @@ export function ScoreComment({ comment, label, bank, store, onDone }: Props) {
   const [toBank, setToBank] = useState(false);
   const deleteButton = useRef<HTMLButtonElement>(null);
   const textId = useId();
+  const afterPointer = useAfterPointer();
 
   const remove = () => {
     store.deleteComment(comment.key);
@@ -41,8 +43,12 @@ export function ScoreComment({ comment, label, bank, store, onDone }: Props) {
         value={comment.text}
         onChange={(event) => store.type(comment.key, event.target.value)}
         onBlur={(event) => {
-          // Not when only the window is left.
-          if (document.activeElement !== event.target) store.leaveComment(comment.key);
+          const field = event.target;
+          // Not when only the window is left, or she is back in it. And an empty box that went away at once
+          // would move what she is clicking.
+          afterPointer(() => {
+            if (document.activeElement !== field) store.leaveComment(comment.key);
+          });
         }}
         onKeyDown={(event) => {
           if (event.key !== 'Escape' || event.nativeEvent.isComposing) return;

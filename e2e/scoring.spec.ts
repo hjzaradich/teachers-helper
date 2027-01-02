@@ -152,6 +152,20 @@ test('three students are scored from the keyboard, and a lock loses nothing', as
   expect(problems).toEqual([]);
 });
 
+test('a key pressed as soon as the sheet opens stays with that student', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  await completeFirstRun(ctx, PASSCODE, { practice: true });
+  const { page } = ctx;
+  await openScoring(page);
+  await expect(current(page)).toBeFocused();
+  await page.keyboard.press('m');
+  await expect(roster(page).first()).toContainText('Missing');
+  await expect(page.getByText('Student 1 of 30')).toBeVisible();
+  await page.keyboard.press('m');
+  await expect(roster(page).first()).toContainText('Not scored');
+  await expect(page.getByText('Student 1 of 30')).toBeVisible();
+});
+
 test('comments are saved to the bank and deleted, and a score that cannot be saved is put back', async ({ launchApp }) => {
   const ctx = await launchApp();
   await completeFirstRun(ctx, PASSCODE, { practice: true });
@@ -186,11 +200,28 @@ test('comments are saved to the bank and deleted, and a score that cannot be sav
   await page.keyboard.press('Escape');
   await expect(box).toHaveCount(0);
 
+  // Also when she leaves it by clicking a level below it, and the click still counts.
+  await page.keyboard.press('c');
+  await expect(box).toBeFocused();
+  const next = page.locator('.grade-score-row[data-row="1"]');
+  await next.getByRole('button', { name: /^3 points/ }).click();
+  await expect(next.getByRole('button', { name: /^3 points/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.grade-given')).toHaveCount(0);
+  await expect(current(page)).toBeFocused();
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('ArrowUp');
+  await expect(current(page)).toHaveAttribute('data-row', '0');
+
   await failWith(app, 'scores:setLevel', 'The disk is full.');
   await page.keyboard.press('4');
   await expect(page.getByRole('alert')).toHaveText(/^The change for .+ was not saved\. The disk is full\.$/);
-  await expect(page.locator('.grade-choices button[aria-pressed="true"]')).toHaveCount(0);
-  await expect(roster(page).first()).toContainText('Not scored');
+  await expect(page.locator('.grade-score-row[data-row="0"] button[aria-pressed="true"]')).toHaveCount(0);
+  // It stays while she goes on with other things, until she dismisses it.
+  await page.keyboard.press('l');
+  await expect(roster(page).first()).toContainText('Late');
+  await expect(page.getByRole('alert')).toHaveCount(1);
+  await button(page, 'Dismiss').click();
+  await expect(page.getByRole('alert')).toHaveCount(0);
 });
 
 test('an assignment is written, changed and deleted, and its rubric takes only wording once scored', async ({ launchApp }) => {

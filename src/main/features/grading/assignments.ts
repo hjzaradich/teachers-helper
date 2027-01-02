@@ -73,7 +73,7 @@ const classIdsOf = (db: Db, assignmentId: string) =>
 function holdsWork(db: Db, assignmentId: string, classId: string, staying: string[]): boolean {
   return !!db.get(
     `SELECT 1 FROM enrolment e WHERE e.class_id = ?2
-       AND NOT EXISTS (SELECT 1 FROM enrolment o WHERE o.student_id = e.student_id
+       AND NOT EXISTS (SELECT 1 FROM enrolment o WHERE o.student_id = e.student_id AND o.left_on IS NULL
          AND o.class_id IN (SELECT value FROM json_each(?3)))
        AND (EXISTS (SELECT 1 FROM score s WHERE s.assignment_id = ?1 AND s.student_id = e.student_id
               AND (s.status <> 'open' OR s.late))

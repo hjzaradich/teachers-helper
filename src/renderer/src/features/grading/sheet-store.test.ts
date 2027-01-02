@@ -48,6 +48,7 @@ async function opened() {
   await p.of('scores:get')[0]!.answer(empty());
   return { p, store, lost, entry: () => store.view().sheet!.entries[0]! };
 }
+const failures = (store: SheetStore) => store.view().failed.map(({ message }) => message);
 const level = (levelId: string | null) => ({ kind: 'level', studentId: 'ada', criterionId: 'x', levelId }) as const;
 
 it('shows a choice at once, and an older answer does not take it back', async () => {
@@ -69,12 +70,26 @@ it('puts a choice back, with a sentence, if it cannot be saved', async () => {
   store.change(level('x2'));
   await p.of('scores:setLevel')[0]!.fail('The disk is full.');
   expect(entry().levels).toEqual({});
-  expect(store.view().failed).toBe('The change for Ada Test was not saved. The disk is full.');
+  const sentence = 'The change for Ada Test was not saved. The disk is full.';
+  expect(failures(store)).toEqual([sentence]);
   expect(lost).not.toHaveBeenCalled();
+  // Saving something else does not take the sentence away. Saving the same thing does.
+  store.change({ kind: 'late', studentId: 'ada', late: true });
+  await p.of('scores:setLate')[0]!.answer();
+  expect(failures(store)).toEqual([sentence]);
   store.change(level('x2'));
-  expect(store.view().failed).toBeNull();
+  expect(failures(store)).toEqual([sentence]);
+  await p.of('scores:setLevel')[1]!.answer();
+  expect(failures(store)).toEqual([]);
+
+  store.change(level('x1'));
+  await p.of('scores:setLevel')[2]!.fail('No.');
+  store.dismiss(store.view().failed[0]!.key);
+  expect(failures(store)).toEqual([]);
+
+  store.change(level('x1'));
   store.close();
-  await p.of('scores:setLevel')[1]!.fail('Locked.');
+  await p.of('scores:setLevel')[3]!.fail('Locked.');
   expect(lost).toHaveBeenCalledWith('The change for Ada Test was not saved. Locked.');
 });
 
@@ -154,5 +169,24 @@ it('deletes a comment after what is on its way, and brings it back if that fails
   expect(p.of('scores:deleteComment')[0]!.payload).toEqual({ id: 'u1' });
   await p.of('scores:deleteComment')[0]!.fail('No.');
   expect(store.view().comments).toMatchObject([{ id: 'u1', text: 'Good' }]);
-  expect(store.view().failed).toContain('was not deleted');
+  expect(failures(store)).toEqual([expect.stringContaining('was not deleted')]);
+});
+
+it('shows an emptied comment again, and says so, if it cannot be deleted', async () => {
+  const { p, store } = await opened();
+  const key = store.addComment('ada', null);
+  store.type(key, 'Good');
+  store.flush();
+  await saves(p)[0]!.answer({ id: 'u1' });
+  store.type(key, '');
+  store.leaveComment(key);
+  expect(store.view().comments).toEqual([]);
+  await saves(p)[1]!.fail('The disk is full.');
+  expect(store.view().comments).toMatchObject([{ id: 'u1', text: '', error: 'The disk is full.' }]);
+  expect(failures(store)).toEqual(['The emptied comment for Ada Test is not deleted yet. The disk is full.']);
+  store.flush();
+  await vi.advanceTimersByTimeAsync(0);
+  await saves(p)[2]!.answer({ id: 'u1' });
+  expect(store.view().comments).toEqual([]);
+  expect(failures(store)).toEqual([]);
 });
