@@ -138,8 +138,11 @@ test('says so when the library folder is gone, keeps everything, and finds it ag
   await page.getByRole('link', { name: 'Open Settings' }).click();
   await expect(heading(page, 'Settings')).toBeVisible();
   await goTo(page, 'Teaching');
+  const tryAgain = page.getByRole('button', { name: 'Try again' });
+  await expect(tryAgain).toBeVisible();
   await rename(`${library} away`, library);
-  await page.getByRole('button', { name: 'Try again' }).click();
+  // The page looks for itself too, and may have found the folder by now. Then there is no button left.
+  await tryAgain.evaluateAll((buttons) => buttons.forEach((button) => (button as HTMLElement).click()));
   await expect(heading(page, 'Your library folder cannot be opened')).toHaveCount(0);
   await expect(page.getByLabel('New course')).toBeVisible();
 });
