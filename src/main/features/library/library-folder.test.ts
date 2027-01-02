@@ -307,6 +307,14 @@ it('does not refuse a step because the scan takes long, or because another folde
   letGo();
 });
 
+it('does not refuse a step for another folder that comes while the last one may still be answered', async () => {
+  const hanging = expect(folder.answer(() => new Promise(() => {}))).rejects.toThrow('does not answer');
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  dir = join(root, 'Other');
+  expect(await folder.answer(async () => 'found')).toBe('found');
+  await hanging;
+});
+
 it('leaves a file thread to save with, whatever else is under way', async () => {
   let end = () => {};
   void folder.track(new Promise<void>((resolve) => (end = resolve)));
