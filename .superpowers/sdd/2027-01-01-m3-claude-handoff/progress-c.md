@@ -35,3 +35,5 @@ Branch: `claude/project-thread-7hm1kg`, from `claude/project-thread-s839ru` at 2
 - Task C3: built on wip-c3 (1e83abf), merged. Review: approved, six minor; the layout of the picture, the retry when deleting and line breaks in a point are fixed next.
 - Ruling: approving, moving, adding and removing days and parts are all in the editors, more than the plan names — an answer can have a day or slide too few — costs nothing if wrong.
 - Task C3: minor (deferred): if a scan of the library takes over 2 seconds and she leaves the page and comes back, it can say for a moment that the file is no longer where the app put it. For J1: let the library say that it is still looking.
+- Task C1: second important addressed (1668611, 82e1cc0, abd1aa6). Re-review next.
+- Task C3: polish (b6f563b): a point with a line break stays one point; no false retry. Minor (deferred, for J1): the picture of a title slide with many points can show the title layout where the file has the ordinary one, and the other way round; the measuring in `slides/build.ts` would have to move to `src/shared`.
