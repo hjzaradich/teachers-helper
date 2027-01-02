@@ -41,7 +41,9 @@ export const useNamesHidden = () => useSyncExternalStore(subscribe, () => hidden
 // not been seen. It then stays, and names nobody.
 on('vault:state', ({ state }) => {
   if (state !== 'locked') return;
-  if (lost && mayBeOnProjector()) return tellLost(undefined, lost.say);
+  const text = lost?.say(calledBy(undefined));
+  // Let go of in any case: the sentence is made by the score sheet, and would keep its names in memory.
   lost = null;
-  clearBanner(BANNER);
+  if (!mayBeOnProjector()) clearBanner(BANNER);
+  else if (text) showBanner(BANNER, text);
 });

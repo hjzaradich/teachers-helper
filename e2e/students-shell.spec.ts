@@ -3,7 +3,7 @@ import { completeFirstRun, expect, failWith, loadPractice, openCapture, test } f
 
 const invoke = <T>(page: Page, channel: string): Promise<T> =>
   page.evaluate((name) => (window as any).th.invoke(name), channel);
-const classes = (page: Page) => invoke<{ name: string; practice: boolean; students: number }[]>(page, 'classes:list');
+const classes = (page: Page) => invoke<{ id: string; name: string; practice: boolean; students: number }[]>(page, 'classes:list');
 const loaded = (page: Page) => invoke<{ loaded: boolean }>(page, 'practice:status');
 
 const PERIODS = [1, 2, 3, 5, 6].map((n) => `Period ${n} Biology`);
@@ -61,10 +61,15 @@ test('every new screen opens', async ({ launchApp }) => {
   await expect(page.getByRole('heading', { name: 'Work samples' })).toBeVisible();
 
   await expect(page.getByRole('button', { name: 'Class view' })).toBeVisible();
-  await page.evaluate(() => void (location.hash = '/class-view/c1'));
-  await expect(page.getByRole('heading', { name: 'Class view' })).toBeVisible();
-  for (const role of ['navigation', 'banner'] as const) await expect(page.getByRole(role)).toHaveCount(0);
-  await page.getByRole('link', { name: 'Leave class view' }).click();
+  await loadPractice(page);
+  const [{ id, name: className }] = await classes(page);
+  await page.evaluate((classId) => void (location.hash = `/class-view/${classId}`), id);
+  await expect(page.getByRole('heading', { name: className })).toBeVisible();
+  // The one navigation there is the choice of tools. Nothing of the sidebar or the top bar is left.
+  await expect(page.getByRole('navigation')).toHaveAccessibleName('Tools');
+  await expect(page.getByRole('banner')).toHaveCount(0);
+  for (const name of ['Search', 'Lock']) await expect(page.getByRole('button', { name })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Leave class view' }).click();
   await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible();
 
   await page.getByRole('navigation').getByRole('link', { name: 'Settings' }).click();
