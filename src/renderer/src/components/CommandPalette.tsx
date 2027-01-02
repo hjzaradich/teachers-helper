@@ -13,6 +13,9 @@ export function isPaletteShortcut(event: KeyboardEvent): boolean {
   return key.toLowerCase() === 'k' && !altKey && !shiftKey && metaKey === onMac && ctrlKey === !onMac;
 }
 
+/** False from the moment it closes, before its `onClose` is called. */
+export const paletteIsOpen = (): boolean => document.querySelector('dialog.palette[open]') !== null;
+
 /** The search box. It is open for as long as it is on the page. */
 export function CommandPalette({ onLock, onClose }: { onLock(): void; onClose(): void }) {
   const dialog = useRef<HTMLDialogElement>(null);

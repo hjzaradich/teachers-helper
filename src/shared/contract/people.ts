@@ -12,6 +12,11 @@ export interface ClassInfo {
   students: number;
 }
 
+/** With an id, a student who is there already is enrolled, and no new one is made. */
+export interface RosterEntry extends TypedName {
+  studentId?: string;
+}
+
 export interface RosterStudent extends StudentRef {
   sortName: string;
   seat: { row: number; col: number } | null;
@@ -71,12 +76,13 @@ export interface NoteFilter {
 
 export interface PeopleInvoke {
   'classes:list': [void, ClassInfo[]];
-  'classes:get': [{ id: string }, { info: ClassInfo; students: RosterStudent[] }];
-  'classes:create': [{ name: string; students: TypedName[]; schoolOk: boolean }, { id: string }];
+  /** `former` are the students who left this class and can be added back. */
+  'classes:get': [{ id: string }, { info: ClassInfo; students: RosterStudent[]; former: StudentRef[] }];
+  'classes:create': [{ name: string; students: RosterEntry[]; schoolOk: boolean }, { id: string }];
   'classes:schoolOk': [void, boolean];
   'classes:rename': [{ id: string; name: string }, void];
   'classes:delete': [{ id: string }, void];
-  'classes:addStudents': [{ id: string; students: TypedName[] }, void];
+  'classes:addStudents': [{ id: string; students: RosterEntry[] }, void];
   'classes:removeStudent': [{ id: string; studentId: string }, void];
   'classes:setGrid': [{ id: string; rows: number; cols: number }, void];
   'classes:setSeat': [{ id: string; studentId: string; seat: { row: number; col: number } | null }, void];
@@ -96,6 +102,8 @@ export interface PeopleInvoke {
   'notes:add': [{ studentId: string; tagId: string | null; text: string; source: NoteSource }, Note];
   'notes:update': [{ id: string; tagId: string | null; text: string }, void];
   'notes:delete': [{ id: string }, void];
+  /** Within five seconds of deleting, and not after a lock. */
+  'notes:undoDelete': [{ id: string }, void];
   'notes:getDraft': [{ studentId: string }, { text: string; tagId: string | null } | null];
   'notes:setDraft': [{ studentId: string; text: string; tagId: string | null }, void];
   'notes:search': [NoteFilter, { notes: (Note & { studentName: string })[]; more: boolean }];
@@ -106,6 +114,8 @@ export interface PeopleInvoke {
     { id: string },
   ];
   'contacts:delete': [{ id: string }, void];
+  /** As for a note. */
+  'contacts:undoDelete': [{ id: string }, void];
 }
 
 export const PEOPLE_CHANNELS: Record<keyof PeopleInvoke, true> = {
@@ -135,6 +145,7 @@ export const PEOPLE_CHANNELS: Record<keyof PeopleInvoke, true> = {
   'notes:add': true,
   'notes:update': true,
   'notes:delete': true,
+  'notes:undoDelete': true,
   'notes:getDraft': true,
   'notes:setDraft': true,
   'notes:search': true,
@@ -142,4 +153,5 @@ export const PEOPLE_CHANNELS: Record<keyof PeopleInvoke, true> = {
   'notes:setUnnoticedDays': true,
   'contacts:save': true,
   'contacts:delete': true,
+  'contacts:undoDelete': true,
 };

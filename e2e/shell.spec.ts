@@ -103,6 +103,24 @@ test('the search box opens each place in Teaching', async ({ launchApp }) => {
   }
 });
 
+test('the search box opens again in the very moment it closes', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  const { page } = ctx;
+  await completeFirstRun(ctx, 'correct horse');
+  await page.keyboard.press('ControlOrMeta+K');
+  // The page hears that a dialog has closed a little later than it closes.
+  await palette(page).getByRole('option', { name: 'Labs', exact: true }).evaluate((option: HTMLElement) => {
+    option.click();
+    const onMac = navigator.platform.startsWith('Mac');
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: onMac, ctrlKey: !onMac }));
+  });
+  await expect(page).toHaveURL(/#\/teaching\/labs$/);
+  await page.waitForTimeout(300); // long enough for a late close to arrive
+  await expect(palette(page).getByRole('combobox', { name: 'Search' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(palette(page)).toHaveCount(0);
+});
+
 test('what the search box would open is in sight once she has typed', async ({ launchApp }) => {
   const ctx = await launchApp();
   const { page } = ctx;

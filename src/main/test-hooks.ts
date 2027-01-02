@@ -20,6 +20,8 @@ type TestHooks = {
   openedPaths: string[];
   previewedPaths: string[];
   pdfs: { title: string; base64: string; to: 'printer' | 'file' }[];
+  /** Files other than PDFs that would have been saved. */
+  files: { title: string; base64: string }[];
   notifications: { title: string; body: string }[];
   /** Makes a PDF of a document with every building block, and adds it to `pdfs`. */
   printSample(landscape?: boolean): Promise<unknown>;
@@ -61,6 +63,7 @@ export const testHooks: TestHooks | null =
         openedPaths: [],
         previewedPaths: [],
         pdfs: [],
+        files: [],
         notifications: [],
         printSample: (landscape) => print({ ...samplePrintDoc(), landscape }),
         captureShortcut: () => capture.shortcut(),
