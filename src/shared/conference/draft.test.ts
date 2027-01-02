@@ -157,3 +157,6 @@ it('does not reorder what it was given', () => {
   draftSheet({ ...nothing, samples });
   expect(samples.map((s) => s.id)).toEqual(['old', 'new']);
 });
+
+it('puts a note of several lines on one', () =>
+  expect(strengths({ notes: [pos('Asked why.\n\nThen tried it.')] })).toEqual(['Asked why. Then tried it.']));

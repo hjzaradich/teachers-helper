@@ -31,11 +31,11 @@ export interface SheetContent {
 
 type Comment = SheetEvidence['comments'][number];
 
-const STRENGTHS = 3;
-const STRENGTH_LENGTH = 300;
-const GOAL_LENGTH = 400;
+/** The most she may have on a sheet, so that it fits one page. */
+export const SHEET_LIMITS = { strengths: 3, strength: 300, goal: 400, samples: 2 } as const;
 const TREND_POINTS = 12;
-const SAMPLES = 2;
+/** Of the missing work on paper. More would leave no room for the rest, so the ones before are counted. */
+export const MISSING_LISTED = 6;
 
 // Days are YYYY-MM-DD, so they sort as text. Sorting keeps the order given within a day.
 const oldestFirst = (a: { day: string }, b: { day: string }) => a.day.localeCompare(b.day);
@@ -43,12 +43,13 @@ const newestFirst = (a: { day: string }, b: { day: string }) => b.day.localeComp
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 // From the text itself: through a Date, a time zone could move the day.
-const shortDay = (day: string) => `${MONTHS[Number(day.slice(5, 7)) - 1]} ${Number(day.slice(8, 10))}`;
+export const shortDay = (day: string) => `${MONTHS[Number(day.slice(5, 7)) - 1]} ${Number(day.slice(8, 10))}`;
 
 const commentSource = (comment: Comment) => `Comment on ${comment.assignment}, ${shortDay(comment.day)}`;
 
-/** A long text is cut after its last whole sentence that fits, or else after a word. */
-function cut(text: string, length: number): string {
+/** On one line. A long text is cut after its last whole sentence that fits, or else after a word. */
+function cut(typed: string, length: number): string {
+  const text = typed.trim().replace(/\s+/g, ' ');
   if (text.length <= length) return text;
   // One more character than fits, to see whether the last one ends its word.
   const start = text.slice(0, length + 1);
@@ -91,13 +92,13 @@ function strengthsFrom({ notes, comments }: SheetEvidence): SheetLine[] {
         source: commentSource(comment),
       })),
   ]
-    .map((candidate) => ({ ...candidate, text: cut(candidate.text.trim(), STRENGTH_LENGTH) }))
+    .map((candidate) => ({ ...candidate, text: cut(candidate.text, SHEET_LIMITS.strength) }))
     .filter((candidate) => candidate.text !== '')
     .sort(newestFirst);
 
   const chosen: Candidate[] = [];
   const take = (candidate: Candidate | undefined) => {
-    if (candidate && chosen.length < STRENGTHS && !chosen.some((other) => clash(candidate, other))) chosen.push(candidate);
+    if (candidate && chosen.length < SHEET_LIMITS.strengths && !chosen.some((other) => clash(candidate, other))) chosen.push(candidate);
   };
   // First the newest there is, then the newest of the other kind, so that both are there.
   take(candidates[0]);
@@ -116,7 +117,7 @@ function goalFrom({ comments }: SheetEvidence): SheetLine | null {
   // A stable sort, so among equally common topics the newest stays first.
   const most = [...topics.values()].sort((a, b) => b.length - a.length)[0];
   if (!most) return null;
-  return { text: cut(most[0]!.text.trim(), GOAL_LENGTH), sources: most.map(commentSource) };
+  return { text: cut(most[0]!.text, SHEET_LIMITS.goal), sources: most.map(commentSource) };
 }
 
 export function draftSheet(evidence: SheetEvidence): SheetContent {
@@ -131,7 +132,7 @@ export function draftSheet(evidence: SheetEvidence): SheetContent {
     missing: final.filter((result) => result.status === 'missing').map(({ assignment, day }) => ({ title: assignment, day })),
     sampleIds: [...evidence.samples]
       .sort(newestFirst)
-      .slice(0, SAMPLES)
+      .slice(0, SHEET_LIMITS.samples)
       .map((sample) => sample.id),
     goal: goalFrom(evidence),
   };

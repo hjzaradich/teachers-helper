@@ -1,11 +1,11 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import type { Sample } from '../../../../shared/contract/samples';
 import { invoke } from '../../api';
 import { ErrorText } from '../../components/ErrorText';
 import { Field } from '../../components/Field';
 import { Question } from '../../components/Question';
 import { useAutoSave } from '../../hooks/useAutoSave';
-import { thumbOf } from './sample-thumb';
+import { useThumb } from './use-thumb';
 
 export interface AssignmentOption {
   id: string;
@@ -98,27 +98,8 @@ export function SampleCard({ sample, assignments, onOpen, onDelete }: SampleCard
 }
 
 function Thumb({ sample: { id, type, title }, onOpen }: { sample: Sample; onOpen(): void }) {
-  const [shown, setShown] = useState<{ url: string } | 'failed' | null>(null);
+  const shown = useThumb({ id, type });
   const problemId = useId();
-
-  useEffect(() => {
-    let gone = false;
-    let url: string | undefined;
-    thumbOf({ id, type }).then(
-      (jpeg) => {
-        if (gone) return;
-        url = URL.createObjectURL(new Blob([new Uint8Array(jpeg)], { type: 'image/jpeg' }));
-        setShown({ url });
-      },
-      () => {
-        if (!gone) setShown('failed');
-      },
-    );
-    return () => {
-      gone = true;
-      if (url) URL.revokeObjectURL(url);
-    };
-  }, [id, type]);
 
   return (
     <button
