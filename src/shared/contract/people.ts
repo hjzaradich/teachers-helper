@@ -110,6 +110,10 @@ export interface PeopleInvoke {
    * hold it, 'copies' if only older files here may. Null if nothing, or while one is running.
    */
   'students:deletionLeft': [void, { left: 'backups' | 'copies' | null }];
+  /** Removes only what such a deletion left behind, and never a row. */
+  'students:finishDeletion': [{ passcode: string }, { ok: boolean }];
+  /** Takes the note of it away, and removes nothing. */
+  'students:leaveDeletion': [void, void];
   'tags:list': [void, Tag[]];
   'tags:save': [{ id: string | null; name: string; tone: Tone }, { id: string }];
   'tags:delete': [{ id: string }, void];
@@ -160,6 +164,8 @@ export const PEOPLE_CHANNELS: Record<keyof PeopleInvoke, true> = {
   'students:timeline': true,
   'students:deleteAll': true,
   'students:deletionLeft': true,
+  'students:finishDeletion': true,
+  'students:leaveDeletion': true,
   'tags:list': true,
   'tags:save': true,
   'tags:delete': true,
