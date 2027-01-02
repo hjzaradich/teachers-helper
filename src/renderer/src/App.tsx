@@ -7,6 +7,7 @@ import { ErrorText } from './components/ErrorText';
 import { SHOW_EXPORT } from './components/ExportPanel';
 import { Sidebar } from './components/Sidebar';
 import { ClassView } from './features/class-view/ClassView';
+import { GroupSettings } from './features/class-view/GroupSettings';
 import { Conference } from './features/conference/Conference';
 import { SheetPage } from './features/conference/SheetPage';
 import { Grading } from './features/grading/Grading';
@@ -96,6 +97,7 @@ const router = createHashRouter([
           { path: '/classes/students/:id', element: <StudentPage /> },
           { path: '/classes/students/:id/conference', element: <SheetPage /> },
           { path: '/classes/:id/conference', element: <Conference /> },
+          { path: '/classes/:id/groups', element: <GroupSettings /> },
           { path: '*', element: <Navigate to="/today" replace /> },
         ],
       },
