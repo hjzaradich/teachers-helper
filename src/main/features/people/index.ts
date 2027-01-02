@@ -194,6 +194,8 @@ export function registerPeople(context: FeatureContext): void {
     attachments,
     attachmentsDir: context.paths.attachmentsDir,
     backups: context.backups,
+    backupDir: () => context.settings.get().backupDir,
+    clock,
   });
   handle(
     'students:deleteAll',

@@ -60,9 +60,10 @@ const value = async <K extends keyof IpcInvoke>(channel: K, payload?: unknown) =
 const deleteAll = (backupsToo = false, passcode = PASSCODE) => ask('students:deleteAll', { passcode, backupsToo });
 const finish = (passcode = PASSCODE) => ask('students:finishDeletion', { passcode });
 const DONE = { ok: true, value: { ok: true } };
+const note = (from: Vault = vault) =>
+  from.read((db) => db.get<{ value: string }>("SELECT value FROM app_value WHERE key = 'deletion-unfinished'")?.value);
 /** What the note says a deletion that has not finished still owes, or null once it has. */
-const unfinished = (from: Vault = vault) =>
-  from.read((db) => db.get<{ value: string }>("SELECT value FROM app_value WHERE key = 'deletion-unfinished'")?.value ?? null);
+const unfinished = (from: Vault = vault) => note(from)?.split(' ')[0] ?? null;
 const leftOver = (...words: RegExp[]) => {
   const inOrder = words.map((w) => w.source).join('.*');
   const message = expect.stringMatching(
@@ -92,6 +93,7 @@ const register = (holdQuit: FeatureContext['holdQuit']) =>
     clock: { now: () => time },
     paths,
     backups,
+    settings: { get: () => ({ backupDir }) } as unknown as FeatureContext['settings'],
     holdQuit,
     onDay: () => {},
     attachments: new Attachments({ dir: paths.attachmentsDir }),
@@ -463,6 +465,8 @@ describe('Delete all student data', () => {
       attachments: new Attachments({ dir: paths.attachmentsDir }),
       attachmentsDir: paths.attachmentsDir,
       backups,
+      backupDir: () => backupDir,
+      clock: { now: () => time },
       backupLimitMs: 50,
     });
     await expect(remove({ passcode: PASSCODE, backupsToo: true })).rejects.toThrow(
@@ -651,5 +655,137 @@ describe('Delete all student data', () => {
     expect(await deleteAll()).toEqual(busy);
     expect(await ask('students:leaveDeletion')).toEqual(busy);
     expect(await first).toEqual(DONE);
+  });
+
+  const newBackup = async () => {
+    await vault.saveForCopy();
+    const made = await backups.run('manual');
+    if (!made.ok) throw new Error(made.error);
+    return join(backupDir, made.info.id);
+  };
+  const on = (when: string) => (time = new Date(when));
+  /** That this many backups stay because nobody can tell when they were made. */
+  const unsure = (count: number) => ({
+    ok: false,
+    message: expect.stringMatching(
+      new RegExp(`${count} backups? in your backup folder (was|were) kept, because the app cannot tell.*Leave them`),
+    ),
+  });
+
+  it('removes the backups from before the deletion, and keeps those made since', async () => {
+    const { backup } = await cutShort();
+    on('2027-01-09T10:00:00');
+    const newer = await newBackup();
+    cpSync(newer, join(backupDir, 'my copy'), { recursive: true });
+    on('2027-01-10T10:00:00');
+    expect(await finish()).toEqual(DONE);
+    expect(existsSync(backup)).toBe(false);
+    expect(existsSync(newer)).toBe(true);
+    expect(await value('students:list')).toMatchObject([{ name: 'Ada Later' }]);
+    const [kept] = await dataFiles(newer);
+    expect(kept!.plain.includes('Came after.')).toBe(true);
+    kept!.db.close();
+    expect(unfinished()).toBeNull();
+  });
+
+  it('keeps the newer backups after the backup of the deletion itself is restored', async () => {
+    await fill();
+    await oldCopies();
+    const before = await backups.list();
+    // A moment passes before the new backup is made, as it does outside a test.
+    const save = vault.saveForCopy.bind(vault);
+    vi.spyOn(vault, 'saveForCopy').mockImplementationOnce(() => (on('2027-01-08T15:06:00'), save()));
+    expect(await deleteAll(true)).toEqual(DONE);
+    const [own, ...others] = await backups.list();
+    expect([others, before.length > 0]).toEqual([[], true]);
+    on('2027-01-09T10:00:00');
+    await value('classes:create', { name: 'Period 2', students: [{ name: 'Ada Later', sortName: '' }], schoolOk: true });
+    const newer = await newBackup();
+    on('2027-01-10T10:00:00');
+    await vault.lock();
+    await backups.restore(own!.id);
+    await vault.unlock(PASSCODE);
+    // It carries the note, which was there when it was made.
+    expect(unfinished()).toBe('backups');
+    expect(await finish()).toEqual(DONE);
+    expect(existsSync(newer)).toBe(true);
+    expect(existsSync(join(backupDir, own!.id))).toBe(true);
+  });
+
+  it('keeps every backup for a note that does not say when', async () => {
+    const { backup } = await cutShort();
+    vault.write((db) => db.run("UPDATE app_value SET value = 'backups' WHERE key = 'deletion-unfinished'"), []);
+    expect(await value('students:deletionLeft')).toEqual({ left: 'backups' });
+    on('2027-01-09T10:00:00');
+    expect(await finish()).toEqual(unsure(1));
+    expect(existsSync(backup)).toBe(true);
+    expect(unfinished()).toBe('backups');
+  });
+
+  it.each([
+    ['is set back', '2027-01-07T10:00:00', '2027-01-07T11:00:00'],
+    ['was set back and is right again', '2027-01-07T10:00:00', '2027-01-12T10:00:00'],
+  ])('keeps every backup when the clock %s', async (_, then, now) => {
+    await fill();
+    const { backup } = await oldCopies();
+    vi.spyOn(backups, 'run').mockResolvedValueOnce({ ok: false, error: 'The disk is full.' });
+    await deleteAll(true);
+    on(then);
+    await value('classes:create', { name: 'Period 2', students: [{ name: 'Ada Later', sortName: '' }], schoolOk: true });
+    const newer = await newBackup();
+    on(now);
+    expect(await finish()).toEqual(unsure(2));
+    expect([backup, newer].map((path) => existsSync(path))).toEqual([true, true]);
+  });
+
+  it('keeps a backup of the very moment of the deletion, and one still on its way', async () => {
+    const { backup } = await cutShort();
+    const same = await newBackup();
+    const coming = join(backupDir, 'TH-backup-2027-01-08T120000');
+    mkdirSync(coming);
+    writeFileSync(join(coming, 'vault.thdb'), 'not all here');
+    on('2027-01-09T10:00:00');
+    expect(await finish()).toEqual(unsure(2));
+    expect([backup, same, coming].map((path) => existsSync(path))).toEqual([false, true, true]);
+    expect(unfinished()).toBe('backups');
+  });
+
+  /** Runs `step` in the middle of a finish, once the files have been listed. */
+  const meanwhile = (step: () => unknown) => {
+    const renew = vault.renewSnapshots.bind(vault);
+    vi.spyOn(vault, 'renewSnapshots').mockImplementationOnce(async () => {
+      await renew();
+      await step();
+    });
+  };
+
+  it('spares a sample whose row is written while it finishes', async () => {
+    const { later } = await cutShort();
+    const key = newFileKey();
+    await new Attachments({ dir: paths.attachmentsDir }).write('coming', 'file', key, Buffer.from('work'));
+    meanwhile(() =>
+      vault.write(
+        (db) =>
+          db.run(
+            "INSERT INTO sample(id, student_id, title, type, bytes, day, at, key) VALUES('coming', ?, 'Graph', 'image/jpeg', 4, '2027-01-08', '', ?)",
+            [later, key],
+          ),
+        ['sample'],
+      ),
+    );
+    on('2027-01-09T10:00:00');
+    expect(await finish()).toEqual(DONE);
+    expect(filesIn(paths.attachmentsDir)).toEqual([join(paths.attachmentsDir, 'coming.tha')]);
+  });
+
+  it('removes no sample file if the app locks while it finishes', async () => {
+    await cutShort();
+    await new Attachments({ dir: paths.attachmentsDir }).write('orphan', 'file', newFileKey(), Buffer.from('old'));
+    meanwhile(() => vault.lock());
+    on('2027-01-09T10:00:00');
+    expect(await finish()).toMatchObject({ ok: false, message: expect.stringContaining('work sample files') });
+    expect(filesIn(paths.attachmentsDir)).toEqual([join(paths.attachmentsDir, 'orphan.tha')]);
+    await vault.unlock(PASSCODE);
+    expect(unfinished()).not.toBeNull();
   });
 });

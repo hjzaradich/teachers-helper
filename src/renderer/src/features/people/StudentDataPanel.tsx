@@ -84,7 +84,7 @@ function DeleteAll() {
   if (step === 'deleting') {
     return <DeleteAllForm owed={left} onDeleted={() => setStep('deleted')} onCancel={cancel} />;
   }
-  if (step === 'finishing') return <FinishForm onFinished={() => setStep('finished')} onCancel={cancel} />;
+  if (step === 'finishing') return <FinishForm owed={left} onFinished={() => setStep('finished')} onCancel={cancel} />;
   return (
     <>
       <ErrorText text={words ?? null} />
@@ -164,7 +164,16 @@ function DeleteAllForm({ owed, onDeleted, onCancel }: DeleteAllFormProps) {
   );
 }
 
-function FinishForm({ onFinished, onCancel }: { onFinished(): void; onCancel(): void }) {
+interface FinishFormProps {
+  /** What the deletion left. */
+  owed: 'backups' | 'copies' | null;
+  onFinished(): void;
+  onCancel(): void;
+}
+
+function FinishForm({ owed, onFinished, onCancel }: FinishFormProps) {
+  // As it was when the form opened: nothing is owed, as far as the screen knows, while it runs.
+  const [backups] = useState(owed === 'backups');
   return (
     <PasscodeForm
       title={FINISH}
@@ -175,9 +184,16 @@ function FinishForm({ onFinished, onCancel }: { onFinished(): void; onCancel(): 
       onCancel={onCancel}
     >
       <p>
-        This deletes only what the deletion left behind: old files of the students who were deleted, and the backups if
-        they were to go too, once a new one is made. No student you have now is deleted.
+        This deletes only what the deletion that has not finished left behind. No student you have now is deleted, and no
+        work sample of theirs.
       </p>
+      <p>The older copies of your data on this Mac go too, also those made since.</p>
+      {backups && (
+        <p>
+          A new backup is made, and then the backups made before the deletion are deleted. Those made since stay. If the
+          app cannot tell when one was made, it keeps it and says so.
+        </p>
+      )}
     </PasscodeForm>
   );
 }

@@ -88,7 +88,11 @@ function StudentContent({ student }: { student: Student }) {
     });
 
   /** Puts a note just saved back into the form, before anything she has typed since. */
-  const takeBack = async (note: Note) => {
+  const takeBack = async (saved: Note) => {
+    // As it says now: she may have changed it. If she has deleted it, there is nothing to take back.
+    const entries = await invoke('students:timeline', { id });
+    const note = entries.flatMap((each) => (each.kind === 'note' && each.note.id === saved.id ? [each.note] : []))[0];
+    if (!note) return;
     const since = await invoke('notes:getDraft', { studentId: id });
     const text = since?.text ? `${note.text}\n${since.text}` : note.text;
     // The words are kept before the note goes, so that they are never nowhere.

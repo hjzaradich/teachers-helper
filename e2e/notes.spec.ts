@@ -872,6 +872,7 @@ test('Keep typing returns to the field of a new contact and of a task, which ask
   }
   // With nothing typed there is nothing to ask.
   await button(page, 'Add a task').click();
+  await expect(page.getByLabel('Task', { exact: true })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(page.getByLabel('Task', { exact: true })).toHaveCount(0);
 });
@@ -951,6 +952,54 @@ test('after a save the focus is on Add note, and Undo puts the note back in the 
   await button(page, 'Save contact').click();
   await expect(undoOf(page, 'Contact added.')).toBeVisible();
   await expect(button(page, 'Add family contact')).toBeFocused();
+});
+
+test('Undo of a saved note puts back what it says by then', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  await completeFirstRun(ctx, 'correct horse');
+  const { app, page } = ctx;
+  await keepUndoOffered(app, page);
+  const { ana } = await withStudent(page);
+  await addNote(page, 'Wired the gel');
+  await entry(page, 'Wired the gel').getByRole('button', { name: 'Edit' }).click();
+  await noteField(page).fill('Wired the gel well');
+  await tag(page, 'Praise').click();
+  await button(page, 'Done').click();
+  await expect(entry(page, 'Wired the gel well')).toContainText('Praise');
+
+  await undoOf(page, 'Note saved.').click();
+  await expect(entries(page)).toHaveCount(0);
+  await expect(noteField(page)).toHaveValue('Wired the gel well');
+  await expect(tag(page, 'Praise')).toHaveAttribute('aria-pressed', 'true');
+  expect(await invoke(page, 'notes:getDraft', { studentId: ana })).toMatchObject({ text: 'Wired the gel well' });
+});
+
+test('a note saved after its form was closed takes nothing from where she is now', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  await completeFirstRun(ctx, 'correct horse');
+  const { app, page } = ctx;
+  await withStudent(page);
+  await app.evaluate(({ ipcMain }) => {
+    const real = (ipcMain as any)._invokeHandlers.get('notes:add');
+    ipcMain.removeHandler('notes:add');
+    ipcMain.handle('notes:add', async (event, req) => {
+      await new Promise((resolve) => ((globalThis as any).saveNow = resolve));
+      return real(event, req);
+    });
+  });
+  await button(page, 'Add note').click();
+  await noteField(page).fill('Clear labels');
+  await button(page, 'Save note').click();
+  await expect.poll(() => app.evaluate(() => !!(globalThis as any).saveNow)).toBe(true);
+  await button(page, 'Cancel').click();
+  await button(page, 'Discard').click();
+  await button(page, 'Add family contact').click();
+  const topic = page.getByLabel('What it was about');
+  await topic.fill('Goggles');
+  await app.evaluate(() => (globalThis as any).saveNow());
+  await expect(entry(page, 'Clear labels')).toBeVisible();
+  await expect(topic).toBeFocused();
+  await expect(undoOf(page, 'Note saved.')).toHaveCount(0);
 });
 
 test('two students with one name are told apart by their codes', async ({ launchApp }) => {

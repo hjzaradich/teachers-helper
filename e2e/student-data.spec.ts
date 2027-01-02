@@ -89,6 +89,7 @@ test('a deletion that did not finish is said after a restart, until it is finish
   await withStudents(ctx.page);
   const { backupDir } = await invoke(ctx.page, 'settings:get');
   await invoke(ctx.page, 'backup:runNow');
+  const [old] = await invoke(ctx.page, 'backup:list', {});
   // A file where the backup folder was: no backup can be made, so no old one is removed.
   await rename(backupDir, `${backupDir}-away`);
   await writeFile(backupDir, '');
@@ -143,6 +144,8 @@ test('a deletion that did not finish is said after a restart, until it is finish
   await button(page, 'Finish deleting').click();
   const finishing = page.getByRole('form', { name: 'Finish deleting' });
   await expect(passcode(page)).toBeFocused();
+  await expect(finishing).toContainText('The older copies of your data on this Mac go too, also those made since.');
+  await expect(finishing).toContainText('the backups made before the deletion are deleted. Those made since stay.');
   await passcode(page).fill('wrong horse');
   await finishing.getByRole('button', { name: 'Finish deleting' }).click();
   await expect(finishing).toContainText('That passcode is not right, so nothing was deleted.');
@@ -152,7 +155,10 @@ test('a deletion that did not finish is said after a restart, until it is finish
   await expect(page.getByText(said)).toHaveCount(0);
   await expect(button(page, 'Finish deleting')).toHaveCount(0);
   expect(await students(page)).toMatchObject([{ name: 'Ada Later' }]);
-  expect(await invoke(page, 'backup:list', {})).toHaveLength(1);
+  // The backup from before the deletion is gone. Any made since, as at the quit, may stay.
+  const ids = (await invoke(page, 'backup:list', {})).map((info: { id: string }) => info.id);
+  expect(ids.length).toBeGreaterThan(0);
+  expect(ids).not.toContain(old.id);
 });
 
 test('Leave them takes the note of an unfinished deletion away, and removes nothing', async ({ launchApp }) => {

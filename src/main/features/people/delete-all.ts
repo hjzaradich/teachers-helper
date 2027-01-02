@@ -1,6 +1,7 @@
 // Deleting all student data: the rows first, saved, and then every file in the app's own folder that
 // still holds them, and with them the old backups if she asks.
 import { readdir } from 'node:fs/promises';
+import { join } from 'node:path';
 import type { PeopleInvoke } from '../../../shared/contract/people';
 import { broadcast } from '../../ipc/register';
 import { PlainError } from '../../plain-error';
@@ -9,6 +10,7 @@ import { owedFile, readOwed } from '../../vault/attachments';
 import { BACKUP_LIMIT_MS, type Backups } from '../../vault/backup';
 import type { Db } from '../../vault/db';
 import { renewBackups } from '../../vault/renew-backups';
+import type { Clock } from '../../vault/snapshots';
 import type { Vault } from '../../vault/vault';
 import type { AttachmentStore } from '../context';
 
@@ -19,7 +21,8 @@ const CHANGED_TABLES = [
 ];
 /**
  * In app_value from when the rows go until nothing is left to remove, so that a deletion that was cut
- * short can be told of. 'backups' if the old backups are still to go, and 'copies' if only files here are.
+ * short can be told of. 'backups' if the old backups are still to go, and 'copies' if only files here are,
+ * and after a space the moment of the deletion. A note from before this has no moment.
  */
 const UNFINISHED = 'deletion-unfinished';
 /** A sample's file or thumbnail, whole or half written. The first group is the sample's id. */
@@ -36,20 +39,43 @@ const SNAPSHOTS_LEFT = 'The recent copies that the app keeps on this Mac could n
 
 type Left = 'backups' | 'copies';
 
+interface Unfinished {
+  left: Left;
+  /** When the rows went. Undefined in a note that does not say. */
+  at: string | undefined;
+}
+
+function readNote(db: Db): Unfinished | null {
+  const kept = db.get<{ value: string }>('SELECT value FROM app_value WHERE key = ?', [UNFINISHED]);
+  if (!kept) return null;
+  const [left, at] = kept.value.split(' ');
+  return { left: left as Left, at };
+}
+
+/**
+ * Whether the data holds something of hers that says it was made before the deletion, which only a clock
+ * that was set back can do: the deletion left no student.
+ */
+const datedBefore = (db: Db, at: string) =>
+  !!db.get(
+    `SELECT 1 FROM student WHERE practice = 0 AND created_at < ?
+     UNION ALL SELECT 1 FROM note JOIN student ON student.id = note.student_id WHERE student.practice = 0 AND note.at < ?`,
+    [at, at],
+  );
+
 /**
  * Takes out every student and all that hangs on them, which the database does, and what is typed and
  * not saved. Says whether old backups are to go, now or from a time before. To be called inside a
  * transaction.
  */
-function deleteStudentRows(db: Db, backupsToo: boolean): boolean {
+function deleteStudentRows(db: Db, backupsToo: boolean, now: Date): boolean {
   db.run('DELETE FROM student');
   db.run('UPDATE assignment_class SET final_at = NULL');
   // A draft can name a student without referring to them. Only those of labs and rubrics are known not to.
   db.run("DELETE FROM draft WHERE instr(key, 'lab:') <> 1 AND instr(key, 'rubric:') <> 1");
-  const before = db.get<{ value: string }>('SELECT value FROM app_value WHERE key = ?', [UNFINISHED]);
-  const backupsOwed = backupsToo || before?.value === 'backups';
+  const backupsOwed = backupsToo || readNote(db)?.left === 'backups';
   db.run('INSERT INTO app_value(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', [
-    UNFINISHED, backupsOwed ? 'backups' : 'copies',
+    UNFINISHED, `${backupsOwed ? 'backups' : 'copies'} ${now.toISOString()}`,
   ]);
   return backupsOwed;
 }
@@ -62,6 +88,8 @@ interface DeleteAllOptions {
   attachments: AttachmentStore;
   attachmentsDir: string;
   backups: Pick<Backups, 'run' | 'list' | 'removeAll' | 'whileKeeping'>;
+  backupDir(): string;
+  clock: Clock;
   /** How long to wait for the backup folder, for each of the two things done there. */
   backupLimitMs?: number;
 }
@@ -75,14 +103,12 @@ type Request = PeopleInvoke['students:deleteAll'][0];
 export function studentDataDeleter(options: DeleteAllOptions) {
   let running = false;
 
-  const kept = () =>
-    options.vault.read((db) => db.get<{ value: Left }>('SELECT value FROM app_value WHERE key = ?', [UNFINISHED]))
-      ?.value ?? null;
+  const kept = () => options.vault.read(readNote);
 
   /** What an earlier deletion still owes. Nothing while one is running, which may yet finish it. */
   const left = (): PeopleInvoke['students:deletionLeft'][1] => {
     const owed = kept();
-    return { left: running ? null : owed };
+    return { left: running ? null : (owed?.left ?? null) };
   };
 
   /** To ask again what is left: the data may not have changed at the end. */
@@ -103,11 +129,16 @@ export function studentDataDeleter(options: DeleteAllOptions) {
 
   const remove = ({ passcode, backupsToo }: Request) => withPasscode(passcode, () => deleteAll(options, backupsToo));
 
-  /** Removes only what a deletion left behind, and never a row: she may have added students since. */
+  /**
+   * Removes only what a deletion left behind: never a row, and no backup made since, as she may have
+   * added students.
+   */
   const finish = ({ passcode }: PeopleInvoke['students:finishDeletion'][0]) =>
     withPasscode(passcode, async () => {
       const owed = kept();
-      if (owed) await removeLeftovers(options, { replace: owed === 'backups', backupsOwed: owed === 'backups' });
+      if (!owed) return;
+      const backups = owed.left === 'backups';
+      await removeLeftovers(options, { replace: backups, backupsOwed: backups, finishing: owed });
     });
 
   /** Takes the note away, and leaves what was not removed where it is. */
@@ -121,22 +152,27 @@ export function studentDataDeleter(options: DeleteAllOptions) {
 }
 
 async function deleteAll(options: DeleteAllOptions, backupsToo: boolean): Promise<void> {
-  const backupsOwed = options.vault.write((db) => deleteStudentRows(db, backupsToo), CHANGED_TABLES);
+  const now = options.clock.now();
+  const backupsOwed = options.vault.write((db) => deleteStudentRows(db, backupsToo, now), CHANGED_TABLES);
   await removeLeftovers(options, { replace: backupsToo, backupsOwed });
 }
 
-/**
- * Removes every file that still holds students whose rows are gone. `replace` makes a new backup and
- * deletes the earlier ones, and `backupsOwed` says that these are to go, whether now or not.
- */
-async function removeLeftovers(
-  options: DeleteAllOptions,
-  { replace, backupsOwed }: { replace: boolean; backupsOwed: boolean },
-): Promise<void> {
+interface Leftovers {
+  /** Makes a new backup and deletes the earlier ones. */
+  replace: boolean;
+  /** Says that the earlier backups are to go, whether now or not. */
+  backupsOwed: boolean;
+  /** The note of the deletion, when this is for one that has not finished. */
+  finishing?: Unfinished;
+}
+
+/** Removes every file that still holds students whose rows are gone. */
+async function removeLeftovers(options: DeleteAllOptions, { replace, backupsOwed, finishing }: Leftovers): Promise<void> {
   const { vault } = options;
   // All asked for, and all read, before anything is awaited, so that a lock waits behind them. The two
   // that remove save first, and remove nothing if that fails.
-  const removeStrays = strayFiles(options);
+  const removeStrays = strayFiles(options, !!finishing);
+  const spare = finishing && sparing(options, finishing.at, !!finishing.at && vault.read((db) => datedBefore(db, finishing.at!)));
   const setAside = problemOf(vault.removeSetAside(), SET_ASIDE_LEFT);
   const snapshots = problemOf(vault.renewSnapshots(), SNAPSHOTS_LEFT);
   // The files of the samples go only once their rows are gone from the disk too.
@@ -151,14 +187,24 @@ async function removeLeftovers(
   if (!saved) throw new PlainError(NOT_SAVED);
   const samples = await problemOf(removeStrays(), SAMPLES_LEFT);
   // Last, so that the new backup holds none of it.
-  const backups = replace ? await replaceBackups(options) : backupsOwed ? BACKUPS_OWED : undefined;
-  const problems = [samples, ...copies, backups].filter(Boolean);
-  if (problems.length === 0) return setNote(vault, null);
-  if (replace && !backups) setNote(vault, 'copies');
+  const { problem, unsure = 0 } = replace
+    ? await replaceBackups(options, spare)
+    : { problem: backupsOwed ? BACKUPS_OWED : undefined };
+  const problems = [samples, ...copies, problem].filter(Boolean);
+  const doubt = unsure > 0 ? keptUnsure(unsure) : undefined;
+  if (problems.length === 0 && !doubt) return setNote(vault, null);
+  if (replace && !problem && !doubt) setNote(vault, 'copies');
+  // Pressing again does nothing about a backup that cannot be placed.
+  const next = problems.length ? 'To finish, press Finish deleting.' : undefined;
   throw new PlainError(
-    `Your student records are deleted, but not everything else. ${problems.join(' ')} To finish, press Finish deleting.`,
+    ['Your student records are deleted, but not everything else.', ...problems, doubt, next].filter(Boolean).join(' '),
   );
 }
+
+const keptUnsure = (count: number) => {
+  const one = count === 1;
+  return `${count} ${one ? 'backup' : 'backups'} in your backup folder ${one ? 'was' : 'were'} kept, because the app cannot tell whether ${one ? 'it was' : 'they were'} made before the deletion. ${one ? 'It' : 'They'} may hold student data: delete ${one ? 'it' : 'them'} yourself if so, and then press Leave them.`;
+};
 
 const dropNote = (db: Db) => db.run('DELETE FROM app_value WHERE key = ?', [UNFINISHED]);
 
@@ -169,7 +215,12 @@ const dropNote = (db: Db) => db.run('DELETE FROM app_value WHERE key = ?', [UNFI
 function setNote(vault: DeleteAllOptions['vault'], left: Left | null): void {
   const write = () =>
     void vault.write(
-      (db) => (left ? db.run('UPDATE app_value SET value = ? WHERE key = ?', [left, UNFINISHED]) : dropNote(db)),
+      (db) => {
+        if (!left) return dropNote(db);
+        // The moment stays.
+        const at = readNote(db)?.at;
+        db.run('UPDATE app_value SET value = ? WHERE key = ?', [at ? `${left} ${at}` : left, UNFINISHED]);
+      },
       ['app_value'],
     );
   if (vault.state() === 'unlocked') return write();
@@ -190,12 +241,17 @@ const problemOf = (step: Promise<unknown>, words: string): Promise<string | unde
     },
   );
 
+const sampleIds = (vault: DeleteAllOptions['vault']) =>
+  new Set(vault.read((db) => db.all<{ id: string }>('SELECT id FROM sample')).map(({ id }) => id));
+
 /**
  * The files of samples that no row knows: those there are now, and those a restore still owes. Read
- * at once, and removed by what it returns. Never one of a student who is there.
+ * at once, and removed by what it returns. Never one of a student who is there. With `askAgain` the rows
+ * are read once more just before, as a sample may have been added: after a lock that fails, and no file
+ * goes.
  */
-function strayFiles({ vault, attachments, attachmentsDir }: DeleteAllOptions): () => Promise<void> {
-  const known = new Set(vault.read((db) => db.all<{ id: string }>('SELECT id FROM sample')).map(({ id }) => id));
+function strayFiles({ vault, attachments, attachmentsDir }: DeleteAllOptions, askAgain: boolean): () => Promise<void> {
+  const known = sampleIds(vault);
   const names = readdir(attachmentsDir).catch((error: NodeJS.ErrnoException) => {
     if (error.code === 'ENOENT') return [];
     throw error;
@@ -208,19 +264,86 @@ function strayFiles({ vault, attachments, attachmentsDir }: DeleteAllOptions): (
       // A stored name begins with the id too.
       ...owed.map(({ name }) => name.slice(0, name.indexOf('.'))),
     ];
-    await attachments.remove([...new Set(ids)].filter((id) => !known.has(id)));
+    const rows = askAgain ? sampleIds(vault) : known;
+    await attachments.remove([...new Set(ids)].filter((id) => !rows.has(id)));
     await removeFile(`${owedFile(attachmentsDir)}.tmp`);
     // With no sample at all, also a list that cannot be read.
-    if (known.size === 0) await removeFile(owedFile(attachmentsDir));
+    if (rows.size === 0) await removeFile(owedFile(attachmentsDir));
   };
 }
 
-/** Returns what did not work, if anything. */
-async function replaceBackups({
-  vault,
-  backups,
-  backupLimitMs = BACKUP_LIMIT_MS,
-}: DeleteAllOptions): Promise<string | undefined> {
+/** Which backups are to stay, apart from the new one, and how many of those only out of doubt. */
+type Spare = (made: string) => Promise<{ ids: string[]; unsure: number }>;
+
+/**
+ * Finishing removes only the backups made before the deletion. Those made since stay, and so does every
+ * one that cannot be placed: all of them if the note does not say when, or the clock has been set back.
+ */
+function sparing({ backups, backupDir, clock }: DeleteAllOptions, at: string | undefined, setBack: boolean): Spare {
+  return async (made) => {
+    const listed = (await backups.list()).filter(({ id }) => id !== made);
+    const deleted = Date.parse(at ?? '');
+    const now = clock.now().getTime();
+    const doubted =
+      Number.isNaN(deleted) || setBack || now < deleted || listed.some((info) => Date.parse(info.createdAt) > now);
+    const spared = listed.filter((info) => doubted || !(Date.parse(info.createdAt) < deleted));
+    const unsure = spared.filter((info) => doubted || !(Date.parse(info.createdAt) > deleted));
+    const unread = await unlisted(backupDir(), [made, ...listed.map(({ id }) => id)]);
+    return { ids: [...spared.map(({ id }) => id), ...unread], unsure: unsure.length + unread.length };
+  };
+}
+
+/** Folders of backups whose date cannot be read, such as one still on its way to this computer. */
+async function unlisted(dir: string, listed: string[]): Promise<string[]> {
+  const none = (error: NodeJS.ErrnoException) => {
+    if (error.code === 'ENOENT') return [];
+    throw error;
+  };
+  const folders = await readdir(dir, { withFileTypes: true }).catch(none);
+  const unread = folders.filter((entry) => entry.isDirectory() && entry.name.startsWith('TH-backup-'));
+  const held = await Promise.all(
+    unread
+      .filter(({ name }) => !listed.includes(name))
+      .map(async ({ name }) => ((await readdir(join(dir, name)).catch(none)).length ? [name] : [])),
+  );
+  return held.flat();
+}
+
+/** The backups without those that are to stay: removing all leaves them, and neither lists nor counts them. */
+function leaving(backups: DeleteAllOptions['backups'], spare: Spare) {
+  let made = '';
+  let unsure = 0;
+  return {
+    unsure: () => unsure,
+    backups: {
+      whileKeeping<T>(id: string, work: () => Promise<T>): Promise<T> {
+        made = id;
+        return backups.whileKeeping(id, work);
+      },
+      async list() {
+        const { ids } = await spare(made);
+        return (await backups.list()).filter(({ id }) => !ids.includes(id));
+      },
+      async removeAll() {
+        const spared = await spare(made);
+        unsure = spared.unsure;
+        const remove = spared.ids.reduce<() => Promise<{ kept: number }>>(
+          (work, id) => () => backups.whileKeeping(id, work),
+          () => backups.removeAll(),
+        );
+        const { kept } = await remove();
+        return { kept: kept - spared.ids.length };
+      },
+    },
+  };
+}
+
+/** Says what did not work, if anything, and how many backups stay out of doubt. */
+async function replaceBackups(
+  { vault, backups, backupLimitMs = BACKUP_LIMIT_MS }: DeleteAllOptions,
+  spare: Spare | undefined,
+): Promise<{ problem?: string; unsure?: number }> {
+  const some = spare && leaving(backups, spare);
   const backUp = async () => {
     const files = await vault.saveForCopy();
     const unsaved = files === 'saved' ? undefined : 'Your data could not be saved on this computer first.';
@@ -231,7 +354,7 @@ async function replaceBackups({
   };
   const { problem } = await renewBackups({
     backUp,
-    backups,
+    backups: some?.backups ?? backups,
     deleteOld: true,
     limitMs: backupLimitMs,
     removed: () => broadcast('backup:changed', null),
@@ -243,5 +366,5 @@ async function replaceBackups({
       },
     },
   });
-  return problem;
+  return { problem, unsure: some?.unsure() };
 }

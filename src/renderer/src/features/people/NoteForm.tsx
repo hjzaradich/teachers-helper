@@ -77,9 +77,10 @@ function NewNote({ studentId, source, onDone, onSaved, kept }: NoteFormProps & {
       // Takes the place of whatever still waits to be saved.
       change(EMPTY);
       held.current = false;
+      // The caller would act on what is open now, which may be the form of the next student.
+      if (!onPage.current) return;
       onSaved?.(note);
-      // The caller would close what is open now, which may be the form of the next student.
-      if (onPage.current) onDone();
+      onDone();
     });
   };
   const discard = () => {
