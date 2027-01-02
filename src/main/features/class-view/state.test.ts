@@ -25,10 +25,11 @@ const awake = () => vi.mocked(powerSaveBlocker.start).mock.results.some(({ value
 
 describe('the timer', () => {
   let timer: ClassTimer;
+  const ended = vi.fn();
   beforeEach(() => {
     vi.useFakeTimers({ now: START });
     vi.clearAllMocks();
-    timer = new ClassTimer({ now: () => new Date() });
+    timer = new ClassTimer({ now: () => new Date() }, ended);
   });
   afterEach(() => {
     timer.set(null);
@@ -50,6 +51,16 @@ describe('the timer', () => {
     timer.set(inMinutes(5));
     vi.setSystemTime(new Date(inMinutes(50)));
     expect(timer.isRunning()).toBe(false);
+  });
+
+  it('tells of its end once, and of no pause or stop', () => {
+    timer.set(inMinutes(5));
+    timer.set(null);
+    vi.advanceTimersByTime(6 * 60_000);
+    expect(ended).not.toHaveBeenCalled();
+    timer.set(inMinutes(10));
+    vi.advanceTimersByTime(5 * 60_000);
+    expect(ended.mock.calls).toEqual([[inMinutes(10)]]);
   });
 
   it('lets go at a pause, and keeps one block only when it is set again', () => {

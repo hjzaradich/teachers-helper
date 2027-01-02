@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Component, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
 import { messageOf } from '../../api';
 import { ErrorText } from '../../components/ErrorText';
@@ -11,7 +11,7 @@ import { Picker } from './Picker';
 import { Seats } from './Seats';
 import { Timer } from './Timer';
 import { clockText, useTimer } from './timer';
-import { changeVisit, enterClassView, leaveClassView, TOOLS, useVisit, type Shown } from './visit';
+import { changeVisit, enterClassView, findPlace, leaveClassView, TOOLS, useVisit, type Shown } from './visit';
 import './style.css';
 
 /** The screen of the address that leads to class view. It draws nothing: App does, once class view is on. */
@@ -34,6 +34,49 @@ export function EnterClassView() {
       </p>
     </main>
   );
+}
+
+const notLeft = (thrown: unknown) => new Error(`Class view could not be left. ${messageOf(thrown)}`, { cause: thrown });
+
+/** In place of class view when that cannot be shown. It knows nothing of the students, and waits for her click. */
+export function ClassViewTrouble({ text, goToday }: { text: string; goToday(): Promise<void> }) {
+  const { error, run } = useAction();
+  const leave = () =>
+    void run(() =>
+      leaveClassView(goToday).catch((thrown) => {
+        throw notLeft(thrown);
+      }),
+    );
+  return (
+    <main className="card">
+      <h1 tabIndex={-1} ref={focusHeading}>
+        Class view
+      </h1>
+      <ErrorText text={error ?? text} />
+      <div className="actions">
+        <button type="button" onClick={leave}>
+          Leave class view
+        </button>
+        <button type="button" className="primary" onClick={() => void findPlace()}>
+          Try again
+        </button>
+      </div>
+    </main>
+  );
+}
+
+/** For class view that fails while it is drawn. A lock, and Try again, take it away with what failed in it. */
+export class ClassViewBoundary extends Component<{ goToday(): Promise<void>; children: ReactNode }, { failed: boolean }> {
+  override state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  override render() {
+    if (!this.state.failed) return this.props.children;
+    return <ClassViewTrouble text="Class view could not be shown." goToday={this.props.goToday} />;
+  }
 }
 
 /**
@@ -67,7 +110,7 @@ export function ClassView({ shown, goToday }: { shown: Shown; goToday(): Promise
         await leaveClassView(goToday);
       } catch (thrown) {
         setLeaving(false);
-        throw new Error(`Class view could not be left. ${messageOf(thrown)}`, { cause: thrown });
+        throw notLeft(thrown);
       }
     });
   };

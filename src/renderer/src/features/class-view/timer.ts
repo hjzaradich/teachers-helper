@@ -1,6 +1,6 @@
 // The timer as the window counts it. It lives outside the screen, so that it goes on when another tool
-// is open and through a lock. The main process keeps its own count of when it ends.
-import { invoke } from '../../api';
+// is open and through a lock. The main process keeps its own count, and says when it ends.
+import { invoke, on } from '../../api';
 import { makeStore } from './store';
 
 export const MOST_MINUTES = 90;
@@ -38,11 +38,20 @@ function look() {
   const now = timer.get();
   if (now.at !== 'running') return;
   const ms = now.endsAt - Date.now();
-  if (ms <= 0) {
-    show({ at: 'up' });
-    if (sound.get() && ms > -TOO_LATE_MS) ring();
-  } else if (inSeconds(ms) !== now.left) timer.set({ ...now, left: inSeconds(ms) });
+  if (ms <= 0) end(now.endsAt);
+  else if (inSeconds(ms) !== now.left) timer.set({ ...now, left: inSeconds(ms) });
 }
+
+function end(endsAt: number) {
+  show({ at: 'up' });
+  if (sound.get() && Date.now() - endsAt < TOO_LATE_MS) ring();
+}
+
+// Chromium lets a page that is covered or hidden look at the clock only now and then. This comes in time.
+on('classView:timeUp', ({ endsAt }) => {
+  const now = timer.get();
+  if (now.at === 'running' && now.endsAt === Date.parse(endsAt)) end(now.endsAt);
+});
 
 /** One that the main process knows of and this page does not, because the page was loaded since. */
 export function takeUp(endsAt: string | null) {
@@ -58,13 +67,20 @@ export async function start(ms: number) {
   if (own === turn) show({ at: 'running', endsAt, left: inSeconds(ms) });
 }
 
+/** A pause or a stop shows once the main process has agreed. If it does not, the timer goes on. */
+async function letGo(next: Timer) {
+  const own = ++turn;
+  const before = timer.get();
+  await invoke('classView:timer', { endsAt: null });
+  // It may have ended meanwhile.
+  if (own === turn && timer.get().at === before.at) show(next);
+}
+
 export async function pause() {
   const now = timer.get();
   if (now.at !== 'running') return;
-  turn++;
   const leftMs = Math.max(0, now.endsAt - Date.now());
-  show({ at: 'paused', leftMs, left: inSeconds(leftMs) });
-  await invoke('classView:timer', { endsAt: null });
+  await letGo({ at: 'paused', leftMs, left: inSeconds(leftMs) });
 }
 
 export async function goOn() {
@@ -72,10 +88,7 @@ export async function goOn() {
   if (now.at === 'paused') await start(now.leftMs);
 }
 
-export async function stop() {
-  forgetTimer();
-  await invoke('classView:timer', { endsAt: null });
-}
+export const stop = () => letGo({ at: 'idle' });
 
 /** When class view is left, which stops it in the main process too. */
 export function forgetTimer() {

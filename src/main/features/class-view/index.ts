@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { handle } from '../../ipc/register';
+import { broadcast, handle } from '../../ipc/register';
 import { PlainError } from '../../plain-error';
 import { randomOverride } from '../../test-hooks';
 import type { FeatureContext } from '../context';
@@ -28,7 +28,7 @@ export function registerClassView({ vault, classView, clock, holdLock, mainWindo
   let shown: string | null = null;
   const random = () => (randomOverride() ?? Math.random)();
 
-  const timer = new ClassTimer(clock);
+  const timer = new ClassTimer(clock, (endsAt) => broadcast('classView:timeUp', { endsAt }));
   holdLock(() => timer.isRunning());
   const screen = fillScreen(mainWindow);
 
@@ -46,6 +46,7 @@ export function registerClassView({ vault, classView, clock, holdLock, mainWindo
     'classView:enter',
     byClass,
     (req) => {
+      const wasOn = classView.isOn();
       try {
         const data = vault.read((db) => classViewData(db, req.classId));
         shown = req.classId;
@@ -53,7 +54,8 @@ export function registerClassView({ vault, classView, clock, holdLock, mainWindo
         screen.fill();
         return data;
       } catch (error) {
-        leave();
+        // If it was on, as after an unlock, the window may be on the projector until it says that it has left.
+        if (!wasOn) leave();
         throw error;
       }
     },

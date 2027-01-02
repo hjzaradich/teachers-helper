@@ -9,14 +9,19 @@ const POLL_MS = 500;
 
 /**
  * The moment the timer on the projector ends. Until then the app does not lock for being idle and the
- * display stays awake. It ends here by itself, whether or not the window says anything.
+ * display stays awake. It ends here by itself, and the window is told: a page that is covered or hidden
+ * may look at the clock only once a minute.
  */
 export class ClassTimer {
   private end: number | null = null;
   private poll: NodeJS.Timeout | undefined;
   private block: number | null = null;
 
-  constructor(private readonly clock: Clock) {}
+  /** `ended` hears of an end that was reached, and not of a pause or a stop. */
+  constructor(
+    private readonly clock: Clock,
+    private readonly ended: (endsAt: string) => void,
+  ) {}
 
   isRunning(): boolean {
     return this.end !== null && this.clock.now().getTime() < this.end;
@@ -45,9 +50,11 @@ export class ClassTimer {
       this.poll = setTimeout(() => this.look(), POLL_MS);
       this.poll.unref();
     } else {
+      const reached = this.end;
       this.end = null;
       if (this.block !== null) powerSaveBlocker.stop(this.block);
       this.block = null;
+      if (reached !== null) this.ended(new Date(reached).toISOString());
     }
     if (testHooks) testHooks.powerBlocked = running;
   }

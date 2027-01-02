@@ -37,15 +37,22 @@ const lastGrouping = (db: Db, classId: string, students: Shown): Member[] =>
     students,
   );
 
+/** Whether two who are to be kept apart are in one group, as when the pair is newer than the groups. */
+function holdsPair(members: Member[], pairs: [string, string][]): boolean {
+  const groupOf = new Map(members.map(({ studentId, group }) => [studentId, group]));
+  return pairs.some(([a, b]) => groupOf.has(a) && groupOf.get(a) === groupOf.get(b));
+}
+
 export function classViewData(db: Db, classId: string): ClassViewData {
   const { info, students } = shownClass(db, classId);
+  const last = lastGrouping(db, classId, students);
   return {
     className: info.name,
     practice: info.practice,
     rows: info.seatRows,
     cols: info.seatCols,
     students,
-    groups: lastGrouping(db, classId, students),
+    groups: holdsPair(last, pairsOf(db, classId)) ? [] : last,
   };
 }
 

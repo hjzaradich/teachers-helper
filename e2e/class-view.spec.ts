@@ -194,6 +194,24 @@ const names = (page: Page) => tool(page, 'Groups').getByRole('group', { name: 'W
 const timeIsUp = (page: Page) => page.getByTestId('time-said');
 const lockScreen = (page: Page) => page.getByRole('heading', { name: "Teacher's Helper is locked" });
 const hook = (app: ElectronApplication, name: string) => app.evaluate((_, key) => (globalThis as any).__thTest[key], name);
+/** Counts what she would hear, in place of the sound itself. */
+const listen = (page: Page) =>
+  page.evaluate(() => {
+    (window as any).sounds = 0;
+    (window as any).AudioContext = class {
+      constructor() {
+        (window as any).sounds++;
+        throw new Error('No sound here');
+      }
+    };
+  });
+const soundsOf = (page: Page): Promise<number> => page.evaluate(() => (window as any).sounds);
+/** Takes what `failWith` or a test puts in the place of a channel away again. */
+const keepHandler = async (app: ElectronApplication, channel: string) => {
+  const real = await app.evaluateHandle(({ ipcMain }, name) => (ipcMain as any)._invokeHandlers.get(name), channel);
+  return () =>
+    app.evaluate(({ ipcMain }, [handler, name]) => void (ipcMain as any)._invokeHandlers.set(name, handler), [real, channel] as const);
+};
 const visibleWindows = (app: ElectronApplication) =>
   app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((win) => win.isVisible()).length);
 
@@ -333,7 +351,7 @@ test('the projector shows names and nothing else', async ({ launchApp }) => {
     }
     if (each === 'Seats') {
       await expect(page.getByRole('cell').filter({ hasText: /./ })).toHaveCount(shown.length);
-      await button(page, 'From the back').click();
+      await button(page, 'From the front').click();
     }
     await check(`${each}, used`);
   }
@@ -357,7 +375,10 @@ test('an unlock or a loaded page goes straight to class view, and banners wait u
   await page.evaluate(() => history.back());
   await page.evaluate(() => void (location.hash = '/classes'));
   await app.evaluate(({ BrowserWindow }) => {
-    for (const win of BrowserWindow.getAllWindows()) win.webContents.send('backup:error', { message: 'The backup did not work.' });
+    for (const win of BrowserWindow.getAllWindows()) {
+      win.webContents.send('backup:error', { message: 'The backup did not work.' });
+      win.webContents.send('save:error', { message: 'This is not saved yet.' });
+    }
   });
   await page.waitForTimeout(300);
   await inClassView(page, 'Period 2 Biology');
@@ -366,6 +387,7 @@ test('an unlock or a loaded page goes straight to class view, and banners wait u
   await leave(page);
   await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
   await expect(page.getByText('The backup did not work.')).toBeVisible();
+  await expect(page.getByText('This is not saved yet.')).toBeVisible();
   expect(await invoke(page, 'classView:current')).toBeNull();
 
   // Loaded again with Today in the address.
@@ -379,11 +401,17 @@ test('an unlock or a loaded page goes straight to class view, and banners wait u
   await inClassView(page, 'Period 2 Biology');
   expect(await shellSeen(page)).toEqual([]);
 
-  // A class that is gone by the time of the unlock: Today, and class view is off.
+  // A class that is gone by the time of the unlock: nothing of it is there, and Today waits for her click.
   const { classId } = await invoke(page, 'classView:current');
   await invoke(page, 'classes:delete', { id: classId });
   await lockFromMenu(app, page);
-  await unlock(page, 'correct horse');
+  await unlockInPlace(page);
+  await expect(page.getByRole('alert')).toContainText('That class is not there any more.');
+  await app.evaluate(() => (globalThis as any).__thTest.captureShortcut());
+  expect(await visibleWindows(app)).toBe(1);
+  expect(await shellSeen(page)).toEqual([]);
+  await leave(page);
+  await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
   expect(await invoke(page, 'classView:current')).toBeNull();
   await openCapture(app);
   await expect.poll(() => visibleWindows(app)).toBe(2);
@@ -400,17 +428,8 @@ test('a running timer holds off the lock until it ends, and goes on through a lo
     const now = await page.evaluate(() => Date.now());
     await setNow(app, new Date(now + minutes * 60_000).toISOString());
   };
-  /** What she hears, in place of the sound itself. */
-  await page.evaluate(() => {
-    (window as any).sounds = 0;
-    (window as any).AudioContext = class {
-      constructor() {
-        (window as any).sounds++;
-        throw new Error('No sound here');
-      }
-    };
-  });
-  const sounds = () => page.evaluate(() => (window as any).sounds);
+  await listen(page);
+  const sounds = () => soundsOf(page);
 
   await page.getByLabel('Minutes').fill('91');
   await button(page, 'Start').click();
@@ -437,7 +456,7 @@ test('a running timer holds off the lock until it ends, and goes on through a lo
   await expect(clock).toHaveText(left);
   await button(page, 'Stop').click();
 
-  // The main process knows the end by itself, though the window counts on.
+  // The end comes from the main process, also while it is locked.
   await button(page, '5 minutes').click();
   await expect(clock).toHaveText(/^(5:00|4:5\d)$/);
   await idle(901);
@@ -449,12 +468,19 @@ test('a running timer holds off the lock until it ends, and goes on through a lo
   await setNow(app, null);
   await idle(0);
   await unlockInPlace(page);
+  await expect(timeIsUp(page)).toHaveText('Time is up');
+  expect(await sounds()).toBe(1);
+
+  // One that is running goes on through a lock, and in the other tools.
+  await button(page, '5 minutes').click();
+  await lockFromMenu(app, page);
+  await unlockInPlace(page);
   await openTool(page, 'Seats');
-  await expect(page.getByText(/^4:\d\d$/)).toBeVisible();
+  await expect(page.getByText(/^(5:00|4:\d\d)$/)).toBeVisible();
   await expect(timeIsUp(page)).toBeEmpty();
   await page.clock.runFor(5 * 60_000);
   await expect(timeIsUp(page)).toHaveText('Time is up');
-  expect(await sounds()).toBe(1);
+  expect(await sounds()).toBe(2);
 
   await openTool(page, 'Timer');
   await expect(page.locator('.class-view-up')).toHaveText('Time is up');
@@ -463,7 +489,7 @@ test('a running timer holds off the lock until it ends, and goes on through a lo
   await expect(timeIsUp(page)).toBeEmpty();
   await page.clock.runFor(61_000);
   await expect(timeIsUp(page)).toHaveText('Time is up');
-  expect(await sounds()).toBe(1);
+  expect(await sounds()).toBe(2);
 
   // Leaving stops it.
   await button(page, '10 minutes').click();
@@ -549,7 +575,7 @@ test('groups keep the pairs apart, without those who are away', async ({ launchA
   await expect(button(page, 'Who is here: 32 of 32')).toBeVisible();
 });
 
-test('the seats are turned around for the back of the room', async ({ launchApp }) => {
+test('the seats are turned around for her at the front of the room', async ({ launchApp }) => {
   const ctx = await launchApp();
   const { page } = ctx;
   await completeFirstRun(ctx, 'correct horse');
@@ -570,7 +596,8 @@ test('the seats are turned around for the back of the room', async ({ launchApp 
   const at = (...place: string[]) => place;
   await expect(cells).toHaveText(at(shown.get(ana.id)!, '', '', '', shown.get(bo.id)!, ''));
   expect(await isAbove()).toBe(true);
-  await button(page, 'From the back').click();
+  await expect(button(page, 'From the back')).toHaveAttribute('aria-pressed', 'true');
+  await button(page, 'From the front').click();
   await expect(cells).toHaveText(at('', shown.get(bo.id)!, '', '', '', shown.get(ana.id)!));
   expect(await isAbove()).toBe(false);
   await expect(page.getByRole('listitem')).toHaveCount(1); // without a seat
@@ -591,13 +618,13 @@ test('Escape asks first, and class view that cannot be left says so', async ({ l
   await question.getByRole('button', { name: 'Stay' }).click();
   await expect(question).toHaveCount(0);
 
-  const restore = await app.evaluateHandle(({ ipcMain }) => (ipcMain as any)._invokeHandlers.get('classView:leave'));
+  const putBack = await keepHandler(app, 'classView:leave');
   await failWith(app, 'classView:leave', 'Something went wrong. Try again.');
   await page.keyboard.press('Escape');
   await question.getByRole('button', { name: 'Leave' }).click();
   await expect(page.getByRole('alert')).toHaveText('Class view could not be left. Something went wrong. Try again.');
   await expect(page.getByRole('navigation', { name: 'Main' })).toHaveCount(0);
-  await app.evaluate(({ ipcMain }, handler) => void (ipcMain as any)._invokeHandlers.set('classView:leave', handler), restore);
+  await putBack();
   await page.keyboard.press('Escape');
   await question.getByRole('button', { name: 'Leave' }).click();
   await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
@@ -662,4 +689,145 @@ test('everything fits the projector: nothing is cut off and nothing scrolls', as
     await expect(tool(page, 'Pick a name').getByRole('status')).not.toBeEmpty();
     await look(`long ${i}`);
   }
+});
+
+test('class view that cannot be shown after an unlock never gives way to the app, and can be tried again', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  const { app, page } = ctx;
+  await startPractice(ctx, 'Period 2 Biology');
+  const now = await invoke(page, 'classes:list');
+  const { id } = now.find((each: any) => each.name === 'Period 2 Biology');
+  const shown = [...shownNames((await invoke(page, 'classes:get', { id })).students).values()];
+  await button(page, '10 minutes').click();
+  await openTool(page, 'Groups');
+  await names(page).first().getByRole('checkbox').uncheck();
+  await watchForShell(page);
+  const putBack = await keepHandler(app, 'classView:enter');
+  await failWith(app, 'classView:enter', 'Something went wrong. Try again.');
+  await lockFromMenu(app, page);
+  await unlockInPlace(page);
+  await expect(page.getByRole('alert')).toHaveText('Something went wrong. Try again.');
+  const all = await allOf(app, page);
+  expect(shown.filter((name) => new RegExp(`\\b${name}`).test(all))).toEqual([]);
+  await button(page, 'Try again').click();
+  await expect(page.getByRole('alert')).toHaveText('Something went wrong. Try again.');
+
+  // The visit and the timer are as they were.
+  await putBack();
+  await button(page, 'Try again').click();
+  await expect(button(page, 'Who is here: 27 of 28')).toBeVisible();
+  await expect(page.getByText(/^(10:00|9:\d\d)$/)).toBeVisible();
+
+  // A refusal because of a lock that comes just then is no reason to end the visit either.
+  await lockFromMenu(app, page);
+  const back = await keepHandler(app, 'classView:enter');
+  await app.evaluate(({ ipcMain }) => {
+    ipcMain.removeHandler('classView:enter');
+    ipcMain.handle('classView:enter', async ({ sender }) => {
+      setTimeout(() => sender.send('vault:state', { state: 'locked', recoveryCodeBroken: false }), 50);
+      return { ok: false, message: "Teacher's Helper is locked." };
+    });
+  });
+  await page.getByLabel('Passcode', { exact: true }).fill('correct horse');
+  await button(page, 'Unlock').click();
+  await page.waitForTimeout(300);
+  await expect(lockScreen(page)).toBeVisible();
+  await back();
+  await page.getByLabel('Passcode', { exact: true }).fill('correct horse');
+  await app.evaluate(({ BrowserWindow }) => {
+    for (const win of BrowserWindow.getAllWindows()) win.webContents.send('vault:state', { state: 'unlocked', recoveryCodeBroken: false });
+  });
+  await expect(button(page, 'Who is here: 27 of 28')).toBeVisible();
+  await expect(page.getByText(/^(10:00|9:\d\d)$/)).toBeVisible();
+  expect(await shellSeen(page)).toEqual([]);
+
+  await failWith(app, 'classView:enter', 'Something went wrong. Try again.');
+  await lockFromMenu(app, page);
+  await unlockInPlace(page);
+  await leave(page);
+  await expect.poll(() => hook(app, 'powerBlocked')).toBe(false);
+});
+
+test('a tool that cannot be drawn leaves a way out, and is drawn again after a lock', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  const { app, page } = ctx;
+  await completeFirstRun(ctx, 'correct horse');
+  await makeClass(page, 'Period 1', ['Ana Ruiz']);
+  const putBack = await keepHandler(app, 'classView:enter');
+  const spoil = () =>
+    app.evaluate(({ ipcMain }) => {
+      const real = (ipcMain as any)._invokeHandlers.get('classView:enter');
+      (ipcMain as any)._invokeHandlers.set('classView:enter', async (...args: unknown[]) => {
+        const reply = await real(...args);
+        return { ...reply, value: { ...reply.value, students: null } };
+      });
+    });
+  await spoil();
+  await enter(page, 'Period 1');
+  await watchForShell(page);
+  await openTool(page, 'Pick a name');
+  await expect(page.getByRole('alert')).toHaveText('Class view could not be shown.');
+  expect(await allOf(app, page)).not.toContain('Ana');
+  await putBack();
+  await lockFromMenu(app, page);
+  await unlockInPlace(page);
+  await expect(tool(page, 'Pick a name')).toBeVisible();
+  expect(await shellSeen(page)).toEqual([]);
+
+  await spoil();
+  await lockFromMenu(app, page);
+  await unlockInPlace(page);
+  await expect(page.getByRole('alert')).toHaveText('Class view could not be shown.');
+  await leave(page);
+  expect(await invoke(page, 'classView:current')).toBeNull();
+});
+
+test('the main process tells a hidden window that time is up, and a refused pause or stop changes nothing', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  const { app, page } = ctx;
+  await completeFirstRun(ctx, 'correct horse');
+  await makeClass(page, 'Period 1', ['Ana Ruiz']);
+  await enter(page, 'Period 1');
+  await listen(page);
+  await button(page, '1 minute').click();
+  await expect(button(page, 'Pause')).toBeVisible();
+
+  const putBack = await keepHandler(app, 'classView:timer');
+  await failWith(app, 'classView:timer', 'Something went wrong. Try again.');
+  for (const name of ['Pause', 'Stop']) {
+    await button(page, name).click();
+    await expect(page.getByRole('alert')).toHaveText('Something went wrong. Try again.');
+    await expect(page.getByRole('timer')).toHaveAttribute('data-at', 'running');
+  }
+  await putBack();
+
+  // By its own count the page has most of the minute left, so only the main process can have said it.
+  await (await mainWindow(app)).evaluate((win) => win.hide());
+  await setNow(app, new Date(Date.now() + 61_000).toISOString());
+  await expect(timeIsUp(page)).toHaveText('Time is up', { timeout: 3000 });
+  expect(await soundsOf(page)).toBe(1);
+  await page.waitForTimeout(700);
+  expect(await soundsOf(page)).toBe(1);
+});
+
+test('what was not saved is still said after a lock in class view', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  const { app, page } = ctx;
+  await completeFirstRun(ctx, 'correct horse');
+  await makeClass(page, 'Period 1', ['Ana Ruiz']);
+  await openSettings(page, 'Period 1');
+  await failWith(app, 'classView:setPrivate', 'Something went wrong. Try again.');
+  await role(page, 1).fill('Equipment');
+  await button(page, 'Class view').click();
+  await inClassView(page, 'Period 1');
+  await lockFromMenu(app, page);
+  const lost = page.getByText('What you typed last was not saved.');
+  await expect(lost).toHaveCount(0);
+  await unlockInPlace(page);
+  await leave(page);
+  await expect(lost).toBeVisible();
+  // Seen by now, it goes at the next lock as always.
+  await lockFromMenu(app, page);
+  await unlock(page, 'correct horse');
+  await expect(lost).toHaveCount(0);
 });

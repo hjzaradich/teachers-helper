@@ -5,29 +5,30 @@ const seatKey = (row: number, col: number) => `${row},${col}`;
 const count = (n: number) => Array.from({ length: n }, (_, i) => i);
 
 export function Seats({ data: { students, rows, cols } }: Pick<Shown, 'data'>) {
-  const { fromBack } = useVisit();
+  const { fromFront } = useVisit();
   const sitting = new Map(students.flatMap(({ seat, shownName }) => (seat ? [[seatKey(seat.row, seat.col), shownName] as const] : [])));
   const waiting = students.filter(({ seat }) => !seat);
-  // From the back the whole room is turned around: the last row comes first, and its last seat too.
-  const inOrder = (n: number) => (fromBack ? count(n).reverse() : count(n));
+  // The class sees the front of the room ahead. For her at the front the whole room is turned around: the
+  // last row comes first, and its last seat too.
+  const inOrder = (n: number) => (fromFront ? count(n).reverse() : count(n));
   const front = <p className="class-view-front">Front of the room</p>;
 
   return (
     <section className="class-view-seats" aria-label="Seats">
       {sitting.size > 0 && (
         <div className="class-view-controls" role="group" aria-label="Seen from">
-          <button type="button" aria-pressed={!fromBack} onClick={() => changeVisit({ fromBack: false })}>
-            From the front
-          </button>
-          <button type="button" aria-pressed={fromBack} onClick={() => changeVisit({ fromBack: true })}>
+          <button type="button" aria-pressed={!fromFront} onClick={() => changeVisit({ fromFront: false })}>
             From the back
+          </button>
+          <button type="button" aria-pressed={fromFront} onClick={() => changeVisit({ fromFront: true })}>
+            From the front
           </button>
         </div>
       )}
       <Fit most={9} className="class-view-room">
         {sitting.size > 0 && (
           <>
-            {!fromBack && front}
+            {!fromFront && front}
             <div
               className="class-view-chart"
               role="table"
@@ -47,7 +48,7 @@ export function Seats({ data: { students, rows, cols } }: Pick<Shown, 'data'>) {
                 </div>
               ))}
             </div>
-            {fromBack && front}
+            {fromFront && front}
           </>
         )}
         {waiting.length > 0 && (

@@ -192,6 +192,13 @@ describe('class view', () => {
 
     await value('classView:enter', { classId: id });
     vault.write((db) => deleteClass(db, id), []);
+    // The window may still be on the projector, so class view stays on until it says that it has left.
+    expect(await ask('classView:enter', { classId: id })).toEqual({ ok: false, message: GONE });
+    expect(classView.isOn()).toBe(true);
+    expect(await value('classView:current')).toEqual({ classId: id, endsAt: null });
+    await value('classView:leave');
+    expect(classView.isOn()).toBe(false);
+    // One that was never in it is not in it after a refusal.
     expect(await ask('classView:enter', { classId: id })).toEqual({ ok: false, message: GONE });
     expect(classView.isOn()).toBe(false);
     expect(await value('classView:current')).toBeNull();
@@ -287,7 +294,24 @@ describe('class view', () => {
       members: [],
       allKeptApart: false,
     });
+    await keepApart(id, []);
     expect((await value('classView:enter', { classId: id })).groups).toEqual(before);
+  });
+
+  it('shows no last grouping that holds a pair to keep apart, also once a student is back', async () => {
+    const { id, ids } = makeClass('P1', 'Ana', 'Bo', 'Cy');
+    const [a, b] = ids as [string, string];
+    const groups = async () => (await value('classView:enter', { classId: id })).groups;
+    await value('classView:enter', { classId: id });
+    await value('classView:makeGroups', { classId: id, size: { by: 'count', count: 1 }, here: ids });
+    expect(await groups()).toHaveLength(3);
+    await keepApart(id, [[b, a]]);
+    expect(await groups()).toEqual([]);
+    leaves(id, b);
+    expect(await groups()).toHaveLength(2);
+    // Who left is in no group any more, so coming back brings no pair together.
+    returns(id, b);
+    expect((await groups()).map((member) => member.studentId)).not.toContain(b);
   });
 
   it('puts nobody in an order that depends on the pairs', async () => {
@@ -307,13 +331,13 @@ describe('class view', () => {
 });
 
 it('answers nothing for the projector beyond the names, on the whole practice class', async () => {
-  const ALLOWED = [
-    // ClassViewData and the members of a group
-    'className', 'practice', 'rows', 'cols', 'students', 'id', 'shownName', 'seat', 'row', 'col',
-    'groups', 'studentId', 'group', 'role',
-    // the other answers of the contract
-    'classId', 'endsAt', 'members', 'allKeptApart',
-  ];
+  const MEMBER = ['studentId', 'group', 'role'];
+  const ALLOWED: Partial<Record<keyof IpcInvoke, string[]>> = {
+    'classView:enter': ['className', 'practice', 'rows', 'cols', 'students', 'id', 'shownName', 'seat', 'row', 'col', 'groups', ...MEMBER],
+    'classView:current': ['classId', 'endsAt'],
+    'classView:pick': ['studentId'],
+    'classView:makeGroups': ['members', 'allKeptApart', ...MEMBER],
+  };
   const keysOf = (answer: unknown): string[] =>
     answer === null || typeof answer !== 'object'
       ? []
@@ -330,6 +354,7 @@ it('answers nothing for the projector beyond the names, on the whole practice cl
       tested.add(channel);
       const answer = await value(channel, payload);
       answers.push(answer);
+      expect(keysOf(answer).filter((key) => !ALLOWED[channel]?.includes(key)), channel).toEqual([]);
       return answer;
     };
     const { keepApart: pairs, roles } = await value('classView:getPrivate', { classId: id });
@@ -349,7 +374,6 @@ it('answers nothing for the projector beyond the names, on the whole practice cl
     expect(data.practice).toBe(true);
     expect(data.students).toHaveLength(students.length);
     expect(data.groups).toHaveLength(students.length);
-    expect(keysOf(answers).filter((key) => !ALLOWED.includes(key))).toEqual([]);
     const text = JSON.stringify(answers);
     for (const student of students) {
       expect(text).not.toContain(student.code);
