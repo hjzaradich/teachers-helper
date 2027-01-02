@@ -296,7 +296,8 @@ it('runs one step at a time, and never starts one whose turn does not come in ti
 it('does not refuse a step because the scan takes long, or because another folder hung', async () => {
   const { letGo } = holdScan();
   await folder.look();
-  expect(folder.hangs()).toBe(true);
+  // A timer can end a millisecond before the clock says so.
+  await vi.waitFor(() => expect(folder.hangs()).toBe(true));
   expect(await folder.answer(async () => 'found')).toBe('found');
 
   await expect(folder.answer(() => new Promise(() => {}))).rejects.toThrow('does not answer');
