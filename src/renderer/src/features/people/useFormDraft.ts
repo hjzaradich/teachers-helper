@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { DraftForm } from '../../../../shared/contract/people';
 import { invoke } from '../../api';
 
@@ -13,16 +13,30 @@ export type Fields = Record<string, string>;
  */
 export function useFormDraft(form: DraftForm, studentId: string | null) {
   const [failing, setFailing] = useState(false);
+  // While the draft is being dropped, so that what is typed meanwhile does not bring it back.
+  const held = useRef(false);
   const send = (fields: Fields | null) => invoke('people:setDraft', { form, studentId, fields });
 
   return {
     error: failing ? NOT_KEPT : null,
     /** A form with nothing in it, which is `null`, keeps nothing. */
-    keep: (fields: Fields | null) =>
-      void send(fields).then(
+    keep: (fields: Fields | null) => {
+      if (held.current) return;
+      send(fields).then(
         () => setFailing(false),
         () => setFailing(true),
-      ),
-    drop: () => send(null),
+      );
+    },
+    drop: () => {
+      held.current = true;
+      return send(null).catch((thrown: unknown) => {
+        held.current = false; // the form stays, and what is typed in it is kept again
+        throw thrown;
+      });
+    },
+    /** For a form that stays on the page once its draft is dropped. */
+    resume: () => {
+      held.current = false;
+    },
   };
 }

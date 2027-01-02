@@ -8,6 +8,7 @@ import { useAction } from '../../hooks/useAction';
 import { useAutoSave } from '../../hooks/useAutoSave';
 import { useQuery } from '../../hooks/useQuery';
 import { onEscape } from '../../on-escape';
+import { AsTypedForm, useAsTyped } from './AsTypedForm';
 import './style.css';
 
 export interface NoteFormProps {
@@ -104,52 +105,19 @@ function NewNote({ studentId, source, onDone, onSaved, kept }: NoteFormProps & {
 
 /** Changes a note that is there. Each change is saved as it is typed. */
 export function NoteEditor({ note, onDone }: { note: Note; onDone(): void }) {
-  // What it said when she began, for Cancel.
-  const [before] = useState<Typed>({ text: note.text, tagId: note.tag?.id ?? null });
-  const field = useAutoSave({
-    value: JSON.stringify(before),
+  const send = (typed: Typed) => invoke('notes:update', { id: note.id, ...typed });
+  const form = useAsTyped<Typed>({
+    opened: { text: note.text, tagId: note.tag?.id ?? null },
     target: note.id,
+    send,
     // While the field is empty, as when she starts over, the note keeps what it said.
-    save: (json) => {
-      const next = JSON.parse(json) as Typed;
-      return next.text.trim() ? invoke('notes:update', { id: note.id, ...next }) : Promise.resolve();
-    },
+    autoSend: (typed) => (typed.text.trim() ? send(typed) : Promise.resolve()),
+    onDone,
   });
-  const typed = JSON.parse(field.text) as Typed;
-  const change = (next: Typed) => field.setText(JSON.stringify(next));
-  const { error, run } = useAction();
-
-  const keep = (what: Typed) =>
-    void run(async () => {
-      await invoke('notes:update', { id: note.id, ...what });
-      onDone();
-    });
-  const cancel = () => {
-    change(before); // takes the place of whatever still waits to be saved
-    keep(before);
-  };
-
   return (
-    <form
-      className="people-note"
-      aria-label="Edit note"
-      onSubmit={(event) => {
-        event.preventDefault();
-        keep(typed);
-      }}
-      onKeyDown={onEscape(cancel)}
-    >
-      <NoteFields typed={typed} onChange={change} />
-      <ErrorText text={error ?? field.error} />
-      <div className="actions">
-        <button type="button" onClick={cancel}>
-          Cancel
-        </button>
-        <button type="submit" className="primary">
-          Done
-        </button>
-      </div>
-    </form>
+    <AsTypedForm form={form} className="people-note" label="Edit note">
+      <NoteFields typed={form.typed} onChange={form.change} />
+    </AsTypedForm>
   );
 }
 

@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useId, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import type { Student } from '../../../../shared/contract/people';
-import { sortNameOf } from '../../../../shared/people/names';
 import { UNDO_MS } from '../../../../shared/people/undo';
 import { invoke } from '../../api';
 import { ErrorText } from '../../components/ErrorText';
@@ -9,12 +8,13 @@ import { Field } from '../../components/Field';
 import { PracticeNote } from '../../components/PracticeNote';
 import { Question } from '../../components/Question';
 import { useAction } from '../../hooks/useAction';
-import { useAutoSave } from '../../hooks/useAutoSave';
 import { useQuery } from '../../hooks/useQuery';
 import { onEscape } from '../../on-escape';
 import { SamplesPanel } from '../samples/SamplesPanel';
+import { AsTypedForm, useAsTyped } from './AsTypedForm';
 import { NewContactForm } from './ContactForm';
 import { NoteForm } from './NoteForm';
+import { namesToSave, StudentNameFields } from './StudentNameFields';
 import { Timeline } from './Timeline';
 import { useFormDraft, type Fields } from './useFormDraft';
 import './style.css';
@@ -230,55 +230,19 @@ function Heading({ student }: { student: Student }) {
   );
 }
 
-const EMPTY_NAME = 'Type a name. An empty name is not saved.';
-
 /** Saved as she types. */
 function EditDetails({ student, onDone }: { student: Student; onDone(): void }) {
   const { id, name, sortName, preferredName, pronunciation } = student;
-  // Kept while the name is empty.
-  const [opened] = useState({ name, sortName, preferredName, pronunciation });
-  const send = (next: typeof opened) =>
-    invoke('students:update', {
-      id,
-      ...next,
-      ...(!next.name.trim() && { name: opened.name, sortName: opened.sortName }),
-    });
-  const field = useAutoSave({
-    value: JSON.stringify(opened),
+  const form = useAsTyped({
+    opened: { name, sortName, preferredName, pronunciation },
     target: id,
-    save: (json) => send(JSON.parse(json) as typeof opened),
+    send: (next, opened) => invoke('students:update', { id, ...namesToSave(next, opened) }),
+    onDone,
   });
-  const typed = JSON.parse(field.text) as typeof opened;
-  const change = (next: Partial<typeof opened>) => field.setText(JSON.stringify({ ...typed, ...next }));
-  // A sort name of her own stays.
-  const typeName = (text: string) =>
-    change({ name: text, ...(typed.sortName === sortNameOf(typed.name) && { sortName: sortNameOf(text) }) });
-  const { error, run } = useAction();
-  const done = () =>
-    void run(async () => {
-      await send(typed);
-      onDone();
-    });
-
+  const { typed, change } = form;
   return (
-    <form
-      className="narrow-form"
-      onSubmit={(event) => {
-        event.preventDefault();
-        done();
-      }}
-      onKeyDown={onEscape(done)}
-      noValidate
-    >
-      <Field label="Name" type="text" maxLength={100} autoFocus value={typed.name} onChange={typeName} />
-      {!typed.name.trim() && <p className="help" role="status">{EMPTY_NAME}</p>}
-      <Field
-        label="Sorted by (last name first)"
-        type="text"
-        maxLength={200}
-        value={typed.sortName}
-        onChange={(value) => change({ sortName: value })}
-      />
+    <AsTypedForm form={form} className="narrow-form">
+      <StudentNameFields typed={typed} onChange={change} />
       <Field
         label="Preferred name"
         type="text"
@@ -293,13 +257,7 @@ function EditDetails({ student, onDone }: { student: Student; onDone(): void }) 
         value={typed.pronunciation}
         onChange={(value) => change({ pronunciation: value })}
       />
-      <ErrorText text={error ?? field.error} />
-      <div className="actions">
-        <button type="submit" className="primary">
-          Done
-        </button>
-      </div>
-    </form>
+    </AsTypedForm>
   );
 }
 

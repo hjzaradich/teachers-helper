@@ -1,4 +1,4 @@
-import type { ElectronApplication, Page } from '@playwright/test';
+import type { ElectronApplication, Locator, Page } from '@playwright/test';
 import { completeFirstRun, expect, failWith, goTo, lastNotes, loadPractice, setNow, test, unlock } from './fixtures';
 
 const HINT = 'Write what you saw. Leave out health, accommodations and discipline.';
@@ -370,14 +370,28 @@ test('an edit of a note survives a lock, and Cancel brings back what it said', a
   await expect.poll(said).toBe('Ask');
   await noteField(page).fill('');
   await button(page, 'Cancel').click();
+  await expect(page.getByRole('alertdialog')).toContainText('Discard your changes?');
+  await button(page, 'Discard changes').click();
   await expect(entries(page)).toHaveText([/Asked about diffusion/]);
   await page.waitForTimeout(1000);
   expect(await said()).toBe('Asked about diffusion');
 
+  // One press of Escape throws nothing away.
   await edit();
   await noteField(page).fill('Something else');
   await page.keyboard.press('Escape');
+  await expect(button(page, 'Keep typing')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(noteField(page)).toHaveValue('Something else');
+  await page.keyboard.press('Escape');
+  await button(page, 'Discard changes').click();
   await expect(entries(page)).toHaveText([/Asked about diffusion/]);
+  expect(await said()).toBe('Asked about diffusion');
+
+  // With nothing changed there is nothing to ask.
+  await edit();
+  await page.keyboard.press('Escape');
+  await expect(noteField(page)).toHaveCount(0);
 });
 
 test('two things undone in turn can both be taken back, and a digit chooses from a tag button', async ({ launchApp }) => {
@@ -479,4 +493,93 @@ test('a new task and a new tag are still there after a lock', async ({ launchApp
   expect(await invoke(page, 'people:getDraft', { form: 'task', studentId: ana })).toBeNull();
   await goTo(page, 'Settings');
   await expect(page.getByLabel('New tag')).toHaveValue('');
+});
+
+const discardChanges = async (page: Page) => {
+  await button(page, 'Cancel').click();
+  await button(page, 'Discard changes').click();
+};
+
+test('Cancel puts back the details and the tag as they were', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  await completeFirstRun(ctx, 'correct horse');
+  const { page } = ctx;
+  const { ana } = await withStudent(page);
+  const student = () => invoke(page, 'students:get', { id: ana });
+  const name = page.getByLabel('Name', { exact: true });
+  const sorted = page.getByLabel('Sorted by (last name first)');
+
+  await button(page, 'Edit details').click();
+  await name.fill('Ana Va');
+  await page.getByLabel('Pronunciation').fill('AH-nah');
+  await expect.poll(student).toMatchObject({ name: 'Ana Va', pronunciation: 'AH-nah' });
+  await discardChanges(page);
+  await expect(name).toHaveCount(0);
+  expect(await student()).toMatchObject({ name: 'Ana Ruiz', sortName: 'Ruiz, Ana', pronunciation: '' });
+
+  await button(page, 'Edit details').click();
+  await button(page, 'Cancel').click();
+  await expect(name).toHaveCount(0);
+
+  // A sort name typed while the name is empty is hers.
+  await button(page, 'Edit details').click();
+  await name.fill('');
+  await sorted.fill('Zed, Ana');
+  await expect.poll(student).toMatchObject({ name: 'Ana Ruiz', sortName: 'Zed, Ana' });
+  await button(page, 'Done').click();
+  await expect(name).toHaveCount(0);
+  expect(await student()).toMatchObject({ name: 'Ana Ruiz', sortName: 'Zed, Ana' });
+
+  await goTo(page, 'Settings');
+  const tags = async () => (await invoke(page, 'tags:list')).map((t: any) => `${t.name} ${t.tone}`);
+  await button(page, 'Change Praise').click();
+  await page.getByLabel('Name of the tag').fill('Prai');
+  await expect.poll(tags).toContain('Prai positive');
+  await page.getByLabel('Name of the tag').fill('Concern');
+  await page.getByRole('list', { name: 'Tags' }).getByLabel('Tone').selectOption({ label: 'Neutral' });
+  await page.keyboard.press('Escape');
+  await button(page, 'Discard changes').click();
+  await expect(page.getByLabel('Name of the tag')).toHaveCount(0);
+  expect(await tags()).toContain('Praise positive');
+});
+
+/** Answers as before, but late, as a busy main process would. Only for a draft that is being dropped. */
+const dropSlowly = (app: ElectronApplication) =>
+  app.evaluate(({ ipcMain }) => {
+    const real = (ipcMain as any)._invokeHandlers.get('people:setDraft');
+    ipcMain.removeHandler('people:setDraft');
+    ipcMain.handle('people:setDraft', async (event, payload: any) => {
+      const reply = await real(event, payload);
+      if (payload.fields === null) await new Promise((done) => setTimeout(done, 1500));
+      return reply;
+    });
+  });
+
+test('what is typed while a draft is being dropped does not bring it back', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  await completeFirstRun(ctx, 'correct horse');
+  const { app, page } = ctx;
+  const { ana } = await withStudent(page);
+  await dropSlowly(app);
+  const draft = (form: string, studentId: string | null) => invoke(page, 'people:getDraft', { form, studentId });
+
+  /** Saves or cancels the form, and types while the draft is on its way out. */
+  const typeWhileClosing = async (close: string, field: Locator, form: string, studentId: string | null) => {
+    await field.fill('Half');
+    await button(page, close).click();
+    await expect.poll(() => draft(form, studentId)).toBeNull();
+    await field.press('End');
+    await field.pressSequentially('x');
+    await page.waitForTimeout(2000);
+    expect(await draft(form, studentId)).toBeNull();
+  };
+
+  await button(page, 'Add a task').click();
+  await typeWhileClosing('Add task', page.getByLabel('Task', { exact: true }), 'task', ana);
+  await button(page, 'Add a task').click();
+  await typeWhileClosing('Cancel', page.getByLabel('Task', { exact: true }), 'task', ana);
+  await button(page, 'Add family contact').click();
+  await typeWhileClosing('Save contact', page.getByLabel('What it was about'), 'contact', ana);
+  await goTo(page, 'Settings');
+  await typeWhileClosing('Add tag', page.getByLabel('New tag'), 'tag', null);
 });

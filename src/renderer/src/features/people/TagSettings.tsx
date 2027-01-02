@@ -5,9 +5,8 @@ import { ErrorText } from '../../components/ErrorText';
 import { Field } from '../../components/Field';
 import { Question } from '../../components/Question';
 import { useAction } from '../../hooks/useAction';
-import { useAutoSave } from '../../hooks/useAutoSave';
 import { useQuery } from '../../hooks/useQuery';
-import { onEscape } from '../../on-escape';
+import { AsTypedForm, EmptyName, useAsTyped } from './AsTypedForm';
 import { useFormDraft, type Fields } from './useFormDraft';
 import './style.css';
 
@@ -65,46 +64,19 @@ function TagRow({ tag: { id, name, tone } }: { tag: Tag }) {
 }
 
 /** Saved as she types. */
-function TagEditor({ tag, onDone }: { tag: Tag; onDone(): void }) {
-  // Kept while the name is empty.
-  const [opened] = useState(tag);
-  const send = ({ name, tone }: Omit<Tag, 'id'>) =>
-    invoke('tags:save', { id: opened.id, name: name.trim() ? name : opened.name, tone });
-  const field = useAutoSave({
-    value: JSON.stringify({ name: opened.name, tone: opened.tone }),
-    target: opened.id,
-    save: (json) => send(JSON.parse(json) as Omit<Tag, 'id'>),
+function TagEditor({ tag: { id, name, tone }, onDone }: { tag: Tag; onDone(): void }) {
+  const form = useAsTyped<Omit<Tag, 'id'>>({
+    opened: { name, tone },
+    target: id,
+    send: (next, opened) =>
+      invoke('tags:save', { id, name: next.name.trim() ? next.name : opened.name, tone: next.tone }),
+    onDone,
   });
-  const typed = JSON.parse(field.text) as Omit<Tag, 'id'>;
-  const change = (next: Partial<Omit<Tag, 'id'>>) => field.setText(JSON.stringify({ ...typed, ...next }));
-  const { error, run } = useAction();
-  const done = () =>
-    void run(async () => {
-      await send(typed);
-      onDone();
-    });
-
   return (
-    <form
-      className="narrow-form"
-      onSubmit={(event) => {
-        event.preventDefault();
-        done();
-      }}
-      onKeyDown={onEscape(done)}
-      noValidate
-    >
-      <TagFields label="Name of the tag" autoFocus {...typed} onChange={change} />
-      {!typed.name.trim() && (
-        <p className="help" role="status">
-          Type a name. An empty name is not saved.
-        </p>
-      )}
-      <ErrorText text={error ?? field.error} />
-      <div className="actions">
-        <button type="submit">Done</button>
-      </div>
-    </form>
+    <AsTypedForm form={form} className="narrow-form">
+      <TagFields label="Name of the tag" autoFocus {...form.typed} onChange={form.change} />
+      <EmptyName name={form.typed.name} />
+    </AsTypedForm>
   );
 }
 
@@ -131,6 +103,7 @@ function NewTagForm({ kept }: { kept: Fields | null }) {
       await invoke('tags:save', { id: null, ...typed });
       await draft.drop();
       setTyped(NO_TAG);
+      draft.resume();
     });
   };
   return (

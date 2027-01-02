@@ -337,6 +337,49 @@ test('a new name for a student or a class is saved as it is typed, and a lock do
   await expect(heading(page, 'Period 5')).toBeVisible();
 });
 
+test('Cancel puts back the names of a student and a class as they were', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  const { page } = ctx;
+  await completeFirstRun(ctx, 'correct horse');
+  await newClass(page, 'Period 2', '', { first: true });
+  await save(page, 'Period 2');
+  await newClass(page, 'Period 1', 'Ana Ruiz');
+  await save(page, 'Period 1');
+  const name = page.getByLabel('Name', { exact: true });
+  const sorted = page.getByLabel('Sorted by (last name first)');
+  const discard = async () => {
+    await button(page, 'Cancel').click();
+    await button(page, 'Discard changes').click();
+  };
+
+  await button(page, 'Rename Ana Ruiz').click();
+  await name.fill('Ana Va');
+  await name.blur();
+  await expect(roster(page)).toHaveText(['Ana Va']);
+  await discard();
+  await expect(roster(page)).toHaveText(['Ana Ruiz']);
+  await expect(button(page, 'Rename Ana Ruiz')).toBeFocused();
+
+  await button(page, 'Rename Ana Ruiz').click();
+  await name.fill('');
+  await sorted.fill('Zed, Ana');
+  await button(page, 'Done').click();
+  await button(page, 'Rename Ana Ruiz').click();
+  await expect(sorted).toHaveValue('Zed, Ana');
+  await page.keyboard.press('Escape');
+
+  await button(page, 'Rename class').click();
+  await page.getByLabel('Class name').fill('Period');
+  await page.getByLabel('Class name').blur();
+  await expect(heading(page, 'Period')).toBeVisible();
+  await page.getByLabel('Class name').fill('Period 2');
+  await page.getByLabel('Class name').press('Escape');
+  await button(page, 'Discard changes').click();
+  await expect(heading(page, 'Period 1')).toBeVisible();
+  await expect(page.getByLabel('Class name')).toHaveCount(0);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
 test('the code list puts names beside codes', async ({ launchApp }) => {
   const ctx = await launchApp();
   const { app, page } = ctx;
