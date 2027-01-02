@@ -707,6 +707,11 @@ test('class view that cannot be shown after an unlock never gives way to the app
   await lockFromMenu(app, page);
   await unlockInPlace(page);
   await expect(page.getByRole('alert')).toHaveText('Something went wrong. Try again.');
+  // A file or link that is let go here would open.
+  const dropped = await page.evaluate(() =>
+    ['dragover', 'drop'].map((type) => !window.dispatchEvent(new DragEvent(type, { cancelable: true, dataTransfer: new DataTransfer() }))),
+  );
+  expect(dropped).toEqual([true, true]);
   const all = await allOf(app, page);
   expect(shown.filter((name) => new RegExp(`\\b${name}`).test(all))).toEqual([]);
   await button(page, 'Try again').click();
@@ -814,20 +819,69 @@ test('what was not saved is still said after a lock in class view', async ({ lau
   const ctx = await launchApp();
   const { app, page } = ctx;
   await completeFirstRun(ctx, 'correct horse');
-  await makeClass(page, 'Period 1', ['Ana Ruiz']);
-  await openSettings(page, 'Period 1');
+  await loadPractice(page);
+  const className = 'Period 1 Biology';
+  const { id } = (await invoke(page, 'classes:list')).find((each: any) => each.name === className);
+  const { students } = await invoke(page, 'classes:get', { id });
+  // These two fail once she has gone to another screen.
+  await app.evaluate(({ ipcMain }) => {
+    for (const channel of ['scores:setLevel', 'samples:add']) {
+      ipcMain.removeHandler(channel);
+      ipcMain.handle(channel, async () => {
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+        return { ok: false, message: 'The disk is full.' };
+      });
+    }
+  });
+  await goTo(page, 'Classes');
+  await page.evaluate((to) => void (location.hash = to), `/classes/students/${students[0].id}`);
+  const picture = Buffer.from(
+    await page.evaluate(() => {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 40;
+      canvas.getContext('2d')!.fillRect(0, 0, 40, 40);
+      return canvas.toDataURL('image/png').split(',')[1]!;
+    }),
+    'base64',
+  );
+  await page.getByLabel('Attach work sample').setInputFiles([{ name: 'leaf.png', mimeType: 'image/png', buffer: picture }]);
+  await expect(page.getByText('Attaching')).toBeVisible();
+  await goTo(page, 'Grading');
+  await page.getByRole('listitem', { name: 'Gel electrophoresis lab report' }).getByRole('link', { name: /Period 1/ }).click();
+  await expect(page.locator('.grade-score-row[aria-current]')).toBeFocused();
+  await page.keyboard.press('3');
+  await openSettings(page, className);
   await failWith(app, 'classView:setPrivate', 'Something went wrong. Try again.');
   await role(page, 1).fill('Equipment');
-  await button(page, 'Class view').click();
-  await inClassView(page, 'Period 1');
-  await lockFromMenu(app, page);
-  const lost = page.getByText('What you typed last was not saved.');
-  await expect(lost).toHaveCount(0);
-  await unlockInPlace(page);
+  await enter(page, className);
+  const lost = [
+    page.getByText('What you typed last was not saved.'),
+    page.getByText('The change for a student was not saved. The disk is full.'),
+    page.getByText('Look at which work samples are there, and attach the rest again.'),
+  ];
+  const banners = page.locator('.banners');
+  const nothingSaid = async () => {
+    await expect(page.getByText(/not saved|could not be attached|work sample/)).toHaveCount(0);
+  };
+  await page.waitForTimeout(2000); // until all three have failed
+  await nothingSaid();
+  // Twice, as the second time there is less left to go by.
+  for (let i = 0; i < 2; i++) {
+    await lockFromMenu(app, page);
+    await nothingSaid();
+    await unlockInPlace(page);
+    await nothingSaid();
+  }
   await leave(page);
-  await expect(lost).toBeVisible();
-  // Seen by now, it goes at the next lock as always.
+  for (const line of lost) await expect(line).toBeVisible();
+  const said = await banners.innerText();
+  const shown = shownNames(students);
+  for (const { id: studentId, name, code } of students) {
+    for (const secret of [name, code, shown.get(studentId)!]) expect(said).not.toContain(secret);
+  }
+  expect(said).not.toContain('Open the page of that student');
+  // Seen by now, they go at the next lock as always.
   await lockFromMenu(app, page);
   await unlock(page, 'correct horse');
-  await expect(lost).toHaveCount(0);
+  await expect(banners).toBeEmpty();
 });

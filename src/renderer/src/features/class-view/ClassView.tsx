@@ -36,10 +36,27 @@ export function EnterClassView() {
   );
 }
 
+/** A link or file that is let go on the projector would open. */
+function useRefuseDrops() {
+  useEffect(() => {
+    const refuse = (event: DragEvent) => {
+      event.preventDefault();
+      if (event.dataTransfer) event.dataTransfer.dropEffect = 'none';
+    };
+    window.addEventListener('dragover', refuse);
+    window.addEventListener('drop', refuse);
+    return () => {
+      window.removeEventListener('dragover', refuse);
+      window.removeEventListener('drop', refuse);
+    };
+  }, []);
+}
+
 const notLeft = (thrown: unknown) => new Error(`Class view could not be left. ${messageOf(thrown)}`, { cause: thrown });
 
 /** In place of class view when that cannot be shown. It knows nothing of the students, and waits for her click. */
 export function ClassViewTrouble({ text, goToday }: { text: string; goToday(): Promise<void> }) {
+  useRefuseDrops();
   const { error, run } = useAction();
   const leave = () =>
     void run(() =>
@@ -84,6 +101,7 @@ export class ClassViewBoundary extends Component<{ goToday(): Promise<void>; chi
  * in the history can bring one of those to the projector. Nothing about a student is here but the name.
  */
 export function ClassView({ shown, goToday }: { shown: Shown; goToday(): Promise<void> }) {
+  useRefuseDrops();
   const { data } = shown;
   const { tool } = useVisit();
   const timer = useTimer();
@@ -123,19 +141,8 @@ export function ClassView({ shown, goToday }: { shown: Shown; goToday(): Promise
       if (asking) stay();
       else if (!leaving) ask();
     };
-    // A link or file that is let go here would open.
-    const refuse = (event: DragEvent) => {
-      event.preventDefault();
-      if (event.dataTransfer) event.dataTransfer.dropEffect = 'none';
-    };
     window.addEventListener('keydown', onKeyDown);
-    window.addEventListener('dragover', refuse);
-    window.addEventListener('drop', refuse);
-    return () => {
-      window.removeEventListener('keydown', onKeyDown);
-      window.removeEventListener('dragover', refuse);
-      window.removeEventListener('drop', refuse);
-    };
+    return () => window.removeEventListener('keydown', onKeyDown);
   });
 
   if (leaving) return <main className="class-view" />;
