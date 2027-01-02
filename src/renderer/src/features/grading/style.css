@@ -1,1 +1,201 @@
-/* Loaded after base.css, so a rule here wins over an equal one there. */
+/* Loaded after base.css, so a rule here wins over an equal one there. It applies to every
+   screen, so the names start with "grade". */
+
+.grade-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin: var(--space-3) 0 var(--space-4);
+}
+
+.grade-head p {
+  margin: 0;
+}
+
+.grade-notice {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  margin: var(--space-3) 0 var(--space-4);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius);
+  background: var(--notice);
+  color: var(--on-notice);
+}
+
+.grade-notice > div {
+  flex: 1 1 300px;
+}
+
+.grade-notice :is(h2, p) {
+  margin: 0;
+}
+
+.grade-notice button {
+  color: var(--ink);
+}
+
+/* The list */
+
+.grade-list {
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
+}
+
+.grade-list li {
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.grade-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-4);
+}
+
+.grade-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--space-3);
+  overflow-wrap: anywhere;
+}
+
+.grade-name .help {
+  margin: 0;
+}
+
+.grade-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.grade-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin: var(--space-2) 0 0;
+}
+
+.grade-list .question {
+  margin: var(--space-3) 0 0;
+}
+
+/* The editor */
+
+.grade-editor {
+  padding-bottom: 0;
+}
+
+.grade-editor > .grade-status {
+  margin: var(--space-3) 0;
+}
+
+.grade-title {
+  margin-top: var(--space-4);
+}
+
+.grade-criterion {
+  min-width: 0;
+  margin: 0 0 var(--space-5);
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+.grade-criterion legend {
+  padding: 0 var(--space-2);
+  font-weight: 600;
+}
+
+.grade-line,
+.grade-levels li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.grade-wide {
+  flex: 1;
+  min-width: 0;
+}
+
+.grade-number input {
+  width: 6em;
+}
+
+.grade-editor input[readonly] {
+  border-style: dashed;
+  color: var(--ink-quiet);
+}
+
+.grade-levels {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.grade-levels .field {
+  margin-bottom: var(--space-3);
+}
+
+.grade-editor textarea {
+  display: block;
+  width: 100%;
+  padding: var(--space-2);
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius);
+  background: var(--field);
+  color: inherit;
+  font: inherit;
+  field-sizing: content;
+  resize: vertical;
+}
+
+/* Level with the fields, under their labels. */
+.grade-remove {
+  margin-top: calc(1.5em + var(--space-2));
+}
+
+.grade-editor [aria-invalid='true'] {
+  border-color: var(--error);
+}
+
+.grade-save-bar {
+  position: sticky;
+  bottom: 0;
+  margin-top: var(--space-5);
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--line);
+  background: var(--background);
+}
+
+.grade-save-bar .actions {
+  margin-top: 0;
+}
+
+.grade-save-bar [role='alert'] {
+  margin: 0 0 var(--space-3);
+}
+
+.grade-save-bar .question .actions {
+  margin-top: var(--space-3);
+}
+
+/* So that a field that gets the focus is not behind the bar. */
+.grade-editor :is(input, textarea, button) {
+  scroll-margin-block: var(--space-6) 160px;
+}
+
+.grade-save-bar button {
+  scroll-margin-block: 0;
+}
