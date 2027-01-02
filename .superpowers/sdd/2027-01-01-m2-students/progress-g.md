@@ -22,3 +22,7 @@ Branch `claude/project-thread-mu8xdx`, made from `claude/project-thread-0wl7bf` 
 - Ruling: a student who has left the class is not on the score sheet, so not in What came up, slips or the scores file either; the scores stay with the student — spec and plan say they are not needed for Final — costs a filter if wrong.
 
 ## Tasks
+- Task G1: complete (commits 2bb5d26..7eb394f, review clean, no Critical; one Important was file ownership's doing)
+- Task G1: Ruling: `useKeptEdit` stays a second copy until the joining session moves the general one to `hooks/` and lets labs use it — a track may not edit labs or hooks — costs about 100 doubled lines until then.
+- Task G1: minor (carried to G3): a kept edit that changed only the structure is dropped without a word once scores exist; `useKeptEdit` should also send when focus leaves a field, because pressing Lock within 0.7 s loses the last letters; `assignments:delete` must drop the copy's kept edit; the scoring page links to `/grading/rubrics/<copy id>` and back.
+- Task G1: minor (deferred): a clumsy line in `edits.test.ts`; `momentText` is there twice (labs, grading).
