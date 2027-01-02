@@ -51,3 +51,7 @@ Branch `claude/project-thread-bxd3l7`, from `m2-students` at 9be20f6. Track revi
 - Task S4: Ruling: a second new reason, `left-behind`: the half-made folder could not be removed after a lock or a failure, and a banner tells her to delete it — else "nothing was left" could be untrue.
 - Task S4: Ruling: students in no class any more get a folder of their own; draft scores are in the pages, marked as not final; an assignment's copy of a rubric gets a page only if it differs; conference sheets are in the tables only — the export is her own record — costs nothing.
 - Task S4: minor (for J1): escaping and reserved names repeat parts of `labs/markdown.ts`. Reading the timelines blocks the app for about 0.75 s with 150 students.
+- Task S3: fix round 1/5 (the Important and six others; d5d5f8a): main refuses to approve or print work that is no longer final, by assignment id; one function makes the chart. Re-reviewed with the whole track.
+- Task S4: review: two Important. A lock late in the export went unnoticed: fixed (5c24826, 343a0cd), a lock at any time before the last file ends it. Repeated escaping logic: Ruling: left for J1, as this track may not edit labs.
+- Task S4: Ruling: indentation and empty lines of a note are kept as hard spaces — the brief says as typed — a text search for two plain spaces misses them.
+- The Mac run at ce030f6 (S1 to S3 as first built) is green.
