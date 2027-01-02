@@ -182,6 +182,16 @@ export const lastNotes = (page: Page, studentId: string): Promise<{ text: string
 /** The main window, in the main process. The hidden window of quick capture is there too after first run. */
 export const mainWindow = (app: ElectronApplication) => app.browserWindow(app.windows()[0]!);
 
+/**
+ * Waits for the hidden window of quick capture, which is made when the data is unlocked. Call it before `page.clock.install`
+ * once that is so: the clock goes into every window, and fails on one that is still loading.
+ */
+export async function captureReady(app: ElectronApplication): Promise<void> {
+  const capture = () => app.windows().find((page) => page.url().endsWith('capture.html'));
+  await expect.poll(() => capture() !== undefined).toBe(true);
+  await capture()!.waitForLoadState('load');
+}
+
 /** Shows the capture window, if it is not shown, with the shortcut, and returns its page. */
 export async function openCapture(app: ElectronApplication): Promise<Page> {
   const isCapture = (page: Page) => page.url().endsWith('capture.html');
