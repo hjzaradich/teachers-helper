@@ -1,5 +1,5 @@
 // The strengths and the goal: what she writes on a sheet.
-import { useId, useRef, useState } from 'react';
+import { useId, useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react';
 import { SHEET_LIMITS, type SheetLine } from '../../../../shared/conference/draft';
 import { Question } from '../../components/Question';
 
@@ -11,6 +11,19 @@ interface LineFieldProps {
   isPart?: boolean;
   onChange(text: string): void;
 }
+
+// A line is one paragraph on paper, so it is one here.
+const noNewLine = (event: KeyboardEvent) => {
+  // While a word is being put together, as in Japanese, Enter is what ends it.
+  if (event.key === 'Enter' && !event.nativeEvent.isComposing) event.preventDefault();
+};
+const pasteOnOneLine = (event: ClipboardEvent) => {
+  const text = event.clipboardData.getData('text/plain');
+  if (!/[\r\n]/.test(text)) return;
+  event.preventDefault();
+  // As if typed: at the cursor, within the limit, and to be undone with the keyboard.
+  document.execCommand('insertText', false, text.trimEnd().replace(/\s*[\r\n]\s*/g, ' '));
+};
 
 /** Where a line came from is for her only, and is not printed. */
 function LineField({ label, line: { text, sources }, limit, isPart = false, onChange }: LineFieldProps) {
@@ -25,7 +38,9 @@ function LineField({ label, line: { text, sources }, limit, isPart = false, onCh
         maxLength={limit}
         value={text}
         aria-describedby={sources.length > 0 ? `${id}-from` : undefined}
-        // It is one paragraph on paper, so it is one here.
+        onKeyDown={noNewLine}
+        onPaste={pasteOnOneLine}
+        // For what comes in otherwise, such as text that is dropped.
         onChange={(event) => onChange(event.target.value.replace(/\n/g, ' '))}
       />
       {sources.length > 0 && (
@@ -49,6 +64,7 @@ export function Strengths({ lines, onChange }: { lines: SheetLine[]; onChange(ne
       (fields?.[at] ?? section.current?.querySelector<HTMLElement>('.conf-add'))?.focus();
     });
   const moveUp = (at: number) => {
+    setRemoving(null); // or the question would be about another line
     onChange(lines.map((line, i) => (i === at - 1 ? lines[at]! : i === at ? lines[at - 1]! : line)));
     focusLine(at - 1);
   };

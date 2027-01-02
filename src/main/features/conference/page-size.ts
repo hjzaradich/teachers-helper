@@ -18,7 +18,9 @@ const SIZES = [
 const NAME = 18;
 const LONG_NAME = 13;
 
-const PAGE = 9.75 * 72;
+/** Of the 9.75 inches of the page, this much is kept back, as the letters of another Mac may be wider. */
+const SPARE = 18;
+const PAGE = 9.75 * 72 - SPARE;
 const WIDTH = 7.3 * 72;
 const LINE = 1.3;
 const HEADING = 9 + 15 + 2;
@@ -29,6 +31,9 @@ export const FEW_MISSING = 3;
 /** The columns beside each other, and one caption, by the style of the page. */
 const MISSING = (WIDTH - 18) / 2.4 - 14;
 const CAPTION = 130;
+
+/** Under the chart. Two columns are wider, and are enough for a few. */
+export const scoredColumns = (scores: number): number => (scores > 6 ? 3 : 2);
 
 /** How wide a character is, in parts of the size of the letters. */
 function width(character: string): number {
@@ -55,7 +60,8 @@ interface OnPage {
   captions: string[];
 }
 
-function height(page: OnPage, { text, picture }: (typeof SIZES)[number]): number {
+/** Of the whole page, with words and pictures of this size. */
+export function height(page: OnPage, { text, picture }: { text: number; picture: number }): number {
   const line = text * LINE;
   const list = (texts: string[], wide: number, most = Infinity) =>
     line * texts.reduce((sum, each) => sum + Math.min(most, lineCount(each, text, wide)), 0);
@@ -64,7 +70,7 @@ function height(page: OnPage, { text, picture }: (typeof SIZES)[number]): number
     lineCount(page.name, nameSize(page.name), WIDTH) * nameSize(page.name) * 1.2,
     list([page.about], WIDTH),
     page.strengths.length > 0 ? HEADING + list(page.strengths, WIDTH - 14) : 0,
-    HEADING + (page.trend > 0 ? CHART.height + Math.ceil(page.trend / 3) * 8.5 * LINE : line),
+    HEADING + (page.trend > 0 ? CHART.height + Math.ceil(page.trend / scoredColumns(page.trend)) * 8.5 * LINE : line),
     HEADING +
       Math.max(
         list(page.listed, MISSING, page.listed.length > FEW_MISSING ? 1 : 2) + line,

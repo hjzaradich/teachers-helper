@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
+import { chartImage } from '../../../shared/conference/chart';
 import { sheetDocument, type PrintedSheet } from './document';
 
 const student = { id: 's1', code: 'S-01', name: 'Ana <Ruiz>', preferredName: '', practice: false };
 const trend = [
-  { title: 'Enzyme lab', day: '2026-12-01', percent: 81.3 },
-  { title: 'Cell model', day: '2027-01-05', percent: 90 },
+  { assignmentId: 'Enzyme lab', title: 'Enzyme lab', day: '2026-12-01', percent: 81.3 },
+  { assignmentId: 'Cell model', title: 'Cell model', day: '2027-01-05', percent: 90 },
 ];
-const missing = [{ title: 'Osmosis lab', day: '2026-12-11' }];
+const missing = [{ assignmentId: 'Osmosis lab', title: 'Osmosis lab', day: '2026-12-11' }];
 const sheet = (over: Partial<PrintedSheet> = {}, content: Partial<PrintedSheet['content']> = {}): PrintedSheet => ({
   student,
   classNames: ['Period 1'],
@@ -29,11 +30,16 @@ const words = (...sheets: PrintedSheet[]) =>
 it('has the name, class, date and every part, as text', () => {
   const text = words(sheet());
   for (const part of [
-    'Ana &lt;Ruiz&gt;', 'Period 1', 'Friday, January 8, 2027', 'Strengths', 'Asks &lt;why&gt;', 'Grades over time', '81.3', 'Dec 1',
+    'Ana &lt;Ruiz&gt;', 'Period 1', 'Friday, January 8, 2027', 'Strengths', 'Asks &lt;why&gt;', 'Grades over time', 'Dec 1',
     'Cell model', 'Missing work', 'Dec 11: Osmosis lab', 'Next goal', 'Use your data', 'Notes',
   ]) {
     expect(text).toContain(part);
   }
+});
+
+it('has the same chart as the screen', () => {
+  const { src } = chartImage(trend);
+  expect(print(sheet()).body.text).toContain(`src="${src}" alt="Grades from 0 to 100 percent: Enzyme lab, Dec 1, 81.3%;`);
 });
 
 it('has no code and no sources, and the practice line only for made-up students', () => {
@@ -63,7 +69,7 @@ describe('nothing to show', () => {
 });
 
 it('lists the last six missing assignments, and counts the ones before', () => {
-  const many = Array.from({ length: 11 }, (_, i) => ({ title: `Lab ${i + 1}.`, day: '2026-12-11' }));
+  const many = Array.from({ length: 11 }, (_, i) => ({ assignmentId: `Lab ${i + 1}.`, title: `Lab ${i + 1}.`, day: '2026-12-11' }));
   const text = words(sheet({ available: { trend, missing: many } }, { missing: many }));
   expect(text).toContain('Lab 6.');
   expect(text).not.toContain('Lab 5.');
@@ -75,7 +81,7 @@ it('prints the caption of a sample also without its picture', () => {
     sheet({ thumbs: [{ title: 'Leaf disks', jpegBase64: 'AAAA' }, { title: 'Gel', jpegBase64: '' }] }),
   ).body;
   expect(text).toContain('src="data:image/jpeg;base64,AAAA"');
-  expect(text.match(/<img/g)).toHaveLength(1);
+  expect(text.match(/<img/g)).toHaveLength(2); // and the chart
   for (const caption of ['Leaf disks', 'Gel']) expect(text).toContain(caption);
 });
 

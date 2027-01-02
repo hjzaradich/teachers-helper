@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
-import { CHART, gradeChart } from './chart';
+import { CHART, chartImage, gradeChart } from './chart';
 
-const point = (title: string, day: string, percent: number) => ({ title, day, percent });
+const point = (title: string, day: string, percent: number) => ({ assignmentId: title, title, day, percent });
 
 it('has a number for each point, its day under it, and lines at 0, 50 and 100', () => {
   const chart = gradeChart([point('Enzyme lab', '2026-12-01', 81.3), point('Cell model', '2027-01-05', 0)]);
@@ -31,4 +31,12 @@ it('puts a number below its point in a dip, and else above, always inside the ch
     expect(p.textY).toBeGreaterThan(8);
     expect(p.textY).toBeLessThan(CHART.height);
   }
+});
+
+it('is one picture, with its numbers as text and no title in it', () => {
+  const { src, label } = chartImage([point('<Enzyme> & lab', '2026-12-01', 81.3)]);
+  const svg = decodeURIComponent(src.replace('data:image/svg+xml,', ''));
+  expect(svg).toContain('>81.3</text>');
+  expect(svg).not.toContain('Enzyme');
+  expect(label).toContain('<Enzyme> & lab');
 });

@@ -168,7 +168,7 @@ test('lines, points and samples are chosen, and all is there after a lock', asyn
 
 test('scores that changed are marked and brought in, and Start again asks first', async ({ launchApp }) => {
   const ctx = await launchApp();
-  const { page } = ctx;
+  const { app, page } = ctx;
   const { id, classId } = await practice(ctx);
   await openSheet(page, id);
   const before = await invoke(page, 'conference:get', { studentId: id });
@@ -184,8 +184,11 @@ test('scores that changed are marked and brought in, and Start again asks first'
     await invoke(page, 'scores:setFinal', { assignmentId: assignment.id, classId: each.id, final: false });
   }
   await expect(page.getByText('Scores have changed since you wrote this.')).toBeVisible();
-  // Still what she approved.
-  await expect(button(page, 'Print')).toBeEnabled();
+  // What she approved has a score that is not final any more.
+  await button(page, 'Print').click();
+  await expect(page.getByRole('alert')).toContainText(`The conference sheet of ${FULL} shows work that is not final any more.`);
+  await expect(page.getByRole('alert')).toContainText('Bring in the new scores');
+  expect(await pdfCount(app)).toBe(0);
   await field(page, 'Strength 1').fill('Typed just before');
   await button(page, 'Bring in the new scores').click();
   await expect(page.getByText('Scores have changed')).toHaveCount(0);
@@ -213,6 +216,70 @@ test('scores that changed are marked and brought in, and Start again asks first'
   await page.getByRole('link', { name: FULL }).click();
   await page.getByRole('link', { name: 'Back to the conference sheets' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Conference sheets' })).toBeVisible();
+});
+
+test('a line stays one paragraph with the cursor where it was, and a question about one that moves goes', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  const { page } = ctx;
+  const { id } = await practice(ctx);
+  await openSheet(page, id);
+  const first = field(page, 'Strength 1');
+  await first.fill('Careful work');
+  const at = (place: number) => first.evaluate((text: HTMLTextAreaElement, to) => text.setSelectionRange(to, to), place);
+  await at(7);
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('!');
+  await expect(first).toHaveValue('Careful! work');
+  await first.evaluate((text) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData('text/plain', ' and\r\n\r\nneat');
+    text.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
+  });
+  await page.keyboard.type('?');
+  await expect(first).toHaveValue('Careful! and neat? work');
+
+  await button(page, 'Remove strength 2').click();
+  await expect(page.getByRole('alertdialog')).toBeVisible();
+  await button(page, 'Move strength 2 up').click();
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
+  await expect(field(page, 'Strength 2')).toHaveValue('Careful! and neat? work');
+});
+
+test('nothing can be typed while the sheet is replaced, and nothing is lost if that fails', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  const { app, page } = ctx;
+  const { id } = await practice(ctx);
+  await openSheet(page, id);
+  const drafted = await field(page, 'Next goal').inputValue();
+  /** Holds the answer back until it is let go, and then gives it or an error. */
+  await app.evaluate(({ ipcMain }) => {
+    const real = (ipcMain as any)._invokeHandlers.get('conference:draft');
+    ipcMain.removeHandler('conference:draft');
+    ipcMain.handle('conference:draft', async (event, payload) => {
+      const fails = await new Promise((letGo) => ((globalThis as any).__letGo = letGo));
+      return fails ? { ok: false, message: 'It did not work.' } : real(event, payload);
+    });
+  });
+  const startAgain = async () => {
+    await button(page, 'Start again').click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Start again' }).click();
+    await expect(page.locator('[inert]').getByLabel('Next goal')).toHaveCount(1);
+  };
+  const letGo = (fails: boolean) => app.evaluate((_, value) => (globalThis as any).__letGo(value), fails);
+
+  await field(page, 'Next goal').fill('Her own goal');
+  await startAgain();
+  await letGo(true);
+  await expect(page.getByText('It did not work.')).toBeVisible();
+  await expect(page.locator('[inert]')).toHaveCount(0);
+  await field(page, 'Next goal').fill('Her own goal, longer');
+  await expect.poll(async () => (await invoke(page, 'conference:get', { studentId: id })).content.goal.text).toBe('Her own goal, longer');
+  await startAgain();
+  await letGo(false);
+  await expect(field(page, 'Next goal')).toHaveValue(drafted);
+  await expect(page.locator('[inert]')).toHaveCount(0);
+  await page.waitForTimeout(1000);
+  expect((await invoke(page, 'conference:get', { studentId: id })).content.goal.text).toBe(drafted);
 });
 
 test('a class gets its drafts at once, and one PDF with a page for each approved sheet', async ({ launchApp }) => {
@@ -332,13 +399,17 @@ for (const [kind, piece] of [
     const pages = await lastPages(app);
     expect(pages).toHaveLength(1);
     for (const part of ['Nameend', 'End1', 'End2', 'End3', 'Goalend', 'and 4 earlier', 'Notes']) expect(pages[0]).toContain(part);
-    // There is room to write: the heading of the notes is well above the end of the page.
+    // All of it is inside the page, with room to write below, whatever letters this machine has.
     const { getDocumentProxy } = await import('unpdf');
     const base64: string = await app.evaluate(() => (globalThis as any).__thTest.pdfs.at(-1).base64);
     const pdf = await getDocumentProxy(new Uint8Array(Buffer.from(base64, 'base64')));
     const { items } = await (await pdf.getPage(1)).getTextContent();
     const placeOf = (text: string) => (items.find((item) => 'str' in item && item.str === text) as { transform: number[] }).transform;
-    expect(placeOf('Notes')[5]).toBeGreaterThan(0.6 * 72 + 50);
+    const endOf = (word: string) => (items.findLast((item) => 'str' in item && item.str.endsWith(word)) as { transform: number[] }).transform[5]!;
+    // At least one line of 24 points to write on, above the end of the page at 0.65 inch.
+    expect(placeOf('Notes')[5]).toBeGreaterThan(0.65 * 72 + 30);
+    const downwards = ['Nameend', 'End1', 'End2', 'End3', 'Goalend', 'Notes'].map(endOf);
+    expect(downwards).toEqual([...downwards].sort((a, b) => b - a));
     // And a long line beside them does not push the samples off the paper.
     expect(placeOf('Work samples')[4]).toBeLessThan(4.5 * 72);
   });

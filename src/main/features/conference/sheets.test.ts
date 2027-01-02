@@ -129,11 +129,11 @@ describe('saving', () => {
     for (const trend of [
       [{ ...point!, percent: 100 }, ...content.trend.slice(1)],
       [...content.trend, point!],
-      [...content.trend, { title: 'Extra', day: '2027-01-08', percent: 100 }],
+      [...content.trend, { assignmentId: 'x', title: 'Extra', day: '2027-01-08', percent: 100 }],
     ]) {
       expect(() => save({ trend })).toThrow();
     }
-    expect(() => save({ missing: [{ title: 'Extra', day: '2027-01-08' }] })).toThrow();
+    expect(() => save({ missing: [{ assignmentId: 'x', title: 'Extra', day: '2027-01-08' }] })).toThrow();
     expect(sheet(id)).toMatchObject({ content, approvedAt: now.toISOString() });
   });
 
@@ -209,6 +209,67 @@ describe('scores that change', () => {
     expect(fresh.content.trend).toEqual(content.trend.slice(1));
     expect(fresh.available.trend).toEqual(content.trend.slice(1));
     expect(sheet(id)).toEqual(fresh);
+  });
+});
+
+describe('work that is not final any more', () => {
+  const NOT_FINAL = 'Bring in the new scores';
+  let id: string;
+  let content: SheetContent;
+  beforeEach(() => {
+    id = idOf(FULL);
+    ({ content } = draftNew(db, id, false, now));
+  });
+  const reopen = (assignmentId: string) => db.run('UPDATE assignment_class SET final_at = NULL WHERE assignment_id = ?', [assignmentId]);
+
+  it('can be neither approved nor printed, until the new scores are in', () => {
+    setApproved(db, id, true, now);
+    reopen(content.trend[0]!.assignmentId);
+    expect(() => approvedSheets(db, [id])).toThrow(FULL);
+    expect(() => approvedSheets(db, [id])).toThrow(NOT_FINAL);
+    expect(() => setApproved(db, id, true, now)).toThrow(NOT_FINAL);
+    refreshSheet(db, id, now);
+    setApproved(db, id, true, now);
+    expect(approvedSheets(db, [id])).toHaveLength(1);
+  });
+
+  it('can be, once she has taken that entry off', () => {
+    reopen(content.trend[0]!.assignmentId);
+    saveSheet(db, id, { ...content, trend: content.trend.slice(1) }, now);
+    setApproved(db, id, true, now);
+    expect(approvedSheets(db, [id])[0]!.content.trend).toEqual(content.trend.slice(1));
+  });
+
+  it('counts for missing work and for an assignment that is gone', () => {
+    const late = db
+      .all<{ id: string }>('SELECT DISTINCT student_id AS id FROM score WHERE status = ?', ['missing'])
+      .map((row) => draftNew(db, row.id, false, now))
+      .find((each) => each.content.missing.length > 0)!;
+    setApproved(db, late.student.id, true, now);
+    reopen(late.content.missing[0]!.assignmentId);
+    expect(() => approvedSheets(db, [late.student.id])).toThrow(NOT_FINAL);
+    db.run('DELETE FROM assignment WHERE id = ?', [content.trend[0]!.assignmentId]);
+    expect(() => setApproved(db, id, true, now)).toThrow(NOT_FINAL);
+  });
+
+  it('names each student it is about in a batch, and tells two of one name apart', () => {
+    const [one, two, fine] = [id, ...allStudents().map((s) => s.id).filter((each) => each !== id)] as [string, string, string];
+    db.run('UPDATE student SET name = ? WHERE id = ?', [FULL, two]);
+    for (const each of [one, two, fine]) {
+      draftNew(db, each, false, now);
+      setApproved(db, each, true, now);
+    }
+    db.run('UPDATE assignment_class SET final_at = NULL');
+    db.run("UPDATE conference_sheet SET content = json_set(content, '$.content.trend', json('[]'), '$.content.missing', json('[]')) WHERE student_id = ?", [fine]);
+    const codes = [one, two].map((each) => db.get<{ code: string }>('SELECT code FROM student WHERE id = ?', [each])!.code);
+    expect(() => approvedSheets(db, [fine, one, two])).toThrow(`${FULL} (${codes[0]}), ${FULL} (${codes[1]})`);
+  });
+
+  it('does not hold back a score that changed and is still final', () => {
+    setApproved(db, id, true, now);
+    db.run("UPDATE score SET status = 'missing' WHERE assignment_id = ? AND student_id = ?", [content.trend[0]!.assignmentId, id]);
+    expect(sheet(id).outdated).toBe(true);
+    expect(approvedSheets(db, [id])).toHaveLength(1);
   });
 });
 

@@ -29,6 +29,7 @@ export function SheetEditor({ opened, stored, samples, onReplaced }: Props) {
   const [asking, setAsking] = useState(false);
   /** It was approved, and then she changed it. */
   const [lost, setLost] = useState(false);
+  const [replacing, setReplacing] = useState(false);
   const { error, run } = useAction();
   const startAgain = useRef<HTMLButtonElement>(null);
 
@@ -50,9 +51,17 @@ export function SheetEditor({ opened, stored, samples, onReplaced }: Props) {
   const saveFirst = async () => {
     if (!isSaved) await save(field.text);
   };
-  const replace = (next: ConferenceSheet) => {
+  /** Nothing can be typed or saved from when it starts, or it would be lost or land in the new sheet. */
+  const replaceWith = async (ask: () => Promise<ConferenceSheet>) => {
     replaced.current = true;
-    onReplaced(next);
+    try {
+      onReplaced(await ask());
+    } catch (thrown) {
+      replaced.current = false;
+      // A save that was due meanwhile was held back.
+      field.setText(field.text);
+      throw thrown;
+    }
   };
 
   const approve = () =>
@@ -63,13 +72,23 @@ export function SheetEditor({ opened, stored, samples, onReplaced }: Props) {
     });
   const refresh = () =>
     run(async () => {
-      await saveFirst();
-      replace(await invoke('conference:refresh', { studentId }));
+      setReplacing(true);
+      try {
+        await saveFirst();
+        await replaceWith(() => invoke('conference:refresh', { studentId }));
+      } finally {
+        setReplacing(false);
+      }
     });
   const draftAnew = () =>
     run(async () => {
       setAsking(false);
-      replace(await invoke('conference:draft', { studentId, replace: true }));
+      setReplacing(true);
+      try {
+        await replaceWith(() => invoke('conference:draft', { studentId, replace: true }));
+      } finally {
+        setReplacing(false);
+      }
     });
 
   return (
@@ -82,10 +101,12 @@ export function SheetEditor({ opened, stored, samples, onReplaced }: Props) {
           </button>
         </div>
       )}
-      <Strengths lines={content.strengths} onChange={(strengths) => change({ strengths })} />
-      <SheetScores available={available} content={content} onChange={change} />
-      <SheetSamples samples={samples} chosen={content.sampleIds} onChange={(sampleIds) => change({ sampleIds })} />
-      <Goal goal={content.goal} onChange={(goal) => change({ goal })} />
+      <div inert={replacing}>
+        <Strengths lines={content.strengths} onChange={(strengths) => change({ strengths })} />
+        <SheetScores available={available} content={content} onChange={change} />
+        <SheetSamples samples={samples} chosen={content.sampleIds} onChange={(sampleIds) => change({ sampleIds })} />
+        <Goal goal={content.goal} onChange={(goal) => change({ goal })} />
+      </div>
       <div className="conf-bar">
         <p role="status">
           {approved

@@ -4,15 +4,18 @@ import type { ConferenceInvoke, ConferenceSheet } from '../../../shared/contract
 import type { TimelineEntry } from '../../../shared/contract/people';
 import { kept } from '../../../shared/conference/choose';
 import { draftSheet, SHEET_LIMITS, type SheetContent, type SheetEvidence } from '../../../shared/conference/draft';
+import { namesWithCodes } from '../../../shared/people/labels';
 import type { StudentRef } from '../../../shared/people/types';
 import { PlainError } from '../../plain-error';
 import type { Db } from '../../vault/db';
 import { getClass, getStudent } from '../people/classes';
+import { isScoreFinal } from '../people/final';
 import { timeline } from '../people/timeline';
 import { listSamples } from '../samples/samples';
 
 const NO_SHEET = 'That conference sheet is not there any more. Go back, and open it again.';
 const NOT_A_SCORE = 'The scores on this sheet are not the ones it was made from. Go back, and open it again.';
+const UNFINISHED = 'This sheet shows work that is not final any more. Use “Bring in the new scores”, or take that work off.';
 const NOT_THEIRS = 'That work sample is not one of this student’s.';
 
 type Scores = ConferenceSheet['available'];
@@ -45,7 +48,7 @@ export function evidenceFor(db: Db, studentId: string): SheetEvidence {
     ),
     // The older first, which is the order that stays within a day.
     results: final
-      .map(({ title, day, status, percent }) => ({ assignment: title, day, final: true, status, percent }))
+      .map(({ assignmentId, title, day, status, percent }) => ({ assignmentId, assignment: title, day, final: true, status, percent }))
       .reverse(),
     samples: listSamples(db, studentId).map(({ id, day }) => ({ id, day })),
   };
@@ -153,8 +156,13 @@ export function saveSheet(db: Db, studentId: string, typed: SheetContent, now: D
   write(db, studentId, { content, available: before.available }, now);
 }
 
+/** Shows a score or missing work of an assignment that has been reopened or deleted since. Families see final work only. */
+const showsUnfinished = (db: Db, studentId: string, { trend, missing }: SheetContent): boolean =>
+  [...trend, ...missing].some(({ assignmentId }) => !isScoreFinal(db, assignmentId, studentId));
+
 export function setApproved(db: Db, studentId: string, approved: boolean, now: Date): void {
-  existing(db, studentId);
+  const { content } = existing(db, studentId);
+  if (approved && showsUnfinished(db, studentId, content)) throw new PlainError(UNFINISHED);
   db.run('UPDATE conference_sheet SET approved_at = ? WHERE student_id = ?', [approved ? now.toISOString() : null, studentId]);
 }
 
@@ -177,7 +185,7 @@ interface ApprovedSheet extends Stored {
   samples: { id: string; title: string }[];
 }
 
-/** What may be printed: every sheet that was asked for is approved, or none is given. */
+/** What may be printed: every sheet that was asked for is approved and shows final work only, or none is given. */
 export function approvedSheets(db: Db, studentIds: string[]): ApprovedSheet[] {
   const ids = [...new Set(studentIds)];
   if (ids.length === 0) throw new PlainError('There is no approved conference sheet to print.');
@@ -188,6 +196,16 @@ export function approvedSheets(db: Db, studentIds: string[]): ApprovedSheet[] {
       others.length === 0
         ? `The conference sheet of ${first.student.name} is not approved. Approve it first.`
         : `${others.length + 1} of these conference sheets are not approved. Approve them first.`,
+    );
+  }
+  const unfinished = sheets.filter(({ student, sheet }) => showsUnfinished(db, student.id, sheet!.content));
+  if (unfinished.length > 0) {
+    const names = namesWithCodes(sheets.map(({ student }) => student));
+    const whose = unfinished.map(({ student }) => names.get(student.id)).join(', ');
+    throw new PlainError(
+      unfinished.length === 1
+        ? `The conference sheet of ${whose} shows work that is not final any more. Open it, and use “Bring in the new scores”.`
+        : `These conference sheets show work that is not final any more: ${whose}. Open each, and use “Bring in the new scores”.`,
     );
   }
   return sheets.map(({ student, sheet }) => {

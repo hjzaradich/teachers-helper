@@ -12,7 +12,7 @@ export interface SheetEvidence {
     day: string;
     final: boolean;
   }[];
-  results: { assignment: string; day: string; final: boolean; status: 'scored' | 'missing' | 'excused' | 'open'; percent: number | null }[];
+  results: { assignmentId: string; assignment: string; day: string; final: boolean; status: 'scored' | 'missing' | 'excused' | 'open'; percent: number | null }[];
   samples: { id: string; day: string }[];
 }
 
@@ -23,8 +23,9 @@ export interface SheetLine {
 
 export interface SheetContent {
   strengths: SheetLine[];
-  trend: { title: string; day: string; percent: number }[];
-  missing: { title: string; day: string }[];
+  /** With the id, because two assignments can have one title. */
+  trend: { assignmentId: string; title: string; day: string; percent: number }[];
+  missing: { assignmentId: string; title: string; day: string }[];
   sampleIds: string[];
   goal: SheetLine | null;
 }
@@ -125,11 +126,11 @@ export function draftSheet(evidence: SheetEvidence): SheetContent {
   return {
     strengths: strengthsFrom(evidence),
     trend: final
-      .flatMap(({ assignment, day, status, percent }) =>
-        status === 'scored' && percent !== null ? [{ title: assignment, day, percent }] : [],
+      .flatMap(({ assignmentId, assignment, day, status, percent }) =>
+        status === 'scored' && percent !== null ? [{ assignmentId, title: assignment, day, percent }] : [],
       )
       .slice(-TREND_POINTS),
-    missing: final.filter((result) => result.status === 'missing').map(({ assignment, day }) => ({ title: assignment, day })),
+    missing: final.filter((result) => result.status === 'missing').map(({ assignmentId, assignment, day }) => ({ assignmentId, title: assignment, day })),
     sampleIds: [...evidence.samples]
       .sort(newestFirst)
       .slice(0, SHEET_LIMITS.samples)

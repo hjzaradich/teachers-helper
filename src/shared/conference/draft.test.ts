@@ -24,6 +24,7 @@ const praise = comment;
 const next = (topic: string | null, text: string, day = '2027-01-08', more: Partial<Comment> = {}) =>
   comment(text, { topic, day, kind: 'next-step', ...more });
 const result = (assignment: string, percent: number | null, more: Partial<Result> = {}): Result => ({
+  assignmentId: `id ${assignment}`,
   assignment,
   day: '2026-12-01',
   final: true,
@@ -128,7 +129,7 @@ it('charts the last 12 final scores, oldest first', () => {
   const results = Array.from({ length: 14 }, (_, i) => result(`A${i}`, i, { day: `2026-09-${String(i + 1).padStart(2, '0')}` })).reverse();
   const { trend } = draftSheet({ ...nothing, results });
   expect(trend.map((t) => t.percent)).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
-  expect(trend[0]).toEqual({ title: 'A2', day: '2026-09-03', percent: 2 });
+  expect(trend[0]).toEqual({ assignmentId: 'id A2', title: 'A2', day: '2026-09-03', percent: 2 });
 });
 
 it('charts a zero, and nothing excused, open or not final', () => {
@@ -144,7 +145,7 @@ it('charts a zero, and nothing excused, open or not final', () => {
   ];
   const sheet = draftSheet({ ...nothing, results });
   expect(sheet.trend.map((t) => t.title)).toEqual(['Zero']);
-  expect(sheet.missing).toEqual([{ title: 'Earlier', day: '2026-10-05' }, { title: 'Later', day: '2027-01-05' }]);
+  expect(sheet.missing).toEqual([{ assignmentId: 'id Earlier', title: 'Earlier', day: '2026-10-05' }, { assignmentId: 'id Later', title: 'Later', day: '2027-01-05' }]);
 });
 
 it('takes the newest two samples', () => {

@@ -4,7 +4,7 @@ import { MISSING_LISTED, shortDay, type SheetContent } from '../../../../shared/
 import type { ConferenceSheet } from '../../../../shared/contract/conference';
 import { TrendChart } from './TrendChart';
 
-type Entry = { title: string; day: string; percent?: number };
+type Entry = { assignmentId: string; title: string; day: string; percent?: number };
 
 interface Props {
   available: ConferenceSheet['available'];
@@ -45,8 +45,8 @@ function Ticks<T extends Entry>({ list, chosen, onChange }: { list: T[]; chosen:
   const flags = kept(list, chosen) ?? [];
   return (
     <ul className="conf-ticks">
-      {list.map(({ title, day, percent }, i) => (
-        <li key={i}>
+      {list.map(({ assignmentId, title, day, percent }, i) => (
+        <li key={assignmentId}>
           <label className="check">
             <input
               type="checkbox"

@@ -1,6 +1,7 @@
-type Entry = { title: string; day: string; percent?: number };
+type Entry = { assignmentId: string; title: string; day: string; percent?: number };
 
-const isSame = (a: Entry, b: Entry) => a.title === b.title && a.day === b.day && a.percent === b.percent;
+const isSame = (a: Entry, b: Entry) =>
+  a.assignmentId === b.assignmentId && a.title === b.title && a.day === b.day && a.percent === b.percent;
 
 /**
  * Which entries of a list are still in `chosen`, which can only have lost some. Null if anything in

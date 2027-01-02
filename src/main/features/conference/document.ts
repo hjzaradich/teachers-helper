@@ -1,15 +1,13 @@
 // Conference sheets on paper: one page for each student, however much is on it.
 import type { ConferenceSheet } from '../../../shared/contract/conference';
-import { CHART, gradeChart } from '../../../shared/conference/chart';
+import { CHART, chartImage } from '../../../shared/conference/chart';
 import { MISSING_LISTED, shortDay, type SheetContent } from '../../../shared/conference/draft';
 import { longDate } from '../../../shared/labs/words';
 import type { StudentRef } from '../../../shared/people/types';
 import { html, lines, type SafeHtml } from '../../printing/html';
 import type { PrintDoc } from '../../printing/printer';
-import { FEW_MISSING, pageSize } from './page-size';
+import { FEW_MISSING, pageSize, scoredColumns } from './page-size';
 
-/** So few have their titles in two columns, which are wider. */
-const FEW_SCORES = 6;
 /** A name of a class is hers, and can be long. */
 const CLASSES_NAMED = 4;
 const CLASS_LENGTH = 40;
@@ -35,7 +33,7 @@ const STYLE = html`<style>
 .sheet h2 { margin: 9pt 0 2pt; font-size: 12pt; }
 .sheet ul { padding-left: 14pt; }
 .sheet .made-up { font-size: 9pt; }
-.sheet svg { display: block; width: ${CHART.width}pt; height: ${CHART.height}pt; }
+.sheet .chart { display: block; width: ${CHART.width}pt; height: ${CHART.height}pt; }
 .sheet .scored { column-gap: 12pt; padding: 0; list-style: none; font-size: 8.5pt; }
 .sheet .scored li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* These would let a line break where it must not. */
@@ -106,20 +104,9 @@ const sample = ({ title, jpegBase64 }: PrintedSheet['thumbs'][number], height: n
   <p class="short">${title}</p>
 </div>`;
 
-/** The same as TrendChart on the screen. Under it, what each point is. */
+/** Under it, what each point is. */
 function chart(trend: SheetContent['trend']): SafeHtml {
-  const { label, grid, line, points } = gradeChart(trend);
-  return html`<svg viewBox="0 0 ${CHART.width} ${CHART.height}" role="img" aria-label="${label}" font-size="${CHART.text}">
-    ${grid.map(
-      ({ y, text }) => html`<line x1="${CHART.left}" x2="${CHART.right}" y1="${y}" y2="${y}" stroke="#000" stroke-width="0.4" />
-        <text x="${CHART.left - 5}" y="${y + 3}" text-anchor="end">${text}</text>`,
-    )}
-    <polyline points="${line}" fill="none" stroke="#000" stroke-width="1.5" />
-    ${points.map(
-      ({ x, y, text, textY, day }) => html`<circle cx="${x}" cy="${y}" r="2.8" />
-        <text x="${x}" y="${textY}" text-anchor="middle" font-weight="600">${text}</text>
-        <text x="${x}" y="${CHART.height - 5}" text-anchor="middle">${day}</text>`,
-    )}
-  </svg>
-  <ul class="scored" style="columns: ${trend.length > FEW_SCORES ? 3 : 2}">${trend.map(({ title, day }) => html`<li>${shortDay(day)}: ${title}</li>`)}</ul>`;
+  const { src, label } = chartImage(trend);
+  return html`<img class="chart" src="${src}" alt="${label}">
+  <ul class="scored" style="columns: ${scoredColumns(trend.length)}">${trend.map(({ title, day }) => html`<li>${shortDay(day)}: ${title}</li>`)}</ul>`;
 }

@@ -1,4 +1,4 @@
-// The grade chart as numbers and texts, so that the screen and the paper draw the same one.
+// The grade chart, one picture for the screen and the paper.
 import { shortDay, type SheetContent } from './draft';
 import { trendPoints } from './trend';
 
@@ -43,4 +43,29 @@ export function gradeChart(trend: SheetContent['trend']): GradeChart {
       day: shortDay(trend[i]!.day),
     })),
   };
+}
+
+/**
+ * For an <img>, which both the window and a printed page may show. Nothing in it was typed by anybody:
+ * the titles are in `label` only, which goes in `alt`.
+ */
+export function chartImage(trend: SheetContent['trend']): { src: string; label: string } {
+  const { label, grid, line, points } = gradeChart(trend);
+  const { width, height, left, right, text: size } = CHART;
+  const text = (x: number, y: number, anchor: string, words: string, weight = 400) =>
+    `<text x="${x}" y="${y}" text-anchor="${anchor}" font-weight="${weight}">${words}</text>`;
+  const svg = [
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" font-family="system-ui, sans-serif" font-size="${size}">`,
+    ...grid.map(
+      ({ y, text: percent }) =>
+        `<line x1="${left}" x2="${right}" y1="${y}" y2="${y}" stroke="black" stroke-width="0.4"/>${text(left - 5, y + 3, 'end', percent)}`,
+    ),
+    `<polyline points="${line}" fill="none" stroke="black" stroke-width="1.5"/>`,
+    ...points.map(
+      ({ x, y, text: percent, textY, day }) =>
+        `<circle cx="${x}" cy="${y}" r="2.8"/>${text(x, textY, 'middle', percent, 600)}${text(x, height - 5, 'middle', day)}`,
+    ),
+    '</svg>',
+  ];
+  return { src: `data:image/svg+xml,${encodeURIComponent(svg.join(''))}`, label };
 }

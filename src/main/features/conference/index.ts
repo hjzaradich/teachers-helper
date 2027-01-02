@@ -13,7 +13,7 @@ const SHEET = ['conference_sheet'];
 const studentId = z.string();
 const ofStudent = z.strictObject({ studentId });
 const line = z.strictObject({ text: z.string(), sources: z.array(z.string()) });
-const missing = z.strictObject({ title: z.string(), day: z.string() });
+const missing = z.strictObject({ assignmentId: z.string(), title: z.string(), day: z.string() });
 // How much of each is checked when it is saved, which then says it in words.
 const content = z.strictObject({
   strengths: z.array(line),
