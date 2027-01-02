@@ -57,3 +57,7 @@ Branch `claude/project-thread-uchd3n`, from `m2-students` at 9be20f6 (the track'
 - Ruling: `Seats` starts as the room sees it, front of the room at the top, which is "from the back"; "from the front" turns it around for her, standing at the front — the other way round is wrong for whoever reads the wall — costs a label.
 - Ruling: the unlock screen in class view still shows the notes about a restore or new keys — they say which passcode works and name nobody — costs a line on the projector in a rare case.
 - Ruling: whoever is unticked as absent is not picked by `Pick a name` either — costs nothing if wrong.
+- Task Q4: review: three Important (a failed `enter` opens Today on the projector, the timer's end is late and silent when the window is covered, no error boundary), three minor. Fix round 1/5, with Q3's minors and the Seats labels.
+- Ruling: a class that is really gone also waits for her click before Today is drawn — the projector may be on — costs a click in a rare case.
+- For J2's Mac checklist, class view: another app over the running timer and its sound at the end; closing the window while it goes full screen; leaving after she left full screen herself; the display staying awake.
+- Merged `m2-students` with track S.
