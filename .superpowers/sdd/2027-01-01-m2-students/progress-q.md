@@ -63,3 +63,10 @@ Branch `claude/project-thread-uchd3n`, from `m2-students` at 9be20f6 (the track'
 - Merged `m2-students` with track S.
 - Task Q4: fix round 1/5 (three Important, minors, Q3's minors; 17d7c65..68cf3a8), in re-review beside the whole-track review. More shared files, each in its own commit: `ipc-contract.ts` (the event that a timer has ended), `vault.ts` (listener limit 50), `Banners.tsx`. The joining thread allowed the banners on two conditions: a kept one stays hidden on the lock screen and in class view, and none names a student; a test shows it.
 - For the joining thread: the log shows `Refused today:get: locked` about once a test, older than this track.
+- Task Q4: re-review approved, one minor (the screen for trouble takes dropped links). Task Q4: complete (8c13e12..68cf3a8).
+- Whole-track review (ef6da9e..96fe9c3): no Critical, two Important (the banners of grading and samples about lost work still go at a lock in class view; the question of Delete all does not say that unlinked tasks stay), seven minor. One fix wave.
+- Ruling: a refused lock in class view is said only after she leaves, as the spec has it for save warnings; the app tries again by itself when idle — costs a surprise in a rare failure.
+- Ruling: ⌥T on a word that is also a name ("will call home") links the task to that student; the box says so, and Undo is there — costs a task that goes with the student if she misses it.
+- minor (deferred): Enter on a second line within the milliseconds of saving the first does nothing; the line stays.
+- For J1, tidying: the CSS for "read out, not shown" exists three times; `UnlockForm` of the capture box repeats some of `screens/Unlock.tsx`.
+- For J2's Mac checklist: the shortcut after ⌘H and after Hide Others from another app.
