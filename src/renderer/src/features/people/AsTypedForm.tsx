@@ -30,16 +30,19 @@ export function useAsTyped<T extends object>({ opened: now, target, send, autoSe
   });
   const typed = JSON.parse(field.text) as T;
   const { error, run } = useAction();
+  // What Done or Cancel last sent, so that a refusal is shown only while those words are there.
+  const [sent, setSent] = useState('');
 
   const saveAndClose = (what: T) =>
     void run(async () => {
+      setSent(JSON.stringify(what));
       await send(what, opened);
       onDone();
     });
 
   return {
     typed,
-    error: error ?? field.error,
+    error: (sent === field.text ? error : null) ?? field.error,
     change: (next: Partial<T>) => field.setText(JSON.stringify({ ...typed, ...next })),
     isChanged: field.text !== JSON.stringify(opened),
     done: () => saveAndClose(typed),
@@ -63,10 +66,11 @@ interface AsTypedFormProps {
 export function AsTypedForm({ form, className, label, children }: AsTypedFormProps) {
   const [asking, setAsking] = useState(false);
   const cancelButton = useRef<HTMLButtonElement>(null);
+  const lastField = useRef<HTMLElement>(null);
   const cancel = () => (form.isChanged ? setAsking(true) : form.close());
   const keepTyping = () => {
     setAsking(false);
-    cancelButton.current?.focus();
+    (lastField.current ?? cancelButton.current)?.focus();
   };
 
   return (
@@ -78,6 +82,9 @@ export function AsTypedForm({ form, className, label, children }: AsTypedFormPro
         form.done();
       }}
       onKeyDown={onEscape(cancel)}
+      onFocus={({ target }) => {
+        if (target.matches('input, textarea, select')) lastField.current = target;
+      }}
       noValidate
     >
       {children}

@@ -394,6 +394,29 @@ test('an edit of a note survives a lock, and Cancel brings back what it said', a
   await expect(noteField(page)).toHaveCount(0);
 });
 
+test('what Done refused is not said about other words, and Keep typing returns to the field', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  await completeFirstRun(ctx, 'correct horse');
+  const { page } = ctx;
+  await withStudent(page);
+  await addNote(page, 'Asked a sharp question');
+  await entries(page).first().getByRole('button', { name: 'Edit' }).click();
+
+  const refused = page.getByText('Type the note first.');
+  await noteField(page).fill('');
+  await button(page, 'Done').click();
+  await expect(refused).toBeVisible();
+  await noteField(page).fill('Asked a better one');
+  await expect(refused).toHaveCount(0);
+
+  for (const leave of [() => page.keyboard.press('Escape'), () => button(page, 'Cancel').click()]) {
+    await noteField(page).focus();
+    await leave();
+    await button(page, 'Keep typing').click();
+    await expect(noteField(page)).toBeFocused();
+  }
+});
+
 test('two things undone in turn can both be taken back, and a digit chooses from a tag button', async ({ launchApp }) => {
   const ctx = await launchApp();
   await completeFirstRun(ctx, 'correct horse');
