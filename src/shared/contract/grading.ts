@@ -20,6 +20,27 @@ export interface RubricInput {
   }[];
 }
 
+/** A rubric in the editor, with numbers as she typed them. */
+export interface RubricDraft {
+  title: string;
+  criteria: {
+    id: string | null;
+    name: string;
+    weight: string;
+    levels: { id: string | null; points: string; description: string }[];
+  }[];
+}
+
+/** What she typed and has not saved, and the rubric as it was when she began. */
+export interface RubricEdit {
+  draft: RubricDraft;
+  from: RubricDraft;
+}
+
+export interface KeptRubricEdit extends RubricEdit {
+  keptAt: string;
+}
+
 export interface AssignmentSummary {
   id: string;
   title: string;
@@ -68,10 +89,20 @@ export interface BankComment {
 }
 
 export interface GradingInvoke {
+  /** Templates only, not the copies that assignments use. */
   'rubrics:list': [void, Rubric[]];
+  /** `assignment` is the one whose copy this is. With `wordingOnly`, scores exist for it in some class. */
+  'rubrics:get': [
+    { id: string },
+    { rubric: Rubric; assignment: { id: string; title: string } | null; wordingOnly: boolean },
+  ];
   'rubrics:save': [RubricInput, { id: string }];
   'rubrics:delete': [{ id: string }, void];
   'rubrics:accept': [{ id: string }, void];
+  /** Unfinished edits. An id of null is a new rubric. */
+  'rubrics:getEdit': [{ id: string | null }, KeptRubricEdit | null];
+  'rubrics:keepEdit': [{ id: string | null; edit: RubricEdit }, void];
+  'rubrics:dropEdit': [{ id: string | null }, void];
   'assignments:list': [void, AssignmentSummary[]];
   'assignments:create': [{ title: string; day: string; rubricId: string; classIds: string[] }, { id: string }];
   'assignments:update': [{ id: string; title: string; day: string; classIds: string[] }, void];
@@ -92,14 +123,20 @@ export interface GradingInvoke {
   'comments:list': [void, BankComment[]];
   'comments:save': [{ id: string | null; kind: CommentKind; topic: string; text: string; unit: string }, { id: string }];
   'comments:delete': [{ id: string }, void];
+  /** A starter comment that suits her as it is. */
+  'comments:accept': [{ id: string }, void];
   'comments:fromUse': [{ useId: string; kind: CommentKind; topic: string }, { id: string }];
 }
 
 export const GRADING_CHANNELS: Record<keyof GradingInvoke, true> = {
   'rubrics:list': true,
+  'rubrics:get': true,
   'rubrics:save': true,
   'rubrics:delete': true,
   'rubrics:accept': true,
+  'rubrics:getEdit': true,
+  'rubrics:keepEdit': true,
+  'rubrics:dropEdit': true,
   'assignments:list': true,
   'assignments:create': true,
   'assignments:update': true,
@@ -117,5 +154,6 @@ export const GRADING_CHANNELS: Record<keyof GradingInvoke, true> = {
   'comments:list': true,
   'comments:save': true,
   'comments:delete': true,
+  'comments:accept': true,
   'comments:fromUse': true,
 };

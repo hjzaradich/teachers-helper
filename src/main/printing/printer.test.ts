@@ -202,6 +202,29 @@ describe('saving as PDF', () => {
   });
 });
 
+describe('saving another file', () => {
+  const file = { title: 'Lab/report: Period 3', extension: 'csv', kind: 'scores file', bytes: Buffer.from('Name,Percent') } as const;
+
+  it('writes the bytes, and holds up a quit meanwhile', async () => {
+    electron.save.mockResolvedValue({ canceled: false, filePath: path.join(dir, 'scores') });
+    await expect(printer.saveFile(file)).resolves.toEqual({ savedAs: path.join(dir, 'scores.csv') });
+    expect(readFileSync(path.join(dir, 'scores.csv'), 'utf8')).toBe('Name,Percent');
+    expect(electron.save).toHaveBeenCalledWith(mainWindow, {
+      defaultPath: 'Lab report Period 3.csv',
+      filters: [{ name: 'scores file', extensions: ['csv'] }],
+    });
+    expect(held).toHaveLength(1);
+    expect(electron.windows).toEqual([]);
+  });
+
+  it('says what could not be saved, and logs no name', async () => {
+    vi.mocked(rename).mockRejectedValueOnce(Object.assign(new Error('EACCES'), { code: 'EACCES' }));
+    electron.save.mockResolvedValue({ canceled: false, filePath: path.join(dir, 'scores.csv') });
+    await expect(printer.saveFile(file)).rejects.toThrow('The scores file could not be saved. Choose another folder, or try again.');
+    expect(vi.mocked(console.error).mock.calls).toEqual([['A scores file could not be saved:', 'EACCES']]);
+  });
+});
+
 describe('pdfName', () => {
   it.each([
     ['Café lab', 'Café lab.pdf'],
