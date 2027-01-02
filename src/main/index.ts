@@ -157,7 +157,7 @@ function start() {
   registerVaultHandlers({ vault, lock, backups, backUpNow: () => backUp('manual'), holdQuit });
   registerSettingsHandlers(settings, backupDirChosen);
   registerTaskHandlers(vault, clock);
-  registerExportHandlers(vault, holdQuit);
+  registerExportHandlers({ vault, attachments }, holdQuit);
   registerBackupHandlers({
     vault,
     backups,

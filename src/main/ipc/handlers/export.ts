@@ -1,14 +1,19 @@
 import { app, shell } from 'electron';
 import { z } from 'zod';
 import type { IpcInvoke } from '../../../shared/ipc-contract';
+import type { FeatureContext } from '../../features/context';
+import { isLocked, logFailure, readSampleBytes } from '../../features/samples/samples';
 import { folderSchema } from '../../settings';
 import { testHooks } from '../../test-hooks';
-import { exportAll } from '../../vault/export-all';
-import type { Vault } from '../../vault/vault';
+import { exportAll, ExportLeftBehindError } from '../../vault/export-all';
 import { handle } from '../register';
 
 /** `holdQuit` keeps a quit waiting until the work has ended. */
-export function registerExportHandlers(vault: Vault, holdQuit: <T>(work: Promise<T>) => Promise<T>): void {
+export function registerExportHandlers(
+  files: Pick<FeatureContext, 'vault' | 'attachments'>,
+  holdQuit: FeatureContext['holdQuit'],
+): void {
+  const { vault } = files;
   // Kept here, so that a window never says which folder to open.
   let lastExport: string | null = null;
 
@@ -19,12 +24,18 @@ export function registerExportHandlers(vault: Vault, holdQuit: <T>(work: Promise
       if (!vault.verifyPasscode(passcode)) return { ok: false, reason: 'wrong-passcode' };
       try {
         // A quit waits, so that it leaves no half-written unencrypted folder behind.
-        const done = await holdQuit(vault.read((db) => exportAll(db, targetDir, new Date(), app.getVersion())));
+        // A lock does not wait: only the start of the export, before its first await, uses the open data.
+        const done = await holdQuit(
+          vault.read((db) =>
+            exportAll(db, targetDir, new Date(), app.getVersion(), (id) => readSampleBytes(files, id)),
+          ),
+        );
         lastExport = done.path;
         return { ok: true, ...done };
       } catch (error) {
-        console.error('The export could not be written', error);
-        return { ok: false, reason: 'write-failed' };
+        if (isLocked(error)) return { ok: false, reason: 'locked' };
+        logFailure('The export could not be written', error);
+        return { ok: false, reason: error instanceof ExportLeftBehindError ? 'left-behind' : 'write-failed' };
       }
     },
     { requiresUnlocked: true },
