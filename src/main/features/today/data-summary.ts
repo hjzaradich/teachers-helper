@@ -45,12 +45,13 @@ export function dataSummary({ version, date }: { version: string; date: string }
       <p>Encrypted backups, without the teaching files, go to a folder she chose: on the first unlock of each day,
         and on quitting after a change. The files of student work are in the folder TH-attachments there, once for all
         backups. The app keeps the last one from each of the 30 most recent days that have one, and from each of the
-        12 most recent months that have one.</p>
+        12 most recent months that have one. An older backup still opens with the passcode or recovery code it was made
+        with.</p>
 
       <h2>Deleting</h2>
       <p>“Delete all student data” in Settings deletes every student, all that is kept about them, and the older copies on
-        the Mac. A task not linked to a student stays, even with a name typed in it. Older backups keep the data until they are deleted, unless she ticks that those in the backup folder go too.
-        Anything else she deletes stays in older backups and recovery copies until those are gone. Recovery copies made
+        the Mac. A task not linked to a student stays, even with a name typed in it. Older backups keep the data until they
+        are deleted, unless she ticks that those in the backup folder go too. Anything else she deletes stays in older backups and recovery copies until those are gone. Recovery copies made
         before a backup is restored or when the data file was damaged do not go by themselves: “Delete all student data”
         clears them, and so does “Someone may know my passcode” with “Delete those backups too” ticked.</p>
 
