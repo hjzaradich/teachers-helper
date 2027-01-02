@@ -1,5 +1,15 @@
 // What the search box calls each class and student.
 import { distinctLabels } from '../distinct-labels';
+import { plainName } from './names';
+
+/** Each student's name by id, with the code after it where another has the same name. */
+export function namesWithCodes(students: { id: string; code: string; name: string }[]): Map<string, string> {
+  const counts = new Map<string, number>();
+  for (const { name } of students) counts.set(plainName(name), (counts.get(plainName(name)) ?? 0) + 1);
+  return new Map(
+    students.map(({ id, code, name }) => [id, counts.get(plainName(name))! > 1 ? `${name} (${code})` : name]),
+  );
+}
 
 interface LabelledStudent {
   code: string;

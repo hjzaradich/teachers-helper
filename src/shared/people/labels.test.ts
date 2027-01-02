@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { paletteLabels } from './labels';
+import { namesWithCodes, paletteLabels } from './labels';
 
 const student = (id: string, code: string, classNames: string[], name = 'Jordan Kim') => ({ id, code, name, classNames });
 
@@ -20,5 +20,16 @@ describe('paletteLabels', () => {
 
   it('tells classes apart from each other and from what is there already', () => {
     expect(paletteLabels(['Today'], ['Today', 'P1', 'p1'], []).classes).toEqual(['Today (2)', 'P1', 'p1 (2)']);
+  });
+});
+
+describe('namesWithCodes', () => {
+  it('adds the code only to names that more than one student has', () => {
+    const names = namesWithCodes([
+      { id: 'a', code: 'AAAA', name: 'Jordan Kim' },
+      { id: 'b', code: 'BBBB', name: 'jordan  kim' },
+      { id: 'c', code: 'CCCC', name: 'Sam Lee' },
+    ]);
+    expect([...names]).toEqual([['a', 'Jordan Kim (AAAA)'], ['b', 'jordan  kim (BBBB)'], ['c', 'Sam Lee']]);
   });
 });

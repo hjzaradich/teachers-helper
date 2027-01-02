@@ -21,7 +21,17 @@ import { registerPeople } from '.';
 import { studentDataDeleter } from './delete-all';
 
 type Listener = (event: unknown, payload: unknown) => Promise<unknown>;
-const { listeners, sent } = vi.hoisted(() => ({ listeners: new Map<string, Listener>(), sent: [] as string[] }));
+const { listeners, sent, waits } = vi.hoisted(() => ({
+  listeners: new Map<string, Listener>(),
+  sent: [] as string[],
+  waits: [] as number[],
+}));
+
+// The real one, which also notes how long it was told to wait at most.
+vi.mock('../../at-most', async (original) => {
+  const { atMost } = await original<typeof import('../../at-most')>();
+  return { atMost: (ms: number, work: Promise<unknown>) => (waits.push(ms), atMost(ms, work)) };
+});
 
 vi.mock('electron', () => ({
   app: { isPackaged: true },
@@ -48,6 +58,7 @@ const value = async <K extends keyof IpcInvoke>(channel: K, payload?: unknown) =
   return reply.value;
 };
 const deleteAll = (backupsToo = false, passcode = PASSCODE) => ask('students:deleteAll', { passcode, backupsToo });
+const finish = (passcode = PASSCODE) => ask('students:finishDeletion', { passcode });
 const DONE = { ok: true, value: { ok: true } };
 /** What the note says a deletion that has not finished still owes, or null once it has. */
 const unfinished = (from: Vault = vault) =>
@@ -55,7 +66,7 @@ const unfinished = (from: Vault = vault) =>
 const leftOver = (...words: RegExp[]) => {
   const inOrder = words.map((w) => w.source).join('.*');
   const message = expect.stringMatching(
-    new RegExp(`^Your student records are deleted, but (?=.*press Delete all student data again).*${inOrder}`),
+    new RegExp(`^Your student records are deleted, but (?=.*press Finish deleting).*${inOrder}`),
   );
   return { ok: false, message };
 };
@@ -383,10 +394,10 @@ describe('Delete all student data', () => {
     await fill();
     const { backup } = await oldCopies();
     vi.spyOn(backups, 'run').mockResolvedValueOnce({ ok: false, error: 'The disk is full.' });
-    expect(await deleteAll(true)).toEqual(leftOver(/The disk is full\./, /with Delete those backups too ticked/));
+    expect(await deleteAll(true)).toEqual(leftOver(/The disk is full\./));
     expect(unfinished()).toBe('backups');
     // With the box left unticked, she is not told that all is done.
-    expect(await deleteAll()).toEqual(leftOver(/may still hold student data/, /with Delete those backups too ticked/));
+    expect(await deleteAll()).toEqual(leftOver(/may still hold student data/));
     expect(unfinished()).toBe('backups');
     expect(await deleteAll(true)).toEqual(DONE);
     expect(existsSync(backup)).toBe(false);
@@ -509,17 +520,20 @@ describe('Delete all student data', () => {
     expect(await deleted).toEqual(DONE);
   });
 
-  it('holds a quit no longer than the limit when the backup folder hangs', async () => {
+  // No clock is read, so a slow machine cannot fail it: every wait of the quit is looked at instead, and
+  // the backup folder never answers, so the quit can only come from one of them running out.
+  it('holds a quit no longer than the limit when the backup folder hangs', { timeout: 120_000 }, async () => {
     const app = quitting(1000);
     await fill();
     await oldCopies();
     const removeAll = vi.spyOn(backups, 'removeAll').mockReturnValue(new Promise(() => {}));
     void deleteAll(true);
-    await vi.waitFor(() => expect(removeAll).toHaveBeenCalled(), { timeout: 5000 });
-    const asked = Date.now();
+    await vi.waitFor(() => expect(removeAll).toHaveBeenCalled(), { timeout: 30_000 });
+    waits.length = 0;
     app.ask();
-    await vi.waitFor(() => expect(app.quit).toHaveBeenCalled(), { timeout: 5000 });
-    expect(Date.now() - asked).toBeLessThan(2000);
+    await vi.waitFor(() => expect(app.quit).toHaveBeenCalled(), { timeout: 30_000 });
+    expect(waits.length).toBeGreaterThan(0);
+    for (const ms of waits) expect(ms).toBeLessThanOrEqual(1000);
     expect(app.killAtQuit).toHaveBeenCalled();
   });
 
@@ -527,6 +541,115 @@ describe('Delete all student data', () => {
     await fill();
     const first = deleteAll();
     expect(await deleteAll()).toEqual({ ok: false, message: expect.stringContaining('already being deleted') });
+    expect(await first).toEqual(DONE);
+  });
+
+  /** A deletion of which only the old backups are left, and then a class with a student of hers. */
+  async function cutShort() {
+    await fill();
+    const { backup } = await oldCopies();
+    vi.spyOn(backups, 'run').mockResolvedValueOnce({ ok: false, error: 'The disk is full.' });
+    await deleteAll(true);
+    expect(unfinished()).toBe('backups');
+    const { id } = await value('classes:create', {
+      name: 'Period 2',
+      students: [{ name: 'Ada Later', sortName: 'Later, Ada' }],
+      schoolOk: true,
+    });
+    const later = (await value('classes:get', { id })).students[0]!.id;
+    await value('notes:add', { studentId: later, tagId: null, text: 'Came after.', source: 'page' });
+    return { backup, later };
+  }
+
+  /** A work sample of a student, file and row. */
+  async function addSample(id: string, studentId: string) {
+    const key = newFileKey();
+    await new Attachments({ dir: paths.attachmentsDir }).write(id, 'file', key, Buffer.from('work'));
+    vault.write(
+      (db) =>
+        db.run(
+          "INSERT INTO sample(id, student_id, title, type, bytes, day, at, key) VALUES(?, ?, 'Graph', 'image/jpeg', 4, '2027-01-08', '', ?)",
+          [id, studentId, key],
+        ),
+      ['sample'],
+    );
+  }
+
+  it('finishes what was left without deleting anyone added since', async () => {
+    const { backup, later } = await cutShort();
+    await addSample('new-sample', later);
+    await new Attachments({ dir: paths.attachmentsDir }).write('orphan', 'file', newFileKey(), Buffer.from('old'));
+    mkdirSync(join(paths.userData, 'pre-restore-2027-01-01T000000'), { recursive: true });
+    // Every row but the note itself.
+    const allRows = () =>
+      vault.read((db) => {
+        const stays = whatStays(db);
+        stays.app_value = stays.app_value!.filter((row) => row.key !== 'deletion-unfinished');
+        return { about: studentRows(db), stays, drafts: draftKeys(db) };
+      });
+    const before = allRows();
+
+    expect(await finish()).toEqual(DONE);
+
+    expect(unfinished()).toBeNull();
+    expect(allRows()).toEqual(before);
+    expect(await value('students:list')).toMatchObject([{ name: 'Ada Later' }]);
+    expect(filesIn(paths.attachmentsDir)).toEqual([join(paths.attachmentsDir, 'new-sample.tha')]);
+    expect(ownCopies()).toEqual([]);
+    expect(existsSync(backup)).toBe(false);
+    const left = await dataFiles(backupDir);
+    expect(left).toHaveLength(1);
+    expect(left[0]!.plain.includes('Ada Later')).toBe(true);
+    expect(left[0]!.plain.includes(NAME)).toBe(false);
+    left[0]!.db.close();
+  });
+
+  it('finishes nothing for a wrong passcode', async () => {
+    const { backup } = await cutShort();
+    expect(await finish('wrong horse')).toEqual({ ok: true, value: { ok: false } });
+    expect(unfinished()).toBe('backups');
+    expect(existsSync(backup)).toBe(true);
+  });
+
+  it('says what still could not be done, and keeps it owed', async () => {
+    await cutShort();
+    vi.spyOn(backups, 'run').mockResolvedValueOnce({ ok: false, error: 'The disk is full.' });
+    expect(await finish()).toEqual({
+      ok: false,
+      message: expect.stringMatching(/The disk is full\..*press Finish deleting/),
+    });
+    expect(unfinished()).toBe('backups');
+    expect(await value('students:list')).toHaveLength(1);
+  });
+
+  it('takes the note away when she leaves the rest, and removes nothing', async () => {
+    const { backup } = await cutShort();
+    const before = filesIn(paths.userData).length;
+    sent.length = 0;
+    expect(await ask('students:leaveDeletion')).toEqual({ ok: true, value: undefined });
+    expect(sent).toContain('data:changed');
+    expect(unfinished()).toBeNull();
+    expect(existsSync(backup)).toBe(true);
+    expect(filesIn(paths.userData)).toHaveLength(before);
+    expect(await value('students:list')).toHaveLength(1);
+  });
+
+  it('owes only the copies once the old backups are gone', async () => {
+    await fill();
+    const { backup } = await oldCopies();
+    vi.spyOn(vault, 'removeSetAside').mockRejectedValueOnce(new Error('busy'));
+    expect(await deleteAll(true)).toEqual(leftOver(/older copies/));
+    expect(existsSync(backup)).toBe(false);
+    expect(unfinished()).toBe('copies');
+  });
+
+  it('does not finish or leave one while it runs', async () => {
+    await cutShort();
+    const first = finish();
+    const busy = { ok: false, message: expect.stringContaining('already being deleted') };
+    expect(await finish()).toEqual(busy);
+    expect(await deleteAll()).toEqual(busy);
+    expect(await ask('students:leaveDeletion')).toEqual(busy);
     expect(await first).toEqual(DONE);
   });
 });

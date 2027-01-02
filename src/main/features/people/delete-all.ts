@@ -5,7 +5,7 @@ import type { PeopleInvoke } from '../../../shared/contract/people';
 import { broadcast } from '../../ipc/register';
 import { PlainError } from '../../plain-error';
 import { removeFile } from '../../vault/atomic-write';
-import { owedFile } from '../../vault/attachments';
+import { owedFile, readOwed } from '../../vault/attachments';
 import { BACKUP_LIMIT_MS, type Backups } from '../../vault/backup';
 import type { Db } from '../../vault/db';
 import { renewBackups } from '../../vault/renew-backups';
@@ -26,12 +26,15 @@ const UNFINISHED = 'deletion-unfinished';
 const SAMPLE_FILE = /^([A-Za-z0-9_-]{1,80})(\.thumb)?\.tha(\.tmp)?$/;
 
 const NOT_SAVED =
-  'The deletion could not be saved on this computer. Check that it has free space, then press Delete all student data again';
+  'The deletion could not be saved on this computer. Check that it has free space, then press Finish deleting.';
+const BUSY = 'Your student data is already being deleted. Wait for it to finish.';
 const BACKUPS_OWED = 'Your earlier backups were not deleted, so they may still hold student data.';
 const SAMPLES_LEFT = 'Some work sample files on this Mac could not be deleted.';
 const SET_ASIDE_LEFT =
   "Some older copies in the app's own folder on this Mac, such as the one from before a restore, could not be deleted.";
 const SNAPSHOTS_LEFT = 'The recent copies that the app keeps on this Mac could not be replaced, and may still hold it.';
+
+type Left = 'backups' | 'copies';
 
 /**
  * Takes out every student and all that hangs on them, which the database does, and what is typed and
@@ -66,42 +69,74 @@ interface DeleteAllOptions {
 type Request = PeopleInvoke['students:deleteAll'][0];
 
 /**
- * What answers `students:deleteAll` and `students:deletionLeft`. One deletion at a time. Running it
- * again finishes what did not work.
+ * What answers `students:deleteAll` and the three channels about a deletion that has not finished. One
+ * at a time.
  */
 export function studentDataDeleter(options: DeleteAllOptions) {
   let running = false;
 
+  const kept = () =>
+    options.vault.read((db) => db.get<{ value: Left }>('SELECT value FROM app_value WHERE key = ?', [UNFINISHED]))
+      ?.value ?? null;
+
   /** What an earlier deletion still owes. Nothing while one is running, which may yet finish it. */
   const left = (): PeopleInvoke['students:deletionLeft'][1] => {
-    const kept = options.vault.read((db) =>
-      db.get<{ value: 'backups' | 'copies' }>('SELECT value FROM app_value WHERE key = ?', [UNFINISHED]),
-    );
-    return { left: (!running && kept?.value) || null };
+    const owed = kept();
+    return { left: running ? null : owed };
   };
 
-  const remove = async ({ passcode, backupsToo }: Request): Promise<{ ok: boolean }> => {
-    if (running) throw new PlainError('Your student data is already being deleted. Wait for it to finish.');
+  /** To ask again what is left: the data may not have changed at the end. */
+  const tellLeft = () => broadcast('data:changed', { tables: ['app_value'] });
+
+  const withPasscode = async (passcode: string, work: () => Promise<void>): Promise<{ ok: boolean }> => {
+    if (running) throw new PlainError(BUSY);
     if (!options.vault.verifyPasscode(passcode)) return { ok: false };
     running = true;
     try {
-      await deleteAll(options, backupsToo);
+      await work();
       return { ok: true };
     } finally {
       running = false;
-      // To ask again what is left: the data may not have changed at the end.
-      broadcast('data:changed', { tables: ['app_value'] });
+      tellLeft();
     }
   };
 
-  return { remove, left };
+  const remove = ({ passcode, backupsToo }: Request) => withPasscode(passcode, () => deleteAll(options, backupsToo));
+
+  /** Removes only what a deletion left behind, and never a row: she may have added students since. */
+  const finish = ({ passcode }: PeopleInvoke['students:finishDeletion'][0]) =>
+    withPasscode(passcode, async () => {
+      const owed = kept();
+      if (owed) await removeLeftovers(options, { replace: owed === 'backups', backupsOwed: owed === 'backups' });
+    });
+
+  /** Takes the note away, and leaves what was not removed where it is. */
+  const leave = (): void => {
+    if (running) throw new PlainError(BUSY);
+    options.vault.write(dropNote, ['app_value']);
+    tellLeft();
+  };
+
+  return { remove, finish, leave, left };
 }
 
 async function deleteAll(options: DeleteAllOptions, backupsToo: boolean): Promise<void> {
+  const backupsOwed = options.vault.write((db) => deleteStudentRows(db, backupsToo), CHANGED_TABLES);
+  await removeLeftovers(options, { replace: backupsToo, backupsOwed });
+}
+
+/**
+ * Removes every file that still holds students whose rows are gone. `replace` makes a new backup and
+ * deletes the earlier ones, and `backupsOwed` says that these are to go, whether now or not.
+ */
+async function removeLeftovers(
+  options: DeleteAllOptions,
+  { replace, backupsOwed }: { replace: boolean; backupsOwed: boolean },
+): Promise<void> {
   const { vault } = options;
-  const backupsOwed = vault.write((db) => deleteStudentRows(db, backupsToo), CHANGED_TABLES);
-  // Asked for before anything is awaited, so that a lock waits behind them. Each saves first, and
-  // removes nothing if that fails.
+  // All asked for, and all read, before anything is awaited, so that a lock waits behind them. The two
+  // that remove save first, and remove nothing if that fails.
+  const removeStrays = strayFiles(options);
   const setAside = problemOf(vault.removeSetAside(), SET_ASIDE_LEFT);
   const snapshots = problemOf(vault.renewSnapshots(), SNAPSHOTS_LEFT);
   // The files of the samples go only once their rows are gone from the disk too.
@@ -113,27 +148,33 @@ async function deleteAll(options: DeleteAllOptions, backupsToo: boolean): Promis
     },
   );
   const copies = await Promise.all([setAside, snapshots]);
-  const again = backupsOwed ? ', with Delete those backups too ticked' : '';
-  if (!saved) throw new PlainError(`${NOT_SAVED}${again}.`);
-  const problems = [
-    await problemOf(removeSampleFiles(options), SAMPLES_LEFT),
-    ...copies,
-    // Last, so that the new backup holds none of it.
-    backupsToo ? await replaceBackups(options) : backupsOwed ? BACKUPS_OWED : undefined,
-  ].filter(Boolean);
-  if (problems.length === 0) return clearNote(vault);
+  if (!saved) throw new PlainError(NOT_SAVED);
+  const samples = await problemOf(removeStrays(), SAMPLES_LEFT);
+  // Last, so that the new backup holds none of it.
+  const backups = replace ? await replaceBackups(options) : backupsOwed ? BACKUPS_OWED : undefined;
+  const problems = [samples, ...copies, backups].filter(Boolean);
+  if (problems.length === 0) return setNote(vault, null);
+  if (replace && !backups) setNote(vault, 'copies');
   throw new PlainError(
-    `Your student records are deleted, but not everything else. ${problems.join(' ')} To finish, press Delete all student data again${again}.`,
+    `Your student records are deleted, but not everything else. ${problems.join(' ')} To finish, press Finish deleting.`,
   );
 }
 
-/** After a lock that came meanwhile, at the next unlock. After a quit the note stays, and pressing again clears it. */
-function clearNote(vault: DeleteAllOptions['vault']): void {
-  const clear = () =>
-    void vault.write((db) => db.run('DELETE FROM app_value WHERE key = ?', [UNFINISHED]), ['app_value']);
-  if (vault.state() === 'unlocked') return clear();
+const dropNote = (db: Db) => db.run('DELETE FROM app_value WHERE key = ?', [UNFINISHED]);
+
+/**
+ * Writes what is still owed, or with null that nothing is. After a lock that came meanwhile, at the next
+ * unlock. After a quit the note stays as it was, until she finishes or leaves it.
+ */
+function setNote(vault: DeleteAllOptions['vault'], left: Left | null): void {
+  const write = () =>
+    void vault.write(
+      (db) => (left ? db.run('UPDATE app_value SET value = ? WHERE key = ?', [left, UNFINISHED]) : dropNote(db)),
+      ['app_value'],
+    );
+  if (vault.state() === 'unlocked') return write();
   // Only an unlock can come after a lock.
-  vault.once('state', clear);
+  vault.once('state', write);
 }
 
 /** All that is logged of an error: its message can hold a path, and with it a name. */
@@ -149,14 +190,29 @@ const problemOf = (step: Promise<unknown>, words: string): Promise<string | unde
     },
   );
 
-/** Every sample is a student's, so every file goes, those that no row knew too, and the list of those owed. */
-async function removeSampleFiles({ attachments, attachmentsDir }: DeleteAllOptions): Promise<void> {
-  const names = await readdir(attachmentsDir).catch((error: NodeJS.ErrnoException) => {
+/**
+ * The files of samples that no row knows: those there are now, and those a restore still owes. Read
+ * at once, and removed by what it returns. Never one of a student who is there.
+ */
+function strayFiles({ vault, attachments, attachmentsDir }: DeleteAllOptions): () => Promise<void> {
+  const known = new Set(vault.read((db) => db.all<{ id: string }>('SELECT id FROM sample')).map(({ id }) => id));
+  const names = readdir(attachmentsDir).catch((error: NodeJS.ErrnoException) => {
     if (error.code === 'ENOENT') return [];
     throw error;
   });
-  await attachments.remove([...new Set(names.flatMap((name) => SAMPLE_FILE.exec(name)?.[1] ?? []))]);
-  for (const path of [owedFile(attachmentsDir), `${owedFile(attachmentsDir)}.tmp`]) await removeFile(path);
+  names.catch(() => {}); // told of when the files are to be removed
+  return async () => {
+    const owed = (await readOwed(attachmentsDir)) ?? [];
+    const ids = [
+      ...(await names).flatMap((name) => SAMPLE_FILE.exec(name)?.[1] ?? []),
+      // A stored name begins with the id too.
+      ...owed.map(({ name }) => name.slice(0, name.indexOf('.'))),
+    ];
+    await attachments.remove([...new Set(ids)].filter((id) => !known.has(id)));
+    await removeFile(`${owedFile(attachmentsDir)}.tmp`);
+    // With no sample at all, also a list that cannot be read.
+    if (known.size === 0) await removeFile(owedFile(attachmentsDir));
+  };
 }
 
 /** Returns what did not work, if anything. */

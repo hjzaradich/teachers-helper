@@ -16,6 +16,8 @@ import { newStudentCode } from './seed';
 const NO_CLASS = 'That class is not there any more. Go back to Classes.';
 const NO_STUDENT = 'That student is not there any more. Go back to Classes.';
 const SCHOOL_OK = 'school-ok';
+// A whole year's students at once is far below this.
+const MOST_AT_ONCE = 500;
 // A draft of names to add: `roster:new` for a new class, `roster:<classId>` for one that is there.
 const ROSTER_DRAFT = 'roster:';
 const rosterDraftKey = (classId: string | null) => `${ROSTER_DRAFT}${classId ?? 'new'}`;
@@ -179,6 +181,11 @@ export function renameClass(db: Db, id: string, name: string): void {
 
 export function addStudents(db: Db, classId: string, entries: RosterEntry[], now: Date): void {
   const { practice } = classOf(db, classId);
+  if (entries.length > MOST_AT_ONCE) {
+    throw new PlainError(
+      `You can add ${MOST_AT_ONCE} names at a time. Save the first ${MOST_AT_ONCE}, then add the rest with Add students.`,
+    );
+  }
   for (const entry of entries) {
     const studentId = entry.studentId ?? addStudent(db, entry, practice, now);
     if (entry.studentId) {
@@ -194,6 +201,16 @@ export function addStudents(db: Db, classId: string, entries: RosterEntry[], now
       [classId, studentId],
     );
   }
+}
+
+/**
+ * Adds what she typed, and in the same step drops what was kept of it. Adding back students who left
+ * drops nothing, as the names she typed are others.
+ */
+export function addToRoster(db: Db, classId: string, entries: RosterEntry[], now: Date): void {
+  const left = new Set(getClass(db, classId).former.map((student) => student.id));
+  addStudents(db, classId, entries, now);
+  if (!entries.every(({ studentId }) => studentId && left.has(studentId))) dropDraft(db, rosterDraftKey(classId));
 }
 
 function addStudent(db: Db, entry: RosterEntry, practice: boolean, now: Date): string {

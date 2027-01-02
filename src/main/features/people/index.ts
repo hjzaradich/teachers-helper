@@ -6,7 +6,7 @@ import { handle } from '../../ipc/register';
 import { PlainError } from '../../plain-error';
 import type { FeatureContext } from '../context';
 import {
-  addStudents,
+  addToRoster,
   codeListDoc,
   createClass,
   deleteClass,
@@ -74,11 +74,11 @@ const id = z.string();
 const byId = z.strictObject({ id });
 const text = z.string().max(200);
 const className = z.string().max(100);
-// A whole year's students at once is far below this.
 // Far above what is allowed, which saving says in words. A draft keeps all she typed.
 const longText = z.string().max(100_000);
 const tagId = id.nullable();
-const entries = z.array(z.strictObject({ name: text, sortName: text, studentId: id.optional() })).max(500);
+// More than the box for names holds. How many can be added at once is said in words.
+const entries = z.array(z.strictObject({ name: text, sortName: text, studentId: id.optional() })).max(100_000);
 
 function toJpeg(png: Buffer): Buffer {
   const jpeg = nativeImage.createFromBuffer(png).toJPEG(JPEG_QUALITY);
@@ -139,7 +139,7 @@ export function registerPeople(context: FeatureContext): void {
   handle(
     'classes:addStudents',
     z.strictObject({ id, students: entries }),
-    (input) => vault.write((db) => addStudents(db, input.id, input.students, clock.now()), ROSTER_TABLES),
+    (input) => vault.write((db) => addToRoster(db, input.id, input.students, clock.now()), [...ROSTER_TABLES, 'draft']),
     UNLOCKED,
   );
   handle(
@@ -202,6 +202,13 @@ export function registerPeople(context: FeatureContext): void {
     UNLOCKED,
   );
   handle('students:deletionLeft', z.void(), () => studentData.left(), UNLOCKED);
+  handle(
+    'students:finishDeletion',
+    z.strictObject({ passcode: z.string() }),
+    (req) => context.holdQuit(studentData.finish(req)),
+    UNLOCKED,
+  );
+  handle('students:leaveDeletion', z.void(), () => studentData.leave(), UNLOCKED);
 
   handle('practice:status', z.void(), () => ({ loaded: vault.read(hasPractice) }), UNLOCKED);
   handle(
@@ -291,7 +298,16 @@ function registerNotes({ vault, clock }: FeatureContext): void {
   handle(
     'tags:save',
     z.strictObject({ id: id.nullable(), name: text, tone: z.enum(['positive', 'neutral', 'corrective']) }),
-    (input) => vault.write((db) => saveTag(db, input), TAG_TABLES),
+    (input) =>
+      vault.write(
+        (db) => {
+          const saved = saveTag(db, input);
+          // In the same step, so that a new tag is never there with its draft.
+          if (input.id === null) setFormDraft(db, { form: 'tag', studentId: null, fields: null }, clock.now());
+          return saved;
+        },
+        input.id === null ? [...TAG_TABLES, 'draft'] : TAG_TABLES,
+      ),
     UNLOCKED,
   );
   handle('tags:delete', byId, (req) => vault.write((db) => deleteTag(db, req.id), TAG_TABLES), UNLOCKED);
@@ -371,7 +387,16 @@ function registerNotes({ vault, clock }: FeatureContext): void {
       outcome: longText,
       day: z.string().max(10),
     }),
-    (input) => vault.write((db) => saveContact(db, input, clock.now()), ['contact']),
+    (input) =>
+      vault.write(
+        (db) => {
+          const saved = saveContact(db, input, clock.now());
+          const { studentId } = input;
+          if (input.id === null) setFormDraft(db, { form: 'contact', studentId, fields: null }, clock.now());
+          return saved;
+        },
+        input.id === null ? ['contact', 'draft'] : ['contact'],
+      ),
     UNLOCKED,
   );
   handle(

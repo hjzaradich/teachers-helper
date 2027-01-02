@@ -1,8 +1,10 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { inspect } from 'node:util';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IpcInvoke, IpcReply } from '../../../shared/ipc-contract';
+import { practiceClasses } from '../../content/practice';
 import { configureIpc } from '../../ipc/register';
 import { keepDraft } from '../../repos/drafts';
 import { resolvePaths } from '../../paths';
@@ -10,6 +12,8 @@ import type { PrintDoc } from '../../printing/printer';
 import { Vault } from '../../vault/vault';
 import type { FeatureContext } from '../context';
 import { registerPeople } from '.';
+import { loadPractice, planSamples } from './practice';
+import { seedStarters } from './seed';
 
 type Listener = (event: unknown, payload: unknown) => Promise<unknown>;
 const { listeners } = vi.hoisted(() => ({ listeners: new Map<string, Listener>() }));
@@ -284,5 +288,127 @@ describe('finding notes and who has none', () => {
     await value('notes:add', { studentId: await onlyStudent(), tagId: null, text: 'Seen', source: 'page' });
     const found = await value('notes:search', { text: 'seen', tagId: null, classId: null, from: null, to: null });
     expect(found).toMatchObject({ more: false, notes: [{ text: 'Seen', studentName: 'Ana Ruiz' }] });
+  });
+});
+
+describe('what is saved takes its draft with it', () => {
+  let classId: string;
+  beforeEach(async () => {
+    classId = await makeClass();
+  });
+  const keys = () => vault.read((db) => db.all<{ key: string }>('SELECT key FROM draft').map((d) => d.key));
+  const keep = (form: string, studentId: string | null) =>
+    value('people:setDraft', { form, studentId, fields: { topic: 'Half' } });
+
+  it('drops the draft of a contact in the step that saves it', async () => {
+    const studentId = await onlyStudent();
+    await keep('contact', studentId);
+    changed = [];
+    await value('contacts:save', { id: null, studentId, method: null, topic: 'Lab', outcome: '', day: '' });
+    expect(keys()).toEqual([]);
+    expect(changed).toEqual([['contact', 'draft']]);
+  });
+
+  it('drops the draft of a new tag in the step that saves it', async () => {
+    await keep('tag', null);
+    changed = [];
+    await value('tags:save', { id: null, name: 'Curiosity', tone: 'neutral' });
+    expect(keys()).toEqual([]);
+    expect(changed).toEqual([expect.arrayContaining(['tag', 'draft'])]);
+  });
+
+  const roster = { name: '', form: { pasted: 'Bo Lind', edits: {} } };
+  const keptNames = () => value('classes:getDraft', { classId });
+
+  it('drops the names to add in the step that adds them', async () => {
+    await value('classes:setDraft', { classId, draft: roster });
+    changed = [];
+    await value('classes:addStudents', { id: classId, students: [{ name: 'Bo Lind', sortName: 'Lind, Bo' }] });
+    expect(await keptNames()).toBeNull();
+    expect(changed).toEqual([expect.arrayContaining(['enrolment', 'draft'])]);
+  });
+
+  it('keeps the names to add when a student who left is added back', async () => {
+    const studentId = await onlyStudent();
+    await value('classes:removeStudent', { id: classId, studentId });
+    await value('classes:setDraft', { classId, draft: roster });
+    await value('classes:addStudents', { id: classId, students: [{ ...typed, studentId }] });
+    expect(await keptNames()).toEqual(roster);
+  });
+});
+
+describe('more names than can be added at once', () => {
+  const many = Array.from({ length: 501 }, (_, i) => ({ name: `Made Up ${i}`, sortName: '' }));
+  const refused = {
+    ok: false,
+    message: 'You can add 500 names at a time. Save the first 500, then add the rest with Add students.',
+  };
+
+  it('is said in words, and adds nobody', async () => {
+    expect(await ask('classes:create', { name: 'P1', students: many, schoolOk: true })).toEqual(refused);
+    expect(await value('classes:list')).toEqual([]);
+    const id = await makeClass();
+    expect(await ask('classes:addStudents', { id, students: many })).toEqual(refused);
+    expect(await value('students:list')).toHaveLength(1);
+    expect((await ask('classes:addStudents', { id, students: many.slice(1) })).ok).toBe(true);
+  });
+});
+
+describe('the screens are told of every table that changes', () => {
+  /** Everything in each table, to see which ones a step has touched. */
+  const contents = () =>
+    vault.read((db) =>
+      Object.fromEntries(
+        db
+          .all<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")
+          .map(({ name }) => [name, inspect(db.all(`SELECT * FROM "${name}"`), { depth: 3, maxArrayLength: null })]),
+      ),
+    );
+  const uncovered = async (step: () => Promise<unknown>) => {
+    const before = contents();
+    changed = [];
+    await step();
+    const after = contents();
+    const touched = Object.keys(after).filter((table) => before[table] !== after[table]);
+    expect(touched.length).toBeGreaterThan(0);
+    return touched.filter((table) => !changed.flat().includes(table));
+  };
+
+  /** The practice class, and with it something in nearly every table about a class or a student. */
+  const practice = async () => {
+    vault.write((db) => {
+      seedStarters(db, time);
+      loadPractice(db, practiceClasses, planSamples(practiceClasses, () => Buffer.from('jpeg')), '2027-01-08', time);
+    }, []);
+    const [first] = await value('classes:list');
+    const { students } = await value('classes:get', { id: first!.id });
+    const studentId = students[0]!.id;
+    vault.write((db) => {
+      db.run("INSERT INTO picked(class_id, student_id, position) VALUES(?, ?, 99)", [first!.id, studentId]);
+      db.run('INSERT INTO group_member(class_id, student_id, group_no) VALUES(?, ?, 1)', [first!.id, studentId]);
+      db.run("INSERT INTO task(id, title, created_at, student_id) VALUES('t1', 'Call', '', ?)", [studentId]);
+    }, []);
+    await value('notes:setDraft', { studentId, text: 'Half', tagId: null });
+    await value('people:setDraft', { form: 'contact', studentId, fields: { topic: 'Half' } });
+    return { classId: first!.id, studentId };
+  };
+
+  it('when a class is deleted', async () => {
+    const { classId } = await practice();
+    for (const each of await value('classes:list')) {
+      expect(await uncovered(() => value('classes:delete', { id: each.id })), each.name).toEqual([]);
+    }
+    expect(classId).toBeTruthy();
+  });
+
+  it('when a roster changes', async () => {
+    const { classId, studentId } = await practice();
+    const draft = { name: '', form: { pasted: 'Bo Lind', edits: {} } };
+    await value('classes:setDraft', { classId, draft });
+    const add = () => value('classes:addStudents', { id: classId, students: [{ name: 'Bo Lind', sortName: '' }] });
+    expect(await uncovered(add)).toEqual([]);
+    expect(await uncovered(() => value('classes:removeStudent', { id: classId, studentId }))).toEqual([]);
+    const back = () => value('classes:addStudents', { id: classId, students: [{ ...typed, studentId }] });
+    expect(await uncovered(back)).toEqual([]);
   });
 });
