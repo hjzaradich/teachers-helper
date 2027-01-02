@@ -167,7 +167,7 @@ describe('students in the export', () => {
       'work samples/Bo Lind/Cell model.jpg',
     ]);
     expect(readdirSync(join(path, 'work samples'))).toEqual(['Bo Lind']);
-    expect(text(path, 'README.txt')).toMatch(/could not be read.*\n\nwork samples\/Ana Ruiz\/Enzyme lab\.jpg\n/);
+    expect(text(path, 'README.txt')).toMatch(/could not be read, or were deleted while this export was made.*\n\nwork samples\/Ana Ruiz\/Enzyme lab\.jpg\n/);
     expect(text(path, 'students/Period 1/Ana Ruiz.md')).toContain('could not be read');
     expect(text(path, 'students/Period 1/Ana Ruiz.md')).not.toContain('Enzyme lab.jpg');
     expect(fileCount).toBe(filesIn(path).length);

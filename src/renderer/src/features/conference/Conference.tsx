@@ -38,6 +38,7 @@ function Sheets({ classId, rows }: { classId: string; rows: Row[] }) {
   const [drafted, setDrafted] = useState(0);
   const { error, run } = useAction();
   const approved = rows.filter(({ state }) => state === 'approved').map(({ student }) => student.id);
+  const allHaveOne = rows.every(({ state }) => state !== 'none');
   const names = namesWithCodes(rows.map(({ student }) => student));
 
   const draft = () =>
@@ -52,7 +53,8 @@ function Sheets({ classId, rows }: { classId: string; rows: Row[] }) {
       <p>Read and approve each sheet before you print it. Nothing that is a draft can be printed.</p>
       <div className="conf-actions">
         <div>
-          <button type="button" disabled={rows.every(({ state }) => state !== 'none')} onClick={() => void draft()}>
+          {/* Not "disabled" once all have one, which would take the focus away. */}
+          <button type="button" aria-disabled={allHaveOne} onClick={() => !allHaveOne && void draft()}>
             Draft the ones that have none
           </button>
           <p className="help" role="status">

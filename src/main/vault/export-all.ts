@@ -215,7 +215,7 @@ function readmeText(
       ? ['These labs could not be read, so their pages hold the text as it is stored:', '', ...unreadable.labs, '']
       : []),
     ...(unreadable.samples.length > 0
-      ? ['These work samples could not be read, so they are not in this export:', '', ...unreadable.samples, '']
+      ? ['These work samples could not be read, or were deleted while this export was made, so they are not in this export:', '', ...unreadable.samples, '']
       : []),
   ].join('\n');
 }

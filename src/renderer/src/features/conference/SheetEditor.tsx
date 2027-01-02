@@ -110,7 +110,9 @@ export function SheetEditor({ opened, stored, samples, onReplaced }: Props) {
       <div className="conf-bar">
         <p role="status">
           {approved
-            ? '✓ Approved. It can be printed.'
+            ? stored.unfinished
+              ? 'Approved, but it shows work that is not final any more. It can be printed once you bring in the new scores.'
+              : '✓ Approved. It can be printed.'
             : lost
               ? 'You changed this sheet, so it is not approved any more.'
               : 'This is a draft.'}

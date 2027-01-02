@@ -185,6 +185,7 @@ test('scores that changed are marked and brought in, and Start again asks first'
   }
   await expect(page.getByText('Scores have changed since you wrote this.')).toBeVisible();
   // What she approved has a score that is not final any more.
+  await expect(page.getByText('It can be printed once you bring in the new scores.')).toBeVisible();
   await button(page, 'Print').click();
   await expect(page.getByRole('alert')).toContainText(`The conference sheet of ${FULL} shows work that is not final any more.`);
   await expect(page.getByRole('alert')).toContainText('Bring in the new scores');
@@ -305,6 +306,7 @@ test('a class gets its drafts at once, and one PDF with a page for each approved
   await expect(page.getByText(`${list.length - 1} sheets drafted.`)).toBeVisible();
   await expect(rows.filter({ hasText: 'Draft' })).toHaveCount(list.length - 1);
   await expect(button(page, 'Draft the ones that have none')).toBeDisabled();
+  await expect(button(page, 'Draft the ones that have none')).toBeFocused();
   expect(await invoke(page, 'conference:get', { studentId: id })).toMatchObject({ content: { goal: { text: 'Mine' } } });
 
   const others: string[] = list.map((row: any) => row.student.id).filter((each: string) => each !== id);

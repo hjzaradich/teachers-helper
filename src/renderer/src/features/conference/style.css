@@ -235,7 +235,7 @@
   margin: 0 0 var(--space-2);
 }
 
-.conf-bar button[aria-disabled='true'] {
+:is(.conf-bar, .conf-actions) button[aria-disabled='true'] {
   opacity: 0.45;
 }
 
