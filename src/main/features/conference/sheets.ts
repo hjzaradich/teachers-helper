@@ -95,7 +95,14 @@ const refOf = ({ id, code, name, preferredName, practice }: StudentRef): Student
 
 export function getSheet(db: Db, studentId: string): ConferenceSheet | null {
   const found = read(db, studentId);
-  return found && { student: refOf(getStudent(db, studentId)), ...found, outdated: isOutdated(db, studentId) };
+  return (
+    found && {
+      student: refOf(getStudent(db, studentId)),
+      ...found,
+      outdated: isOutdated(db, studentId),
+      unfinished: showsUnfinished(db, studentId, found.content),
+    }
+  );
 }
 
 function drafted(db: Db, studentId: string): Stored {

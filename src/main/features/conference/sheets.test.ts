@@ -225,6 +225,7 @@ describe('work that is not final any more', () => {
   it('can be neither approved nor printed, until the new scores are in', () => {
     setApproved(db, id, true, now);
     reopen(content.trend[0]!.assignmentId);
+    expect(sheet(id)).toMatchObject({ unfinished: true, outdated: true });
     expect(() => approvedSheets(db, [id])).toThrow(FULL);
     expect(() => approvedSheets(db, [id])).toThrow(NOT_FINAL);
     expect(() => setApproved(db, id, true, now)).toThrow(NOT_FINAL);
@@ -268,7 +269,7 @@ describe('work that is not final any more', () => {
   it('does not hold back a score that changed and is still final', () => {
     setApproved(db, id, true, now);
     db.run("UPDATE score SET status = 'missing' WHERE assignment_id = ? AND student_id = ?", [content.trend[0]!.assignmentId, id]);
-    expect(sheet(id).outdated).toBe(true);
+    expect(sheet(id)).toMatchObject({ unfinished: false, outdated: true });
     expect(approvedSheets(db, [id])).toHaveLength(1);
   });
 });

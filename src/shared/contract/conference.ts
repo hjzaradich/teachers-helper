@@ -10,6 +10,8 @@ export interface ConferenceSheet {
   approvedAt: string | null;
   /** The final scores or missing work are no longer what `available` says. */
   outdated: boolean;
+  /** It shows work of an assignment that is not final any more, so it can be neither approved nor printed. */
+  unfinished: boolean;
 }
 
 export interface ConferenceInvoke {
