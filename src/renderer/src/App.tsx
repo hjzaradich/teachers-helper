@@ -6,7 +6,7 @@ import { CommandPalette, isPaletteShortcut, PALETTE_SHORTCUT, paletteIsOpen } fr
 import { ErrorText } from './components/ErrorText';
 import { SHOW_EXPORT } from './components/ExportPanel';
 import { Sidebar } from './components/Sidebar';
-import { ClassView, EnterClassView } from './features/class-view/ClassView';
+import { ClassView, ClassViewBoundary, ClassViewTrouble, EnterClassView } from './features/class-view/ClassView';
 import { GroupSettings } from './features/class-view/GroupSettings';
 import { findPlace, forgetPlace, usePlace } from './features/class-view/visit';
 import { Conference } from './features/conference/Conference';
@@ -50,7 +50,7 @@ export function App() {
       forgetPlace();
       void goToday();
     }
-    if (state === 'unlocked') void findPlace(goToday);
+    if (state === 'unlocked') void findPlace();
   }, [state]);
 
   if (status === 'unknown') {
@@ -68,8 +68,14 @@ export function App() {
       return <Unlock />;
     case 'unlocked':
       if (classView === 'unknown') return null;
-      if (classView === 'failed') return CANNOT_SHOW;
-      if (classView) return <ClassView shown={classView} goToday={goToday} />;
+      if (classView && 'trouble' in classView) return <ClassViewTrouble text={classView.trouble} goToday={goToday} />;
+      if (classView) {
+        return (
+          <ClassViewBoundary goToday={goToday}>
+            <ClassView shown={classView} goToday={goToday} />
+          </ClassViewBoundary>
+        );
+      }
       return <RouterProvider router={router} onError={(error) => console.error('A screen could not be shown', error)} />;
     default:
       return null;
