@@ -106,6 +106,8 @@ export class Vault extends EventEmitter<VaultEvents> {
     opts: VaultOptions = {},
   ) {
     super();
+    // Every feature listens for a lock, which is more than the ten that Node takes for a leak.
+    this.setMaxListeners(50);
     this.clock = opts.clock ?? { now: () => new Date() };
     this.kdf = opts.kdf ?? DEFAULT_KDF;
     this.migrations = opts.migrations ?? MIGRATIONS;
