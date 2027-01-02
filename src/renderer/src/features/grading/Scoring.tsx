@@ -1,11 +1,20 @@
 // The screen for scoring one class on one assignment: the roster, and beside it a way of scoring.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
-import type { ScoreEntry, ScoreSheet } from '../../../../shared/contract/grading';
+import type { ScoreEntry } from '../../../../shared/contract/grading';
+import { shuffled } from '../../../../shared/grading/shuffle';
 import { ErrorText } from '../../components/ErrorText';
 import { PracticeNote } from '../../components/PracticeNote';
+import { ByCriterion } from './ByCriterion';
 import { ByStudent } from './ByStudent';
+import { FinalPanel } from './FinalPanel';
+import { calledBy, setNamesHidden, useNamesHidden } from './hidden-names';
+import { stateOf } from './state-of';
 import { useSheet } from './useSheet';
+
+const WAYS = { student: 'By student', criterion: 'By criterion' };
+
+type Way = keyof typeof WAYS;
 
 interface Place {
   studentId: string;
@@ -13,8 +22,9 @@ interface Place {
   criterionId: string | null;
 }
 
-// Where she was on each sheet, until the app quits. Ids only: a lock leaves nothing else in the window.
-const places = new Map<string, Place>();
+// Where she was on each sheet and which way she was scoring, until the app quits. Ids only: a lock leaves
+// nothing else in the window.
+const places = new Map<string, Place & { way: Way }>();
 
 export function Scoring() {
   const { assignmentId = '', classId = '' } = useParams();
@@ -25,26 +35,42 @@ const firstToScore = (entries: ScoreEntry[]) => entries.find((e) => e.status ===
 
 function Sheet({ assignmentId, classId }: { assignmentId: string; classId: string }) {
   const { store, view } = useSheet(assignmentId, classId);
-  const { sheet } = view;
+  const { sheet, locked } = view;
   const key = `${assignmentId}/${classId}`;
-  const [place, setPlace] = useState(() => places.get(key) ?? null);
+  const [place, setPlace] = useState<Place | null>(() => places.get(key) ?? null);
+  const [way, setWay] = useState<Way>(() => places.get(key)?.way ?? 'student');
+  // Goes up when she is taken somewhere by a control outside the view, which then starts again and takes the focus.
+  const [visit, setVisit] = useState(0);
+  const hidden = useNamesHidden();
   const { pathname } = useLocation();
 
-  const entry = sheet && (sheet.entries.find((e) => e.student.id === place?.studentId) ?? firstToScore(sheet.entries));
+  /** In the order they are shown. */
+  const entries = useMemo(() => {
+    const all = sheet?.entries ?? [];
+    if (!hidden) return all;
+    return shuffled(all.map((entry) => ({ id: entry.student.id, entry })), assignmentId).map((one) => one.entry);
+  }, [sheet, hidden, assignmentId]);
+
+  const entry = entries.find((e) => e.student.id === place?.studentId) ?? firstToScore(entries);
   const criteria = sheet?.rubric.criteria ?? [];
   const found = place?.criterionId === null ? criteria.length : criteria.findIndex((c) => c.id === place?.criterionId);
   const at = Math.max(found, 0);
 
   const go = (studentId: string, row: number) => setPlace({ studentId, criterionId: criteria[row]?.id ?? null });
+  const visitTo = (studentId: string, row: number) => {
+    go(studentId, row);
+    setVisit((n) => n + 1);
+  };
+  const who = (studentId: string) => calledBy(entries.find((e) => e.student.id === studentId)?.student);
 
   // Who she starts on is fixed as soon as the sheet is there: a mark would otherwise change who is first to score.
   if (entry && entry.student.id !== place?.studentId) go(entry.student.id, at);
 
   useEffect(() => {
-    if (place) places.set(key, place);
-  }, [key, place]);
+    if (place) places.set(key, { ...place, way });
+  }, [key, place, way]);
 
-  const number = sheet && entry ? sheet.entries.indexOf(entry) : -1;
+  const number = entry ? entries.indexOf(entry) : -1;
 
   return (
     <main className="screen grade-scoring">
@@ -58,7 +84,7 @@ function Sheet({ assignmentId, classId }: { assignmentId: string; classId: strin
               <h1>{sheet.title}</h1>
               <p className="help">
                 {sheet.className}
-                {entry && ` · Student ${number + 1} of ${sheet.entries.length}`}
+                {entry && ` · Student ${number + 1} of ${entries.length}`}
               </p>
             </div>
             <Link to={`/grading/rubrics/${sheet.rubric.id}`} state={{ back: pathname }}>
@@ -66,41 +92,96 @@ function Sheet({ assignmentId, classId }: { assignmentId: string; classId: strin
             </Link>
           </div>
           {sheet.practice && <PracticeNote />}
+          {entry && (
+            <>
+              <div className="grade-ways">
+                <div role="group" aria-label="Way of scoring" className="grade-toggles">
+                  {(Object.keys(WAYS) as Way[]).map((one) => (
+                    <button
+                      key={one}
+                      type="button"
+                      aria-pressed={way === one}
+                      onClick={() => {
+                        setWay(one);
+                        setVisit((n) => n + 1);
+                      }}
+                    >
+                      {WAYS[one]}
+                    </button>
+                  ))}
+                </div>
+                <div className="grade-toggles">
+                  <button
+                    type="button"
+                    aria-pressed={hidden}
+                    // The focus leaves the button, so that a later Enter does not show the names again.
+                    onClick={() => {
+                      setNamesHidden(!hidden);
+                      setVisit((n) => n + 1);
+                    }}
+                  >
+                    Hide names
+                  </button>
+                </div>
+              </div>
+              <FinalPanel
+                entries={entries}
+                final={sheet.final}
+                store={store}
+                who={who}
+                onGo={(studentId) => visitTo(studentId, 0)}
+              />
+            </>
+          )}
           {view.failed.map((failure) => (
             <div key={failure.key} className="grade-failure">
-              <ErrorText text={failure.message} />
+              <ErrorText text={failure.say(who(failure.studentId))} />
               <button type="button" onClick={() => store.dismiss(failure.key)}>
                 Dismiss
               </button>
             </div>
           ))}
           <ErrorText text={view.loadError} />
-          {entry ? (
+          {!entry ? (
+            <p className="help">No students are in this class.</p>
+          ) : way === 'criterion' ? (
+            <ByCriterion
+              key={visit}
+              sheet={{ ...sheet, entries }}
+              comments={view.comments}
+              store={store}
+              hidden={hidden}
+              locked={locked}
+              studentId={entry.student.id}
+              at={at}
+              onGo={go}
+            />
+          ) : (
             <div className="grade-columns">
-              <Roster sheet={sheet} current={entry.student.id} onChoose={(id) => go(id, 0)} />
-              <section aria-label={entry.student.name}>
-                <h2>{entry.student.name}</h2>
+              <Roster entries={entries} current={entry.student.id} who={who} onChoose={(id) => visitTo(id, 0)} />
+              <section aria-label={who(entry.student.id)}>
+                <h2>{who(entry.student.id)}</h2>
                 <p className="help" role="status">
                   {stateOf(entry)}
                   {entry.percent !== null && ` · ${entry.percent}%`}
                 </p>
                 <ByStudent
-                  key={entry.student.id}
+                  key={`${entry.student.id}/${visit}`}
                   sheet={sheet}
                   entry={entry}
                   comments={view.comments.filter((c) => c.studentId === entry.student.id)}
                   store={store}
+                  classmates={hidden ? entries.filter((e) => e !== entry).map((e) => e.student) : null}
+                  locked={locked}
                   at={at}
                   onAt={(row) => go(entry.student.id, row)}
                   onStep={(by) => {
-                    const next = sheet.entries[number + by];
+                    const next = entries[number + by];
                     if (next) go(next.student.id, 0);
                   }}
                 />
               </section>
             </div>
-          ) : (
-            <p className="help">No students are in this class.</p>
           )}
         </>
       ) : (
@@ -110,20 +191,14 @@ function Sheet({ assignmentId, classId }: { assignmentId: string; classId: strin
   );
 }
 
-const STATES = { scored: '✓ Scored', missing: '✗ Missing', excused: '– Excused' };
-
-function stateOf({ status, levels, late }: ScoreEntry): string {
-  const state = status === 'open' ? (Object.keys(levels).length > 0 ? '◐ Part scored' : '○ Not scored') : STATES[status];
-  return late ? `${state} · Late` : state;
-}
-
 interface RosterProps {
-  sheet: ScoreSheet;
+  entries: ScoreEntry[];
   current: string;
+  who(studentId: string): string;
   onChoose(studentId: string): void;
 }
 
-function Roster({ sheet, current, onChoose }: RosterProps) {
+function Roster({ entries, current, who, onChoose }: RosterProps) {
   const list = useRef<HTMLElement>(null);
   useEffect(() => {
     list.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' });
@@ -131,7 +206,7 @@ function Roster({ sheet, current, onChoose }: RosterProps) {
   return (
     <nav className="grade-roster" aria-label="Students" ref={list}>
       <ol>
-        {sheet.entries.map((entry) => (
+        {entries.map((entry) => (
           <li key={entry.student.id}>
             <button
               type="button"
@@ -140,7 +215,7 @@ function Roster({ sheet, current, onChoose }: RosterProps) {
             >
               <span>
                 <span aria-hidden="true">{entry.student.id === current ? '▸ ' : ''}</span>
-                {entry.student.name}
+                {who(entry.student.id)}
               </span>
               <span className="grade-state">{stateOf(entry)}</span>
             </button>

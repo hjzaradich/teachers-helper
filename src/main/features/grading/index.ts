@@ -15,7 +15,7 @@ import {
 } from './comments';
 import { dropEdit, getEdit, keepEdit } from './edits';
 import { acceptRubric, deleteRubric, getRubric, listRubrics, saveRubric } from './rubrics';
-import { deleteComment as deleteUse, saveComment as saveUse, saveCommentSchema, scoreSheet, setLate, setLevel, setStatus } from './scores';
+import { deleteComment as deleteUse, saveComment as saveUse, saveCommentSchema, scoreSheet, setFinal, setLate, setLevel, setStatus } from './scores';
 
 const UNLOCKED = { requiresUnlocked: true };
 // With a criterion or level go its scores, and the place of a comment on it.
@@ -119,6 +119,12 @@ export function registerGrading({ vault, clock }: FeatureContext): void {
     'scores:setLate',
     ofStudent.extend({ late: z.boolean() }),
     (r) => vault.write((db) => setLate(db, r.assignmentId, r.studentId, r.late, clock.now()), SCORE_TABLES),
+    UNLOCKED,
+  );
+  handle(
+    'scores:setFinal',
+    z.strictObject({ assignmentId: z.string(), classId: z.string(), final: z.boolean() }),
+    (r) => vault.write((db) => setFinal(db, r.assignmentId, r.classId, r.final, clock.now()), ['assignment_class']),
     UNLOCKED,
   );
   handle(

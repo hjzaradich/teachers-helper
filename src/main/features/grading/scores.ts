@@ -33,18 +33,45 @@ function copyOfAssignment(db: Db, assignmentId: string): string {
 }
 
 /**
- * The one check before anything about a student's score changes: the assignment is there, and the student
- * is now in a class of it. Returns the id of the assignment's rubric.
+ * The one check before anything about a student's score changes: the assignment is there, the student is
+ * now in a class of it, and none of those classes is final. Returns the id of the assignment's rubric.
  */
 export function requireWritable(db: Db, assignmentId: string, studentId: string): string {
   const rubricId = copyOfAssignment(db, assignmentId);
-  const enrolled = db.get(
-    `SELECT 1 FROM assignment_class a JOIN enrolment e ON e.class_id = a.class_id
-     WHERE a.assignment_id = ? AND e.student_id = ? AND e.left_on IS NULL`,
+  const classes = db.all<{ name: string; finalAt: string | null }>(
+    `SELECT c.name, a.final_at AS finalAt FROM assignment_class a
+     JOIN enrolment e ON e.class_id = a.class_id JOIN class c ON c.id = a.class_id
+     WHERE a.assignment_id = ? AND e.student_id = ? AND e.left_on IS NULL ORDER BY c.position, c.rowid`,
     [assignmentId, studentId],
   );
-  if (!enrolled) throw new PlainError(NOT_THERE);
+  if (classes.length === 0) throw new PlainError(NOT_THERE);
+  const final = classes.find((c) => c.finalAt !== null);
+  if (final) throw new PlainError(`${final.name} is marked as final. Reopen it to make changes.`);
   return rubricId;
+}
+
+/** Final needs at least one student, and nobody who is in the class now still open. Taking it off needs nothing. */
+export function setFinal(db: Db, assignmentId: string, classId: string, final: boolean, now: Date): void {
+  const ids = [assignmentId, classId];
+  if (!db.get('SELECT 1 FROM assignment_class WHERE assignment_id = ? AND class_id = ?', ids)) {
+    throw new PlainError(GONE);
+  }
+  if (final) {
+    const { students, open } = db.get<{ students: number; open: number }>(
+      `SELECT count(*) AS students, count(*) FILTER (WHERE coalesce(s.status, 'open') = 'open') AS open
+       FROM enrolment e LEFT JOIN score s ON s.assignment_id = ? AND s.student_id = e.student_id
+       WHERE e.class_id = ? AND e.left_on IS NULL`,
+      ids,
+    )!;
+    if (students === 0) throw new PlainError('No students are in this class.');
+    if (open > 0) {
+      throw new PlainError(open === 1 ? '1 student is still to score.' : `${open} students are still to score.`);
+    }
+  }
+  db.run('UPDATE assignment_class SET final_at = ? WHERE assignment_id = ? AND class_id = ?', [
+    final ? now.toISOString() : null,
+    ...ids,
+  ]);
 }
 
 function requireCriterion(db: Db, rubricId: string, criterionId: string): void {

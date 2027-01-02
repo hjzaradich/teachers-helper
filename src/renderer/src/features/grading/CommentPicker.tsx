@@ -1,12 +1,12 @@
 // A field with the bank under it, for the scoring screen: typing narrows, arrows and Enter choose.
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import type { BankComment } from '../../../../shared/contract/grading';
-import { fillName, findComments, KIND_LABELS, type Named } from '../../../../shared/grading/comment-text';
+import { findComments, KIND_LABELS } from '../../../../shared/grading/comment-text';
 
 interface Props {
   bank: BankComment[];
-  /** Null while names are hidden: then no name is drawn, and {name} is shown as it is. */
-  student: Named | null;
+  /** An entry's words as they are drawn: with the student's name in, or with no name at all. */
+  show(text: string): string;
   label: string;
   /** The entry as it is in the bank. The caller puts the name in and moves the focus. */
   onChoose(comment: BankComment): void;
@@ -14,7 +14,7 @@ interface Props {
   onClose(): void;
 }
 
-export function CommentPicker({ bank, student, label, onChoose, onClose }: Props) {
+export function CommentPicker({ bank, show, label, onChoose, onClose }: Props) {
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
   // Read while rendering for the first time, before the field takes the focus.
@@ -81,7 +81,7 @@ export function CommentPicker({ bank, student, label, onChoose, onClose }: Props
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => onChoose(comment)}
           >
-            <span>{student ? fillName(comment.text, student) : comment.text}</span>
+            <span>{show(comment.text)}</span>
             <span className="grade-picker-about">
               {comment.topic} · {KIND_LABELS[comment.kind]}
               {comment.draft && ' · Draft, not yet verified by you.'}

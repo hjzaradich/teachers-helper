@@ -582,3 +582,126 @@ main.screen > .grade-assignment-form {
 .grade-keys {
   font-size: var(--text-small);
 }
+
+/* Which way of scoring, hidden names and Final */
+
+.grade-ways {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+
+.grade-ways .grade-toggles {
+  margin: 0 0 var(--space-2);
+}
+
+.grade-final {
+  margin-bottom: var(--space-4);
+}
+
+.grade-final-line {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+}
+
+.grade-final-line p {
+  margin: 0;
+}
+
+.grade-final summary {
+  color: var(--ink-quiet);
+  cursor: default;
+}
+
+.grade-final ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.grade-final li button {
+  padding: 0 var(--space-2);
+  font-size: var(--text-small);
+}
+
+.grade-final > [role='alert'] {
+  margin: var(--space-2) 0 0;
+}
+
+.grade-given-text {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+/* The chosen level stays plain to read when nothing can be changed. */
+:is(.grade-toggles, .grade-choices) button[aria-pressed='true']:disabled {
+  opacity: 1;
+}
+
+/* One criterion at a time */
+
+.grade-criterion-head h2 {
+  margin: 0;
+}
+
+.grade-level-list {
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+
+.grade-level-list li {
+  display: flex;
+  gap: var(--space-3);
+}
+
+.grade-level-list kbd {
+  min-width: 1em;
+}
+
+.grade-level-points {
+  flex: 0 0 5em;
+}
+
+.grade-by-criterion .grade-score-row,
+.grade-by-criterion .grade-score-row:not([aria-current]) {
+  display: block;
+  margin-bottom: var(--space-1);
+  padding: var(--space-1) var(--space-3);
+}
+
+.grade-class-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+
+.grade-class-line h3 {
+  display: inline;
+  margin: 0 var(--space-3) 0 0;
+}
+
+.grade-by-criterion .grade-score-row[aria-current] .grade-choices {
+  display: flex;
+}
+
+.grade-by-criterion .grade-score-row[aria-current] .grade-choices button {
+  display: block;
+  text-align: center;
+}
+
+.grade-by-criterion .grade-score-row[aria-current] .grade-choice-about {
+  display: none;
+}
+
+.grade-by-criterion .grade-score-row > :is(.grade-buttons, .grade-toggles) {
+  margin: var(--space-2) 0 var(--space-1);
+}

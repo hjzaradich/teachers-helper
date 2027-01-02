@@ -1,15 +1,13 @@
 // The sheet of one class on one assignment, for each way of scoring. See sheet-store.
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { invoke, on } from '../../api';
-import { showBanner } from '../../components/Banners';
+import { tellLost } from './hidden-names';
 import { SheetStore } from './sheet-store';
 
 const TABLES = [
   'assignment', 'assignment_class', 'class', 'enrolment', 'student', 'rubric', 'criterion', 'level', 'score',
   'criterion_score', 'comment_use',
 ];
-
-const tellLost = (message: string) => showBanner('autosave', message);
 
 /** The caller must be keyed by the two ids. */
 export function useSheet(assignmentId: string, classId: string) {

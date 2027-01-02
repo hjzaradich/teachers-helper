@@ -48,7 +48,7 @@ async function opened() {
   await p.of('scores:get')[0]!.answer(empty());
   return { p, store, lost, entry: () => store.view().sheet!.entries[0]! };
 }
-const failures = (store: SheetStore) => store.view().failed.map(({ message }) => message);
+const failures = (store: SheetStore) => store.view().failed.map(({ say }) => say('Ada Test'));
 const level = (levelId: string | null) => ({ kind: 'level', studentId: 'ada', criterionId: 'x', levelId }) as const;
 
 it('shows a choice at once, and an older answer does not take it back', async () => {
@@ -90,7 +90,9 @@ it('puts a choice back, with a sentence, if it cannot be saved', async () => {
   store.change(level('x1'));
   store.close();
   await p.of('scores:setLevel')[3]!.fail('Locked.');
-  expect(lost).toHaveBeenCalledWith('The change for Ada Test was not saved. Locked.');
+  const [student, say] = lost.mock.calls[0]!;
+  expect(student).toMatchObject({ id: 'ada', code: 'A' });
+  expect(say('Ada Test')).toBe('The change for Ada Test was not saved. Locked.');
 });
 
 const saves = (p: ReturnType<typeof port>) => p.of('scores:saveComment');
@@ -189,4 +191,70 @@ it('shows an emptied comment again, and says so, if it cannot be deleted', async
   await saves(p)[2]!.answer({ id: 'u1' });
   expect(store.view().comments).toEqual([]);
   expect(failures(store)).toEqual([]);
+});
+
+const finals = (p: ReturnType<typeof port>) => p.of('scores:setFinal');
+
+it('names the student only where the sentence is shown', async () => {
+  const { p, store } = await opened();
+  store.change(level('x2'));
+  await p.of('scores:setLevel')[0]!.fail('No.');
+  const [failure] = store.view().failed;
+  expect(failure!.studentId).toBe('ada');
+  expect(failure!.say('A')).toBe('The change for A was not saved. No.');
+});
+
+it('asks for Final only after what is typed and on its way is stored', async () => {
+  const { p, store } = await opened();
+  const key = store.addComment('ada', null);
+  store.type(key, 'Good');
+  store.change(level('x2'));
+  const asked = store.markFinal();
+  expect(store.view().locked).toBe(true);
+  expect(saves(p)[0]!.payload.text).toBe('Good');
+  expect(finals(p)).toHaveLength(0);
+  await p.of('scores:setLevel')[0]!.answer();
+  expect(finals(p)).toHaveLength(0);
+  await saves(p)[0]!.answer({ id: 'u1' });
+  expect(finals(p)[0]!.payload).toEqual({ assignmentId: 'a', classId: 'c', final: true });
+  await finals(p)[0]!.answer();
+  expect(await asked).toBeNull();
+  expect(store.view().sheet!.final).toBe(true);
+
+  // Nothing changes while it is final.
+  store.change(level('x1'));
+  store.addComment('ada', 'x', { commentId: 'b', text: 'No' });
+  store.deleteComment(key);
+  await vi.advanceTimersByTimeAsync(800);
+  expect(p.of('scores:setLevel')).toHaveLength(1);
+  expect(saves(p)).toHaveLength(1);
+  expect(store.view().comments).toMatchObject([{ text: 'Good' }]);
+
+  const reopened = store.reopen();
+  await finals(p)[1]!.answer();
+  await reopened;
+  expect(finals(p)[1]!.payload.final).toBe(false);
+  expect(store.view().locked).toBe(false);
+});
+
+it('does not ask for Final if a write fails, and says why', async () => {
+  const { p, store } = await opened();
+  store.change(level('x2'));
+  const first = store.markFinal();
+  await p.of('scores:setLevel')[0]!.fail('The disk is full.');
+  expect((await first)!.say('A')).toBe('Not marked as final. The change for A was not saved. The disk is full.');
+
+  const key = store.addComment('ada', null);
+  store.type(key, 'Good');
+  const second = store.markFinal();
+  await saves(p)[0]!.fail('Still full.');
+  expect((await second)!.say('A')).toBe('Not marked as final. A comment for A was not saved. Still full.');
+
+  // A comment that failed before is tried again first.
+  const third = store.markFinal();
+  await saves(p)[1]!.answer({ id: 'u1' });
+  expect(finals(p)).toHaveLength(1);
+  await finals(p)[0]!.fail('2 students are still to score.');
+  expect((await third)!.say('A')).toBe('2 students are still to score.');
+  expect(store.view().locked).toBe(false);
 });

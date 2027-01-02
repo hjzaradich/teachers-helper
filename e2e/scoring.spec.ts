@@ -306,3 +306,211 @@ test('an assignment is written, changed and deleted, and its rubric takes only w
   await expect(page.getByRole('heading', { level: 1, name: 'Grading' })).toBeFocused();
   expect(problems).toEqual([]);
 });
+
+/** Everything on the page that could hold a name: the HTML with its attributes, and what is in the fields. */
+const onThePage = async (page: Page) =>
+  (await page.content()) +
+  (await page.evaluate(() =>
+    [...document.querySelectorAll<HTMLInputElement>('input, textarea')].map((field) => field.value).join('\n'),
+  ));
+
+/** The names of the class that stand on the page: full, preferred, first or last. */
+const namesOnThePage = async (page: Page, sheet: any) => {
+  const text = await onThePage(page);
+  return sheet.entries
+    .flatMap(({ student }: any) => [student.name, student.preferredName, ...student.name.split(' ')])
+    .filter((name: string) => name && new RegExp(`(?<![\\p{L}-])${name}(?![\\p{L}-])`, 'u').test(text));
+};
+
+const toggle = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+const rows = (page: Page) => page.locator('.grade-by-criterion .grade-score-row');
+
+test('with names hidden there is no name on the page, and what she types is stored with the name', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  await completeFirstRun(ctx, PASSCODE, { practice: true });
+  const { page } = ctx;
+  const problems = watchLog(page);
+  await openScoring(page);
+  const sheet = await stored(page);
+  const [first, second] = sheet.entries.map((e: any) => e.student);
+  const called = first.preferredName || first.name.split(' ')[0];
+  await expect(current(page)).toBeFocused();
+
+  // One comment with the student's own name, and one that names a classmate.
+  await page.keyboard.press('c');
+  await page.keyboard.type(`${first.name}, see me.`);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('c');
+  await page.keyboard.type(`Worked with ${second.name}.`);
+  await page.keyboard.press('Escape');
+  expect(await namesOnThePage(page, sheet)).not.toEqual([]);
+
+  await toggle(page, 'Hide names').click();
+  await expect(toggle(page, 'Hide names')).toHaveAttribute('aria-pressed', 'true');
+  await expect(current(page)).toBeFocused();
+  await expect(page.getByRole('heading', { level: 2, name: first.code })).toBeVisible();
+  // The order is not that of the class.
+  const codes = sheet.entries.map((e: any) => e.student.code);
+  const shown = await page.locator('.grade-roster button > span:first-child').allInnerTexts();
+  const order = shown.map((text) => text.replace('▸ ', '').trim());
+  expect([...order].sort()).toEqual([...codes].sort());
+  expect(order).not.toEqual(codes);
+  expect(await namesOnThePage(page, sheet)).toEqual([]);
+
+  const boxes = page.getByRole('textbox');
+  await expect(boxes).toHaveCount(1);
+  await expect(boxes).toHaveValue('{name}, see me.');
+  await expect(page.getByText('This comment names a classmate. Show names to read it.')).toBeVisible();
+  await boxes.click();
+  await boxes.press('End');
+  await page.keyboard.type(' Bring it, {name}.');
+  await expect.poll(async () => (await stored(page)).entries[0].comments[0].text).toBe(
+    `${first.name}, see me. Bring it, ${called}.`,
+  );
+  await page.keyboard.press('Escape');
+  await expect(boxes).toHaveValue('{name}, see me. Bring it, {name}.');
+
+  // A note names the student, so there is none.
+  await expect(button(page, 'Note N')).toBeDisabled();
+  await page.keyboard.press('n');
+  await expect(page.locator('.grade-note')).toHaveCount(0);
+  await expect(page.getByText('N note is off while names are hidden', { exact: false })).toBeVisible();
+
+  await page.keyboard.press('/');
+  await expect(page.getByRole('option').first()).toBeVisible();
+  await expect(page.getByRole('option').first()).toContainText('{name}');
+  expect(await namesOnThePage(page, sheet)).toEqual([]);
+  await page.keyboard.press('Escape');
+  await page.getByText(/students are still to score/).click();
+  expect(await namesOnThePage(page, sheet)).toEqual([]);
+
+  // A change that fails, and the other way of scoring.
+  await failWith(ctx.app, 'scores:setLate', 'The disk is full.');
+  await page.keyboard.press('l');
+  await expect(page.getByRole('alert')).toHaveText(`The change for ${first.code} was not saved. The disk is full.`);
+  await toggle(page, 'By criterion').click();
+  await expect(rows(page)).toHaveCount(30);
+  await expect(current(page)).toBeFocused();
+  await expect(current(page)).toHaveAccessibleName(first.code);
+  expect(await namesOnThePage(page, sheet)).toEqual([]);
+
+  // The switch stays on over a lock, and goes back and forth without storing {name}.
+  await button(page, 'Lock').click();
+  await unlock(page, PASSCODE);
+  await openScoring(page);
+  await expect(toggle(page, 'Hide names')).toHaveAttribute('aria-pressed', 'true');
+  await expect(toggle(page, 'By criterion')).toHaveAttribute('aria-pressed', 'true');
+  await toggle(page, 'Hide names').click();
+  await expect(current(page)).toHaveAccessibleName(first.name);
+  expect(JSON.stringify((await stored(page)).entries[0].comments)).not.toContain('{name}');
+  expect(problems.filter((p) => !p.includes('The disk is full.'))).toEqual([]);
+});
+
+test('a criterion is scored down the class with one key each, and Final locks the class', async ({ launchApp }) => {
+  test.slow();
+  const ctx = await launchApp();
+  await completeFirstRun(ctx, PASSCODE, { practice: true });
+  const { page } = ctx;
+  const problems = watchLog(page);
+  await openScoring(page);
+  const sheet = await stored(page);
+  const { assignmentId, classId } = sheet;
+  const [criterionOne, criterionTwo] = sheet.rubric.criteria;
+  const ids = sheet.entries.map((e: any) => e.student.id);
+  // The third is marked missing beforehand, and is passed over.
+  await invoke(page, 'scores:setStatus', { assignmentId, studentId: ids[2], status: 'missing' });
+  await expect(roster(page).nth(2)).toContainText('Missing');
+
+  await toggle(page, 'By criterion').click();
+  await expect(page.getByRole('heading', { level: 2, name: new RegExp(criterionOne.name) })).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Levels' }).getByRole('listitem')).toHaveCount(criterionOne.levels.length);
+  await expect(current(page)).toBeFocused();
+  for (let i = 0; i < 29; i++) await page.keyboard.press('3');
+  await expect(current(page)).toHaveAttribute('data-student', ids[29]);
+  await expect.poll(async () => (await stored(page)).entries.map((e: any) => Object.keys(e.levels).length)).toEqual(
+    ids.map((_: string, i: number) => (i === 2 ? 0 : 1)),
+  );
+
+  // ↑, → and 0 keep their row, and Enter skips.
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByRole('heading', { level: 2, name: new RegExp(criterionTwo.name) })).toBeVisible();
+  await expect(current(page)).toHaveAttribute('data-student', ids[29]);
+  for (let i = 0; i < 29; i++) await page.keyboard.press('ArrowUp');
+  await expect(current(page)).toHaveAttribute('data-student', ids[0]);
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  await expect(current(page)).toHaveAttribute('data-student', ids[3]);
+  await page.keyboard.press('4');
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('0');
+  await expect(current(page)).toHaveAttribute('data-student', ids[3]);
+  await expect.poll(async () => Object.keys((await stored(page)).entries[3].levels).length).toBe(1);
+
+  // By student shows the same student and criterion.
+  await page.keyboard.press('c');
+  await page.keyboard.type('Label the axes.');
+  await page.keyboard.press('Escape');
+  await toggle(page, 'By student').click();
+  await expect(page.getByText('Student 4 of 30')).toBeVisible();
+  await expect(current(page).getByRole('heading')).toContainText(criterionTwo.name);
+
+  await button(page, 'Mark as final').click();
+  const final = page.getByRole('region', { name: 'Final' });
+  await expect(final.getByRole('alert')).toHaveText('29 students are still to score.');
+  await final.getByRole('button', { name: sheet.entries[5].student.name }).click();
+  await expect(page.getByText('Student 6 of 30')).toBeVisible();
+  await expect(current(page)).toBeFocused();
+  await final.getByRole('button', { name: sheet.entries[3].student.name }).click();
+
+  for (const studentId of ids.filter((_: string, i: number) => i !== 2)) {
+    await invoke(page, 'scores:setStatus', { assignmentId, studentId, status: 'excused' });
+  }
+  await expect(roster(page).last()).toContainText('Excused');
+  // Marked at once after typing: what is typed is stored first.
+  await page.getByRole('textbox').fill('Label both axes.');
+  await button(page, 'Mark as final').click();
+  await expect(final.getByText('✓ Final.')).toBeVisible();
+  expect((await stored(page)).entries[3].comments[0].text).toBe('Label both axes.');
+
+  // Nothing can be changed, and moving around works.
+  const before = await stored(page);
+  await expect(page.getByRole('textbox')).toHaveCount(0);
+  await expect(page.getByText('Label both axes.')).toBeVisible();
+  await expect(button(page, 'Missing M')).toBeDisabled();
+  await expect(button(page, 'Write a comment C')).toHaveCount(0);
+  await expect(button(page, 'Save to the bank')).toBeVisible();
+  await roster(page).nth(3).click();
+  await expect(current(page)).toBeFocused();
+  for (const key of ['3', '0', 'Backspace', 'm', 'e', 'l', 'c', '/']) await page.keyboard.press(key);
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Student 5 of 30')).toBeVisible();
+  await toggle(page, 'By criterion').click();
+  await expect(current(page)).toBeFocused();
+  for (const key of ['3', '0', 'm', 'e', 'l', 'c', '/']) await page.keyboard.press(key);
+  await page.keyboard.press('ArrowUp');
+  await expect(current(page)).toHaveAttribute('data-student', ids[3]);
+  await expect(page.getByRole('textbox')).toHaveCount(0);
+  await expect(page.getByRole('combobox')).toHaveCount(0);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByText('Label both axes.')).toBeVisible();
+  await expect(page.getByRole('textbox')).toHaveCount(0);
+  expect(await stored(page)).toEqual(before);
+
+  await button(page, 'Reopen').click();
+  await expect(
+    page.getByRole('alertdialog', {
+      name: 'Reopening takes these scores out of slips, exports and conference sheets until it is final again.',
+    }),
+  ).toBeVisible();
+  await button(page, 'Keep it final').click();
+  await expect(button(page, 'Reopen')).toBeFocused();
+  await button(page, 'Reopen').click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Reopen' }).click();
+  await expect(button(page, 'Mark as final')).toBeFocused();
+  await expect(page.getByRole('textbox')).toHaveCount(1);
+  expect((await stored(page)).final).toBe(false);
+  expect((await invoke(page, 'scores:get', { assignmentId, classId })).final).toBe(false);
+  expect(problems).toEqual([]);
+});

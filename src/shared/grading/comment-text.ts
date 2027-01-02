@@ -89,22 +89,62 @@ function spansOf(text: string, forms: string[]): Span[] {
   return found.sort((a, b) => a[0] - b[0]);
 }
 
+/** Where the student is named in `text`. What already stands for the name is not looked into. */
+function ownSpans(text: string, student: Named): Span[] {
+  const forms = formsOf(student);
+  let from = 0;
+  return text.split(PLACE).flatMap((part) => {
+    const spans = spansOf(part, forms).map(([start, end]): Span => [start + from, end + from]);
+    from += part.length + PLACE.length;
+    return spans;
+  });
+}
+
 /** The other way from `fillName`, whole words only. A possessive 's stays. */
 export function takeNameOut(text: string, student: Named): string {
-  const forms = formsOf(student);
-  // What already stands for the name is left as it is.
-  return text
-    .split(PLACE)
-    .map((part) => {
-      let out = '';
-      let from = 0;
-      for (const [start, end] of spansOf(part, forms)) {
-        out += part.slice(from, start) + PLACE;
-        from = end;
-      }
-      return out + part.slice(from);
-    })
-    .join(PLACE);
+  let out = '';
+  let from = 0;
+  for (const [start, end] of ownSpans(text, student)) {
+    out += text.slice(from, start) + PLACE;
+    from = end;
+  }
+  return out + text.slice(from);
+}
+
+/**
+ * What to store when she typed over `takeNameOut(original)`, and `typed` is what is there now. What she left
+ * as it was stays as it was in `original`, and `{name}` in what she typed becomes the name.
+ */
+export function retype(original: string, typed: string, student: Named): string {
+  const shown = takeNameOut(original, student);
+  if (typed === shown) return original;
+  const most = Math.min(shown.length, typed.length);
+  let head = 0;
+  while (head < most && shown[head] === typed[head]) head++;
+  let tail = 0;
+  while (tail < most - head && shown[shown.length - 1 - tail] === typed[typed.length - 1 - tail]) tail++;
+
+  // Where each name that was taken out stands in `shown`, and how much longer it is in `original`.
+  let shorter = 0;
+  const names = ownSpans(original, student).map(([start, end]) => {
+    const at = start - shorter;
+    shorter += end - start - PLACE.length;
+    return { at, longer: end - start - PLACE.length };
+  });
+  // A change inside one takes all of it.
+  for (const { at } of names) {
+    if (at < head && head < at + PLACE.length) head = at;
+    const back = shown.length - tail;
+    if (at < back && back < at + PLACE.length) tail = shown.length - at - PLACE.length;
+  }
+  const there = (place: number) =>
+    names.reduce((sum, { at, longer }) => (at + PLACE.length <= place ? sum + longer : sum), place);
+
+  return (
+    original.slice(0, there(head)) +
+    fillName(typed.slice(head, typed.length - tail), student) +
+    original.slice(there(shown.length - tail))
+  );
 }
 
 /** A name of one of `others` that would stay in the text once this student's is out, or null. */
@@ -116,6 +156,24 @@ export function otherNameIn(text: string, student: Named, others: Named[]): stri
   const rest = takeNameOut(text, student).split(PLACE).join(' ');
   const [left] = spansOf(rest, others.flatMap(formsOf));
   return left ? rest.slice(...left) : null;
+}
+
+const surnameOf = (student: Named) => plainFullName(student).split(' ').slice(1).join(' ');
+
+export const NAMES_CLASSMATE = 'This comment names a classmate. Show names to read it.';
+const HOLDS_SURNAME = 'This comment holds a last name. Show names to read it.';
+
+/**
+ * With names hidden, why a comment cannot be shown even with this student's name taken out, or null. A last
+ * name alone is not found by `takeNameOut`, which has `{name}` stand for the first.
+ */
+export function withheld(text: string, student: Named, others: Named[]): string | null {
+  if (otherNameIn(text, student, others) !== null) return NAMES_CLASSMATE;
+  const surnames = [student, ...others].map(surnameOf).filter(Boolean);
+  // Also the last word alone, as in "de la Cruz".
+  const forms = [...surnames, ...surnames.map((surname) => surname.split(' ').pop()!)];
+  const rest = takeNameOut(text, student).split(PLACE).join(' ');
+  return spansOf(rest, forms).length > 0 ? HOLDS_SURNAME : null;
 }
 
 const folded = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();

@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { COMMENT_LIMITS } from '../../../shared/grading/comment-text';
 import type { Db } from '../../vault/db';
-import { createAssignment } from './assignments';
+import { createAssignment, updateAssignment } from './assignments';
 import { saveComment as saveBank } from './comments';
-import { deleteComment, saveComment, saveCommentSchema, scoreSheet, setLate, setLevel, setStatus } from './scores';
+import { deleteComment, saveComment, saveCommentSchema, scoreSheet, setFinal, setLate, setLevel, setStatus } from './scores';
 import { gradingDb, now } from './testing';
 
 let db: Db;
@@ -118,5 +118,92 @@ describe('comments', () => {
     const request = { id: null, assignmentId: a, studentId: s, criterionId: null, commentId: null };
     expect(saveCommentSchema.safeParse({ ...request, text: 'x'.repeat(COMMENT_LIMITS.text) }).success).toBe(true);
     expect(saveCommentSchema.safeParse({ ...request, text: 'x'.repeat(COMMENT_LIMITS.text + 1) }).success).toBe(false);
+  });
+});
+
+describe('Final', () => {
+  const done = (studentId: string, assignmentId = a) => setStatus(db, assignmentId, studentId, 'excused', now);
+  const final = (classId = 'c1', on = true, assignmentId = a) => setFinal(db, assignmentId, classId, on, now);
+  const isFinal = (classId = 'c1') => scoreSheet(db, a, classId).final;
+  const FINAL = 'c1 is marked as final. Reopen it to make changes.';
+
+  it('is refused while anyone is open, and says how many', () => {
+    expect(() => final()).toThrow('2 students are still to score.');
+    done('ada');
+    choose(0);
+    setStatus(db, a, s, 'open', now);
+    expect(() => final()).toThrow('2 students are still to score.');
+    done('ben');
+    expect(() => final()).toThrow('1 student is still to score.');
+    expect(isFinal()).toBe(false);
+  });
+
+  it('needs a student', () => {
+    db.run("UPDATE enrolment SET left_on = '2027-01-09' WHERE class_id = 'c1'");
+    expect(() => final()).toThrow('No students are in this class.');
+    expect(() => final('c2')).toThrow('That assignment is no longer there.');
+  });
+
+  it('refuses every write to a score, and reopening lets them through', () => {
+    const { id } = comment('Good');
+    done('ada');
+    done('ben');
+    final();
+    expect(isFinal()).toBe(true);
+    const [first] = criteria();
+    const writes = [
+      () => setLevel(db, a, s, first!.id, first!.levels[0]!.id, now),
+      () => setLevel(db, a, s, first!.id, null, now),
+      () => setStatus(db, a, s, 'open', now),
+      () => setLate(db, a, s, true, now),
+      () => comment('New'),
+      () => comment('Changed', { id }),
+      () => comment('', { id }),
+      () => deleteComment(db, id),
+    ];
+    for (const write of writes) expect(write).toThrow(FINAL);
+    expect(entry()).toMatchObject({ status: 'excused', late: false, levels: {} });
+    expect(entry().comments.map((c) => c.text)).toEqual(['Good']);
+    final('c1', false);
+    for (const write of writes.slice(0, 5)) write();
+  });
+
+  it('stays when a student joins, who cannot be scored until it is reopened', () => {
+    done('ada');
+    done('ben');
+    final();
+    db.run("INSERT INTO enrolment(class_id, student_id) VALUES('c1', 'cam')");
+    expect(isFinal()).toBe(true);
+    expect(entry('cam').status).toBe('open');
+    expect(() => done('cam')).toThrow(FINAL);
+    final('c1', false);
+    done('cam');
+    final();
+  });
+
+  it('does not wait for one who left', () => {
+    done('ada');
+    db.run("UPDATE enrolment SET left_on = '2027-01-09' WHERE student_id = 'ben'");
+    final();
+    expect(isFinal()).toBe(true);
+  });
+
+  it('is for one class of the assignment', () => {
+    updateAssignment(db, { id: a, title: 'Enzyme lab', day: '2027-01-08', classIds: ['c1', 'c2'] });
+    done('cam');
+    final('c2');
+    expect([isFinal('c1'), isFinal('c2')]).toEqual([false, true]);
+    done('ada');
+    expect(() => done('cam')).toThrow('c2 is marked as final.');
+    // Also a student who is in the other class too.
+    db.run("INSERT INTO enrolment(class_id, student_id) VALUES('c2', 'ada')");
+    expect(() => done('ada')).toThrow('c2 is marked as final.');
+    final('c2', false);
+    done('ada');
+  });
+
+  it('is taken off with no condition', () => {
+    final('c1', false);
+    expect(isFinal()).toBe(false);
   });
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BankComment } from '../contract/grading';
-import { fillName, findComments, otherNameIn, takeNameOut } from './comment-text';
+import { fillName, findComments, otherNameIn, retype, takeNameOut, withheld } from './comment-text';
 
 const max = { name: 'Maximilian Ott', preferredName: 'Max' };
 const student = (name: string, preferredName = '') => ({ name, preferredName });
@@ -86,5 +86,46 @@ describe('finding comments', () => {
     expect(ids('misconception')).toEqual(['c']);
     expect(ids('ecrire')).toEqual(['c']);
     expect(ids('graph zebra')).toEqual([]);
+  });
+});
+
+describe('typing over a comment with the name out', () => {
+  const full = 'Maximilian Ott, see me. Max’s graph, {name}.';
+  const shown = takeNameOut(full, max);
+
+  it('leaves what she has not changed as it was', () => {
+    expect(retype(full, shown, max)).toBe(full);
+    expect(retype(full, `${shown} Good`, max)).toBe(`${full} Good`);
+    expect(retype(full, `Oh, ${shown}`, max)).toBe(`Oh, ${full}`);
+    expect(retype(full, shown.replace('see me', 'come by'), max)).toBe(full.replace('see me', 'come by'));
+    expect(retype('', '', max)).toBe('');
+  });
+
+  it('puts the name in for what she types', () => {
+    expect(retype('Good', 'Good, {name}.', max)).toBe('Good, Max.');
+    expect(retype(full, `${shown} {name}`, max)).toBe(`${full} Max`);
+  });
+
+  it('drops a name that she takes out or breaks', () => {
+    expect(retype('Max Ott did it.', ' did it.', max)).toBe(' did it.');
+    expect(retype('Max did it.', '{nam did it.', max)).toBe('{nam did it.');
+  });
+});
+
+describe('a comment that cannot be shown with names hidden', () => {
+  const others = [student('Ana de la Cruz'), student('Grace Kim', 'Gigi')];
+  const why = (text: string) => withheld(text, max, others);
+
+  it('names a classmate', () => {
+    expect(why('Max, ask Gigi.')).toBe('This comment names a classmate. Show names to read it.');
+  });
+
+  it('holds a last name, of this student or another', () => {
+    const last = 'This comment holds a last name. Show names to read it.';
+    for (const text of ['Ott, see me.', 'As Cruz did.', 'Kim’s table']) expect(why(text)).toBe(last);
+  });
+
+  it('is shown otherwise', () => {
+    for (const text of ['Max, well done.', 'Maximilian Ott, {name}!', 'The graph is clear.']) expect(why(text)).toBeNull();
   });
 });
