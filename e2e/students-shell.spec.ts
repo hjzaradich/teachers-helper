@@ -80,7 +80,7 @@ test('the search box keeps a class back until two letters are typed', async ({ l
   await loadPractice(page);
   await page.keyboard.press('ControlOrMeta+K');
   const palette = page.getByRole('dialog', { name: 'Search' });
-  const option = palette.getByRole('option', { name: 'Period 3 Biology' });
+  const option = palette.getByRole('option', { name: 'Period 3 Biology', exact: true });
   await expect(palette.getByRole('option', { name: 'Today' })).toBeVisible();
   await expect(option).toHaveCount(0);
   await page.keyboard.type('p');

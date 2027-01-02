@@ -7,7 +7,7 @@ test('the sidebar lists the seven areas in order and navigates', async ({ launch
   await expect(ctx.page.getByRole('navigation').getByRole('link')).toHaveText(['Today', 'Classes', 'Grading', 'Teaching', 'Claude drafts', 'School setup', 'Settings']);
   await ctx.page.getByRole('link', { name: 'Classes' }).click();
   await expect(ctx.page.getByRole('heading', { name: 'Classes' })).toBeVisible();
-  await expect(ctx.page.getByText('This arrives in a later build.')).toBeVisible();
+  await expect(ctx.page.getByText('No classes yet.')).toBeVisible();
 });
 test('the search box jumps to a screen', async ({ launchApp }) => {
   const ctx = await launchApp(); await completeFirstRun(ctx, 'correct horse');

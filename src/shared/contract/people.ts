@@ -1,5 +1,6 @@
 // Classes, students, notes and family contacts. Every channel needs the vault unlocked.
 import type { TypedName } from '../people/names';
+import type { RosterForm } from '../people/roster';
 import type { ContactMethod, NoteSource, ScoreStatus, StudentRef, Tag, Tone } from '../people/types';
 import type { Sample } from './samples';
 
@@ -80,6 +81,10 @@ export interface PeopleInvoke {
   'classes:get': [{ id: string }, { info: ClassInfo; students: RosterStudent[]; former: StudentRef[] }];
   'classes:create': [{ name: string; students: RosterEntry[]; schoolOk: boolean }, { id: string }];
   'classes:schoolOk': [void, boolean];
+  /** What she typed and has not saved, for the new class (`classId` null) or the students to add to one. */
+  'classes:getDraft': [{ classId: string | null }, { name: string; form: RosterForm } | null];
+  /** A `draft` of null drops it. */
+  'classes:setDraft': [{ classId: string | null; draft: { name: string; form: RosterForm } | null }, void];
   'classes:rename': [{ id: string; name: string }, void];
   'classes:delete': [{ id: string }, void];
   'classes:addStudents': [{ id: string; students: RosterEntry[] }, void];
@@ -123,6 +128,8 @@ export const PEOPLE_CHANNELS: Record<keyof PeopleInvoke, true> = {
   'classes:get': true,
   'classes:create': true,
   'classes:schoolOk': true,
+  'classes:getDraft': true,
+  'classes:setDraft': true,
   'classes:rename': true,
   'classes:delete': true,
   'classes:addStudents': true,
