@@ -81,6 +81,7 @@ export function RubricDraftView({ content, leftOut, onChange }: DraftViewProps) 
             problem={null}
             problemId=""
             canRemove={criteria.length > 1}
+            descriptionMax={1000} // as in rubricDraftSchema
             onFocusNext={(path) => (focusNext.current = path)}
             onChange={(next) =>
               change({ ...fields, criteria: criteria.map((one, at) => (at === i ? { ...next, basis: one.basis } : one)) })

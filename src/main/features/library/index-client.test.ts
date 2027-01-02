@@ -564,7 +564,8 @@ describe('textOf', () => {
       setImmediate(() => self.exit());
     }, 50).update(files);
     for (const { key } of files) expect(await index!.textOf(key, 100), key).toBe('gaveUp');
-    await vi.waitFor(() => expect(kept()).toHaveLength(2));
+    // Each is written under another name first.
+    await vi.waitFor(() => expect(kept().filter((name) => name.endsWith('.json'))).toHaveLength(2), SOON);
     open().update(files);
     for (const { key } of files) expect(await index!.textOf(key, 100), key).toBe('gaveUp');
     expect(reads()).toEqual([]);

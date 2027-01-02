@@ -94,7 +94,7 @@ Your Mac may ask again after you install a newer version. Choose **Allow** again
 
 The Claude skill teaches Claude how to answer requests from Teacher's Helper. You add it once, to your own Claude account. The app works without it.
 
-The app uses the skill from a later version on. Until your app can ask Claude for drafts, there is nothing to do with the skill.
+The app uses the skill from version 0.4.0 on.
 
 If you added the skill when you tried the Claude part, you can go on using it. You only need to add it again if the person who helps you says that it has changed.
 

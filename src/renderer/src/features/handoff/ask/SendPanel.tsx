@@ -104,6 +104,10 @@ export function SendPanel({ jobId }: { jobId: string | null }) {
               ? 'This is everything that goes to Claude. Read it, and send it at the end of this page.'
               : 'This is everything that goes to Claude with this request.'}
           </p>
+          <p className="help">
+            What Anthropic, the company behind Claude, may do with it depends on your account. In Claude, look under Settings,
+            then Privacy, for “Help Improve our AI models”.
+          </p>
           {!page.folderOk && <FolderGone />}
           {page.jobs.map((job) => (
             <Told key={job.jobId} job={job} />

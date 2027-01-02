@@ -18,10 +18,13 @@ interface CriterionFieldsProps {
   /** Where the focus goes once the change is on the screen, as a `data-path`. */
   onFocusNext(path: string): void;
   canRemove: boolean;
+  /** The most characters of a level's description. A draft from Claude takes fewer than a rubric. */
+  descriptionMax?: number;
 }
 
 export function CriterionFields(props: CriterionFieldsProps) {
   const { criterion, index, wordingOnly, problem, problemId, onChange, onRemove, onFocusNext, canRemove } = props;
+  const { descriptionMax = RUBRIC_LIMITS.description } = props;
   const path = `criteria.${index}`;
   const number = index + 1;
   const { levels } = criterion;
@@ -78,7 +81,7 @@ export function CriterionFields(props: CriterionFieldsProps) {
                 onChange={(points) => setLevel(i, { points })}
               />
             </div>
-            <Description value={level.description} onChange={(description) => setLevel(i, { description })} />
+            <Description value={level.description} max={descriptionMax} onChange={(description) => setLevel(i, { description })} />
             {!wordingOnly && (
               <button
                 type="button"
@@ -120,7 +123,7 @@ export function CriterionFields(props: CriterionFieldsProps) {
   );
 }
 
-function Description({ value, onChange }: { value: string; onChange(value: string): void }) {
+function Description({ value, max, onChange }: { value: string; max: number; onChange(value: string): void }) {
   const id = useId();
   return (
     <div className="field grade-wide">
@@ -128,7 +131,7 @@ function Description({ value, onChange }: { value: string; onChange(value: strin
       <textarea
         id={id}
         rows={2}
-        maxLength={RUBRIC_LIMITS.description}
+        maxLength={max}
         value={value}
         onChange={(event) => onChange(event.target.value)}
       />
