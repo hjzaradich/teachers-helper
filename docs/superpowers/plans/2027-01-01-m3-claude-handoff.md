@@ -12,7 +12,7 @@
 
 ## What the trial settled
 
-On 2027-01-01 the teacher added the skill to her own Claude account, connected the folder and got a result file that passes the checker and the app's own schema. It was a Pro plan, and one lab took about 10 minutes. So:
+On 2027-01-01 the teacher added the skill to her own Claude account, connected the folder and got a result file that passes the checker and the app's own schema. It was not a teacher account, and one lab took about 10 minutes. So:
 
 - The folder is the main route in every text and screen. A normal chat is the second route, and stays complete: one file to attach, one file or text to bring back.
 - The request and result formats stay at version 1. The skill she has installed must go on working: no new rule kinds, no new JSON Schema words, no change to the folder layout.

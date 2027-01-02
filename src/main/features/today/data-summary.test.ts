@@ -66,7 +66,7 @@ it.each([
   'She is shown all of it first',
   'What she types and which files she chooses is up to her',
   'depends on her plan and her privacy settings there, such as “Help Improve our AI models”',
-  'Requests to Claude and its answers, in the hand-off folder, until she has decided on all that came back',
+  'Requests to Claude and its answers, in the hand-off folder, until each is answered and decided, or removed. After restoring a backup she may have to clear older ones there herself',
   'lesson outlines, questions, and requests to Claude with their drafts',
   'it can show the title of a task or checklist, and the app takes it away when it locks',
   'stays in older backups and recovery copies until those are gone',

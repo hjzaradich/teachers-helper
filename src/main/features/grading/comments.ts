@@ -40,7 +40,10 @@ function requireComment(db: Db, id: string): { topic: string } {
   return comment;
 }
 
-/** Topics are shown while names are hidden, and she can send them to Claude. So they name no student of any class. */
+/**
+ * Topics are shown while names are hidden, and she can send them to Claude. So a new one names no student of any class.
+ * One that was there before the student came is not found: that is why none is ever ticked for her.
+ */
 function refuseNames(db: Db, topic: string): void {
   const students = db.all<Named>('SELECT name, preferred_name AS preferredName FROM student');
   if (namesAnyone(topic, students)) throw new PlainError('The topic holds a student’s name. Write a topic without it.');

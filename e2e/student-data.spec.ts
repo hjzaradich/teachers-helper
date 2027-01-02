@@ -33,7 +33,7 @@ test('all student data goes only with the passcode, and the screen says when it 
   await button(page, 'Delete all student data').click();
   await expect(passcode(page)).toBeFocused();
   await expect(form(page)).toContainText('These stay: your classes, without students');
-  await expect(form(page)).toContainText('A name that you typed in a comment in the bank or in one of those tasks stays too, so look through them.');
+  await expect(form(page)).toContainText('A name that you typed in any of these stays too, so look through them.');
   await expect(form(page)).toContainText('Backups made before today still hold this data.');
   await expect(page.getByLabel('Delete those backups too')).not.toBeChecked();
   await expect(confirm(page)).toBeDisabled();

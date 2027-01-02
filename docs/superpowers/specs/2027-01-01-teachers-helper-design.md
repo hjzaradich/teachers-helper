@@ -401,7 +401,7 @@ For the project owner to check. None was discussed in detail.
 
 - Her Mac's model and macOS version. Both chip types are built, and the first Mac checklist asks. The app needs macOS 13 (Ventura) or later, which is what Electron 45 requires; the install page says so.
 
-Settled since the first draft: the hand-off through a shared folder works in her own Claude account (tried on 2027-01-01, on a Pro plan, about 10 minutes for a lab), so nothing may depend on a teacher account or on training being off; the Mac is her own, and builds reach her through the public repository's Releases page.
+Settled since the first draft: the hand-off through a shared folder works in her own Claude account (tried on 2027-01-01, without a teacher account, about 10 minutes for a lab), so nothing may depend on a teacher account or on training being off; the Mac is her own, and builds reach her through the public repository's Releases page.
 
 ## Appendix: the approved timeline
 

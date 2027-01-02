@@ -60,7 +60,7 @@ export function dataSummary({ version, date }: { version: string; date: string }
         <li>An export she makes herself. It holds everything, with the student records and student work.</li>
         <li>Any page she saves as a PDF or prints, and a file of scores she saves for a spreadsheet.</li>
         <li>Teaching files, the index of their text, and a small settings file with folder places, reminder time and the like.</li>
-        <li>Requests to Claude and its answers, in the hand-off folder, until she has decided on all that came back.</li>
+        <li>Requests to Claude and its answers, in the hand-off folder, until each is answered and decided, or removed. After restoring a backup she may have to clear older ones there herself.</li>
         <li>The daily reminder: it can show the title of a task or checklist, and the app takes it away when it locks.</li>
       </ul>
 

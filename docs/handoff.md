@@ -7,9 +7,9 @@
 | 0. An app that installs | `docs/superpowers/plans/2027-01-01-m0-installable-shell.md` | `m0-installable-shell` | Finished 2027-01-01, on `main`. Not published on its own: see "Handed to the teacher" |
 | 1. Day-one tools | `docs/superpowers/plans/2027-01-01-m1-day-one-tools.md` | `m1-day-one-tools` | Finished 2027-01-01, on `main`. Published as `v0.2.0` on 2027-01-02 |
 | 2. Students, on a practice class | `docs/superpowers/plans/2027-01-01-m2-students.md` | `m2-students` | Finished 2027-01-02, on `main` as version 0.3.0. Waits to be published |
-| 3. Claude hand-off | `docs/superpowers/plans/2027-01-01-m3-claude-handoff.md` | `m3-claude-handoff`, made only after `v0.3.0` is tried and published | In progress since 2027-01-01 on `claude/project-thread-s839ru`: foundation, asking (A1 to A3) and the inbox (B1) are in, the other tracks are joined one by one. Resume from `.superpowers/sdd/2027-01-01-m3-claude-handoff/progress.md` |
+| 3. Claude hand-off | `docs/superpowers/plans/2027-01-01-m3-claude-handoff.md` | `m3-claude-handoff`, made only once `v0.3.0` is out of the way | Built and reviewed 2027-01-02 as version 0.4.0, on `claude/project-thread-s839ru`. Left: a green Mac run, a try in the Windows test copy, the merge to `main` |
 
-Last change: 2027-01-02. Milestone 2 is finished. What was decided and put off is in `docs/m1-decisions.md` and `docs/m2-decisions.md` for Milestones 1 and 2, and under "Milestone 0: decisions and deferred items" at the end of this file for Milestone 0.
+Last change: 2027-01-02. Milestone 3 is built. What was decided and put off is in `docs/m1-decisions.md`, `docs/m2-decisions.md` and `docs/m3-decisions.md`, and under "Milestone 0: decisions and deferred items" at the end of this file for Milestone 0.
 
 The task-by-task record of a running milestone is its ledger, `.superpowers/sdd/<plan name>/progress.md`.
 
@@ -134,7 +134,7 @@ Milestone 1, task 13. It finds out whether the teacher's Claude account can do t
 - After a change to the lab shape or the job's instructions, run `npx vitest run src/main/handoff -u` and make the kit again.
 - Checked on 2027-01-01 with Claude playing the teacher's session, never in a real teacher account: with the skill and a folder, and in a normal chat with neither the skill nor files. Both gave results the app's format accepts.
 - Anthropic's help pages say on that date that Claude for Teachers includes Cowork, and that a teacher account is a Team plan, where code execution is on by default. Cowork runs in the cloud and reaches her folder through the Claude Mac app, so that app has to be open.
-- The teacher tried it on 2027-01-01 on her own Mac: she could add the skill, the shared folder worked, and the result file came back in about 10 minutes. It passes the checker and the app's own schema. It works on a Pro plan. So the folder is the main route, and a normal chat the second. The result file itself is not in the repository.
+- The teacher tried it on 2027-01-01 on her own Mac: she could add the skill, the shared folder worked, and the result file came back in about 10 minutes. It passes the checker and the app's own schema. It does not need a teacher account. So the folder is the main route, and a normal chat the second. The result file itself is not in the repository.
 - Left for Milestone 3: what the app does when the result file of a batch it has already imported changes.
 - `npm run skill` makes `dist/teachers-helper-skill.zip`, the zip to give to Claude, and `dist/claude-skill.zip`, which holds only that one. The release job attaches `claude-skill.zip`, so that Safari, which opens downloaded zips, leaves the inner one whole. The trial kit holds the inner one.
 

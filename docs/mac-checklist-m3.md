@@ -127,7 +127,7 @@ Notes:
 
 ## 12. The folder afterwards
 
-When you have decided on every draft, open the hand-off folder in Finder.
+When you have decided on every draft, and **Claude drafts** lists nothing as waiting for Claude or as something Claude could not do, open the hand-off folder in Finder.
 
 Should happen: the folders **requests** and **results** are empty.
 

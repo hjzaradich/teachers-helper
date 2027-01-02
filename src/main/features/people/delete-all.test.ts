@@ -235,6 +235,8 @@ async function fill() {
     );
     keepDraft(db, 'lab:lab', 'half a lab', time);
     keepDraft(db, 'rubric:new', 'half a rubric', time);
+    keepDraft(db, 'outline:o', 'half an outline', time);
+    keepDraft(db, 'questions:q', 'half a question', time);
     keepDraft(db, 'later-feature:1', `about ${NAME}`, time);
   }, ['task']);
   await vault.flush();
@@ -283,7 +285,7 @@ describe('Delete all student data', () => {
     const now = vault.read((db) => ({ about: studentRows(db), stays: whatStays(db), drafts: draftKeys(db) }));
     expect(Object.entries(now.about).filter(([, count]) => count > 0)).toEqual([]);
     expect(now.stays).toEqual(before.stays);
-    expect(now.drafts).toEqual(['lab:lab', 'rubric:new']);
+    expect(now.drafts).toEqual(['lab:lab', 'outline:o', 'questions:q', 'rubric:new']);
     expect(vault.read((db) => db.all('SELECT * FROM assignment_class WHERE final_at IS NOT NULL'))).toEqual([]);
 
     expect(filesIn(paths.attachmentsDir)).toEqual([]);
