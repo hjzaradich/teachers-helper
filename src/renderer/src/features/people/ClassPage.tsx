@@ -50,6 +50,7 @@ function ClassContent({ info, students, former }: ClassDetail) {
       <nav className="people-links" aria-label={name}>
         <Link to={`/classes/${id}/seating`}>Seating</Link>
         <Link to={`/classes/${id}/conference`}>Conference sheets</Link>
+        <Link to={`/classes/${id}/groups`}>Group settings</Link>
         <Link to={`/class-view/${id}`}>Class view</Link>
         <Link to={`/classes/notes?class=${id}`}>Find notes</Link>
       </nav>
