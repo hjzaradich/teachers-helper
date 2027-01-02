@@ -37,10 +37,6 @@ Branch: `claude/project-thread-j8gchd`, from `claude/project-thread-s839ru` (295
 - Task A2: review found one important gap (a refusal was lost when she had left the form) and minors. Fix round 1/5 built (2e205ba..30a0c76), lint, typecheck, 1603 unit tests and the ask, ask-outline, claude-shell and handoff-loop end-to-end files passed. Rulings: RA9 a file is refused when under 500 characters are left for it and it is longer — a scrap helps nobody; RA10 files that cannot be ticked stay natively disabled, as everywhere in the app.
 - For the joining session: `handoff:getAsk` gives only ids of files, so a gone file reads `A file that you ticked before`, and the form cannot say which Word or PDF file was cut (the preview page does). Returning `{ ask, files: { materialId, name, complete }[] }` would close both.
 
-## Paused on 2027-01-02 to save usage. Resume here
-
-1. Scoped re-review of A2's fixes: 2e205ba..30a0c76, against the findings in the line above.
-2. Merge `origin/claude/project-thread-s839ru` (92a4d1a or later: Milestone 1 from `main`, Track B's inbox, Track C's shared pieces).
-3. Tell the joining thread that A1 is reviewed (up to eb01bad), and A2 once re-reviewed: it takes them without waiting for A3.
-4. Task A3 (questions and slides): write its dispatch as for A1 and A2. The frame is `ask/forms.ts`, `useAskForm`, `AskForm`, `UnitMenu`; `?outline=` reaches a form as `outlineId`.
-5. Whole-track review, all tests once, report to the joining thread. Briefs and reports are not in git: the briefs are cut from the plan, and the shared rules are the rulings above.
+- Picked up again on 2027-01-02. `claude/project-thread-s839ru` (e1518c3: Milestones 1 and 2, Tracks B and C so far) merged in, 58f00bd.
+- Task A2: complete (49258da..30a0c76; fix round 1, re-reviewed). Two minors go along with A3: a text kept from before an earlier change of unit is still taken for typing, and a refusal stays when she comes from another unit.
+- RA11: with the joining session's leave, A3 changes `handoff:getAsk` to `{ ask, files: { materialId, name, complete }[] }`.
