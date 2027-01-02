@@ -229,12 +229,13 @@ test('a request is changed with its file, and says if the file is gone or cannot
   await assignment(page).fill('Cell model');
   await way(page, 'Use a file from this unit').check();
   for (const [name, why] of [
-    ['Film.mov', 'is a file that is larger than 20 MB. Choose a smaller one, or paste the directions'],
-    ['Nothing.txt', 'is a file that is empty. Choose another one'],
+    ['Film.mov', 'is larger than 20 MB. Choose a smaller one, or paste the directions'],
+    ['Nothing.txt', 'is empty. Choose another one'],
   ] as const) {
     await fileMenu(page).selectOption({ label: name });
+    await expect(page.locator('.ask-about')).toHaveText(`This file ${why}.`);
     await add(page).click();
-    await expect(page.getByRole('alert')).toHaveText(`“File with the directions” ${why}.`);
+    await expect(page.getByRole('alert')).toHaveText(`“File with the directions” has “${name}” chosen, which ${why}.`);
     await expect(fileMenu(page)).toBeFocused();
   }
   await fileMenu(page).selectOption({ label: 'Directions.docx' });
@@ -249,7 +250,7 @@ test('a request is changed with its file, and says if the file is gone or cannot
   await rm(unitPath(documentsDir, 'Cells', 'Directions.docx'));
   await expect(fileMenu(page)).toHaveAccessibleDescription(/^“Directions\.docx” is no longer in this unit\. Choose another file\./);
   await button(page, 'Save the change').click();
-  await expect(page.getByRole('alert')).toHaveText('“File with the directions” is no longer there. Choose another one.');
+  await expect(page.getByRole('alert')).toHaveText('“File with the directions” has “Directions.docx” chosen, which is no longer there. Choose another one.');
   await way(page, 'Paste them here').check();
   await pasted(page).fill(DIRECTIONS);
   await button(page, 'Save the change').click();
@@ -257,4 +258,31 @@ test('a request is changed with its file, and says if the file is gone or cannot
   await link(page, 'See what Claude gets').click();
   await expect(told(page, 'Directions')).toHaveText(DIRECTIONS);
   await expect(page.getByText('Files that go along')).toHaveCount(0);
+});
+
+test('a file that changed after she added the request goes only once she has saved that again', async ({ launchApp, documentsDir }) => {
+  const ctx = await launchApp(); await completeFirstRun(ctx, PASSCODE);
+  const { page } = ctx;
+  const units = await fill(page, documentsDir, { 'Cells/Scan.png': 'As it was' });
+  await open(page, `/claude-drafts/ask/rubric-draft?unit=${units.Cells}`);
+  await assignment(page).fill('Cell model');
+  await way(page, 'Use a file from this unit').check();
+  await fileMenu(page).selectOption({ label: 'Scan.png' });
+  await add(page).click();
+  await button(page, 'Send to Claude…').click();
+  await expect(heading(page, 'What Claude gets')).toBeFocused();
+  await writeFile(unitPath(documentsDir, 'Cells', 'Scan.png'), 'As it is now');
+  await button(page, 'Send').click();
+  const changed = '“Scan.png” has changed since you added this request. Look at the file, then choose Change at the request, and Save the change.';
+  await expect(page.getByRole('alert')).toHaveText(changed);
+  await link(page, 'Back to Claude drafts').click();
+  await expect(page.getByText(changed)).toBeVisible();
+  await link(page, 'Change').click();
+  await button(page, 'Save the change').click();
+  await expect(heading(page, 'Claude drafts')).toBeFocused();
+  await expect(page.getByText(changed)).toHaveCount(0);
+  await button(page, 'Send to Claude…').click();
+  await button(page, 'Send').click();
+  await expect(heading(page, 'Claude drafts')).toBeFocused();
+  expect(readFileSync(path.join(sent(documentsDir).files, 'Scan.png'), 'utf8')).toBe('As it is now');
 });

@@ -1,8 +1,9 @@
+import { stat } from 'node:fs/promises';
 import { rubricDraftInputSchema } from '../../handoff/rubric-draft';
 import { PlainError } from '../../plain-error';
-import { finder, readFile, type DirectionsFile, type From, type RubricAsk } from './ask-materials';
+import { directionsFile, finder, readFile, type DirectionsFile, type From, type RubricAsk } from './ask-materials';
 import { attachmentNames } from './folder';
-import type { JobFile } from './store';
+import type { JobFile, StoredJob } from './store';
 
 /** The most characters that go as text. */
 const MAX_TEXT = rubricDraftInputSchema.shape.directions.maxLength!;
@@ -42,18 +43,42 @@ export async function readDirections({ unitId, materialId, sendFile, input }: Ru
     instead: 'Choose another file, or put this one back and choose it again.',
   });
   const { name } = look(materialId);
+  // Before its text is read, so that a change in between is found when it is sent.
+  const version = await readFile(from.vault, name, () => versionOf(from.files, materialId));
   const found = await readFile(from.vault, name, () => from.files.textOf(materialId, MAX_TEXT));
   const as = found === null ? 'no-text' : found.complete ? 'text' : 'too-long';
   const goes = sendFile || as !== 'text';
   if (goes) {
-    const { bytes } = await readFile(from.vault, name, () => from.files.pathOf(materialId));
-    if (bytes === 0) throw new PlainError(`“${name}” is empty. Use another file, or paste the directions.`);
-    if (bytes > MAX_ATTACHMENT_BYTES) throw new PlainError(`“${name}” ${TOO_BIG[as]}`);
+    if (version.bytes === 0) throw new PlainError(`“${name}” is empty. Use another file, or paste the directions.`);
+    if (version.bytes > MAX_ATTACHMENT_BYTES) throw new PlainError(`“${name}” ${TOO_BIG[as]}`);
   }
   const file = look(materialId, name); // reading takes a while, and she can rename or move it meanwhile
   return {
     directions: as === 'text' ? found!.text : '',
     files: goes ? [{ name: attachmentNames([file.name])[0]!, materialId }] : [],
-    file: { name: file.name, as },
+    file: { name: file.name, as, ...(goes && { version }) },
   };
+}
+
+async function versionOf(files: From['files'], materialId: string): Promise<NonNullable<DirectionsFile['version']>> {
+  const { path, bytes } = await files.pathOf(materialId);
+  return { bytes, changedMs: (await stat(path)).mtimeMs };
+}
+
+/**
+ * Why a request cannot be sent with its file, or null. The file is copied only then, and by then it can be another one
+ * than she looked at, or too big.
+ */
+export async function whyNotSent({ ask, state }: StoredJob, { vault, files }: Pick<From, 'vault' | 'files'>): Promise<string | null> {
+  const file = directionsFile(ask);
+  if (state !== 'outbox' || ask.type !== 'rubric-draft' || ask.materialId === null || !file?.version) return null;
+  const { materialId } = ask;
+  try {
+    const now = await readFile(vault, file.name, () => versionOf(files, materialId), 'sent');
+    if (now.bytes === file.version.bytes && now.changedMs === file.version.changedMs) return null;
+    return `“${file.name}” has changed since you added this request. Look at the file, then choose Change at the request, and Save the change.`;
+  } catch (error) {
+    if (error instanceof PlainError) return error.message;
+    throw error;
+  }
 }

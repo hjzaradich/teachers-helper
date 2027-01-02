@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId } from 'react';
 import { ErrorText } from '../../../components/ErrorText';
 import { useFieldProblem } from './fields';
 import { MAX_TOPICS, type FieldProblem } from './limits';
@@ -16,18 +16,19 @@ interface TopicPickerProps {
   before: string[];
   ticked: string[];
   onChange(ticked: string[]): void;
+  open: boolean;
+  onOpen(open: boolean): void;
 }
 
 /** The topics that she can send along, word for word. Closed at first, because there are many and few requests need them. */
-export function TopicPicker({ bank, before, ticked, onChange }: TopicPickerProps) {
+export function TopicPicker({ bank, before, ticked, onChange, open, onOpen }: TopicPickerProps) {
   const helpId = useId();
   const { errorId, error } = useFieldProblem('topics', LABEL);
-  const [open, setOpen] = useState(ticked.length > 0);
   const gone = before.filter((topic) => !bank.includes(topic));
   if (bank.length + gone.length === 0) return null;
   return (
     // An error opens it at once, so that the focus can go there.
-    <details className="ask-topics" open={open || error !== null} onToggle={(event) => setOpen(event.currentTarget.open)}>
+    <details className="ask-topics" open={open || error !== null} onToggle={(event) => onOpen(event.currentTarget.open)}>
       <summary>
         {LABEL}
         {ticked.length > 0 && ` (${ticked.length} ticked)`}

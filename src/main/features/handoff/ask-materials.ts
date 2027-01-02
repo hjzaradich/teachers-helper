@@ -25,6 +25,8 @@ export interface DirectionsFile {
   name: string;
   /** It went as text, or as it is because it has no text that can be read, or too much of it. */
   as: 'text' | 'no-text' | 'too-long';
+  /** If the file itself goes: by this it is known again when it is sent. */
+  version?: { bytes: number; changedMs: number };
 }
 
 export type RubricAsk = Extract<Ask, { type: 'rubric-draft' }>;
@@ -150,13 +152,13 @@ async function textOf({ vault, files }: From, id: string, name: string, max: num
   return found;
 }
 
-/** Whatever goes wrong with a file is told with its name, and never logged with it. */
-export async function readFile<T>(vault: From['vault'], name: string, read: () => Promise<T>): Promise<T> {
+/** Whatever goes wrong with a file is told with its name, and never logged with it. `before` is what a lock kept from happening. */
+export async function readFile<T>(vault: From['vault'], name: string, read: () => Promise<T>, before = 'added'): Promise<T> {
   try {
     return await read();
   } catch (error) {
     // She reads this after the unlock.
-    if (vault.state() !== 'unlocked') throw new PlainError("Teacher's Helper was locked before this was added. Try again.");
+    if (vault.state() !== 'unlocked') throw new PlainError(`Teacher's Helper was locked before this was ${before}. Try again.`);
     if (error instanceof PlainError) throw new PlainError(`“${name}”: ${error.message}`);
     // The rest of it can name the file.
     console.error('A teaching file could not be read:', (error as NodeJS.ErrnoException).code);

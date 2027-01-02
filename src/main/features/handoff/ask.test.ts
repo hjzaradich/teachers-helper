@@ -1,5 +1,5 @@
 // From a form to a request, through the channels and on a real folder.
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -624,8 +624,10 @@ describe('a rubric', () => {
 
   it('names a file that is gone, or that cannot be read or sent just now', async () => {
     putFile('m1', 'Directions.pdf', null);
+    const { m1 } = paths;
     delete paths.m1;
     expect(await askFor(fromFile())).toEqual({ ok: false, message: '“Directions.pdf”: That file is no longer in this unit.' });
+    paths.m1 = m1!;
     texts.m1 = new PlainError('This file is still being read. Try again in a minute.');
     expect(await askFor(fromFile())).toEqual({ ok: false, message: '“Directions.pdf”: This file is still being read. Try again in a minute.' });
     texts.m1 = Object.assign(new Error("EIO, read '/Users/x/Directions.pdf'"), { code: 'EIO' });
@@ -649,6 +651,71 @@ describe('a rubric', () => {
     change('DELETE FROM material');
     expect(await askFor(fromFile())).toEqual({
       ok: false, message: '“Renamed.pdf” is no longer in this unit. Choose another file, or put this one back and choose it again.',
+    });
+  });
+
+  describe('with a file that goes as it is', () => {
+    const CHANGED = {
+      ok: false,
+      message: '“Scan.pdf” has changed since you added this request. Look at the file, then choose Change at the request, and Save the change.',
+    };
+    const send = (...jobIds: string[]) => ask('handoff:send', { jobIds });
+    const requests = () => (existsSync(join(handoffDir, 'requests')) ? readdirSync(join(handoffDir, 'requests')) : []);
+    const sentFile = () => readFileSync(join(handoffDir, 'requests', requests()[0]!, 'files', 'Scan.pdf'), 'utf8');
+    /** As if she had saved it again a minute later, in as many bytes unless said otherwise. */
+    const revise = (bytes = 'The bytes of M1') => {
+      writeFileSync(paths.m1!, bytes);
+      utimesSync(paths.m1!, new Date(2027, 0, 6, 10), new Date(2027, 0, 6, 10));
+    };
+
+    it('is sent if that is as it was, and no window gets to know what is compared', async () => {
+      putFile('m1', 'Scan.pdf', null);
+      const id = await addRubric(fromFile());
+      expect(await valueOf('handoff:getAsk', { jobId: id })).toEqual({ ask: fromFile(), files: [{ materialId: 'm1', name: 'Scan.pdf', complete: true }] });
+      expect(await send(id)).toMatchObject({ ok: true });
+      expect(sentFile()).toBe('The bytes of m1');
+    });
+
+    it.each<[string, string | null, boolean]>([
+      ['a scan', null, false],
+      ['one whose text goes too', DIRECTIONS, true],
+    ])('is not sent once it has changed, nor anything with it, until she has saved it again: %s', async (_, text, too) => {
+      putFile('m1', 'Scan.pdf', text);
+      const [id, other] = [await addRubric(fromFile('m1', too)), await addRubric(rubric())];
+      revise();
+      expect(await send(other, id)).toEqual(CHANGED);
+      expect(requests()).toEqual([]);
+      expect((await view()).outbox).toMatchObject([{ id, reason: CHANGED.message }, { id: other, reason: '' }]);
+      expect(await askFor(fromFile('m1', too), id)).toMatchObject({ ok: true });
+      expect((await view()).outbox).toMatchObject([{ id, reason: '' }, { id: other }]);
+      expect(await send(other, id)).toMatchObject({ ok: true });
+      expect(sentFile()).toBe('The bytes of M1');
+    });
+
+    it('is not sent once it has grown past 20 MB, and cannot be saved again so', async () => {
+      putFile('m1', 'Scan.pdf', null);
+      const id = await addRubric(fromFile());
+      sizes.m1 = 21 * 1024 * 1024; // with the time it had
+      expect(await send(id)).toEqual(CHANGED);
+      expect(await askFor(fromFile(), id)).toMatchObject({ ok: false, message: expect.stringMatching(/^“Scan\.pdf” .* larger than 20 MB/) });
+      expect(requests()).toEqual([]);
+    });
+
+    it('is named if it is gone', async () => {
+      putFile('m1', 'Scan.pdf', null);
+      const id = await addRubric(fromFile());
+      delete paths.m1;
+      const message = '“Scan.pdf”: That file is no longer in this unit.';
+      expect(await send(id)).toEqual({ ok: false, message });
+      expect((await view()).outbox).toMatchObject([{ id, reason: message }]);
+      expect(requests()).toEqual([]);
+    });
+
+    it('does not matter if it went as text only, which goes as she saw it', async () => {
+      putFile('m1', 'Scan.pdf', DIRECTIONS);
+      const id = await addRubric(fromFile());
+      revise();
+      expect(await send(id)).toMatchObject({ ok: true });
     });
   });
 

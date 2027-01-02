@@ -137,8 +137,8 @@ const findFile = (file: TickedFile | null, unitId: string | null, library: Libra
 
 /** What is wrong with the file, as far as it can be told here. */
 function problemWithFile(file: TickedFile | null, unitId: string | null, library: LibraryView | undefined): FieldProblem | null {
-  const problem = (text: string) => ({ field: 'file', text });
-  if (!file) return problem('is not chosen yet');
+  if (!file) return { field: 'file', text: 'is not chosen yet' };
+  const problem = (why: string) => ({ field: 'file', text: `has “${file.name}” chosen, which ${why}` });
   if (!library) return null; // the main process tells
   const found = findFile(file, unitId, library);
   if (!found) return problem('is no longer there. Choose another one');
@@ -183,6 +183,8 @@ function FileMenu({ library, unitId, file, onChange }: FileMenuProps) {
     if (!library) return null;
     if (file && !found) return `“${file.name}” is no longer in this unit. Choose another file.`;
     if (!found) return whyNothing(library, unitId, 'choose');
+    const why = whyCannotGo(found);
+    if (why !== null) return `This file ${why}.`;
     return whyNoText(found) && 'The app cannot read any text in this kind of file, so Claude gets the file itself.';
   };
   return (

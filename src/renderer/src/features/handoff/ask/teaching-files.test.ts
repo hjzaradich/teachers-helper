@@ -24,6 +24,6 @@ it('knows from the size that plain text is too long, and claims nothing for what
 it('refuses for directions only what is empty, or too big to go as it is and surely without text', () => {
   const MOST = 20 * 1024 * 1024;
   expect([file('a.png', MOST), file('a.doc', MOST), file('a.pdf', MOST + 1), file('a.txt', MOST + 1)].map(whyCannotGo)).toEqual([null, null, null, null]);
-  for (const name of ['a.png', 'a.doc', 'a']) expect(whyCannotGo(file(name, MOST + 1))).toMatch(/larger than 20 MB/);
-  for (const name of ['a.png', 'a.docx']) expect(whyCannotGo(file(name, 0))).toMatch(/empty/);
+  for (const name of ['a.png', 'a.doc', 'a']) expect(whyCannotGo(file(name, MOST + 1))).toBe('is larger than 20 MB. Choose a smaller one, or paste the directions');
+  for (const name of ['a.png', 'a.docx']) expect(whyCannotGo(file(name, 0))).toBe('is empty. Choose another one');
 });

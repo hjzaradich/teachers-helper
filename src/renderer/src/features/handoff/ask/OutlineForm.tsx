@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { toNumber } from '../../../../../shared/labs/draft';
 import { numberText } from '../../../../../shared/labs/words';
 import { ErrorText } from '../../../components/ErrorText';
@@ -29,7 +30,7 @@ export function OutlineForm(props: AskFormProps<'lesson-outline'>) {
 
   /** What goes: nothing that is offered no more. While the bank is not there to compare with, the main process does that. */
   const topicsOf = ({ topics }: OutlineTyped): string[] =>
-    bank.data ? topics.filter((topic) => bank.data!.includes(topic) || before.includes(topic)) : topics;
+    bank ? topics.filter((topic) => bank.includes(topic) || before.includes(topic)) : topics;
 
   const form = useAskForm<OutlineTyped>({
     type: 'lesson-outline',
@@ -56,7 +57,12 @@ export function OutlineForm(props: AskFormProps<'lesson-outline'>) {
     },
   });
   const { typed, set } = form;
-  const bank = useQuery('handoff:topicLabels', { unitId: unitStillThere(typed.unitId, units) }, ['comment', 'unit']);
+  const labels = useQuery('handoff:topicLabels', { unitId: unitStillThere(typed.unitId, units) }, ['comment', 'unit']);
+  // The last list stays until that of another unit is there, which has the same topics in another order.
+  const [lastBank, setLastBank] = useState(labels.data);
+  if (labels.data && labels.data !== lastBank) setLastBank(labels.data);
+  const bank = labels.data ?? lastBank;
+  const [topicsOpen, setTopicsOpen] = useState(typed.topics.length > 0);
   /** For a field of its own. */
   const field = (name: keyof typeof OUTLINE_LIMITS) => ({
     field: name,
@@ -86,8 +92,17 @@ export function OutlineForm(props: AskFormProps<'lesson-outline'>) {
         ticked={typed.ticked}
         onChange={(ticked) => set({ ticked })}
       />
-      <ErrorText text={bank.error} />
-      {bank.data && <TopicPicker bank={bank.data} before={before} ticked={topicsOf(typed)} onChange={(topics) => set({ topics })} />}
+      <ErrorText text={labels.error} />
+      {bank && (
+        <TopicPicker
+          bank={bank}
+          before={before}
+          ticked={topicsOf(typed)}
+          onChange={(topics) => set({ topics })}
+          open={topicsOpen}
+          onOpen={setTopicsOpen}
+        />
+      )}
       <AskField {...field('notes')} label="Anything else" help="Such as what students know already." long />
     </AskForm>
   );

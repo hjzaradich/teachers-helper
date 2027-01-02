@@ -281,6 +281,12 @@ test('topics of the comment bank go as the words she ticks, those of the unit of
   await expect(topics(page)).toHaveAccessibleDescription(/names a student\. Tick up to 20 of them\.$/);
   await expect(topics(page).getByRole('checkbox', { checked: true })).toHaveCount(0);
   await expect(topics(page).getByRole('listitem').first()).toHaveText('Water pulls itself');
+  // It stays open with another unit, which has another order.
+  await page.getByLabel('Your unit').selectOption({ label: 'No unit' });
+  await expect(topics(page).getByRole('listitem').first()).toHaveText('A graph is a picture');
+  await page.getByLabel('Your unit').selectOption({ label: 'Biology: Transport' });
+  await expect(topics(page).getByRole('listitem').first()).toHaveText('Water pulls itself');
+  await topicSummary(page).focus();
   await page.keyboard.press('Tab');
   await expect(topic(page, 'Water pulls itself')).toBeFocused();
   await page.keyboard.press('Space');

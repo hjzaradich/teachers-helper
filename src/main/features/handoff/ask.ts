@@ -11,13 +11,13 @@ import { handle } from '../../ipc/register';
 import { PlainError } from '../../plain-error';
 import type { Db } from '../../vault/db';
 import type { FeatureContext } from '../context';
-import { readDirections } from './ask-directions';
+import { readDirections, whyNotSent } from './ask-directions';
 import { filesBefore, formBefore, namesBefore, readMaterials, type KeptRubricAsk } from './ask-materials';
 import { openOwnFile, showFolder, showRequest } from './ask-open';
 import { readOutline } from './ask-outline';
 import { previewOf } from './ask-preview';
 import type { HandoffEngine } from './engine';
-import { addJob, changeJob, getJob, listBatches, markJob, newJobId, removeJob, type NewJob, type StoredJob } from './store';
+import { addJob, changeJob, getJob, holdJob, listBatches, markJob, newJobId, removeJob, type NewJob, type StoredJob } from './store';
 import { topicLabels } from './topic-labels';
 import type { HandoffParts } from '.';
 
@@ -186,7 +186,20 @@ export function registerAsk({ vault, clock, settings }: FeatureContext, { files 
     },
     UNLOCKED,
   );
-  handle('handoff:send', jobsSchema, ({ jobIds }) => engine.send(jobIds), UNLOCKED);
+  handle(
+    'handoff:send',
+    jobsSchema,
+    async ({ jobIds }) => {
+      for (const job of vault.read((db) => jobIds.map((id) => getJob(db, id)))) {
+        const reason = await whyNotSent(job, sources);
+        if (reason === null) continue;
+        if (vault.state() === 'unlocked') vault.write((db) => holdJob(db, job.id, reason), ['handoff_job']);
+        throw new PlainError(reason);
+      }
+      await engine.send(jobIds);
+    },
+    UNLOCKED,
+  );
 
   handle(
     'handoff:preview',
