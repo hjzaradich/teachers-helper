@@ -90,3 +90,4 @@ Each task against itself: N3's sums, N4's group sizes, N5's dates and heights an
 - Joined Track S (42e277e). Whole runs at the join: 1,969 unit tests, 316 end-to-end tests, lint and type check clean. Its items for J1 and J2 are in `progress-s.md`.
 - Mac run at e9d5fe3 (track S): `library.spec.ts` lost a race with the page's own look for the folder, which took the button away before the click. Fixed in the test.
 - For J1: `features/library/index.ts` looks through the folder when any window gets the focus; it should be the main window only, now that there is a capture box.
+- Run at 42e277e: Mac 315 of 316, where the end of first run took over 5 s on a slow machine (23 minutes for the whole run); Linux stopped at a unit test that gave a process 100 ms. Both are limits of the tests: now 15 s and 500 ms.

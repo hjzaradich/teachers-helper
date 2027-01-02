@@ -120,7 +120,8 @@ export async function completeFirstRun(
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByLabel('Load a practice class of made-up students').setChecked(practice);
   await page.getByRole('button', { name: 'Finish' }).click();
-  await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible();
+  // Makes the keys, fills the data and saves it all, which a busy machine takes seconds for.
+  await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible({ timeout: 15_000 });
   return { recoveryCode };
 }
 
