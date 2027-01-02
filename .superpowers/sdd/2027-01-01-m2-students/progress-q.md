@@ -28,3 +28,13 @@ Branch `claude/project-thread-uchd3n`, from `m2-students` at 9be20f6 (the track'
 - Ruling: the end of a running timer is kept in the window outside the screen, and its moment in the main process — it must survive a lock by sleep without a new channel — costs nothing if wrong.
 - Ruling: a student in several classes is one student in the box, with the class names joined — the note is about the student — costs a longer line.
 - Ruling: `keep_apart`, `picked` and `group_member` leave out students who are not enrolled now (from F1).
+- The joining thread allowed, each as a commit of its own on this branch: contract additions, `App.tsx` and `ClassPage.tsx` (small, track S edits them too), `reminders.ts`, `index.ts`, `tray.ts`, one helper in `e2e/fixtures.ts`. Its conditions: after an unlock Today and banners never flash in class view; every reminder shows the locked line there; the hidden window is made after the main window shows, and never holds up a quit, a lock or an update of the data file.
+
+## Tasks
+
+- Task Q1: first version, see `git log`; in review.
+- Ruling: Undo puts the line back in the field and the box stays open; an undo is used up by any try; a line too long for a topic or a title is cut there and kept whole in the outcome or the notes — costs nothing if wrong.
+- Ruling: a task saved from a line that names one student is linked to that student (`studentId` in `capture:save`) — deleting the student must take it along — costs a small contract change.
+- Task Q1: 93c6036 reviewed: two Important (a pick outlives its line, a task is not linked to its student), four minor. All go into fix round 1/5.
+- Ruling: when more than three students fit, the box says so — a missing name must not read as "not in my class" — costs a line of text.
+- Task Q1: fix round 1/5 (all addressed by the implementer; b58acc3 contract, a1b5167), in re-review beside Q2.
