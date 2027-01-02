@@ -43,8 +43,9 @@ const meddleWithMoves = (app: ElectronApplication, { ms = 0, failing = 0 }) =>
       ipcMain.removeHandler('classes:setSeat');
       ipcMain.handle('classes:setSeat', async (event, req) => {
         calls += 1;
-        if (calls === bad) return { ok: false, message: 'Something went wrong. Try again.' };
+        const refused = calls === bad;
         await new Promise((resolve) => setTimeout(resolve, delay));
+        if (refused) return { ok: false, message: 'Something went wrong. Try again.' };
         return real(event, req);
       });
     },
@@ -315,6 +316,46 @@ test('a move made while another is being saved is made after it', async ({ launc
   await expect(seat(page, 2, 1, 'Ana Ruiz')).toBeVisible();
   await expect(seat(page, 2, 2, 'Bo Lind')).toBeVisible();
   await expect(said(page)).toHaveText('Bo is in row 2, seat 2.');
+});
+
+test('a move that fails is still said after a waiting one is made', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  const { app, page } = ctx;
+  await completeFirstRun(ctx, 'correct horse');
+  await withClass(page, ['Ana Ruiz', 'Bo Lind'], 2);
+  await meddleWithMoves(app, { ms: 1000, failing: 1 });
+
+  await seat(page, 1, 1, 'Ana Ruiz').dragTo(seat(page, 2, 1, 'empty'));
+  await seat(page, 1, 2, 'Bo Lind').dragTo(seat(page, 2, 2, 'empty'));
+  await expect(said(page)).toHaveText('Bo is in row 2, seat 2.');
+  await expect(page.getByRole('alert')).toHaveText('Something went wrong. Try again.');
+  await expect(seat(page, 1, 1, 'Ana Ruiz')).toBeVisible();
+
+  // The next move that she makes clears it.
+  await seat(page, 1, 1, 'Ana Ruiz').dragTo(seat(page, 2, 1, 'empty'));
+  await expect(seat(page, 2, 1, 'Ana Ruiz')).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
+test('a fill made while the chart is being made smaller fills the smaller chart', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  const { app, page } = ctx;
+  await completeFirstRun(ctx, 'correct horse');
+  await withClass(page, ['Ana Ruiz', 'Bo Lind']);
+  await app.evaluate(({ ipcMain }) => {
+    const real = (ipcMain as any)._invokeHandlers.get('classes:setGrid');
+    ipcMain.removeHandler('classes:setGrid');
+    ipcMain.handle('classes:setGrid', async (event, req) => {
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      return real(event, req);
+    });
+  });
+
+  await page.getByLabel('Seats in a row').selectOption('1');
+  await button(page, 'Fill by last name').click();
+  await expect(said(page)).toHaveText('Seated 2 students.');
+  await expect(seat(page, 1, 1, 'Bo Lind')).toBeVisible();
+  await expect(seat(page, 2, 1, 'Ana Ruiz')).toBeVisible();
 });
 
 test('a fill that fails part of the way says how many were seated', async ({ launchApp }) => {

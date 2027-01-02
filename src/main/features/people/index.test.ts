@@ -27,6 +27,7 @@ let vault: Vault;
 let changed: string[][];
 let steps: string[];
 let printed: { title: string; to: string }[];
+let time: Date;
 
 const ask = async <K extends keyof IpcInvoke>(channel: K, payload?: unknown) =>
   (await listeners.get(channel)!({ senderFrame: { url: 'app://bundle/index.html' } }, payload)) as IpcReply<IpcInvoke[K][1]>;
@@ -46,6 +47,7 @@ beforeEach(async () => {
   changed = [];
   steps = [];
   printed = [];
+  time = new Date('2027-01-08T15:00:00');
   const write = vault.write.bind(vault);
   vi.spyOn(vault, 'write').mockImplementation((fn, tables) => {
     changed.push(tables);
@@ -60,7 +62,7 @@ beforeEach(async () => {
   configureIpc({ isUnlocked: () => true });
   registerPeople({
     vault,
-    clock: { now: () => new Date('2027-01-08T15:00:00') },
+    clock: { now: () => time },
     onDay: () => {},
     attachments: { remove: async (ids: string[]) => void steps.push(`files ${ids.join()}`) },
     printer: {
@@ -76,6 +78,7 @@ afterEach(async () => {
   await vault.lock();
   rmSync(root, { recursive: true, force: true });
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
 });
 
 const typed = { name: 'Ana Ruiz', sortName: 'Ruiz, Ana' };
@@ -262,5 +265,31 @@ describe('drafts of short forms', () => {
     await keep('task', student);
     await value('practice:remove');
     expect(draftKeys().sort()).toEqual([`people:task:${student}`, 'roster:new']);
+  });
+});
+
+describe('finding notes and who has none', () => {
+  it('counts local days from the clock, also across a change to summer time', async () => {
+    vi.stubEnv('TZ', 'America/New_York');
+    const classId = await makeClass();
+    const studentId = await onlyStudent();
+    time = new Date('2027-03-13T23:30:00');
+    await value('notes:add', { studentId, tagId: null, text: 'Seen', source: 'page' });
+    // Seven times 24 hours before this is still March 12.
+    time = new Date('2027-03-20T00:30:00');
+    changed = [];
+    await value('notes:setUnnoticedDays', { days: 7 });
+    expect(changed).toEqual([['app_value']]);
+    expect(await value('notes:unnoticed', { classId })).toEqual({ days: 7, students: [] });
+    time = new Date('2027-03-21T00:30:00');
+    expect((await value('notes:unnoticed', { classId })).students).toMatchObject([{ lastNoteDay: '2027-03-13' }]);
+    expect(await ask('notes:setUnnoticedDays', { days: 121 })).toEqual({ ok: false, message: 'Choose from 1 to 120 days.' });
+  });
+
+  it('answers a search', async () => {
+    await makeClass();
+    await value('notes:add', { studentId: await onlyStudent(), tagId: null, text: 'Seen', source: 'page' });
+    const found = await value('notes:search', { text: 'seen', tagId: null, classId: null, from: null, to: null });
+    expect(found).toMatchObject({ more: false, notes: [{ text: 'Seen', studentName: 'Ana Ruiz' }] });
   });
 });

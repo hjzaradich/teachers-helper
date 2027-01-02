@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { completeFirstRun, expect, goTo, lastPdfText, loadPractice, test, unlock } from './fixtures';
+import { completeFirstRun, expect, failWith, goTo, lastPdfText, loadPractice, test, unlock } from './fixtures';
 
 const PRACTICE_LINE = 'Practice class: these students are made up.';
 
@@ -393,4 +393,22 @@ test('the code list puts names beside codes', async ({ launchApp }) => {
   const text = await lastPdfText(app);
   expect(text).toContain('Jordan Kim');
   expect(text).toContain(PRACTICE_LINE);
+});
+
+test('a rename that cannot be opened can be closed', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  const { app, page } = ctx;
+  await completeFirstRun(ctx, 'correct horse');
+  await newClass(page, 'Period 1', 'Ana Ruiz', { first: true });
+  await save(page, 'Period 1');
+  await failWith(app, 'students:get', 'Something went wrong. Try again.');
+
+  for (const close of [() => button(page, 'Cancel').click(), () => page.keyboard.press('Escape')]) {
+    await button(page, 'Rename Ana Ruiz').click();
+    await expect(page.getByRole('alert')).toHaveText('Something went wrong. Try again.');
+    await expect(button(page, 'Cancel')).toBeFocused();
+    await close();
+    await expect(page.getByRole('alert')).toHaveCount(0);
+    await expect(button(page, 'Rename Ana Ruiz')).toBeFocused();
+  }
 });

@@ -332,3 +332,18 @@ p.people-quiet > * {
   box-shadow: 0 4px 12px var(--shadow);
   pointer-events: none;
 }
+
+.people-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  column-gap: var(--space-4);
+}
+
+.people-search > :first-child {
+  flex-basis: 100%;
+}
+
+.people-unnoticed h2 button {
+  font: inherit;
+}

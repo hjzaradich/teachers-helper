@@ -5,9 +5,10 @@ import { useQuery } from '../../hooks/useQuery';
 import { ROUTES, TEACHING_PLACES, useAddPaletteCommands } from '../../routes';
 
 // What the box has by itself. A class may not be called the same in it.
-const TAKEN: string[] = [...[...ROUTES, ...TEACHING_PLACES].map(({ label }) => label), 'Lock'];
+const FIND_NOTES = 'Find notes';
+const TAKEN: string[] = [...[...ROUTES, ...TEACHING_PLACES].map(({ label }) => label), FIND_NOTES, 'Lock'];
 
-/** Always on the page while unlocked, to add classes and students to the search box. Draws nothing. */
+/** Always on the page while unlocked, to add finding notes, classes and students to the search box. Draws nothing. */
 export function Palette() {
   const { data: classes } = useQuery('classes:list', undefined, ['class']);
   const { data: students } = useQuery('students:list', undefined, ['student', 'enrolment', 'class']);
@@ -22,6 +23,7 @@ export function Palette() {
         onlyWhenTyped: true,
       });
       return [
+        { id: 'find notes', label: FIND_NOTES, run: () => void navigate('/classes/notes') },
         ...(classes ?? []).map(({ id }, i) => command(`class ${id}`, labels.classes[i]!, `/classes/${id}`)),
         ...(students ?? []).map(({ id }, i) => command(`student ${id}`, labels.students[i]!, `/classes/students/${id}`)),
       ];

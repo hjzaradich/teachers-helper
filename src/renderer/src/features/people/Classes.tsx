@@ -7,6 +7,7 @@ import { useAction } from '../../hooks/useAction';
 import { useQuery } from '../../hooks/useQuery';
 import { ClassPage } from './ClassPage';
 import { NewClass } from './NewClass';
+import { NoteSearch } from './NoteSearch';
 import { Seating } from './Seating';
 import './style.css';
 
@@ -15,6 +16,7 @@ export function Classes() {
     <Routes>
       <Route index element={<ClassList />} />
       <Route path="new" element={<NewClass />} />
+      <Route path="notes" element={<NoteSearch />} />
       <Route path=":id" element={<ClassPage />} />
       <Route path=":id/seating" element={<Seating />} />
       <Route path="*" element={<Navigate to="/classes" replace />} />
@@ -42,6 +44,11 @@ function ClassList() {
       </div>
       <ErrorText text={loadError ?? error} />
       <UnsavedClass />
+      {classes && classes.length > 0 && (
+        <p>
+          <Link to="/classes/notes">Find notes</Link>
+        </p>
+      )}
       {classes?.length === 0 && (
         <>
           <p>No classes yet.</p>

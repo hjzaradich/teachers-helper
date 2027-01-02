@@ -11,7 +11,7 @@ const KINDS: { kind: TimelineEntry['kind']; label: string }[] = [
 ];
 
 /** A day has no time, so no time zone may move it. "Jan 8, 2027" */
-const dayWords = (day: string) =>
+export const dayWords = (day: string) =>
   new Date(`${day}T00:00:00Z`).toLocaleDateString('en-US', {
     month: 'short',
     day: 'numeric',

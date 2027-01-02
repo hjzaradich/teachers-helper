@@ -1,0 +1,117 @@
+import { useId, useRef, useState, type RefObject } from 'react';
+import { Link } from 'react-router';
+import type { PeopleInvoke } from '../../../../shared/contract/people';
+import { invoke } from '../../api';
+import { ErrorText } from '../../components/ErrorText';
+import { useAction } from '../../hooks/useAction';
+import { useQuery } from '../../hooks/useQuery';
+import { NoteForm } from './NoteForm';
+import { dayWords } from './Timeline';
+import './style.css';
+
+const TITLE = "Who haven't I noticed?";
+const MOST_DAYS = 120;
+
+/** Closed until asked for, so that a class page does not list everyone twice. */
+export function Unnoticed({ classId }: { classId: string }) {
+  const [open, setOpen] = useState(false);
+  const title = useRef<HTMLButtonElement>(null);
+  return (
+    <section className="people-unnoticed">
+      <h2>
+        <button type="button" ref={title} aria-expanded={open} onClick={() => setOpen(!open)}>
+          {TITLE}
+        </button>
+      </h2>
+      {open && <Gaps classId={classId} title={title} />}
+    </section>
+  );
+}
+
+interface GapsProps {
+  classId: string;
+  title: RefObject<HTMLButtonElement | null>;
+}
+
+function Gaps({ classId, title }: GapsProps) {
+  const { data, error } = useQuery('notes:unnoticed', { classId }, [
+    'class', 'enrolment', 'student', 'note', 'app_value',
+  ]);
+  return (
+    <>
+      <ErrorText text={error} />
+      {data && <GapList {...data} title={title} />}
+    </>
+  );
+}
+
+function GapList({ days, students, title }: PeopleInvoke['notes:unnoticed'][1] & Pick<GapsProps, 'title'>) {
+  /** Whose note is being written. */
+  const [noting, setNoting] = useState<string | null>(null);
+  // One who has left the list takes the form along, and it does not come back by itself.
+  if (noting && !students.some(({ student }) => student.id === noting)) setNoting(null);
+  const daysId = useId();
+  const opener = useRef<HTMLButtonElement | null>(null);
+  const { error, run } = useAction();
+  const close = () => {
+    setNoting(null);
+    requestAnimationFrame(() => opener.current?.focus());
+  };
+
+  return (
+    <>
+      <p>
+        <label htmlFor={daysId}>Days without a note</label>{' '}
+        <select
+          id={daysId}
+          value={days}
+          onChange={(event) => {
+            const chosen = Number(event.target.value);
+            void run(() => invoke('notes:setUnnoticedDays', { days: chosen }));
+          }}
+        >
+          {Array.from({ length: MOST_DAYS }, (_, i) => (
+            <option key={i} value={i + 1}>
+              {i + 1}
+            </option>
+          ))}
+        </select>
+      </p>
+      <ErrorText text={error} />
+      {students.length === 0 && (
+        <p className="help" role="status">
+          Everyone has a note from the last {days === 1 ? 'day' : `${days} days`}.
+        </p>
+      )}
+      <ul className="people-list" aria-label={TITLE}>
+        {students.map(({ student: { id, name }, lastNoteDay }) => (
+          <li key={id}>
+            <div className="people-row">
+              <Link to={`/classes/students/${id}`}>{name}</Link>
+              <span className="people-quiet">{lastNoteDay ? `Last note ${dayWords(lastNoteDay)}` : 'No note yet'}</span>
+              <button
+                type="button"
+                aria-label={`Add note for ${name}`}
+                onClick={(event) => {
+                  opener.current = event.currentTarget;
+                  setNoting(id);
+                }}
+              >
+                Add note
+              </button>
+            </div>
+            {noting === id && (
+              <NoteForm
+                studentId={id}
+                source="page"
+                onDone={close}
+                // The row goes with its button, so the focus goes to the title.
+                onSaved={() => (opener.current = title.current)}
+              />
+            )}
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}

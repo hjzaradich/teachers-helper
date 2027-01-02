@@ -1,12 +1,13 @@
-// Notes, their tags and drafts, and family contacts. The functions that write must run inside a transaction.
+// Notes, finding them and who has none, their tags and drafts, and family contacts. The functions that write must run inside a transaction.
 import { randomUUID } from 'node:crypto';
-import type { Contact, Note } from '../../../shared/contract/people';
-import { isRealDate, localDate, yearHint } from '../../../shared/dates';
+import type { Contact, Note, NoteFilter, PeopleInvoke } from '../../../shared/contract/people';
+import { addDays, isRealDate, localDate, yearHint } from '../../../shared/dates';
 import { plainName } from '../../../shared/people/names';
 import type { ContactMethod, NoteSource, Tag, Tone } from '../../../shared/people/types';
 import { UNDO_MS } from '../../../shared/people/undo';
 import { PlainError } from '../../plain-error';
-import type { Db } from '../../vault/db';
+import type { Db, SqlValue } from '../../vault/db';
+import { getClass } from './classes';
 
 const NOTE_MAX = 5000;
 const OUTCOME_MAX = 5000;
@@ -16,6 +17,10 @@ const NO_STUDENT = 'That student is not there any more. Go back to Classes.';
 const NO_NOTE = 'That note is not there any more.';
 const NO_CONTACT = 'That contact is not there any more.';
 const NO_TAG = 'That tag is not there any more.';
+const MOST_FOUND = 200;
+const UNNOTICED_DAYS = 'unnoticed-days';
+const DEFAULT_UNNOTICED_DAYS = 21;
+const MOST_UNNOTICED_DAYS = 120;
 
 // Counted in characters, so that one emoji does not count twice.
 const isLonger = (text: string, max: number) => [...text].length > max;
@@ -67,6 +72,77 @@ const toNote = ({ tagId, tagName, tone, ...note }: NoteRow): Note => ({
 
 export const listNotes = (db: Db, studentId: string): Note[] =>
   db.all<NoteRow>(`${SELECT_NOTES} WHERE student_id = ?`, [studentId]).map(toNote);
+
+/**
+ * The newest notes that have every word of `text`, in the note or in the student's name. The words are
+ * looked for here and not in SQL, which knows nothing of accents.
+ */
+export function searchNotes(db: Db, filter: NoteFilter): PeopleInvoke['notes:search'][1] {
+  const { text, tagId, classId, from, to } = filter;
+  const wanted: string[] = [];
+  const params: SqlValue[] = [];
+  const want = (condition: string, value: string | null) => {
+    if (value === null) return;
+    wanted.push(condition);
+    params.push(value);
+  };
+  want('tag.id = ?', tagId);
+  // Those who have left the class too.
+  want('student_id IN (SELECT student_id FROM enrolment WHERE class_id = ?)', classId);
+  want('day >= ?', from);
+  want('day <= ?', to);
+
+  const words = plainName(text).split(' ').filter(Boolean);
+  const names = new Map(
+    db.all<{ id: string; name: string }>('SELECT id, name FROM student').map(({ id, name }) => [id, name]),
+  );
+  const rows = db.all<NoteRow>(
+    `${SELECT_NOTES} ${wanted.length ? `WHERE ${wanted.join(' AND ')}` : ''}
+     ORDER BY day DESC, at DESC, note.rowid DESC ${words.length ? '' : `LIMIT ${MOST_FOUND + 1}`}`,
+    params,
+  );
+  const matching = words.length
+    ? rows.filter((row) => {
+        const haystack = plainName(`${row.text} ${names.get(row.studentId)!}`);
+        return words.every((word) => haystack.includes(word));
+      })
+    : rows;
+  return {
+    notes: matching.slice(0, MOST_FOUND).map((row) => ({ ...toNote(row), studentName: names.get(row.studentId)! })),
+    more: matching.length > MOST_FOUND,
+  };
+}
+
+export function getUnnoticedDays(db: Db): number {
+  const kept = db.get<{ value: string }>('SELECT value FROM app_value WHERE key = ?', [UNNOTICED_DAYS]);
+  return kept ? Number(kept.value) : DEFAULT_UNNOTICED_DAYS;
+}
+
+export function setUnnoticedDays(db: Db, days: number): void {
+  if (!Number.isInteger(days) || days < 1 || days > MOST_UNNOTICED_DAYS) {
+    throw new PlainError(`Choose from 1 to ${MOST_UNNOTICED_DAYS} days.`);
+  }
+  db.run(
+    'INSERT INTO app_value(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
+    [UNNOTICED_DAYS, String(days)],
+  );
+}
+
+/**
+ * The students of a class with no note since the chosen number of days before `today`: first those who
+ * never had one, then by the longest gap.
+ */
+export function unnoticed(db: Db, classId: string, today: string): PeopleInvoke['notes:unnoticed'][1]['students'] {
+  const since = addDays(today, -getUnnoticedDays(db));
+  // By last name already, which stays the order of those with the same day.
+  return getClass(db, classId)
+    .students.filter(({ lastNoteDay }) => lastNoteDay === null || lastNoteDay < since)
+    .sort((a, b) => (a.lastNoteDay ?? '').localeCompare(b.lastNoteDay ?? ''))
+    .map(({ id, code, name, preferredName, practice, lastNoteDay }) => ({
+      student: { id, code, name, preferredName, practice },
+      lastNoteDay,
+    }));
+}
 
 function checkNote(text: string): string {
   const trimmed = text.trim();

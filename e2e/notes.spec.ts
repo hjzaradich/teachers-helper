@@ -583,3 +583,142 @@ test('what is typed while a draft is being dropped does not bring it back', asyn
   await goTo(page, 'Settings');
   await typeWhileClosing('Add tag', page.getByLabel('New tag'), 'tag', null);
 });
+
+const found = (page: Page) => page.getByRole('list', { name: 'Found notes' }).getByRole('listitem');
+const words = (page: Page) => page.getByLabel('Words in the note or name');
+
+test('notes are found by words, tag, class and day, and lead to their student', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  await completeFirstRun(ctx, 'correct horse');
+  const { app, page } = ctx;
+  await setNow(app, '2026-09-30T09:00');
+  const { ana, bo, classId } = await withStudent(page);
+  const tags = await invoke(page, 'tags:list');
+  const lab = tags.find((t: { name: string }) => t.name === 'Lab skills').id;
+  const add = (studentId: string, text: string, tagId: string | null) =>
+    invoke(page, 'notes:add', { studentId, text, tagId, source: 'page' });
+  await add(ana, 'Safety talk before the lab', lab);
+  await setNow(app, '2026-10-02T09:00');
+  await add(ana, 'Checked safety goggles for the table', lab);
+  await add(bo, 'Asked about diffusion', null);
+  await invoke(page, 'classes:removeStudent', { id: classId, studentId: bo });
+  await invoke(page, 'classes:create', { name: 'Period 2', students: [], schoolOk: true });
+
+  await goTo(page, 'Today');
+  await page.keyboard.press('ControlOrMeta+K');
+  await page.keyboard.type('find notes');
+  await page.getByRole('option', { name: 'Find notes', exact: true }).click();
+  await expect(heading(page, 'Find notes')).toBeVisible();
+  await expect(found(page)).toHaveCount(3);
+  await expect(words(page)).toBeFocused();
+
+  await words(page).pressSequentially('SAFETY');
+  await expect(found(page)).toHaveCount(2);
+  await page.getByLabel('Tag').selectOption({ label: 'Lab skills' });
+  await page.getByLabel('From').fill('2026-10-01');
+  await expect(found(page)).toHaveText([/Ana Ruiz.*Oct 2, 2026.*Lab skills.*Checked safety goggles/]);
+  await page.getByLabel('To', { exact: true }).fill('2026-10-01');
+  await expect(found(page)).toHaveCount(0);
+  await expect(page.getByText('No notes found.')).toBeVisible();
+
+  // From a class page that class is chosen, with those who left it.
+  await goTo(page, 'Classes');
+  await page.getByRole('link', { name: 'Period 2', exact: true }).click();
+  await page.getByRole('link', { name: 'Find notes', exact: true }).click();
+  await expect(page.getByLabel('Class', { exact: true }).locator('option:checked')).toHaveText('Period 2');
+  await expect(page.getByText('No notes found.')).toBeVisible();
+  await page.getByLabel('Class', { exact: true }).selectOption({ label: 'Period 1' });
+  await expect(found(page)).toHaveCount(3);
+
+  await goTo(page, 'Classes');
+  await page.getByRole('link', { name: 'Find notes', exact: true }).click();
+  await words(page).fill('diffusion');
+  await found(page).getByRole('link', { name: 'Bo Lind', exact: true }).click();
+  await expect(heading(page, 'Bo Lind')).toBeVisible();
+});
+
+test('the found notes follow typing, and a late answer changes nothing', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  await completeFirstRun(ctx, 'correct horse');
+  const { app, page } = ctx;
+  const { ana } = await withStudent(page);
+  await page.evaluate(async (studentId) => {
+    for (let i = 0; i < 201; i++) {
+      await (window as any).th.invoke('notes:add', { studentId, tagId: null, text: `Note ${i}`, source: 'page' });
+    }
+  }, ana);
+  await goTo(page, 'Classes');
+  await page.getByRole('link', { name: 'Find notes', exact: true }).click();
+  const newest = page.getByText('Showing the newest 200. Narrow it down to see others.');
+  await expect(found(page)).toHaveCount(200);
+  await expect(newest).toBeVisible();
+
+  // One search is slow.
+  await app.evaluate(({ ipcMain }) => {
+    const real = (ipcMain as any)._invokeHandlers.get('notes:search');
+    ipcMain.removeHandler('notes:search');
+    ipcMain.handle('notes:search', async (event, req) => {
+      if (req.text !== 'zzz') return real(event, req);
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      const reply = await real(event, req);
+      (globalThis as any).slowAnswered = true;
+      return reply;
+    });
+  });
+  await words(page).fill('zzz');
+  // What was found stays until the new answer is there.
+  await page.waitForTimeout(200);
+  expect(await found(page).count()).toBe(200);
+  await words(page).fill('note 200');
+  await expect(found(page)).toHaveCount(1);
+  await expect(newest).toHaveCount(0);
+  await expect.poll(() => app.evaluate(() => (globalThis as any).slowAnswered)).toBe(true);
+  await page.waitForTimeout(200);
+  expect(await found(page).count()).toBe(1);
+});
+
+test('who has had no note is listed on the class page, and noted there', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  await completeFirstRun(ctx, 'correct horse');
+  const { app, page } = ctx;
+  await setNow(app, '2027-01-07T09:00');
+  const { ana, bo } = await withStudent(page);
+  await invoke(page, 'notes:add', { studentId: ana, tagId: null, text: 'Seen', source: 'page' });
+  await setNow(app, '2027-01-29T09:00');
+  const openClass = async () => {
+    await goTo(page, 'Classes');
+    await page.getByRole('link', { name: 'Period 1', exact: true }).click();
+    await button(page, "Who haven't I noticed?").click();
+  };
+  const listed = page.getByRole('list', { name: "Who haven't I noticed?" }).getByRole('listitem');
+  const days = page.getByLabel('Days without a note');
+
+  await openClass();
+  await expect(days).toHaveValue('21');
+  await expect(listed).toHaveText([/Bo Lind.*No note yet/, /Ana Ruiz.*Last note Jan 7, 2027/]);
+  await days.selectOption('22');
+  await expect(listed).toHaveText([/Bo Lind/]);
+
+  await button(page, 'Add note for Bo Lind').click();
+  await expect(noteField(page)).toBeFocused();
+  await noteField(page).fill('Helped set up');
+  await button(page, 'Save note').click();
+  await expect(listed).toHaveCount(0);
+  await expect(page.getByText('Everyone has a note from the last 22 days.')).toBeVisible();
+  // The button that had the focus is gone with its row.
+  await expect(button(page, "Who haven't I noticed?")).toBeFocused();
+  expect(await lastNotes(page, bo)).toMatchObject([{ text: 'Helped set up', source: 'page' }]);
+
+  await button(page, 'Lock').click();
+  await unlock(page, 'correct horse');
+  await openClass();
+  await expect(days).toHaveValue('22');
+  await days.selectOption('1');
+  await expect(listed).toHaveText([/Ana Ruiz/]);
+  await button(page, 'Add note for Ana Ruiz').click();
+  // The form waits for what was kept, and Escape is its own.
+  await expect(noteField(page)).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(noteField(page)).toHaveCount(0);
+  await expect(button(page, 'Add note for Ana Ruiz')).toBeFocused();
+});

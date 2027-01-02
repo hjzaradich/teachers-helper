@@ -15,6 +15,7 @@ import { savedText } from '../../saved-text';
 import { AsTypedForm, EmptyName, useAsTyped } from './AsTypedForm';
 import { NameList, useRoster } from './NameList';
 import { namesToSave, StudentNameFields } from './StudentNameFields';
+import { Unnoticed } from './Unnoticed';
 import { useRosterDraft, type RosterDraft } from './useRosterDraft';
 
 type ClassDetail = PeopleInvoke['classes:get'][1];
@@ -49,8 +50,10 @@ function ClassContent({ info, students, former }: ClassDetail) {
         <Link to={`/classes/${id}/seating`}>Seating</Link>
         <Link to={`/classes/${id}/conference`}>Conference sheets</Link>
         <Link to={`/class-view/${id}`}>Class view</Link>
+        <Link to={`/classes/notes?class=${id}`}>Find notes</Link>
       </nav>
       <CodeList id={id} />
+      <Unnoticed key={id} classId={id} />
       <Students classId={id} practice={practice} students={students} />
       {former.length > 0 && <Former classId={id} former={former} />}
     </>
@@ -350,7 +353,16 @@ function StudentRow({ classId, student, onRemoved }: StudentRowProps) {
 function RenameStudent({ student, onDone }: { student: RosterStudent; onDone(): void }) {
   // For the rest of what `students:update` takes. Not asked for again, as nothing else changes it here.
   const { data, error } = useQuery('students:get', { id: student.id }, []);
-  return data ? <StudentNames student={data} onDone={onDone} /> : <ErrorText text={error} />;
+  if (data) return <StudentNames student={data} onDone={onDone} />;
+  if (!error) return null;
+  return (
+    <div onKeyDown={onEscape(onDone)}>
+      <ErrorText text={error} />
+      <button type="button" autoFocus onClick={onDone}>
+        Cancel
+      </button>
+    </div>
+  );
 }
 
 function StudentNames({ student, onDone }: { student: Student; onDone(): void }) {

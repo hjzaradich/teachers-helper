@@ -34,11 +34,15 @@ import {
   deleteTag,
   dropNoteDraft,
   getNoteDraft,
+  getUnnoticedDays,
   JustDeleted,
   listTags,
   saveContact,
   saveTag,
+  searchNotes,
   setNoteDraft,
+  setUnnoticedDays,
+  unnoticed,
   updateNote,
 } from './notes';
 import { hasPractice, loadPractice, planSamples, removePractice } from './practice';
@@ -226,7 +230,7 @@ export function registerPeople(context: FeatureContext): void {
   );
 }
 
-/** Notes, tags, family contacts and the timeline. */
+/** Notes, finding them, tags, family contacts and the timeline. */
 function registerNotes({ vault, clock }: FeatureContext): void {
   const justDeleted = new JustDeleted();
   vault.on('state', (state) => {
@@ -305,6 +309,29 @@ function registerNotes({ vault, clock }: FeatureContext): void {
     UNLOCKED,
   );
   handle('notes:undoDelete', byId, (req) => undo(req.id, 'note'), UNLOCKED);
+  const day = z.string().max(10).nullable();
+  handle(
+    'notes:search',
+    z.strictObject({ text, tagId, classId: id.nullable(), from: day, to: day }),
+    (filter) => vault.read((db) => searchNotes(db, filter)),
+    UNLOCKED,
+  );
+  handle(
+    'notes:unnoticed',
+    z.strictObject({ classId: id }),
+    (req) =>
+      vault.read((db) => ({
+        days: getUnnoticedDays(db),
+        students: unnoticed(db, req.classId, localDate(clock.now())),
+      })),
+    UNLOCKED,
+  );
+  handle(
+    'notes:setUnnoticedDays',
+    z.strictObject({ days: z.number() }),
+    (input) => vault.write((db) => setUnnoticedDays(db, input.days), ['app_value']),
+    UNLOCKED,
+  );
   handle(
     'notes:getDraft',
     z.strictObject({ studentId: id }),

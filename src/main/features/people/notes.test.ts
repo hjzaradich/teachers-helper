@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { NoteFilter } from '../../../shared/contract/people';
 import { Db } from '../../vault/db';
 import { migrate } from '../../vault/migrations';
-import { createClass, deleteStudent } from './classes';
+import { createClass, deleteStudent, removeStudent } from './classes';
 import {
   addContact,
   addNote,
@@ -13,7 +14,11 @@ import {
   listTags,
   saveContact,
   saveTag,
+  searchNotes,
   setNoteDraft,
+  getUnnoticedDays,
+  setUnnoticedDays,
+  unnoticed,
   updateNote,
 } from './notes';
 import { seedStarters } from './seed';
@@ -209,5 +214,136 @@ describe('undo', () => {
     expect(deleteContact(db, 'none')).toBeUndefined();
     held.keep('none', undefined);
     expect(held.take('none')).toBeUndefined();
+  });
+});
+
+describe('finding notes', () => {
+  const classId = () => db.get<{ id: string }>('SELECT id FROM class')!.id;
+  const tagOf = (name: string) => db.get<{ id: string }>('SELECT id FROM tag WHERE name = ?', [name])!.id;
+  const find = (filter: Partial<NoteFilter> = {}) =>
+    searchNotes(db, { text: '', tagId: null, classId: null, from: null, to: null, ...filter });
+  const search = (filter: Partial<NoteFilter> = {}) => find(filter).notes;
+  const texts = (filter: Partial<NoteFilter> = {}) => search(filter).map((n) => n.text);
+  const add = (text: string, day = '2026-10-05', tagId: string | null = null, studentId = ana) =>
+    db.transaction(() =>
+      addNote(db, { studentId, tagId, text, source: 'page' }, new Date(`${day}T10:00:00`)),
+    );
+
+  it('finds Lab skills notes with "safety" since October 1', () => {
+    const lab = tagOf('Lab skills');
+    add('Checked safety goggles for the table', '2026-10-01', lab);
+    add('Safety talk before the lab', '2026-09-30', lab);
+    add('Safety first, said well', '2026-10-02', praise);
+    add('Cleaned the bench', '2026-10-03', lab);
+    expect(search({ text: 'SAFETY', tagId: lab, from: '2026-10-01' }).map((n) => n.text)).toEqual([
+      'Checked safety goggles for the table',
+    ]);
+  });
+
+  it('wants every word, in the note or the name, whatever the accents and capitals', () => {
+    add('Présented the café model');
+    expect(texts({ text: 'cafe RUIZ presented' })).toHaveLength(1);
+    expect(texts({ text: 'cafe bo' })).toHaveLength(0);
+    expect(search({ text: 'ana' })[0]).toMatchObject({ studentId: ana, studentName: 'Ana Ruiz', tag: null });
+  });
+
+  it('treats % and _ as themselves', () => {
+    add('got 50% done');
+    add('got 50 done');
+    add('file_a');
+    add('filesa');
+    expect(search({ text: '50%' })).toHaveLength(1);
+    expect(texts({ text: 'e_a' })).toEqual(['file_a']);
+  });
+
+  it('keeps to the days from and to, both included, newest first', () => {
+    for (const day of ['2026-10-03', '2026-10-01', '2026-10-04', '2026-10-02']) add(day, day);
+    expect(texts({ from: '2026-10-02', to: '2026-10-03' })).toEqual(['2026-10-03', '2026-10-02']);
+  });
+
+  it('finds the notes of those who left a class, also by that class', () => {
+    add('Left later');
+    db.transaction(() => removeStudent(db, classId(), ana, now));
+    db.transaction(() =>
+      createClass(db, { name: 'P2', students: [{ name: 'Bo Lind', sortName: 'Lind, Bo' }], schoolOk: true }, now),
+    );
+    const bo = db.get<{ id: string }>("SELECT id FROM student WHERE name = 'Bo Lind'")!.id;
+    add('Elsewhere', '2026-10-05', null, bo);
+    const first = db.get<{ id: string }>("SELECT id FROM class WHERE name = 'P1'")!.id;
+    expect(texts({ classId: first })).toEqual(['Left later']);
+    expect(texts()).toHaveLength(2);
+  });
+
+  it('shows the newest 200 and says that there are more', () => {
+    for (let i = 0; i < 200; i++) add(`n${i}`);
+    expect(find()).toMatchObject({ more: false });
+    add('oldest', '2026-09-01');
+    const found = find();
+    expect(found.notes).toHaveLength(200);
+    expect(found.more).toBe(true);
+    expect(found.notes.map((n) => n.text)).not.toContain('oldest');
+    expect(find({ text: 'n' }).notes).toHaveLength(200);
+    expect(find({ text: 'oldest' })).toMatchObject({ more: false, notes: [{ text: 'oldest' }] });
+  });
+
+  // Takes well under 100 ms; the limit here is wide so that a slow machine does not fail it.
+  it('searches 10,000 notes quickly', () => {
+    db.transaction(() => {
+      for (let i = 0; i < 10_000; i++) {
+        db.run("INSERT INTO note(id, student_id, text, source, day, at) VALUES(?, ?, ?, 'page', '2026-10-05', '')", [
+          `id${i}`, ana, `Explained the diffusion experiment to the group, number ${i}`,
+        ]);
+      }
+    });
+    const started = performance.now();
+    expect(search({ text: 'diffusion 9999' })).toHaveLength(1);
+    expect(performance.now() - started).toBeLessThan(1000);
+  });
+});
+
+describe('who has had no note', () => {
+  let classId: string;
+  const idOf = (name: string) => db.get<{ id: string }>('SELECT id FROM student WHERE name = ?', [name])!.id;
+  const noted = (name: string, day: string) =>
+    db.transaction(() =>
+      addNote(db, { studentId: idOf(name), tagId: null, text: 'Seen', source: 'page' }, new Date(`${day}T23:30:00`)),
+    );
+  const listed = (today: string) => unnoticed(db, classId, today).map((u) => [u.student.name, u.lastNoteDay]);
+
+  beforeEach(() => {
+    const names = ['Day 21', 'Day 22', 'Long Ago', 'None Ever', 'Has Left'];
+    classId = db.transaction(() =>
+      createClass(db, { name: 'P2', students: names.map((name) => ({ name, sortName: name })), schoolOk: true }, now),
+    ).id;
+    noted('Day 21', '2027-01-08');
+    noted('Day 22', '2027-01-07');
+    noted('Long Ago', '2026-09-01');
+    noted('Long Ago', '2026-11-02');
+    db.transaction(() => removeStudent(db, classId, idOf('Has Left'), now));
+  });
+
+  it('lists the longest gap first, and a note 21 days old still counts', () => {
+    expect(listed('2027-01-29')).toEqual([
+      ['None Ever', null],
+      ['Long Ago', '2026-11-02'],
+      ['Day 22', '2027-01-07'],
+    ]);
+  });
+
+  it('counts the number of days she chose, from 1 to 120', () => {
+    expect(getUnnoticedDays(db)).toBe(21);
+    setUnnoticedDays(db, 120);
+    expect(listed('2027-01-29')).toEqual([['None Ever', null]]);
+    setUnnoticedDays(db, 1);
+    expect(getUnnoticedDays(db)).toBe(1);
+    expect(listed('2027-01-08').map(([name]) => name)).toEqual(['None Ever', 'Long Ago']);
+    for (const days of [0, 121, 2.5, Number.NaN]) {
+      expect(() => setUnnoticedDays(db, days)).toThrow('Choose from 1 to 120 days.');
+    }
+    expect(getUnnoticedDays(db)).toBe(1);
+  });
+
+  it('refuses a class that is not there', () => {
+    expect(() => unnoticed(db, 'none', '2027-01-29')).toThrow('That class is not there any more.');
   });
 });

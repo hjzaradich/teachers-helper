@@ -3,11 +3,10 @@ import { Link, useParams } from 'react-router';
 import type { PeopleInvoke, RosterStudent } from '../../../../shared/contract/people';
 import { shownNames } from '../../../../shared/people/names';
 import { fillSeats, MOST_SEATS_EACH_WAY, outsideGrid, type Seat } from '../../../../shared/people/seating';
-import { invoke } from '../../api';
+import { invoke, messageOf } from '../../api';
 import { ErrorText } from '../../components/ErrorText';
 import { PracticeNote } from '../../components/PracticeNote';
 import { Question } from '../../components/Question';
-import { useAction } from '../../hooks/useAction';
 import { useQuery } from '../../hooks/useQuery';
 import { onEscape } from '../../on-escape';
 import { NoteForm } from './NoteForm';
@@ -68,7 +67,7 @@ function Chart({ info, students }: ClassDetail) {
   /** The seat the Tab key comes to, which is the one last in focus. */
   const [current, setCurrent] = useState<Seat | null>(null);
   const inside = current && current.row < rows && current.col < cols ? current : { row: 0, col: 0 };
-  const { error, run } = useAction();
+  const [error, setError] = useState<string | null>(null);
   const screen = useRef<HTMLElement>(null);
   const find = (selector: string) => screen.current?.querySelector<HTMLElement>(selector);
   const focusSeat = (seat: Seat) => find(`[data-seat="${seatKey(seat)}"] > button`)?.focus();
@@ -78,16 +77,27 @@ function Chart({ info, students }: ClassDetail) {
 
   // One change at a time, in the order they were made. None is dropped because another is being saved.
   const queue = useRef(Promise.resolve());
+  const waitingSteps = useRef(0);
   const later = (step: () => Promise<void>) => {
-    queue.current = queue.current.then(() => run(step));
+    // A new change clears the last error. One made while another waits leaves it to be seen.
+    if (waitingSteps.current++ === 0) setError(null);
+    queue.current = queue.current.then(async () => {
+      try {
+        await step();
+      } catch (thrown) {
+        setError(messageOf(thrown));
+      } finally {
+        waitingSteps.current -= 1;
+      }
+    });
   };
   /** As it is now, which may be newer than what is on screen when changes follow each other closely. */
-  const latest = async () => (await invoke('classes:get', { id: classId })).students;
+  const latest = () => invoke('classes:get', { id: classId });
 
   const move = (studentId: string, to: Place) =>
     later(async () => {
       try {
-        const now = await latest();
+        const { students: now } = await latest();
         const shown = shownNames(now);
         const student = now.find((each) => each.id === studentId);
         if (!student) return say(CANCELLED);
@@ -188,7 +198,8 @@ function Chart({ info, students }: ClassDetail) {
   const fill = () => {
     setHeld(null);
     later(async () => {
-      const { placed, left } = fillSeats(await latest(), rows, cols);
+      const now = await latest();
+      const { placed, left } = fillSeats(now.students, now.info.seatRows, now.info.seatCols);
       let done = 0;
       try {
         for (const { id, seat } of placed) {
@@ -208,7 +219,7 @@ function Chart({ info, students }: ClassDetail) {
   const resize = (size: { rows: number; cols: number }) =>
     later(async () => {
       say('');
-      const lost = outsideGrid(await latest(), size.rows, size.cols).length;
+      const lost = outsideGrid((await latest()).students, size.rows, size.cols).length;
       await invoke('classes:setGrid', { id: classId, ...size });
       if (lost) say(`${lost} ${lost === 1 ? 'student' : 'students'} went to the list.`);
     });
