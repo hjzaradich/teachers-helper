@@ -7,6 +7,7 @@ import {
   BLANK_SLIDE,
   hasTitleLayout,
   isWritten,
+  onOneLine,
   withCell,
   type DeckEdit,
   type SlideEdit,
@@ -151,7 +152,11 @@ function SlideFields({ slide, change }: { slide: SlideEdit; change(next: SlideEd
           <SlidePicture slide={slide} />
         </div>
         <ShortText label="Title" value={slide.title} onChange={(title) => set({ title })} />
-        <LinesField label="Text, one point on each line" lines={slide.bullets} onChange={(bullets) => set({ bullets })} />
+        <LinesField
+          label="Text, one point on each line"
+          lines={slide.bullets.map(onOneLine)}
+          onChange={(bullets) => set({ bullets })}
+        />
       </div>
       <div className="plan-slide-notes" role="group" aria-labelledby={notesId}>
         <h3 id={notesId}>{NOTES_ONLY}</h3>

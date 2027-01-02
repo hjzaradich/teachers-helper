@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import type { LibraryView, Material } from '../../../../shared/contract/library';
-import { asDeck, hasTitleLayout, isWritten, placeOfFile, withCell, type SlideEdit } from './slide-edit';
+import { asDeck, hasTitleLayout, isWritten, onOneLine, placeOfFile, withCell, type SlideEdit } from './slide-edit';
 
 const slide = (change: Partial<SlideEdit> = {}): SlideEdit => ({
   kind: 'content', title: 'Water moves', bullets: ['One', 'Two'], tables: [], pictureIdea: 'A cell', answer: '', notes: 'Say it.', ...change,
@@ -27,6 +27,13 @@ it('changes one cell of a table, or the heading of a column', () => {
   expect(table.rows[1]).toEqual(['1', '']);
 });
 
+it('shows a point with line breaks on one line, so that it stays one point', () => {
+  const breaks = ['Left side:\nplain water', 'a \r\n\r\n b', 'a\u2028b'];
+  expect(breaks.map(onOneLine)).toEqual(['Left side: plain water', 'a b', 'a b']);
+  // As typed, with the space after the last word.
+  expect(onOneLine('Two  spaces ')).toBe('Two  spaces ');
+});
+
 it('asks before a slide goes that has anything in it', () => {
   const empty = slide({ title: ' ', bullets: [], pictureIdea: '', notes: '' });
   expect(isWritten(empty)).toBe(false);
@@ -35,7 +42,7 @@ it('asks before a slide goes that has anything in it', () => {
   }
 });
 
-it('gives the layout of a title slide only to one that the file gives it to', () => {
+it('gives the layout of a title slide only to one with little else on it', () => {
   expect(hasTitleLayout(slide({ kind: 'title' }))).toBe(true);
   expect(hasTitleLayout(slide())).toBe(false);
   expect(hasTitleLayout(slide({ kind: 'title', tables: [table] }))).toBe(false);
