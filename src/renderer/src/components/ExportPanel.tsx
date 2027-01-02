@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { invoke } from '../api';
 import { useAction } from '../hooks/useAction';
+import { clearBanner, showBanner } from './Banners';
 import { ErrorText } from './ErrorText';
 import { Field } from './Field';
 
@@ -10,6 +11,12 @@ export const SHOW_EXPORT = { show: 'export' };
 
 const WRONG_PASSCODE = 'That passcode is not right.';
 const WRITE_FAILED = 'The export could not be written. Check that the folder is still there and that its disk has room.';
+
+const LOCKED =
+  'The app locked before the export was finished. The export was ended, and nothing of it was left in the folder. Export again in Settings.';
+const LEFT_BEHIND =
+  "The export was not finished, and what was written could not be removed. It is not encrypted. In the folder you chose, delete the newest folder that begins with Teacher's Helper export.";
+const BANNER = 'export';
 
 export function ExportPanel() {
   const [passcode, setPasscode] = useState('');
@@ -35,6 +42,7 @@ export function ExportPanel() {
 
   const chooseFolderAndExport = async () => {
     setExportedTo(null);
+    clearBanner(BANNER);
     // Checked before the folder dialog, so that she is not asked for a folder and then turned away.
     // The export checks again.
     if (!(await invoke('vault:checkPasscode', { passcode })).ok) return WRONG_PASSCODE;
@@ -42,7 +50,12 @@ export function ExportPanel() {
     // A lock takes the panel off the page. What was asked before it is dropped.
     if (targetDir === null || !onPage.current) return;
     const result = await invoke('export:all', { passcode, targetDir });
-    if (!result.ok) return result.reason === 'wrong-passcode' ? WRONG_PASSCODE : WRITE_FAILED;
+    if (!result.ok) {
+      if (result.reason === 'wrong-passcode') return WRONG_PASSCODE;
+      if (result.reason === 'write-failed') return WRITE_FAILED;
+      // Not in the panel, which a lock takes off the page.
+      return showBanner(BANNER, result.reason === 'locked' ? LOCKED : LEFT_BEHIND);
+    }
     setPasscode('');
     setExportedTo(result.path);
   };
@@ -51,6 +64,7 @@ export function ExportPanel() {
     <section className="panel" aria-labelledby={headingId} ref={panel}>
       <h2 id={headingId}>Export everything</h2>
       <p>Saves a copy of everything in the app as ordinary files, which other programs can open.</p>
+      <p>It holds your student records: names, notes, scores, family contacts and work samples.</p>
       <p>This export is not encrypted. Anyone who can open the folder can read it.</p>
       <form className="narrow-form" onSubmit={exportEverything}>
         <Field
