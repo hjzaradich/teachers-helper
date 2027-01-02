@@ -125,10 +125,11 @@ export function TaskRow({ task, today, prep, editor, onToggleEditor }: TaskRowPr
   );
 }
 
-/** Opens the unit or lab that the task is about. */
+/** Opens the unit, lab or student that the task is about. */
 function AboutLink({ link: { kind, id, title } }: { link: TaskLink }) {
+  const places = { unit: '/teaching/units', lab: '/teaching/labs', student: '/classes/students' };
   return (
-    <Link data-control="link" to={`/teaching/${kind === 'unit' ? 'units' : 'labs'}/${id}`}>
+    <Link data-control="link" to={`${places[kind]}/${id}`}>
       {title}
     </Link>
   );

@@ -333,7 +333,7 @@ interface DraftInfo { id: string; type: JobTypeName; title: string; unitName: st
 interface Draft extends DraftInfo { unitId: string | null; content: unknown; input: unknown; leftOut: string[]; note: string; lookAt: string[]; edited: boolean; becameId: string | null }
 'handoff:get': [void, HandoffView];
 'handoff:ask': [{ jobId: string | null; ask: Ask }, { jobId: string }];   // with a jobId it changes one that is still in the outbox
-'handoff:getAsk': [{ jobId: string }, Ask];  'handoff:askAgain': [{ jobId: string }, { jobId: string }];  'handoff:removeJob': [{ jobId: string }, void];
+'handoff:getAsk': [{ jobId: string }, { ask: Ask; files: { materialId: string; name: string; complete: boolean }[] }];  'handoff:askAgain': [{ jobId: string }, { jobId: string }];  'handoff:removeJob': [{ jobId: string }, void];
 'handoff:preview': [{ jobIds: string[] }, { jobId: string; title: string; told: { label: string; text: string }[]; files: string[]; instructions: string }[]];  'handoff:openFile': [{ jobId: string; name: string }, void];
 'handoff:topicLabels': [void, string[]];
 'handoff:send': [{ jobIds: string[] }, void];  'handoff:showFolder': [void, void];  'handoff:showRequest': [{ batchId: string }, void];
@@ -503,6 +503,8 @@ Questions: unit or topic, 3 hooks and 8 check-ins to start with. Slides: only fr
 Rubric: pasted directions, or a file from the library. A file with readable text goes as text in `directions`, so that a normal chat needs one file only. One without, such as a scan, goes along as an attachment of at most 20 MB, and so does one with more than 50,000 characters, because a rubric made from half the directions would be wrong. A box `Send the file itself too` is there for directions with a table or picture. Levels 4; total points empty.
 
 `topicLabels(db): string[]` is `SELECT DISTINCT topic FROM comment WHERE kind = 'misconception'`, sorted, and nothing more. Those of this unit come first in the form, by the `unit` word of the comment, which a second small query gives as labels too.
+
+No topic is ticked for her. Above the list: `Only these words go to Claude. Do not tick a topic that names a student.` The bank refuses a new topic with a student's name in it, but cannot tell a name in small letters from a word, and the request builder may not read the student tables to check again. The page of what Claude gets shows the topics word for word.
 
 - [ ] **Step 1: Write the failing tests:** a Word file goes as text and a scan as a file; a scan of 21 MB is refused with a sentence; the labels are texts and nothing else, each once; an entry she deletes from the bank is no longer offered. Extend F4's test with these two.
 - [ ] **Step 2 to 4:** see them fail, implement, see them pass.

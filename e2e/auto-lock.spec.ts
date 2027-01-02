@@ -1,7 +1,7 @@
 import { mkdirSync, rmdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import type { ElectronApplication, Page } from '@playwright/test';
-import { completeFirstRun, expect, test, unlock } from './fixtures';
+import { completeFirstRun, expect, mainWindow, test, unlock } from './fixtures';
 
 const locked = (page: Page) => page.getByRole('heading', { name: "Teacher's Helper is locked" });
 
@@ -47,7 +47,7 @@ test('a lock on sleep that cannot save is tried again, without waiting for the i
 test('an auto-lock that cannot save leaves a hidden window hidden, and is tried again', async ({ launchApp, userDataDir }) => {
   const ctx = await launchApp(); await completeFirstRun(ctx, 'correct horse');
   const { app, page } = ctx;
-  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close());
+  await (await mainWindow(app)).evaluate((win) => win.close());
   // A folder where the data file belongs, so that it cannot be written.
   const vaultFile = path.join(userDataDir, 'vault.thdb');
   rmSync(vaultFile);
@@ -55,10 +55,10 @@ test('an auto-lock that cannot save leaves a hidden window hidden, and is tried 
 
   await setIdleSeconds(app, 901);
   await expect(page.getByText('Your latest changes are not saved yet.')).toHaveCount(1);
-  expect(await windowsShown(app)).toEqual([false]);
+  expect(await windowsShown(app)).toEqual([false, false]); // with that of quick capture
   await expect(locked(page)).toHaveCount(0);
 
   rmdirSync(vaultFile);
   await expect(locked(page)).toBeVisible({ timeout: 5000 });
-  expect(await windowsShown(app)).toEqual([false]);
+  expect(await windowsShown(app)).toEqual([false, false]); // with that of quick capture
 });

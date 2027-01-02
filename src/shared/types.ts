@@ -4,19 +4,34 @@ export type VaultState = 'none' | 'locked' | 'unlocked';
 export type UnlockFailure = 'wrong-passcode' | 'corrupt' | 'keys-unusable' | 'newer-version';
 
 export type UnlockResult =
-  | { ok: true }
+  /**
+   * After a restore, the attachment files that the backup lists and that did not come back:
+   * `missingFiles` are not there or are damaged, `unansweredFiles` the folder did not give in time.
+   */
+  | { ok: true; missingFiles?: number; unansweredFiles?: number }
   | { ok: false; reason: UnlockFailure };
 
 export interface VaultStatus {
   state: VaultState;
   /** True while open, if her recovery code may not work any more. */
   recoveryCodeBroken?: boolean;
+  /**
+   * True while locked after a change of her passcode or a restore was cut short. Which of two passcodes
+   * opens the data is then known only once one of them has.
+   */
+  unfinishedChange?: boolean;
 }
 
 export type TaskSource = 'own' | 'lab-prep' | 'checklist';
 
-/** The unit or lab a task is about, with its name as it is now. */
-export type TaskLink = { kind: 'unit' | 'lab'; id: string; title: string };
+/** The unit, lab or student a task is about, with its name as it is now. */
+export type TaskLink = {
+  kind: 'unit' | 'lab' | 'student';
+  id: string;
+  title: string;
+  /** A made-up student. */
+  practice?: true;
+};
 
 export interface Task {
   id: string;

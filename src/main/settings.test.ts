@@ -139,3 +139,8 @@ it('tells of a change once it is saved, and a listener that fails does not undo 
   expect(seen).toEqual(['/h']);
   log.mockRestore();
 });
+
+it('takes no shortcut from a screen, as capture:setShortcut checks it, but reads it from the file', () => {
+  expect(settingsPatchSchema.safeParse({ shortcut: 'Control+Alt+J' }).success).toBe(false);
+  expect(settingsPatchSchema.safeParse({ autoLockMinutes: 20 }).success).toBe(true);
+});

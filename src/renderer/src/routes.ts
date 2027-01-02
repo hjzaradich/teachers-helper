@@ -11,12 +11,29 @@ export const ROUTES = [
   { path: '/settings', label: 'Settings' },
 ] as const;
 
+/** The parts of Teaching, for its links and the search box. */
+export const TEACHING_PLACES = [
+  { path: '/teaching/units', label: 'Units' },
+  { path: '/teaching/labs', label: 'Labs' },
+  { path: '/teaching/calculator', label: 'Solution calculator' },
+] as const;
+
 /** Something the search box can do besides opening a screen. */
 export interface PaletteCommand {
   id: string;
   /** What she reads and searches. No two commands may have the same. */
   label: string;
   run(): void;
+  /** Not listed until she has typed two letters: there are too many of these to scroll past. */
+  onlyWhenTyped?: boolean;
+  /** About a made-up student. */
+  practice?: boolean;
+}
+
+/** The commands to list when `typed` is in the search box. */
+export function listedCommands(commands: readonly PaletteCommand[], typed: string): PaletteCommand[] {
+  const enough = typed.trim().length >= 2;
+  return commands.filter((command) => enough || !command.onlyWhenTyped);
 }
 
 let commands: readonly PaletteCommand[] = [];

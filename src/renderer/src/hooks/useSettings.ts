@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react';
+import type { IpcInvoke } from '../../../shared/ipc-contract';
 import type { Settings } from '../../../shared/types';
 import { invoke } from '../api';
 import { useQuery } from './useQuery';
@@ -7,7 +8,7 @@ import { useQuery } from './useQuery';
 export function useSettings() {
   const first = useQuery('settings:get', undefined, []);
   const [saved, setSaved] = useState<Settings>();
-  const update = useCallback(async (patch: Partial<Settings>) => {
+  const update = useCallback(async (patch: IpcInvoke['settings:update'][0]) => {
     setSaved(await invoke('settings:update', patch));
   }, []);
   return { settings: saved ?? first.data, error: first.error, update };

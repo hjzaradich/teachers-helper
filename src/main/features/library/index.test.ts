@@ -1,4 +1,5 @@
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { appendFileSync, closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs';
 import * as fsp from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -14,6 +15,7 @@ import type { FeatureContext, TeachingFiles } from '../context';
 import { registerLibrary } from '.';
 import { FakeProcess } from './fake-index-process';
 import { saveCourse, saveUnit } from './library';
+import { LibraryFolder } from './library-folder';
 
 // Ends as soon as it is so. A busy machine can take seconds for what is a moment elsewhere.
 const SOON = { timeout: 10_000, interval: 5 };
@@ -28,7 +30,7 @@ const { listeners, appEvents, shown, opened, previewed, quits, system, workers }
   previewed: [] as string[],
   quits: [] as string[],
   workers: [] as FakeProcess[],
-  system: { isMac: true, busy: false, dies: false, openError: '', copying: null as (() => Promise<void>) | null, reading: null as ((path: string) => unknown) | null },
+  system: { isMac: true, busy: false, dies: false, openError: '', copying: null as (() => Promise<void>) | null, reading: null as ((path: string) => unknown) | null, listing: null as ((path: string) => unknown) | null },
 }));
 
 vi.mock('../../platform', () => ({
@@ -47,7 +49,11 @@ vi.mock('node:fs/promises', async (original) => {
     await system.reading?.(String(args[0]));
     return real.open(...args);
   };
-  return { ...real, copyFile, open };
+  const readdir = async (...args: unknown[]) => {
+    await system.listing?.(String(args[0]));
+    return (real.readdir as (...a: unknown[]) => unknown)(...args);
+  };
+  return { ...real, copyFile, open, readdir };
 });
 
 vi.mock('./index-process', () => ({
@@ -80,6 +86,8 @@ let vault: Vault;
 let files: TeachingFiles;
 let changed: string[][];
 let onDay: (today: string) => void;
+const mainWindow = { previewFile: (path: string) => previewed.push(path) };
+const focus = (window: object) => (appEvents.get('browser-window-focus') as (event: unknown, window: object) => void)({}, window);
 
 const ask = (channel: string, payload?: unknown) =>
   listeners.get(channel)!({ senderFrame: { url: 'app://bundle/index.html' } }, payload);
@@ -93,7 +101,7 @@ const put = (path: string) => {
 beforeEach(async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
   for (const calls of [shown, opened, previewed, quits, workers]) calls.length = 0;
-  Object.assign(system, { isMac: true, busy: false, dies: false, openError: '', copying: null, reading: null });
+  Object.assign(system, { isMac: true, busy: false, dies: false, openError: '', copying: null, reading: null, listing: null });
   root = realpathSync(mkdtempSync(join(tmpdir(), 'th-library-handlers-')));
   dir = join(root, 'Library');
   mkdirSync(dir);
@@ -109,7 +117,7 @@ beforeEach(async () => {
     paths: resolvePaths(join(root, 'user'), join(root, 'documents')),
     settings: { get: () => ({ libraryDir: dir }) },
     onDay: (fn: typeof onDay) => (onDay = fn),
-    mainWindow: () => ({ previewFile: (path: string) => previewed.push(path) }),
+    mainWindow: () => mainWindow,
   } as unknown as FeatureContext, { settleMs: 60_000 }); // nothing here may pass because of the watch
 });
 afterEach(async () => {
@@ -241,19 +249,25 @@ it('names the folders a file is in as Finder does', async () => {
   ]);
 });
 
-it('looks again at a new day, when a window gets focus, and after another folder is chosen', async () => {
+it('looks again at a new day, when the main window gets focus, and after another folder is chosen', async () => {
   await get();
   put('Biology/Enzymes/notes.pdf');
   onDay('2027-01-04');
   await vi.waitFor(async () => expect((await get()).courses).toHaveLength(1), SOON);
   put('Art/Color/a.pdf');
-  appEvents.get('browser-window-focus')!();
+  focus(mainWindow);
   await vi.waitFor(async () => expect((await get()).courses).toHaveLength(2), SOON);
   dir = join(root, 'Other');
   put('Chemistry/Atoms/atoms.pdf');
   expect((await get()).courses.map((c) => [c.name, c.units[0].missing])).toEqual([
     ['Biology', true], ['Art', true], ['Chemistry', false],
   ]);
+});
+
+it('does not look when another window, such as the capture box, gets the focus', () => {
+  const looks = vi.spyOn(LibraryFolder.prototype, 'rescanSoon');
+  focus({});
+  expect(looks).not.toHaveBeenCalled();
 });
 
 /** A unit with one file, and a folder outside the library to add from. */
@@ -449,6 +463,56 @@ it('looks into one file at a time, so that files that do not come leave room to 
   system.reading = null;
   await vi.waitFor(async () => expect(await ask('library:open', { materialId })).toMatchObject({ ok: true }), SOON);
   expect(opened).toHaveLength(1);
+});
+
+it('goes on saving while the disk hangs, however often she clicks', async () => {
+  const { unitId, materialId, source } = await withFile();
+  const courseId = (await get()).courses[0].id;
+  // Opening this waits for somebody to write to it, and keeps a real file thread for as long.
+  const never = join(root, 'never');
+  execFileSync('mkfifo', [never]);
+  let hung = 0;
+  system.listing = async (path) => {
+    if (!path.startsWith(dir)) return;
+    hung++;
+    await (await fsp.open(never, 'r')).close();
+  };
+  const clicks = () => [
+    ask('library:reveal', { library: true }),
+    ask('library:reveal', { unitId }),
+    ask('library:reveal', { materialId }),
+    ask('library:open', { materialId }),
+    ask('library:addCourse', { name: 'Chemistry' }),
+    ask('library:addUnit', { courseId, name: 'Cells' }),
+    ask('library:forgetUnit', { id: unitId }),
+    ask('library:addFiles', { unitId, paths: [source('Quiz.pdf')] }),
+  ];
+  const save = (title: string) => {
+    vault.write((db) => addTask(db, { title, dueDate: null }, new Date(2027, 0, 4)), ['task']);
+    const tooLong = new Promise((resolve) => setTimeout(() => resolve('too long'), 5000));
+    return Promise.race([vault.flush().then(() => 'saved'), tooLong]);
+  };
+  let writer: number | undefined;
+  try {
+    onDay('2027-01-04'); // a scan
+    await vi.waitFor(() => expect(hung).toBe(1), SOON);
+    const replies = clicks();
+    expect(await save('Order yeast')).toBe('saved');
+    const silent = { ok: false, message: expect.stringMatching(/does not answer/) };
+    for (const reply of await Promise.all(replies)) expect(reply).toEqual(silent);
+    const again = Date.now();
+    for (const reply of await Promise.all(clicks())) expect(reply).toEqual(silent);
+    expect(Date.now() - again).toBeLessThan(1000);
+    expect(await save('Copy handouts')).toBe('saved');
+    expect(hung).toBe(2);
+  } finally {
+    system.listing = null;
+    writer = openSync(never, 'r+'); // lets all of them go
+  }
+  await vi.waitFor(async () => expect(await ask('library:reveal', { unitId })).toMatchObject({ ok: true }), SOON);
+  closeSync(writer);
+  // What was refused is not done later either.
+  expect(readdirSync(dir)).toEqual(['Biology']);
 });
 
 it('answers nothing while locked, and takes no field it does not know', async () => {

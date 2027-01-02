@@ -3,7 +3,7 @@ import type { BackupInfo, UnlockFailure, UnlockResult } from '../../../shared/ty
 import { invoke, messageOf } from '../api';
 import { useAction } from '../hooks/useAction';
 import { onEscape } from '../on-escape';
-import { showBanner } from './Banners';
+import { clearBanner, showBanner } from './Banners';
 import { ErrorText } from './ErrorText';
 import { Field } from './Field';
 
@@ -14,13 +14,27 @@ export const NO_BACKUPS_HERE =
 
 const WRONG_SECRET = 'That does not open this copy. Type the passcode or recovery code you had when it was made.';
 const STILL_LOCKED = 'Your data is restored. To open it, use your recovery code and choose a new passcode.';
+const sampleFiles = (count: number) => (count === 1 ? '1 work sample file' : `${count} work sample files`);
 
-function explain(reason: UnlockFailure): string {
+/** What to say about the work samples that a restore did not bring back, if any. */
+function lostNote({ missingFiles, unansweredFiles }: Extract<UnlockResult, { ok: true }>): string | null {
+  const notes = [
+    unansweredFiles &&
+      `The backup folder did not answer for ${sampleFiles(unansweredFiles)}. The backup has not changed: ` +
+        'restore it again when the folder answers, before you add anything new. A cloud folder needs to be online.',
+    missingFiles &&
+      `${sampleFiles(missingFiles)} could not be found whole in the backup. ` +
+        'Check that the folder TH-attachments is complete and beside your backups, then restore again, before you add anything new.',
+  ].filter(Boolean);
+  return notes.length ? `Your data is restored. ${notes.join(' ')}` : null;
+}
+
+function explain(reason: UnlockFailure, { unusable }: Copy): string {
   switch (reason) {
     case 'wrong-passcode':
       return WRONG_SECRET;
     case 'corrupt':
-      return 'This copy is damaged and cannot be restored. Choose another one.';
+      return unusable ?? 'This copy is damaged and cannot be restored. Choose another one.';
     case 'keys-unusable':
       return 'The file that unlocks your data is missing or damaged, so this copy cannot be opened. Choose a backup.';
     case 'newer-version':
@@ -38,6 +52,8 @@ export interface Copy {
   madeAt: string;
   /** What kind of copy it is, where both kinds are listed. */
   kind?: string;
+  /** What to say if it does not open, if not that it is damaged. */
+  unusable?: string;
   restore(passcode: string): Promise<UnlockResult>;
 }
 
@@ -52,6 +68,8 @@ export const snapshotCopy = ({ id, takenAt }: { id: string; takenAt: string }): 
   key: `snapshot ${id}`,
   madeAt: takenAt,
   kind: 'Automatic copy',
+  // It is opened by the keys that are here now, which may not be the ones it was made with.
+  unusable: 'This copy cannot be opened now. It is damaged, or it was made while you had another passcode. Choose another one.',
   restore: (passcode) => invoke('vault:recoverFrom', { id, passcode }),
 });
 
@@ -74,14 +92,17 @@ export function RestoreList({ copies, passcode, onStillLocked }: RestoreListProp
   const restore = (copy: Copy, secret: string) =>
     run(async () => {
       setLastTried(copy.key);
+      clearBanner('restore-missing');
       // Restoring from Settings locks first, and that takes this list off the page.
       const wasLocked = await isLocked();
       try {
         const result = await copy.restore(secret);
         if (!result.ok) {
           if (result.reason === 'wrong-passcode') setAsking(copy.key);
-          return explain(result.reason);
+          return explain(result.reason, copy);
         }
+        const lost = lostNote(result);
+        if (lost) showBanner('restore-missing', lost);
       } catch (thrown) {
         if (!wasLocked && (await isLocked())) showBanner('restore', messageOf(thrown));
         throw thrown;

@@ -49,6 +49,14 @@ afterEach(async () => {
   rmSync(dir, { recursive: true, force: true });
 });
 
+it('runs a step alone: no save comes before its end, a failed one holds nothing up, and changes are kept', async () => {
+  const order: string[] = [];
+  const step = p.alone(async () => { order.push('starts'); p.markDirty(getBytes); await Promise.resolve(); order.push(`ends after ${writes()} writes`); throw new Error('no'); });
+  const save = p.flush().then(() => order.push('saved'));
+  await expect(step).rejects.toThrow('no'); await save;
+  expect(order).toEqual(['starts', 'ends after 0 writes', 'saved']); expect(onDisk()).toBe('data');
+});
+
 describe('Persistence', () => {
   it('writes once, within 300 ms of the first change', async () => {
     for (let i = 0; i < 5; i++) { p.markDirty(getBytes); await vi.advanceTimersByTimeAsync(20); }

@@ -1,4 +1,6 @@
 import { app } from 'electron';
+import { seededRandom } from '../shared/class-view/test-random';
+import type { Random } from '../shared/class-view/pick';
 import type { PrintDoc } from './printing/printer';
 import { samplePrintDoc } from './printing/sample';
 import { latestVersion, MIGRATIONS, type Migration } from './vault/migrations';
@@ -18,9 +20,19 @@ type TestHooks = {
   openedPaths: string[];
   previewedPaths: string[];
   pdfs: { title: string; base64: string; to: 'printer' | 'file' }[];
+  /** Files other than PDFs that would have been saved. */
+  files: { title: string; base64: string }[];
   notifications: { title: string; body: string }[];
   /** Makes a PDF of a document with every building block, and adds it to `pdfs`. */
   printSample(landscape?: boolean): Promise<unknown>;
+  /** Does what the capture shortcut does. */
+  captureShortcut(): void;
+  /** The capture window as it looks, a PNG in base64. */
+  capturePicture(): Promise<string>;
+  /** Makes what is picked by chance the same on every run. Null goes back to chance. */
+  setRandom(seed: number | null): void;
+  /** True while the app keeps the display awake. Set by what does that. */
+  powerBlocked: boolean;
 };
 
 // Zero until a test says otherwise, so that an untouched test machine never locks the app by itself.
@@ -29,6 +41,8 @@ let idleSeconds = 0;
 let stoppedAt: number | null = null;
 let afterSetNow = () => {};
 let print: (doc: PrintDoc) => Promise<unknown> = async () => {};
+let capture: { shortcut(): void; picture(): Promise<string> };
+let random: Random | null = null;
 
 /** Null except in an unpackaged app started by the tests. */
 export const testHooks: TestHooks | null =
@@ -49,8 +63,13 @@ export const testHooks: TestHooks | null =
         openedPaths: [],
         previewedPaths: [],
         pdfs: [],
+        files: [],
         notifications: [],
         printSample: (landscape) => print({ ...samplePrintDoc(), landscape }),
+        captureShortcut: () => capture.shortcut(),
+        capturePicture: () => capture.picture(),
+        setRandom: (seed) => (random = seed === null ? null : seededRandom(seed)),
+        powerBlocked: false,
       }
     : null;
 
@@ -67,6 +86,12 @@ export const onSetNow = (fn: () => void): void => void (afterSetNow = fn);
 
 /** What `printSample` prints with. */
 export const onPrintSample = (fn: typeof print): void => void (print = fn);
+
+/** What `captureShortcut` and `capturePicture` do. */
+export const onCapture = (hooks: typeof capture): void => void (capture = hooks);
+
+/** Chance as the tests have it, or null to use Math.random. */
+export const randomOverride = (): Random | null => random;
 
 /** With TH_TEST_EXTRA_MIGRATION=1, one migration more than this version has, to make data from a "newer" one. */
 export function testMigrations(): Migration[] | undefined {

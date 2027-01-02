@@ -1,0 +1,253 @@
+/* Loaded after base.css, so a rule here wins over an equal one there. It applies to every screen, so
+   the names start with "conf". */
+
+/* Given focus only to be read out. */
+.conf-heading:focus {
+  outline: none;
+}
+
+.conf-student {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  margin: var(--space-1) 0 var(--space-4);
+  color: var(--ink-quiet);
+  overflow-wrap: anywhere;
+}
+
+.conf-student strong {
+  color: var(--ink);
+}
+
+.conf-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+/* The sheets of a class */
+
+.conf-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  margin: var(--space-4) 0;
+}
+
+.conf-list {
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
+}
+
+.conf-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-4);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.conf-list a {
+  flex: 1;
+  min-width: 200px;
+  overflow-wrap: anywhere;
+}
+
+.conf-none {
+  color: var(--ink-quiet);
+}
+
+.conf-approved {
+  font-weight: 600;
+}
+
+.conf-old {
+  flex: 1 0 100%;
+  color: var(--ink-quiet);
+}
+
+/* One sheet */
+
+.conf-editor h2 {
+  margin: var(--space-5) 0 var(--space-1);
+}
+
+.conf-notice {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  margin: var(--space-4) 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius);
+  background: var(--notice);
+  color: var(--on-notice);
+}
+
+.conf-notice p {
+  margin: 0;
+}
+
+.conf-notice button {
+  color: var(--ink);
+}
+
+.conf-strength {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-2) var(--space-4);
+  margin: var(--space-3) 0 var(--space-4);
+}
+
+.conf-strength .conf-line {
+  flex: 1 1 400px;
+}
+
+/* Level with the field, under its label. */
+.conf-strength > .conf-buttons {
+  flex: none;
+  justify-content: flex-end;
+  /* For two buttons, so that the fields are equally wide. */
+  min-width: 190px;
+  margin-top: calc(1.5em + var(--space-1));
+}
+
+.conf-strength .question {
+  flex: 1 0 100%;
+  margin: 0;
+}
+
+.conf-line label {
+  display: block;
+  margin-bottom: var(--space-1);
+  font-weight: 500;
+}
+
+.conf-line h2 label {
+  font-weight: inherit;
+}
+
+.conf-line textarea {
+  display: block;
+  width: 100%;
+  padding: var(--space-2);
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius);
+  background: var(--field);
+  color: inherit;
+  font: inherit;
+  field-sizing: content;
+  resize: vertical;
+}
+
+.conf-part {
+  min-width: 0;
+  margin: var(--space-5) 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.conf-part legend {
+  padding: 0;
+  font-size: var(--text-heading);
+  font-weight: 600;
+}
+
+.conf-chart {
+  display: block;
+  width: 100%;
+  margin: var(--space-3) 0;
+  padding: var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  /* Paper is white, also at night. */
+  color-scheme: light;
+  background: Canvas;
+}
+
+.conf-ticks {
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.conf-ticks .check {
+  width: fit-content;
+  margin: var(--space-1) 0;
+  overflow-wrap: anywhere;
+}
+
+.conf-samples {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--space-4);
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.conf-samples .check {
+  align-items: flex-start;
+  margin: var(--space-2) 0 0;
+  overflow-wrap: anywhere;
+}
+
+.conf-samples .check input {
+  margin-top: 0.3em;
+}
+
+.conf-thumb {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 130px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink-quiet);
+  font-size: var(--text-small);
+  text-align: center;
+  overflow: hidden;
+}
+
+.conf-thumb img {
+  max-width: 100%;
+  max-height: 100%;
+}
+
+/* Under it all, and always in sight, because it says when a change has taken the approval away. */
+.conf-bar {
+  position: sticky;
+  bottom: 0;
+  margin-top: var(--space-5);
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--line);
+  background: var(--background);
+}
+
+.conf-bar > p {
+  margin: 0 0 var(--space-2);
+}
+
+:is(.conf-bar, .conf-actions) button[aria-disabled='true'] {
+  opacity: 0.45;
+}
+
+.conf-again {
+  margin-left: auto;
+}
+
+/* So that a field that gets the focus is not behind the bar. */
+.conf-editor :is(input, textarea, button) {
+  scroll-margin-block: var(--space-6) 160px;
+}
+
+.conf-bar button {
+  scroll-margin-block: 0;
+}

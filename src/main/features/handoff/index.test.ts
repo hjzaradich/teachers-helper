@@ -26,7 +26,6 @@ vi.mock('electron', () => ({
 
 const now = new Date(2027, 0, 6, 9);
 const REFUSED = { ok: false, message: 'That could not be done.' };
-const NOT_READY = { ok: false, message: 'This is not ready yet.' };
 const LOCKED = { ok: false, message: "Teacher's Helper is locked." };
 
 const rubric: Extract<Ask, { type: 'rubric-draft' }> = {
@@ -80,13 +79,15 @@ const outline = { topic: 'Osmosis', unit: '', classMinutes: 50, days: 1, misconc
 const questions = { unit: 'Cells', topic: '', hooks: 3, checkIns: 8, notes: '' };
 const slides = { type: 'slide-deck', unitId: null, outlineId: 'o', day: null, maxSlides: null, notes: '' };
 
-it.each([
-  ['an outline', { type: 'lesson-outline', unitId: null, input: outline, materialIds: ['m'] }],
-  ['questions', { type: 'question-set', unitId: null, input: questions }],
-  ['slides', slides],
-  ['a rubric', rubric],
-])('understands what is asked for %s', async (_, form) => {
-  expect(await ask('handoff:ask', { jobId: null, ask: form })).toEqual(NOT_READY);
+it.each<[string, object, object]>([
+  ['an outline', { type: 'lesson-outline', unitId: null, input: outline, materialIds: ['m'] }, {
+    ok: false, message: 'A file that you ticked is no longer in this unit. Ask without it, or put the file back and tick it again.',
+  }],
+  ['questions', { type: 'question-set', unitId: null, input: questions }, { ok: true, value: { jobId: expect.any(String) } }],
+  ['slides', slides, { ok: false, message: 'That outline is no longer there. Choose another one.' }],
+  ['a rubric', rubric, { ok: true, value: { jobId: expect.any(String) } }],
+])('understands what is asked for %s', async (_, form, answer) => {
+  expect(await ask('handoff:ask', { jobId: null, ask: form })).toEqual(answer);
 });
 
 it.each([
@@ -102,19 +103,17 @@ it.each([
   expect(await ask('handoff:ask', { jobId: null, ask: form })).toEqual(REFUSED);
 });
 
-it.each<[string, unknown]>([
-  ['handoff:preview', { jobIds: ['j'] }],
-  ['handoff:openFile', { jobId: 'j', name: 'a.pdf' }],
-  ['handoff:topicLabels', undefined],
-  ['handoff:showFolder', undefined],
-  ['handoff:showRequest', { batchId: '2027-01-06-k3f9x2ab' }],
-])('says that %s is not ready, and refuses what does not fit it', async (channel, payload) => {
-  expect(await ask(channel, payload)).toEqual(NOT_READY);
-  expect(await ask(channel, { more: 1 })).toEqual(REFUSED);
+it('gives the topics of the comment bank, and refuses what does not fit that', async () => {
+  expect(await ask('handoff:topicLabels', { unitId: null })).toEqual({ ok: true, value: [] });
+  for (const wrong of [undefined, { unitId: null, more: 1 }]) expect(await ask('handoff:topicLabels', wrong)).toEqual(REFUSED);
 });
 
 it.each<[string, unknown, string]>([
   ['handoff:askAgain', { jobId: 'j' }, 'That request is no longer there.'],
+  ['handoff:preview', { jobIds: ['j'] }, 'That request is no longer there.'],
+  ['handoff:openFile', { jobId: 'j', name: 'a.pdf' }, 'That request is no longer there.'],
+  ['handoff:showRequest', { batchId: '2027-01-06-k3f9x2ab' }, 'That request is no longer there.'],
+  ['handoff:showFolder', undefined, 'The hand-off folder is not there. Check that its disk is connected, or choose another folder in Settings.'],
   ['handoff:removeJob', { jobId: 'j' }, 'That request is no longer there.'],
   ['handoff:send', { jobIds: ['j'] }, 'That request is no longer there.'],
   ['handoff:importText', { text: '{}' }, 'This is not an answer from Claude that the app can use. Ask Claude to make it again.'],
@@ -144,7 +143,7 @@ it('shows the outbox, and whether the hand-off folder is there', async () => {
   expect(await ask('handoff:get')).toMatchObject({ ok: true, value: { ...empty, folderOk: false, outbox: [{ id: jobId, title: 'Lab report' }] } });
   mkdirSync(handoffDir);
   expect(await ask('handoff:get')).toMatchObject({ value: { folderOk: true } });
-  expect(await ask('handoff:getAsk', { jobId })).toEqual({ ok: true, value: rubric });
+  expect(await ask('handoff:getAsk', { jobId })).toEqual({ ok: true, value: { ask: rubric, files: [] } });
 });
 
 it('reads a draft with what deserves a second look, also after an edit that does not fit', async () => {
