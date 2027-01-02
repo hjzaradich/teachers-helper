@@ -14,6 +14,7 @@ import type { FeatureContext } from '../context';
 import { registerLibrary } from '.';
 import { FakeProcess } from './fake-index-process';
 import { saveCourse, saveUnit } from './library';
+import { LibraryFolder } from './library-folder';
 
 // Ends as soon as it is so. A busy machine can take seconds for what is a moment elsewhere.
 const SOON = { timeout: 10_000, interval: 5 };
@@ -83,6 +84,8 @@ let dir: string;
 let vault: Vault;
 let changed: string[][];
 let onDay: (today: string) => void;
+const mainWindow = { previewFile: (path: string) => previewed.push(path) };
+const focus = (window: object) => (appEvents.get('browser-window-focus') as (event: unknown, window: object) => void)({}, window);
 
 const ask = (channel: string, payload?: unknown) =>
   listeners.get(channel)!({ senderFrame: { url: 'app://bundle/index.html' } }, payload);
@@ -112,7 +115,7 @@ beforeEach(async () => {
     paths: resolvePaths(join(root, 'user'), join(root, 'documents')),
     settings: { get: () => ({ libraryDir: dir }) },
     onDay: (fn: typeof onDay) => (onDay = fn),
-    mainWindow: () => ({ previewFile: (path: string) => previewed.push(path) }),
+    mainWindow: () => mainWindow,
   } as unknown as FeatureContext, { settleMs: 60_000 }); // nothing here may pass because of the watch
 });
 afterEach(async () => {
@@ -244,19 +247,25 @@ it('names the folders a file is in as Finder does', async () => {
   ]);
 });
 
-it('looks again at a new day, when a window gets focus, and after another folder is chosen', async () => {
+it('looks again at a new day, when the main window gets focus, and after another folder is chosen', async () => {
   await get();
   put('Biology/Enzymes/notes.pdf');
   onDay('2027-01-04');
   await vi.waitFor(async () => expect((await get()).courses).toHaveLength(1), SOON);
   put('Art/Color/a.pdf');
-  appEvents.get('browser-window-focus')!();
+  focus(mainWindow);
   await vi.waitFor(async () => expect((await get()).courses).toHaveLength(2), SOON);
   dir = join(root, 'Other');
   put('Chemistry/Atoms/atoms.pdf');
   expect((await get()).courses.map((c) => [c.name, c.units[0].missing])).toEqual([
     ['Biology', true], ['Art', true], ['Chemistry', false],
   ]);
+});
+
+it('does not look when another window, such as the capture box, gets the focus', () => {
+  const looks = vi.spyOn(LibraryFolder.prototype, 'rescanSoon');
+  focus({});
+  expect(looks).not.toHaveBeenCalled();
 });
 
 /** A unit with one file, and a folder outside the library to add from. */

@@ -53,7 +53,8 @@ export interface IpcInvoke
   'backup:restore': [{ id: string; dir?: string; passcode: string }, UnlockResult];
   'backup:status': [void, BackupStatus];
   'settings:get': [void, Settings];
-  'settings:update': [Partial<Settings>, Settings];
+  /** Not the shortcut: capture:setShortcut tries it first. */
+  'settings:update': [Partial<Omit<Settings, 'shortcut'>>, Settings];
   'dialog:pickFolder': [{ title: string; defaultPath?: string }, string | null];
   'print:window': [void, void];
   'app:version': [void, string];

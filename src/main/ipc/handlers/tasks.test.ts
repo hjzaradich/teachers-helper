@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { generateRecoveryCode } from '../../crypto/recovery-code';
 import { resolvePaths } from '../../paths';
+import { keepDraft, readDraft } from '../../repos/drafts';
 import { Vault } from '../../vault/vault';
 import { configureIpc } from '../register';
 import { registerTaskHandlers } from './tasks';
@@ -85,4 +86,25 @@ it('takes a link to a student from a window', async () => {
   const id = await add({ title: 'Call back', link: { kind: 'student', id: 's' } });
   expect(await list()).toMatchObject([{ link: { kind: 'student', id: 's', title: 'Ana Ruiz' } }]);
   expect(await ask('tasks:update', { id, link: { kind: 'student', id: 's' } })).toMatchObject({ ok: true });
+});
+
+it('drops what was typed in the task form in the same step that adds the task', async () => {
+  vault.write((db) => {
+    db.run("INSERT INTO student(id,code,name,sort_name,created_at) VALUES('s','S1','Ana Ruiz','Ruiz, Ana','')");
+    keepDraft(db, 'people:task:s', '{"title":"Call back"}', now);
+  }, ['student', 'draft']);
+  const draft = () => vault.read((db) => readDraft(db, 'people:task:s'));
+  const link = { kind: 'student', id: 's' };
+  // A task that is refused leaves what she typed.
+  expect(await ask('tasks:add', { title: ' ', link })).toMatchObject({ ok: false });
+  expect(draft()).not.toBeNull();
+  // So does a task that did not come from that form.
+  await add({ title: 'Order yeast' });
+  expect(draft()).not.toBeNull();
+
+  const changed: string[][] = [];
+  vault.on('changed', (tables) => changed.push(tables));
+  await add({ title: 'Call back', link });
+  expect(draft()).toBeNull();
+  expect(changed).toEqual([['task', 'draft']]);
 });

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TimelineEntry } from '../../../shared/contract/people';
 import { practiceClasses } from '../../content/practice';
 import { Db } from '../../vault/db';
@@ -188,5 +188,47 @@ describe('scores', () => {
     db.transaction(() => deleteClass(db, first));
     db.transaction(() => deleteClass(db, second));
     expect(scores(ana)).toMatchObject([{ assignmentId: 'a1', classId: null, final: false }]);
+  });
+
+  it('reads the criteria and comments in as many queries for many assignments as for one', () => {
+    score('scored');
+    choose(0, 4);
+    comment('c1', 0, 'Clear steps');
+    const read = () => {
+      const all = vi.spyOn(db, 'all');
+      const found = scores(ana);
+      const queries = all.mock.calls.filter(([sql]) => /\b(criterion|level|comment_use)\b/.test(sql)).length;
+      all.mockRestore();
+      return { found, queries };
+    };
+    const one = read();
+
+    for (let n = 2; n <= 20; n++) {
+      const id = `a${n}`;
+      db.run("INSERT INTO assignment(id, title, day, created_at) VALUES(?, 'Quiz', '2027-01-05', ?)", [id, String(n + 100)]);
+      db.run('INSERT INTO assignment_class(assignment_id, class_id) VALUES(?, ?)', [id, first]);
+      const made = insertRubric(
+        db,
+        {
+          title: 'Quiz',
+          draft: false,
+          assignmentId: id,
+          criteria: [{ name: 'Answers', weight: 1, levels: [{ points: 4, description: 'All' }, { points: 1, description: 'One' }] }],
+        },
+        now,
+      ).criteria[0]!;
+      db.run('INSERT INTO criterion_score(student_id, criterion_id, level_id) VALUES(?, ?, ?)', [ana, made.id, made.levels.get(1)!]);
+      db.run("INSERT INTO score(assignment_id, student_id, status, late, updated_at) VALUES(?, ?, 'scored', 0, '')", [id, ana]);
+      db.run("INSERT INTO comment_use(id, student_id, assignment_id, text, at) VALUES(?, ?, ?, ?, '')", [`c${n}`, ana, id, id]);
+    }
+    const many = read();
+
+    expect(many.queries).toBe(one.queries);
+    // Each assignment still has its own rubric, level and comment.
+    expect(many.found).toHaveLength(20);
+    expect(many.found[0]).toEqual(one.found[0]);
+    for (const { assignmentId, percent, comments } of many.found.slice(1)) {
+      expect({ percent, comments }).toEqual({ percent: 25, comments: [{ criterion: null, text: assignmentId }] });
+    }
   });
 });

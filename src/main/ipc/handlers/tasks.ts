@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { setFormDraft } from '../../features/people/form-drafts';
 import { addTask, deleteTask, listTasks, setTaskDone, setTaskStarred, updateTask } from '../../repos/tasks';
 import type { Clock } from '../../vault/snapshots';
 import type { Vault } from '../../vault/vault';
@@ -19,7 +20,19 @@ export function registerTaskHandlers(vault: Vault, clock: Clock): void {
   handle(
     'tasks:add',
     z.strictObject({ title: z.string(), ...FIELDS }),
-    (input) => vault.write((db) => addTask(db, input, clock.now()), TABLES),
+    (input) => {
+      // A task about a student comes from the form on their page, which keeps what is typed in it.
+      const studentId = input.link?.kind === 'student' ? input.link.id : null;
+      return vault.write(
+        (db) => {
+          const added = addTask(db, input, clock.now());
+          // In the same step, so that the task is never there with its draft.
+          if (studentId !== null) setFormDraft(db, { form: 'task', studentId, fields: null }, clock.now());
+          return added;
+        },
+        studentId === null ? TABLES : [...TABLES, 'draft'],
+      );
+    },
     UNLOCKED,
   );
   handle(

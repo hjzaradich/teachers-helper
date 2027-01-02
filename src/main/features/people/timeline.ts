@@ -75,12 +75,14 @@ interface ScoredClass {
 
 function scores(db: Db, studentId: string): Dated[] {
   const seen = new Set<string>();
-  const rows = [SCORED_CLASSES, WORK_WITHOUT_CLASS].flatMap((sql) => db.all<ScoredClass>(sql, [studentId]));
+  const rows = [SCORED_CLASSES, WORK_WITHOUT_CLASS]
+    .flatMap((sql) => db.all<ScoredClass>(sql, [studentId]))
+    .filter(({ assignmentId }) => !seen.has(assignmentId) && seen.add(assignmentId));
+  const rubrics = rubricsOf(db, [...seen], studentId);
+  const allComments = commentsOf(db, studentId);
   return rows.flatMap((row) => {
-    if (seen.has(row.assignmentId)) return [];
-    seen.add(row.assignmentId);
-    const { criteria, chosen } = rubricOf(db, row.assignmentId, studentId);
-    const comments = commentsOf(db, row.assignmentId, studentId);
+    const { criteria, chosen } = rubrics.get(row.assignmentId) ?? { criteria: [], chosen: {} };
+    const comments = allComments.get(row.assignmentId) ?? [];
     const late = row.late !== 0;
     if (row.status === 'open' && !late && comments.length === 0 && Object.keys(chosen).length === 0) return [];
     const entry: Score = {
@@ -99,39 +101,65 @@ function scores(db: Db, studentId: string): Dated[] {
   });
 }
 
-/** The rubric of an assignment, and the level this student has for each criterion that has one. */
-function rubricOf(db: Db, assignmentId: string, studentId: string) {
-  const criteria: Criterion[] = db
-    .all<Omit<Criterion, 'levels'>>(
-      `SELECT criterion.id, criterion.name, weight FROM criterion JOIN rubric ON rubric.id = criterion.rubric_id
-       WHERE rubric.assignment_id = ? ORDER BY criterion.position, criterion.rowid`,
-      [assignmentId],
-    )
-    .map((criterion) => ({
-      ...criterion,
-      levels: db.all<Criterion['levels'][number]>(
-        'SELECT id, points, description FROM level WHERE criterion_id = ? ORDER BY points DESC',
-        [criterion.id],
-      ),
-    }));
-  const chosen: Record<string, string> = {};
-  for (const { id } of criteria) {
-    const found = db.get<{ levelId: string }>(
-      'SELECT level_id AS levelId FROM criterion_score WHERE student_id = ? AND criterion_id = ?',
-      [studentId, id],
-    );
-    if (found) chosen[id] = found.levelId;
-  }
-  return { criteria, chosen };
+interface Rubric {
+  criteria: Criterion[];
+  /** The level this student has for each criterion that has one. */
+  chosen: Record<string, string>;
 }
 
-/** In the order of the criteria, then those about the whole work. */
-function commentsOf(db: Db, assignmentId: string, studentId: string): Score['comments'] {
-  return db.all<Score['comments'][number]>(
-    `SELECT criterion.name AS criterion, comment_use.text FROM comment_use
+// One row for each level, or one without a level for a criterion that has none.
+const LEVELS = `
+  SELECT rubric.assignment_id AS assignmentId, criterion.id AS criterionId, criterion.name, criterion.weight,
+    level.id AS levelId, level.points, level.description, criterion_score.level_id AS chosenId
+  FROM rubric
+  JOIN criterion ON criterion.rubric_id = rubric.id
+  LEFT JOIN level ON level.criterion_id = criterion.id
+  LEFT JOIN criterion_score ON criterion_score.criterion_id = criterion.id AND criterion_score.student_id = ?
+  WHERE rubric.assignment_id IN (SELECT value FROM json_each(?))
+  ORDER BY criterion.position, criterion.rowid, level.points DESC`;
+
+interface LevelRow {
+  assignmentId: string;
+  criterionId: string;
+  name: string;
+  weight: number;
+  levelId: string | null;
+  points: number;
+  description: string;
+  chosenId: string | null;
+}
+
+/** The rubrics of these assignments, read all at once. */
+function rubricsOf(db: Db, assignmentIds: string[], studentId: string): Map<string, Rubric> {
+  const rubrics = new Map<string, Rubric>();
+  const criteria = new Map<string, Criterion>();
+  for (const row of db.all<LevelRow>(LEVELS, [studentId, JSON.stringify(assignmentIds)])) {
+    const rubric = rubrics.get(row.assignmentId) ?? { criteria: [], chosen: {} };
+    rubrics.set(row.assignmentId, rubric);
+    let criterion = criteria.get(row.criterionId);
+    if (!criterion) {
+      criterion = { id: row.criterionId, name: row.name, weight: row.weight, levels: [] };
+      criteria.set(row.criterionId, criterion);
+      rubric.criteria.push(criterion);
+      if (row.chosenId !== null) rubric.chosen[row.criterionId] = row.chosenId;
+    }
+    if (row.levelId !== null) criterion.levels.push({ id: row.levelId, points: row.points, description: row.description });
+  }
+  return rubrics;
+}
+
+/** By assignment. In the order of the criteria, then those about the whole work. */
+function commentsOf(db: Db, studentId: string): Map<string, Score['comments']> {
+  const rows = db.all<Score['comments'][number] & { assignmentId: string }>(
+    `SELECT comment_use.assignment_id AS assignmentId, criterion.name AS criterion, comment_use.text FROM comment_use
      LEFT JOIN criterion ON criterion.id = comment_use.criterion_id
-     WHERE comment_use.student_id = ? AND comment_use.assignment_id = ?
+     WHERE comment_use.student_id = ?
      ORDER BY criterion.position IS NULL, criterion.position, comment_use.rowid`,
-    [studentId, assignmentId],
+    [studentId],
   );
+  const comments = new Map<string, Score['comments']>();
+  for (const { assignmentId, ...comment } of rows) {
+    comments.set(assignmentId, [...(comments.get(assignmentId) ?? []), comment]);
+  }
+  return comments;
 }
