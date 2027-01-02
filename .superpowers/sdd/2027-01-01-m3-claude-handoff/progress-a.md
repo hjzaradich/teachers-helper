@@ -41,3 +41,8 @@ Branch: `claude/project-thread-j8gchd`, from `claude/project-thread-s839ru` (295
 - Task A2: complete (49258da..30a0c76; fix round 1, re-reviewed). Two minors go along with A3: a text kept from before an earlier change of unit is still taken for typing, and a refusal stays when she comes from another unit.
 - RA11: with the joining session's leave, A3 changes `handoff:getAsk` to `{ ask, files: { materialId, name, complete }[] }`.
 - Task A3: built (fb53fb7..509ecd1), in review. Ruling RA12: its review also looks at how the track's three tasks fit together, instead of a separate review of the whole track — the owner asked to save usage, each task has had its own review, and the milestone has a whole-branch review at the end — costs a finding that comes later.
+- Task A3: complete (fb53fb7..509ecd1, approved; small points 324b0e8, read through by the track's session). Full unit suite and the ask, ask-outline, ask-more, claude-shell and handoff-loop files passed at 509ecd1; after 324b0e8 lint, typecheck, the hand-off unit tests and the three ask files.
+- Minors (deferred): a refusal that arrives after she opened the form from another unit shows on that unit's form, with the first unit's ticks gone; `Day n: title` is put together in two places (`SlidesForm.tsx`, `ask-preview.ts`) and could be one helper in `src/shared`.
+- For the joining session, besides the points above: slides take `lesson_outline.content` as the last whole version, so unfinished edits must stay in `draft`; line 336 of the plan still has the old `getAsk`; `useQuery` has no way to ask nothing. The `handoff:getAsk` point above is done (RA11).
+
+Tracks' tasks A1 to A3 are done. A4 waits until the joining session says to start, after F4.
