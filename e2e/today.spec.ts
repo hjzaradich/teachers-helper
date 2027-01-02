@@ -1,5 +1,5 @@
 import type { ElectronApplication, Page } from '@playwright/test';
-import { addTask, completeFirstRun, expect, failWith, goTo, mainWindow, setNow, test, unlock } from './fixtures';
+import { addTask, captureReady, completeFirstRun, expect, failWith, goTo, mainWindow, setNow, test, unlock } from './fixtures';
 
 const SORRY = 'Something went wrong. Try again.';
 
@@ -118,8 +118,9 @@ test('an older answer never replaces a newer one, and the list is read only when
 
 test('the date moves on at midnight and when she comes back to the window', async ({ launchApp }) => {
   const ctx = await launchApp();
-  const { page } = ctx;
+  const { app, page } = ctx;
   await completeFirstRun(ctx, 'correct horse');
+  await captureReady(app);
   await page.clock.install({ time: new Date(2027, 0, 8, 23, 58) });
   await page.reload();
   await expect(page.getByText('Friday, January 8')).toBeVisible();

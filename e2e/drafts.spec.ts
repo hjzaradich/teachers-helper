@@ -6,7 +6,7 @@ import type { LabContent } from '../src/shared/content-formats';
 import type { Draft, DraftInfo } from '../src/shared/contract/handoff';
 import { sampleLab, sampleResult } from '../src/main/handoff/fixtures';
 import { RESULT_MAX_BYTES, requestSchema, resultFileName, type HandoffResult } from '../src/main/handoff/formats';
-import { completeFirstRun, expect, goTo, setNow, test, unlock } from './fixtures';
+import { captureReady, completeFirstRun, expect, goTo, setNow, test, unlock } from './fixtures';
 
 const PASSCODE = 'correct horse';
 const MARKUP = '<b>Look</b> at [step 2](https://example.com) first.';
@@ -542,8 +542,9 @@ for (const { type, channel, address, link, gone } of [
 
 test('the clock goes on while the list is open', async ({ launchApp, documentsDir }) => {
   const ctx = await launchApp(); await completeFirstRun(ctx, PASSCODE);
-  const { page } = ctx;
+  const { app, page } = ctx;
   await send(page, documentsDir, 'Foam');
+  await captureReady(app);
   await page.clock.install();
   await goTo(page, 'Claude drafts');
   await expect(section(page, 'Waiting for Claude')).toContainText('Sent just now.');
