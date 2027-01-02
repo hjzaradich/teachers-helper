@@ -70,3 +70,12 @@ Copied from the milestone's ledgers when it was finished on 2027-01-02. The ledg
 - PC4 Ruling: places in `leftOut` count from 0, as positions in the draft's JSON do.
 - Ruling: approving, moving, adding and removing days and parts are all in the editors, more than the plan names — an answer can have a day or slide too few — costs nothing if wrong.
 - Ruling: a written answer comes back when the last choice goes, but not after she has left the page, and the page says so — keeping it for good would need a place in the format, which stays at version 1 — costs her a retyped answer in a rare case.
+
+## Seen once, cause not found
+
+On 2027-01-02 two full-app tests failed once each on GitHub, in the same run (53304712867). Both passed in the runs before and after it. Neither could be repeated.
+
+- Linux, `bridge.spec.ts`: adding a task was refused with "Something went wrong. Try again.", which stands for an error that the app did not expect. 500 tries in the app and 316,000 straight to the database went well. It could be a fault in the app.
+- Mac, `samples.spec.ts`: an attached PDF did not show within five seconds. 80 tries on Linux went well. It could be a slow machine.
+
+The app's log was lost both times. A failing test now prints it, so read it first if either comes back.
