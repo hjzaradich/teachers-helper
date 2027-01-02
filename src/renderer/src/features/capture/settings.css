@@ -1,0 +1,8 @@
+.capture-taken {
+  margin: var(--space-3) 0 0;
+  color: var(--error);
+}
+
+.capture-shortcut {
+  margin: var(--space-3) 0;
+}

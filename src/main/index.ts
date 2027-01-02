@@ -1,11 +1,20 @@
 import { app, Menu, powerMonitor, session, type BrowserWindow } from 'electron';
 import path from 'node:path';
+import { DEFAULT_SHORTCUT } from '../shared/capture/shortcut';
 import { atMost } from './at-most';
+import { classViewState } from './class-view-state';
 import { keepBackups } from './backup-schedule';
 import { DayWatch } from './day';
+import { registerCapture } from './features/capture';
+import { CaptureShortcut } from './features/capture/shortcut';
+import { registerClassView } from './features/class-view';
+import { registerConference } from './features/conference';
 import type { FeatureContext } from './features/context';
+import { registerGrading } from './features/grading';
 import { registerLabs } from './features/labs';
 import { registerLibrary } from './features/library';
+import { registerPeople } from './features/people';
+import { registerSamples } from './features/samples';
 import { registerToday } from './features/today';
 import { registerBackupHandlers } from './ipc/handlers/backup';
 import { registerExportHandlers } from './ipc/handlers/export';
@@ -18,14 +27,25 @@ import { Printer } from './printing/printer';
 import { SafeQuit } from './quit';
 import { SaveStatus } from './save-status';
 import { registerAppScheme, serveAppBundle } from './security/app-protocol';
+import { appSession } from './security/app-session';
 import { AutoLock } from './security/auto-lock';
 import { installNetworkBlock, restrictChromiumNetworking } from './security/network-block';
 import { refusePermissions } from './security/permissions';
 import { SettingsStore } from './settings';
-import { idleSecondsOverride, nowOverride, onPrintSample, onSetNow, testHooks, testMigrations } from './test-hooks';
+import {
+  idleSecondsOverride,
+  nowOverride,
+  onCapture,
+  onPrintSample,
+  onSetNow,
+  testHooks,
+  testMigrations,
+} from './test-hooks';
+import { Attachments, sweepAttachments } from './vault/attachments';
 import { BACKUP_LIMIT_MS, Backups } from './vault/backup';
 import { Vault } from './vault/vault';
 import { buildAppMenu } from './windows/app-menu';
+import { CaptureWindow } from './windows/capture-window';
 import { bringForward, createMainWindow, hideWindow } from './windows/main-window';
 import { createTray } from './windows/tray';
 
@@ -39,13 +59,23 @@ restrictChromiumNetworking();
 
 // No window is made until pages can be served and the network is shut.
 const ready = app.whenReady().then(() => {
-  serveAppBundle(path.join(__dirname, '../renderer'));
-  installNetworkBlock(session.defaultSession);
-  refusePermissions(session.defaultSession);
+  const windows = appSession();
+  serveAppBundle(windows.protocol, path.join(__dirname, '../renderer'));
+  // No window uses the default session, but the main process can still send requests through it.
+  for (const each of [windows, session.defaultSession]) {
+    installNetworkBlock(each);
+    refusePermissions(each);
+  }
 });
 
 // Brings the window forward, making it first if there is none.
-async function showMainWindow(settings: SettingsStore, backups: Backups, saveStatus: SaveStatus, safeQuit: SafeQuit) {
+async function showMainWindow(
+  settings: SettingsStore,
+  backups: Backups,
+  saveStatus: SaveStatus,
+  safeQuit: SafeQuit,
+  loaded: () => void,
+) {
   await ready;
   if (mainWindow) return bringForward(mainWindow);
   mainWindow = createMainWindow({ settings, mayClose: () => safeQuit.isReady() });
@@ -54,6 +84,7 @@ async function showMainWindow(settings: SettingsStore, backups: Backups, saveSta
   mainWindow.webContents.on('did-finish-load', () => {
     if (saveStatus.hasProblem()) saveStatus.tell();
     if (backups.status().lastError) tellBackupFailed();
+    loaded();
   });
 }
 
@@ -65,7 +96,7 @@ function start() {
     backupDir: paths.defaultBackupDir,
     handoffDir: paths.defaultHandoffDir,
     autoLockMinutes: 15,
-    shortcut: 'Control+Alt+N',
+    shortcut: DEFAULT_SHORTCUT,
     windowBounds: null,
     reminderTime: '07:30',
   });
@@ -93,7 +124,7 @@ function start() {
   const open = () => {
     // Locked for a quit: the window still shows what was open, and is about to go.
     if (safeQuit.isQuitting() && vault.state() !== 'unlocked') return;
-    void showMainWindow(settings, backups, saveStatus, safeQuit);
+    void showMainWindow(settings, backups, saveStatus, safeQuit, makeCaptureWindow);
   };
   const safeQuit: SafeQuit = new SafeQuit({
     vault,
@@ -112,15 +143,45 @@ function start() {
     if (!(await safeQuit.lockVault())) open();
   };
 
+  const classView = classViewState();
+  const lockHolds: (() => boolean)[] = [];
+  // What New note and the capture shortcut do.
+  const newNote = () => {
+    // Not during first run, on the projector, or when the app is about to go.
+    if (vault.state() === 'none' || classView.isOn() || safeQuit.isQuitting()) return;
+    void ready.then(() => captureWindow.show());
+  };
+  const captureWindow = new CaptureWindow({
+    isLocked: () => vault.state() !== 'unlocked',
+    isQuitting: () => safeQuit.isQuitting(),
+    mayClose: () => safeQuit.isReady(),
+  });
+  // After the main window, so that the app starts as fast as without it. Not needed during first run.
+  const makeCaptureWindow = () => {
+    if (vault.state() !== 'none') captureWindow.make();
+  };
+  vault.on('state', (state) => (state === 'locked' ? captureWindow.locked() : makeCaptureWindow()));
+  // A box that is open may hold a name or a note. What is typed in it stays for the next time.
+  classView.onChange((on) => on && captureWindow.hide());
+  const pressShortcut = () => (captureWindow.isShown() ? captureWindow.hide() : newNote());
+  const captureShortcut = new CaptureShortcut({ settings, press: pressShortcut });
+  app.on('will-quit', () => captureShortcut.stop());
+  onCapture({
+    shortcut: pressShortcut,
+    picture: async () => (await captureWindow.current()!.webContents.capturePage()).toPNG().toString('base64'),
+  });
+
   const isUnlocked = () => vault.state() === 'unlocked';
   const days = new DayWatch({ now: clock.now, isUnlocked });
   onSetNow(() => days.look());
+  const attachments = new Attachments({ dir: paths.attachmentsDir });
+  days.onDay(() => void sweepAttachments(vault, attachments, clock.now()));
 
   configureIpc({ isUnlocked });
-  registerVaultHandlers(vault, lock);
+  registerVaultHandlers({ vault, lock, backups, backUpNow: () => backUp('manual'), holdQuit });
   registerSettingsHandlers(settings, backupDirChosen);
   registerTaskHandlers(vault, clock);
-  registerExportHandlers(vault, holdQuit);
+  registerExportHandlers({ vault, attachments }, holdQuit);
   registerBackupHandlers({
     vault,
     backups,
@@ -140,21 +201,49 @@ function start() {
     paths,
     printer,
     backups,
+    holdQuit,
     onDay: (fn) => days.onDay(fn),
     mainWindow: () => mainWindow,
     openMainWindow: open,
+    attachments,
+    classView,
+    holdLock: (fn) => void lockHolds.push(fn),
   };
   registerToday(features);
   registerLibrary(features);
   registerLabs(features);
+  registerPeople(features);
+  registerCapture(features, {
+    shortcut: captureShortcut,
+    hide: () => captureWindow.hide(),
+    fit: (page, height) => captureWindow.fit(page, height),
+  });
+  registerClassView(features);
+  registerGrading(features);
+  registerSamples(features);
+  registerConference(features);
   tellWindows(vault, days, saveStatus, safeQuit);
   days.start();
   app.on('will-quit', () => days.stop());
   app.on('before-quit', (event) => safeQuit.beforeQuit(event));
   void ready.then(() => {
-    lockWhenAway(vault, settings, safeQuit);
+    lockWhenAway(vault, settings, safeQuit, () => lockHolds.some((holds) => holds()));
     Menu.setApplicationMenu(Menu.buildFromTemplate(buildAppMenu({ lock, quit })));
-    vault.on('state', createTray(trayIconFile(), vault.state(), { open, lock, quit }));
+    captureShortcut.start();
+    const showInTray = createTray(trayIconFile(), vault.state(), {
+      open,
+      newNote,
+      lock,
+      quit,
+      isClassView: classView.isOn,
+      takenShortcut: () => {
+        const { shortcut, shortcutTaken } = captureShortcut.state();
+        return shortcutTaken ? shortcut : null;
+      },
+    });
+    vault.on('state', showInTray);
+    classView.onChange(() => showInTray(vault.state()));
+    captureShortcut.onChange(() => showInTray(vault.state()));
   });
   app.on('second-instance', open);
   app.on('activate', open); // a click on the Dock icon
@@ -191,11 +280,12 @@ function tellSaveStatus(warning: string | null) {
 const tellBackupFailed = () => broadcast('backup:error', { message: NO_BACKUP });
 
 // Locks on idle, sleep and screen lock. Must wait until the app is ready.
-function lockWhenAway(vault: Vault, settings: SettingsStore, safeQuit: SafeQuit) {
+function lockWhenAway(vault: Vault, settings: SettingsStore, safeQuit: SafeQuit, isHeld: () => boolean) {
   const autoLock = new AutoLock({
     getIdleSeconds: () => idleSecondsOverride() ?? powerMonitor.getSystemIdleTime(),
     getMinutes: () => settings.get().autoLockMinutes,
     isUnlocked: () => vault.state() === 'unlocked',
+    isHeld,
     // Not the `lock` that brings the window forward on a failure: that would show data while she is away.
     // A failure leaves the vault unlocked, so a later poll tries again.
     lock: () => void safeQuit.lockVault(),

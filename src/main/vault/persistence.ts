@@ -48,6 +48,16 @@ export class Persistence {
     return save;
   }
 
+  /** Runs a step that replaces the data file itself. No save runs meanwhile, and later ones wait for it. */
+  alone<T>(step: () => Promise<T>): Promise<T> {
+    const result = this.lastSave.then(step);
+    this.lastSave = result.then(
+      () => {},
+      () => {},
+    );
+    return result;
+  }
+
   private async save(forceSnapshot: boolean): Promise<void> {
     this.clearTimer();
     if (this.unsaved) {

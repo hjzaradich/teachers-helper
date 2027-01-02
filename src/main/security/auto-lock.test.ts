@@ -4,6 +4,7 @@ import { AutoLock } from './auto-lock';
 let idle: number;
 let minutes: number;
 let unlocked: boolean;
+let held: boolean;
 let lock: ReturnType<typeof vi.fn<() => void>>;
 let auto: AutoLock;
 
@@ -12,8 +13,9 @@ beforeEach(() => {
   idle = 0;
   minutes = 15;
   unlocked = true;
+  held = false;
   lock = vi.fn<() => void>();
-  auto = new AutoLock({ getIdleSeconds: () => idle, getMinutes: () => minutes, isUnlocked: () => unlocked, lock });
+  auto = new AutoLock({ getIdleSeconds: () => idle, getMinutes: () => minutes, isUnlocked: () => unlocked, isHeld: () => held, lock });
   auto.start();
 });
 
@@ -61,6 +63,17 @@ describe('AutoLock', () => {
   it('owes no lock for an event that arrives while locked', () => {
     unlocked = false; auto.onSystemEvent('suspend');
     unlocked = true; vi.advanceTimersByTime(60_000); expect(lock).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits with an idle lock while something holds it, and no longer', () => {
+    held = true; idle = 5000; vi.advanceTimersByTime(60_000); expect(lock).not.toHaveBeenCalled();
+    held = false; vi.advanceTimersByTime(10_000); expect(lock).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not wait with a sleep or screen lock, nor with trying one again', () => {
+    held = true;
+    auto.onSystemEvent('suspend'); expect(lock).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(10_000); expect(lock).toHaveBeenCalledTimes(2);
   });
 
   it('stops polling when stopped', () => {

@@ -152,17 +152,28 @@ export function dueSource(vault: FeatureContext['vault'], clock: Clock): Reminde
   };
 }
 
+/** In class view a reminder names nothing, about a student or not: it can come up on the projector. */
+export const unnamedInClassView =
+  (whatIsDue: ReminderOptions['whatIsDue'], classView: FeatureContext['classView']): ReminderOptions['whatIsDue'] =>
+  (today) => {
+    const due = whatIsDue(today);
+    return classView.isOn() && due !== null && due !== 'locked' ? (due.count > 0 ? 'locked' : null) : due;
+  };
+
 /**
- * Puts a text up as a notification of the Mac's. A click on it opens the window. A lock takes away the
- * ones that name something, which would otherwise stay in Notification Center.
+ * Puts a text up as a notification of the Mac's. A click on it opens the window. A lock, and class view,
+ * take away the ones that name something, which would otherwise stay in Notification Center.
  */
-export function notifier(open: () => void, vault: FeatureContext['vault']): (text: string) => void {
+export function notifier(
+  open: () => void,
+  vault: FeatureContext['vault'],
+  classView: FeatureContext['classView'],
+): (text: string) => void {
   // Kept, because the click of one that has been collected is lost.
   const kept = new Map<Notification, { names: boolean }>();
   let warned = false;
-  vault.on('state', (state) => {
-    if (state !== 'locked') return;
-    // A failure here must not keep the windows from hearing of the lock.
+  const takeAway = () => {
+    // A failure here must not keep the windows from hearing of the lock, or class view from starting.
     try {
       for (const [notification, { names }] of kept) {
         if (!names) continue;
@@ -172,7 +183,9 @@ export function notifier(open: () => void, vault: FeatureContext['vault']): (tex
     } catch (error) {
       console.error('A reminder could not be taken away', error);
     }
-  });
+  };
+  vault.on('state', (state) => state === 'locked' && takeAway());
+  classView.onChange((on) => on && takeAway());
   return (body) => {
     const title = app.getName();
     if (testHooks) {
@@ -192,12 +205,12 @@ export function notifier(open: () => void, vault: FeatureContext['vault']): (tex
 }
 
 // Called once, at start-up.
-export function registerReminders({ vault, clock, settings, openMainWindow }: FeatureContext): void {
+export function registerReminders({ vault, clock, settings, openMainWindow, classView }: FeatureContext): void {
   const reminders = new Reminders({
     now: () => clock.now(),
     getTime: () => settings.get().reminderTime,
-    whatIsDue: dueSource(vault, clock),
-    show: notifier(openMainWindow, vault),
+    whatIsDue: unnamedInClassView(dueSource(vault, clock), classView),
+    show: notifier(openMainWindow, vault, classView),
   });
   reminders.start();
   app.on('will-quit', () => reminders.stop());

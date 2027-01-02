@@ -5,6 +5,9 @@ function assertKnown(channels: object, channel: string): void {
   if (!Object.hasOwn(channels, channel)) throw new Error('Unknown channel');
 }
 
+// Every list on a screen listens for changes, which is more than the ten that Node takes for a leak.
+ipcRenderer.setMaxListeners(50);
+
 // window.th is the only way a page reaches the main process.
 const bridge: ThBridge = {
   async invoke(channel, req) {

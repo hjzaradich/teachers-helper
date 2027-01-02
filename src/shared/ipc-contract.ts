@@ -1,15 +1,30 @@
+import { CAPTURE_CHANNELS, type CaptureInvoke } from './contract/capture';
+import { CLASS_VIEW_CHANNELS, type ClassViewInvoke } from './contract/class-view';
+import { CONFERENCE_CHANNELS, type ConferenceInvoke } from './contract/conference';
+import { GRADING_CHANNELS, type GradingInvoke } from './contract/grading';
 import { LABS_CHANNELS, type LabsInvoke } from './contract/labs';
 import { LIBRARY_CHANNELS, type LibraryInvoke } from './contract/library';
+import { PEOPLE_CHANNELS, type PeopleInvoke } from './contract/people';
+import { SAMPLES_CHANNELS, type SamplesInvoke } from './contract/samples';
 import { TODAY_CHANNELS, type TodayInvoke } from './contract/today';
 import type { BackupInfo, BackupStatus, Settings, Task, TaskLink, UnlockResult, VaultStatus } from './types';
 
 /**
  * What a window can ask of the main process: channel → [request, response].
- * The channels of the day-one tools are in `contract/`.
+ * The channels of the day-one and student tools are in `contract/`.
  */
-export interface IpcInvoke extends TodayInvoke, LibraryInvoke, LabsInvoke {
+export interface IpcInvoke
+  extends TodayInvoke,
+    LibraryInvoke,
+    LabsInvoke,
+    PeopleInvoke,
+    CaptureInvoke,
+    ClassViewInvoke,
+    GradingInvoke,
+    SamplesInvoke,
+    ConferenceInvoke {
   'vault:status': [void, VaultStatus];
-  /** Makes up a code. Nothing is stored until vault:create or vault:changeRecoveryCode. */
+  /** Makes up a code. Nothing is stored until vault:create, vault:changeRecoveryCode or vault:renewKeys. */
   'vault:newRecoveryCode': [void, { recoveryCode: string }];
   'vault:create': [{ passcode: string; recoveryCode: string }, void];
   'vault:unlock': [{ passcode: string }, UnlockResult];
@@ -21,6 +36,14 @@ export interface IpcInvoke extends TodayInvoke, LibraryInvoke, LabsInvoke {
   'vault:checkPasscode': [{ passcode: string }, { ok: boolean }];
   /** `ok` is false if the passcode is wrong. Only while unlocked. */
   'vault:changeRecoveryCode': [{ passcode: string; recoveryCode: string }, { ok: boolean }];
+  /**
+   * New keys, for when someone may know the old passcode. `ok` is false if `current` is wrong. Only
+   * while unlocked. `backupNote` says which older copies are still there, or that there is no new backup: the keys have changed then too.
+   */
+  'vault:renewKeys': [
+    { current: string; next: string; recoveryCode: string; deleteOldBackups: boolean },
+    { ok: boolean; backupNote?: string },
+  ];
   'vault:recoverOptions': [void, { id: string; takenAt: string }[]];
   'vault:recoverFrom': [{ id: string; passcode: string }, UnlockResult];
   /** Without `dir`, the backup folder in the settings. */
@@ -30,15 +53,20 @@ export interface IpcInvoke extends TodayInvoke, LibraryInvoke, LabsInvoke {
   'backup:restore': [{ id: string; dir?: string; passcode: string }, UnlockResult];
   'backup:status': [void, BackupStatus];
   'settings:get': [void, Settings];
-  'settings:update': [Partial<Settings>, Settings];
+  /** Not the shortcut: capture:setShortcut tries it first. */
+  'settings:update': [Partial<Omit<Settings, 'shortcut'>>, Settings];
   'dialog:pickFolder': [{ title: string; defaultPath?: string }, string | null];
   'print:window': [void, void];
   'app:version': [void, string];
   /** Only checks. Unlike vault:unlock it can never open the vault. */
-  /** Writes everything, unencrypted, into a new folder in `targetDir`. */
+  /**
+   * Writes everything, unencrypted, into a new folder in `targetDir`. 'locked': a lock ended it, and the
+   * folder is gone. 'left-behind': it was ended, and what was written could not be removed.
+   */
   'export:all': [
     { passcode: string; targetDir: string },
-    { ok: true; path: string; fileCount: number } | { ok: false; reason: 'wrong-passcode' | 'write-failed' },
+    | { ok: true; path: string; fileCount: number }
+    | { ok: false; reason: 'wrong-passcode' | 'write-failed' | 'locked' | 'left-behind' },
   ];
   /** Shows the newest export of this run in Finder. A window cannot say which folder. */
   'export:reveal': [void, void];
@@ -57,12 +85,16 @@ export interface IpcInvoke extends TodayInvoke, LibraryInvoke, LabsInvoke {
 /** What the main process tells every window. */
 export interface IpcEvents {
   'vault:state': VaultStatus;
+  /** After vault:renewKeys has changed the keys, and before it goes on to the backups. */
+  'vault:keysChanged': null;
   'data:changed': { tables: string[] };
   'save:error': { message: string };
   'save:ok': null;
   'backup:error': { message: string };
   /** After every backup, whether it worked or not. */
   'backup:changed': null;
+  /** The timer that was to end at this moment, as `classView:timer` was given it, has ended. */
+  'classView:timeUp': { endsAt: string };
 }
 
 // The preload refuses any channel not listed here. The types make a missing one a compile error.
@@ -76,6 +108,7 @@ export const INVOKE_CHANNELS: Record<keyof IpcInvoke, true> = {
   'vault:changePasscode': true,
   'vault:checkPasscode': true,
   'vault:changeRecoveryCode': true,
+  'vault:renewKeys': true,
   'vault:recoverOptions': true,
   'vault:recoverFrom': true,
   'backup:list': true,
@@ -98,15 +131,23 @@ export const INVOKE_CHANNELS: Record<keyof IpcInvoke, true> = {
   ...TODAY_CHANNELS,
   ...LIBRARY_CHANNELS,
   ...LABS_CHANNELS,
+  ...PEOPLE_CHANNELS,
+  ...CAPTURE_CHANNELS,
+  ...CLASS_VIEW_CHANNELS,
+  ...GRADING_CHANNELS,
+  ...SAMPLES_CHANNELS,
+  ...CONFERENCE_CHANNELS,
 };
 
 export const EVENT_CHANNELS: Record<keyof IpcEvents, true> = {
   'vault:state': true,
+  'vault:keysChanged': true,
   'data:changed': true,
   'save:error': true,
   'save:ok': true,
   'backup:error': true,
   'backup:changed': true,
+  'classView:timeUp': true,
 };
 
 /** How an answer travels. An error is only a sentence for the person, never a stack trace. */

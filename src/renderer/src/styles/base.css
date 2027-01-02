@@ -41,6 +41,18 @@ p {
   margin: 0 0 var(--space-4);
 }
 
+/* Read out, and not shown. */
+.read-out {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 a {
   color: var(--link);
 }
@@ -201,6 +213,7 @@ kbd {
   margin: 0;
   padding: var(--space-2) var(--space-6);
   border-bottom: 1px solid var(--line);
+  border-radius: 0;
   background: var(--notice);
   color: var(--on-notice);
 }
@@ -295,6 +308,10 @@ kbd {
   color: var(--ink-quiet);
 }
 
+.palette .practice-note {
+  margin: var(--space-1) 0;
+}
+
 /* Something to answer first */
 
 .question {
@@ -332,6 +349,14 @@ kbd {
 /* The way back, above the title of a screen inside an area. */
 .screen .back {
   margin-bottom: var(--space-2);
+}
+
+/* On every screen that shows made-up students. */
+.practice-note {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius);
+  background: var(--notice);
+  color: var(--on-notice);
 }
 
 /* Says that a starter is hers to check. */

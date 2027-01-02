@@ -128,3 +128,8 @@ it('does not log a missing or damaged file as unreadable', () => {
   expect(log).not.toHaveBeenCalled();
   log.mockRestore();
 });
+
+it('takes no shortcut from a screen, as capture:setShortcut checks it, but reads it from the file', () => {
+  expect(settingsPatchSchema.safeParse({ shortcut: 'Control+Alt+J' }).success).toBe(false);
+  expect(settingsPatchSchema.safeParse({ autoLockMinutes: 20 }).success).toBe(true);
+});

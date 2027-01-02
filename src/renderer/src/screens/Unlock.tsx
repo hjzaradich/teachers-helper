@@ -15,6 +15,9 @@ const WRONG_RECOVERY_CODE = 'That recovery code is not right.';
 const NEWER_VERSION =
   "This data was last opened by a newer version of Teacher's Helper. Install the newest version to open it.";
 
+const UNFINISHED =
+  'The app was closed in the middle of changing your passcode or restoring a backup. If your passcode is said to be wrong, try the other one: the old one or the new one. The same goes for your recovery code.';
+
 type Damage = 'corrupt' | 'keys-unusable';
 
 const DAMAGED: Record<Damage, string> = {
@@ -39,10 +42,11 @@ export function Unlock() {
   const [withRecovery, setWithRecovery] = useState(false);
   const [damaged, setDamaged] = useState<{ damage: Damage; secret: string } | null>(null);
   const onDamaged = (damage: Damage, secret: string) => setDamaged({ damage, secret });
+  const status = useQuery('vault:status', undefined, []);
 
   return (
     <>
-      <Banners only="restore" />
+      <Banners only={['restore', 'keys']} />
       <main className="card">
         {damaged ? (
           <Damaged
@@ -56,6 +60,7 @@ export function Unlock() {
         ) : (
           <>
             <h1>Teacher's Helper is locked</h1>
+            {status.data?.unfinishedChange && <p>{UNFINISHED}</p>}
             {withRecovery ? <RecoveryForm onDamaged={onDamaged} /> : <PasscodeForm onDamaged={onDamaged} />}
             <p>
               <ActionLink onClick={() => setWithRecovery(!withRecovery)}>

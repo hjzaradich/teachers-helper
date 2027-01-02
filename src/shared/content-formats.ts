@@ -144,3 +144,29 @@ export const schoolQuestionSchema = z.strictObject({
   switchesOn: line(500),
 });
 export type SchoolQuestion = z.infer<typeof schoolQuestionSchema>;
+
+/** A rubric that ships with the app, to start from. */
+export const starterRubricSchema = z.strictObject({
+  key: keySchema,
+  title: line(200),
+  criteria: z
+    .array(
+      z.strictObject({
+        name: line(200),
+        weight: z.number().positive(),
+        /** From most to fewest points. */
+        levels: z.array(z.strictObject({ points: z.int().min(0), description: line(1000) })).min(2),
+      }),
+    )
+    .min(1),
+});
+export type StarterRubric = z.infer<typeof starterRubricSchema>;
+
+/** An entry of the starter comment bank. `{name}` is replaced by the student's preferred name. */
+export const starterCommentSchema = z.strictObject({
+  kind: z.enum(['praise', 'next-step', 'misconception']),
+  topic: line(100),
+  text: line(1000),
+  unit: line(100).optional(),
+});
+export type StarterComment = z.infer<typeof starterCommentSchema>;
