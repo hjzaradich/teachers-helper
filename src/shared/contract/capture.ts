@@ -3,8 +3,11 @@ import type { CaptureReading } from '../capture/read';
 import type { Tag } from '../people/types';
 
 export interface CaptureInvoke {
-  /** Also works while locked. */
-  'capture:state': [void, { locked: boolean; suggestDictation: boolean; shortcut: string }];
+  /** Also works while locked. `shortcutTaken`: another app has the saved shortcut. */
+  'capture:state': [
+    void,
+    { locked: boolean; suggestDictation: boolean; shortcut: string; shortcutTaken: boolean },
+  ];
   /** Also works while locked. */
   'capture:close': [void, void];
   'capture:read': [{ line: string }, CaptureReading<Tag>];
