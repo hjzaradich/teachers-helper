@@ -3,6 +3,7 @@
 import { BrowserWindow } from 'electron';
 import path from 'node:path';
 import { APP_ORIGIN } from '../security/app-protocol';
+import { APP_PARTITION } from '../security/app-session';
 import { installNavigationGuard } from '../security/navigation-guard';
 import { openExternal } from './main-window';
 
@@ -25,6 +26,7 @@ export function openCaptureWindow(): void {
     fullscreenable: false,
     // The same as the main window's. The content policy comes with the page, from app://.
     webPreferences: {
+      partition: APP_PARTITION,
       preload: path.join(__dirname, '../preload/index.js'),
       contextIsolation: true,
       sandbox: true,

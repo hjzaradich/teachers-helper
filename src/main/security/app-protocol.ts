@@ -1,4 +1,4 @@
-import { protocol } from 'electron';
+import { protocol, type Protocol } from 'electron';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -58,8 +58,9 @@ export function addPrintPage(page: string): { url: string; remove(): void } {
   return { url, remove: () => void printPages.delete(url) };
 }
 
-export function serveAppBundle(rendererDir: string): void {
-  protocol.handle('app', async (request) => {
+/** `windows` is the protocol of the session that the windows use. */
+export function serveAppBundle(windows: Protocol, rendererDir: string): void {
+  windows.handle('app', async (request) => {
     const page = printPages.get(request.url);
     if (page !== undefined) {
       printPages.delete(request.url);

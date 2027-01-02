@@ -2,6 +2,7 @@ import { BrowserWindow, screen, shell, type Rectangle } from 'electron';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { APP_ORIGIN } from '../security/app-protocol';
+import { APP_PARTITION } from '../security/app-session';
 import { installNavigationGuard } from '../security/navigation-guard';
 import type { SettingsStore } from '../settings';
 import { testHooks } from '../test-hooks';
@@ -33,6 +34,7 @@ export function createMainWindow({ settings, mayClose }: MainWindowOptions): Bro
     minWidth: MIN_SIZE.width,
     minHeight: MIN_SIZE.height,
     webPreferences: {
+      partition: APP_PARTITION,
       preload: path.join(__dirname, '../preload/index.js'),
       contextIsolation: true,
       sandbox: true,

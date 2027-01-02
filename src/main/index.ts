@@ -25,6 +25,7 @@ import { Printer } from './printing/printer';
 import { SafeQuit } from './quit';
 import { SaveStatus } from './save-status';
 import { registerAppScheme, serveAppBundle } from './security/app-protocol';
+import { appSession } from './security/app-session';
 import { AutoLock } from './security/auto-lock';
 import { installNetworkBlock, restrictChromiumNetworking } from './security/network-block';
 import { refusePermissions } from './security/permissions';
@@ -56,9 +57,13 @@ restrictChromiumNetworking();
 
 // No window is made until pages can be served and the network is shut.
 const ready = app.whenReady().then(() => {
-  serveAppBundle(path.join(__dirname, '../renderer'));
-  installNetworkBlock(session.defaultSession);
-  refusePermissions(session.defaultSession);
+  const windows = appSession();
+  serveAppBundle(windows.protocol, path.join(__dirname, '../renderer'));
+  // No window uses the default session, but the main process can still send requests through it.
+  for (const each of [windows, session.defaultSession]) {
+    installNetworkBlock(each);
+    refusePermissions(each);
+  }
 });
 
 // Brings the window forward, making it first if there is none.
