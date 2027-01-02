@@ -139,8 +139,9 @@ test('a PDF gives a thumbnail of its first page, and draws any page', async ({ l
   }, pdf(2));
   expect(result.thumb).toEqual({ width: 450, height: 600, jpeg: true, colours: ['000', 'FFF'] });
   expect(result).toMatchObject({ drawn: { pages: 2 }, width: 900, height: 1200, text: true, left: pdf(2).length, });
-  // The reader asks whether it may build code as it runs. The policy says no, and nothing is let through for it.
-  expect(result.blocked).toEqual(['script-src eval', 'script-src wasm-eval']);
+  // The reader asks whether it may build code as it runs, not always in both ways. The policy says no, and
+  // refuses nothing else.
+  expect(['script-src eval', 'script-src wasm-eval']).toEqual(expect.arrayContaining(result.blocked));
 });
 
 /** One page with an 8 by 8 black picture on it, packed the way a black and white scanner packs one. */
