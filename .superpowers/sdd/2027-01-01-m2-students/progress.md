@@ -81,3 +81,5 @@ Each task against itself: N3's sums, N4's group sizes, N5's dates and heights an
 - Ruling: a practice class gets " (practice)" after its name where a class of hers has that name — no two classes may share one — costs nothing.
 - Runs at abe1631: the Mac part is green with all tests. The Linux part stopped at one library test that compared a timer with the clock to the millisecond; the test is fixed. Everything else of the Linux part passed at 2a259c8, and nothing but that test and the two small changes of abe1631 came after.
 - Task F5: complete. `m2-students` is pushed. Tracks P and G are running; Q and S start when P and G are joined.
+- Joined Track G (a93c6f1). Ruling: `isScoreFinal` in `features/people/final.ts` is the one answer for P3 and S3: the classes the student is in now, one Final is enough; else the classes they left; after a deleted class it is not final — costs one function if wrong.
+- For J1: `useKeptEdit` and `momentText` to shared places, labs using them.
