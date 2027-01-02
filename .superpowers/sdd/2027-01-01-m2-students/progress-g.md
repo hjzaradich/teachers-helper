@@ -42,3 +42,11 @@ Branch `claude/project-thread-mu8xdx`, made from `claude/project-thread-0wl7bf` 
 - Task G4: minor (deferred): for J1 or P3: the note area closes when she moves to another row; NoteForm must keep the half-typed note (its draft does) and no banner of it may show a name while names are hidden.
 - Task G4: minor (deferred): a missing row below the last one that is not marked is reached by mouse or from below only; the sentence about a last name also shows for a middle name; no test for an edit that grows past the limit.
 - Task G4: fix round 1/5 (7 addressed, 0 open; commit bd35d72, diff read by the managing session). Task G4: complete (commits d2c3305..bd35d72)
+- Task G5: complete (commits 2b044c3..7695651, review clean, no Critical or Important)
+- Task G5: Ruling: with names hidden, What came up lists codes in the shuffled order of scoring, not in class order — class order would tell who is who — costs nothing.
+- Task G5: Ruling: a student who joins a Final class with a complete score from the assignment's other class counts as scored on its slips and in its file — the score is complete, and only a move between two classes of one assignment leads here — costs a slip printed a little early.
+- Final review of the track: ready after fixes, two Important (held keys; two students of one name). One fix wave.
+- Ruling: where two students on a sheet have the same name, the code follows it on the screens and the slips — a number would not say who it is — costs a wording change.
+- Ruling: in the scores file a criterion whose weight is not 1 says so in its heading, because the points shown are the level's own.
+- Minor (deferred): a second page of one very long slip carries no name; level texts print without their line breaks; scores left from a deleted class still lock the wording-only rule; masking comments with names hidden is redone at every drawing (about 35 ms with 30 comments), to be remembered between drawings later.
+- For J1: `e2e/students-shell.spec.ts` line 83 needs `exact: true`. P3 and S3 need one shared answer to "is this student's score final?" for a student who left, moved, or whose class was deleted; the track checks only classes the student is in now.
