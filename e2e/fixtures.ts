@@ -23,6 +23,8 @@ type AppProcess = {
   env: (extra?: Record<string, string>) => Record<string, string>;
   running: ElectronApplication[];
   copies: ChildProcess[];
+  /** What the app has written to its log. */
+  log: string[];
 };
 
 const projectRoot = path.resolve(__dirname, '..');
@@ -39,10 +41,20 @@ async function useTempDir(prefix: string, use: (dir: string) => Promise<void>) {
   await rm(dir, { recursive: true, force: true });
 }
 
-async function launch({ executablePath, args, env, running }: AppProcess, opts: LaunchOptions = {}): Promise<Ctx> {
+async function launch({ executablePath, args, env, running, log }: AppProcess, opts: LaunchOptions = {}): Promise<Ctx> {
   const app = await _electron.launch({ executablePath, args: [...args, ...(opts.args ?? [])], env: env(opts.env) });
   running.push(app);
+  for (const stream of [app.process().stdout, app.process().stderr]) stream?.on('data', (data) => log.push(String(data)));
   return { app, page: await app.firstWindow() };
+}
+
+/** GitHub keeps only what is printed, so a failure there says what the app logged and what was on the page. */
+async function explainFailure({ running, log }: AppProcess) {
+  console.log(`The app's log:\n${log.join('').slice(-6000)}`);
+  for (const page of running.flatMap((app) => app.windows())) {
+    const shown = await page.locator('body').ariaSnapshot({ timeout: 2000 }).catch(String);
+    console.log(`On the page:\n${shown.slice(0, 6000)}`);
+  }
 }
 
 async function closeAll(running: ElectronApplication[]) {
@@ -54,7 +66,7 @@ export const test = base.extend<Fixtures>({
   userDataDir: async ({}, use) => useTempDir('th-data-', use),
   documentsDir: async ({}, use) => useTempDir('th-docs-', use),
 
-  appProcess: async ({ userDataDir, documentsDir }, use) => {
+  appProcess: async ({ userDataDir, documentsDir }, use, testInfo) => {
     const appProcess: AppProcess = {
       executablePath: packagedApp,
       args: packagedApp ? sandboxArgs : [...sandboxArgs, projectRoot],
@@ -69,8 +81,10 @@ export const test = base.extend<Fixtures>({
       }),
       running: [],
       copies: [],
+      log: [],
     };
     await use(appProcess);
+    if (testInfo.status !== testInfo.expectedStatus) await explainFailure(appProcess);
     for (const copy of appProcess.copies) copy.kill('SIGKILL');
     await closeAll(appProcess.running);
   },
