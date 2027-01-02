@@ -4,6 +4,7 @@ import type { Sample } from '../../../shared/contract/samples';
 import { total, type Criterion } from '../../../shared/grading/percent';
 import type { ScoreStatus } from '../../../shared/people/types';
 import type { Db } from '../../vault/db';
+import { isScoreFinal } from './final';
 import { listContacts, listNotes } from './notes';
 
 type Score = Extract<TimelineEntry, { kind: 'score' }>;
@@ -36,34 +37,47 @@ function samples(db: Db, studentId: string): Dated[] {
     .map(({ at, ...sample }) => ({ day: sample.day, at, entry: { kind: 'sample', sample: { ...sample, hasThumb: false } } }));
 }
 
-// One row for each class through which an assignment is or was the student's: those that are final first,
-// then those they are still in, in her order.
+// One row for each class through which an assignment is or was the student's: the classes they are in
+// first, and of those the ones where it is final.
 const SCORED_CLASSES = `
   SELECT assignment.id AS assignmentId, assignment.title, assignment.day, assignment.created_at AS at,
-    assignment_class.class_id AS classId, assignment_class.final_at IS NOT NULL AS final,
-    coalesce(score.status, 'open') AS status, coalesce(score.late, 0) AS late
+    assignment_class.class_id AS classId, coalesce(score.status, 'open') AS status, coalesce(score.late, 0) AS late
   FROM enrolment
   JOIN assignment_class ON assignment_class.class_id = enrolment.class_id
   JOIN assignment ON assignment.id = assignment_class.assignment_id
   JOIN class ON class.id = enrolment.class_id
   LEFT JOIN score ON score.assignment_id = assignment.id AND score.student_id = enrolment.student_id
   WHERE enrolment.student_id = ?
-  ORDER BY final DESC, enrolment.left_on IS NOT NULL, class.position, class.rowid`;
+  ORDER BY enrolment.left_on IS NOT NULL, assignment_class.final_at IS NULL, class.position, class.rowid`;
+
+// Work of theirs that no class of theirs has, because the class it was given to was deleted.
+const WORK_WITHOUT_CLASS = `
+  SELECT assignment.id AS assignmentId, assignment.title, assignment.day, assignment.created_at AS at,
+    NULL AS classId, coalesce(score.status, 'open') AS status, coalesce(score.late, 0) AS late
+  FROM assignment
+  LEFT JOIN score ON score.assignment_id = assignment.id AND score.student_id = ?1
+  WHERE assignment.id IN (
+    SELECT assignment_id FROM score WHERE student_id = ?1
+    UNION SELECT assignment_id FROM comment_use WHERE student_id = ?1
+    UNION SELECT rubric.assignment_id FROM criterion_score
+      JOIN criterion ON criterion.id = criterion_score.criterion_id
+      JOIN rubric ON rubric.id = criterion.rubric_id
+      WHERE criterion_score.student_id = ?1)`;
 
 interface ScoredClass {
   assignmentId: string;
   title: string;
   day: string;
   at: string;
-  classId: string;
-  final: number;
+  classId: string | null;
   status: ScoreStatus;
   late: number;
 }
 
 function scores(db: Db, studentId: string): Dated[] {
   const seen = new Set<string>();
-  return db.all<ScoredClass>(SCORED_CLASSES, [studentId]).flatMap((row) => {
+  const rows = [SCORED_CLASSES, WORK_WITHOUT_CLASS].flatMap((sql) => db.all<ScoredClass>(sql, [studentId]));
+  return rows.flatMap((row) => {
     if (seen.has(row.assignmentId)) return [];
     seen.add(row.assignmentId);
     const { criteria, chosen } = rubricOf(db, row.assignmentId, studentId);
@@ -79,7 +93,7 @@ function scores(db: Db, studentId: string): Dated[] {
       status: row.status,
       late,
       percent: row.status === 'scored' ? (total(criteria, chosen)?.percent ?? null) : null,
-      final: row.final !== 0,
+      final: isScoreFinal(db, row.assignmentId, studentId),
       comments,
     };
     return [{ day: row.day, at: row.at, entry }];

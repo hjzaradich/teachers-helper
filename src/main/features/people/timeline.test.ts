@@ -3,7 +3,7 @@ import type { TimelineEntry } from '../../../shared/contract/people';
 import { practiceClasses } from '../../content/practice';
 import { Db } from '../../vault/db';
 import { migrate } from '../../vault/migrations';
-import { addStudents, createClass, removeStudent } from './classes';
+import { addStudents, createClass, deleteClass, removeStudent } from './classes';
 import { addContact, addNote } from './notes';
 import { loadPractice, planSamples } from './practice';
 import { insertRubric, seedStarters } from './seed';
@@ -165,5 +165,28 @@ describe('scores', () => {
     finalize(first);
     for (const classId of [first, second]) db.transaction(() => removeStudent(db, classId, ana, now));
     expect(scores(ana)).toMatchObject([{ final: true, classId: first }]);
+  });
+
+  it('is not final after a move, while the score in the new class can still change', () => {
+    score('scored');
+    finalize(first);
+    db.run('UPDATE assignment_class SET final_at = NULL WHERE class_id = ?', [second]);
+    db.transaction(() => removeStudent(db, first, ana, now));
+    expect(scores(ana)).toMatchObject([{ final: false, classId: second }]);
+  });
+
+  it.each([
+    ['a status', () => score('scored')],
+    ['a level', () => choose(0, 4)],
+    ['a comment', () => comment('c1', null, 'Neat')],
+  ])('still lists work with %s after its class was deleted, as not final', (_, add) => {
+    add();
+    finalize(first);
+    // Ana stays in another class, which was never given the assignment.
+    const third = make('P3');
+    db.transaction(() => addStudents(db, third, [{ name: 'Ana Ruiz', sortName: '', studentId: ana }], now));
+    db.transaction(() => deleteClass(db, first));
+    db.transaction(() => deleteClass(db, second));
+    expect(scores(ana)).toMatchObject([{ assignmentId: 'a1', classId: null, final: false }]);
   });
 });

@@ -57,7 +57,8 @@ export type TimelineEntry =
   | {
       kind: 'score';
       assignmentId: string;
-      classId: string;
+      /** Null once the class it was given to is deleted. */
+      classId: string | null;
       title: string;
       day: string;
       status: ScoreStatus;
