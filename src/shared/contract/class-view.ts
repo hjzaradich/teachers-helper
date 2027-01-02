@@ -4,6 +4,8 @@ import type { GroupSize, Member } from '../class-view/groups';
 
 export interface ClassViewData {
   className: string;
+  /** Whether the students are made up, which the screen then says. */
+  practice: boolean;
   rows: number;
   cols: number;
   students: { id: string; shownName: string; seat: { row: number; col: number } | null }[];
