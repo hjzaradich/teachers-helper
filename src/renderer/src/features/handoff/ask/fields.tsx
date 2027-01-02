@@ -27,6 +27,43 @@ interface AskFieldProps {
   onChange(value: string): void;
 }
 
+/** A field of a form that asks Claude for something. Numbers are typed as text too, as in the lab editor. */
+export function AskField({ label, field, value, limit, help, long, onChange }: AskFieldProps) {
+  const id = useId();
+  const { errorId, error } = useFieldProblem(field, label);
+  const words = [help, limitText(limit)].filter(Boolean).join(' ');
+  const number = !('max' in limit);
+  return (
+    <div className={number ? 'ask-number' : undefined}>
+      {!long ? (
+        <Field
+          type="text"
+          inputMode={number ? 'decimal' : undefined}
+          spellCheck={!number}
+          data-field={field}
+          {...{ label, value, errorId, onChange, help: words }}
+        />
+      ) : (
+        <div className="field">
+          <label htmlFor={id}>{label}</label>
+          <textarea
+            id={id}
+            value={value}
+            data-field={field}
+            aria-invalid={errorId !== undefined}
+            aria-describedby={[`${id}-help`, errorId].filter(Boolean).join(' ')}
+            onChange={(event) => onChange(event.target.value)}
+          />
+          <p className="help" id={`${id}-help`}>
+            {words}
+          </p>
+        </div>
+      )}
+      <ErrorText text={error} id={errorId} />
+    </div>
+  );
+}
+
 interface AskSelectProps {
   label: string;
   /** How a problem names it. */
@@ -71,43 +108,6 @@ export function AskSelect({ label, field, value, options, help, about, onChange 
           </p>
         )}
       </div>
-      <ErrorText text={error} id={errorId} />
-    </div>
-  );
-}
-
-/** A field of a form that asks Claude for something. Numbers are typed as text too, as in the lab editor. */
-export function AskField({ label, field, value, limit, help, long, onChange }: AskFieldProps) {
-  const id = useId();
-  const { errorId, error } = useFieldProblem(field, label);
-  const words = [help, limitText(limit)].filter(Boolean).join(' ');
-  const number = !('max' in limit);
-  return (
-    <div className={number ? 'ask-number' : undefined}>
-      {!long ? (
-        <Field
-          type="text"
-          inputMode={number ? 'decimal' : undefined}
-          spellCheck={!number}
-          data-field={field}
-          {...{ label, value, errorId, onChange, help: words }}
-        />
-      ) : (
-        <div className="field">
-          <label htmlFor={id}>{label}</label>
-          <textarea
-            id={id}
-            value={value}
-            data-field={field}
-            aria-invalid={errorId !== undefined}
-            aria-describedby={[`${id}-help`, errorId].filter(Boolean).join(' ')}
-            onChange={(event) => onChange(event.target.value)}
-          />
-          <p className="help" id={`${id}-help`}>
-            {words}
-          </p>
-        </div>
-      )}
       <ErrorText text={error} id={errorId} />
     </div>
   );

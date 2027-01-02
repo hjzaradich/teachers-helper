@@ -1,5 +1,5 @@
 import { Link } from 'react-router';
-import type { PlanInfo } from '../../../../../shared/contract/plans';
+import type { PlanInfo, PlansInvoke } from '../../../../../shared/contract/plans';
 import { toNumber } from '../../../../../shared/labs/draft';
 import { numberText } from '../../../../../shared/labs/words';
 import { ErrorText } from '../../../components/ErrorText';
@@ -27,20 +27,24 @@ export function SlidesForm(props: AskFormProps<'slide-deck'>) {
 function Fields({ outlines, ...props }: AskFormProps<'slide-deck'> & { outlines: PlanInfo[] }) {
   const { ask, unit, units, outlineId } = props;
   const find = (id: string) => outlines.find((outline) => outline.id === id);
-  /** Her choice of an outline, with what follows from it. A day of one outline is not a day of another. */
-  const choose = (id: string) => ({ outlineId: id, day: '', unitId: find(id)?.unitId ?? unit?.id ?? null });
+  /** Her choice of an outline, with what follows from it: its unit if it has one, and no day, which was one of another outline. */
+  const choose = (id: string, unitId: string | null) => ({ outlineId: id, day: '', unitId: find(id)?.unitId ?? unitId });
 
   const form = useAskForm<SlidesTyped>({
     type: 'slide-deck',
     props,
-    start: () => (ask ? typedFrom(ask) : { ...choose(outlineId ?? ''), maxSlides: '', notes: '' }),
+    start: () => (ask ? typedFrom(ask) : { ...choose(outlineId ?? '', unit?.id ?? null), maxSlides: '', notes: '' }),
     arrive: (typed) => {
-      if (outlineId !== null) return outlineId === typed.outlineId ? typed : { ...typed, ...choose(outlineId) };
-      return unit && unit.id !== typed.unitId ? { ...typed, ...choose('') } : typed;
+      if (outlineId !== null) return outlineId === typed.outlineId ? typed : { ...typed, ...choose(outlineId, unit?.id ?? typed.unitId) };
+      return unit && unit.id !== typed.unitId ? { ...typed, ...choose('', unit.id) } : typed;
     },
     read: (typed) => {
       if (typed.outlineId === '') return { problem: { field: 'outline', text: 'is not chosen yet' } };
       if (!find(typed.outlineId)) return { problem: { field: 'outline', text: 'is no longer there. Choose another one' } };
+      // While the outline is still being read, the main process tells.
+      if (outline && Number(typed.day) > outline.content.days.length) {
+        return { problem: { field: 'day', text: 'is a day that the outline no longer has. Choose another one' } };
+      }
       const problem = firstProblem(typed, SLIDE_LIMITS);
       if (problem) return { problem };
       return {
@@ -54,6 +58,10 @@ function Fields({ outlines, ...props }: AskFormProps<'slide-deck'> & { outlines:
     },
   });
   const { typed, set } = form;
+  const isThere = find(typed.outlineId) !== undefined;
+  // Without a choice there is none to read, and the answer that it is not there is of no interest.
+  const { data, error } = useQuery('outlines:get', { id: typed.outlineId || 'none' }, ['lesson_outline']);
+  const outline = isThere ? data : undefined;
   /** For a field of its own. */
   const field = (name: keyof typeof SLIDE_LIMITS) => ({
     field: name,
@@ -63,7 +71,6 @@ function Fields({ outlines, ...props }: AskFormProps<'slide-deck'> & { outlines:
   });
 
   if (outlines.length === 0) return <NoOutline gone={typed.outlineId !== ''} unitId={unitStillThere(typed.unitId, units)} />;
-  const isThere = find(typed.outlineId) !== undefined;
   return (
     <AskForm form={form}>
       <OutlineMenu
@@ -71,10 +78,16 @@ function Fields({ outlines, ...props }: AskFormProps<'slide-deck'> & { outlines:
         outlines={unit ? [...outlines.filter(({ unitId }) => unitId === unit.id), ...outlines.filter(({ unitId }) => unitId !== unit.id)] : outlines}
         units={units}
         value={typed.outlineId}
+        unfinished={outline !== undefined && outline.unfinished !== null}
         changing={form.changing}
-        onChange={(id) => set(choose(id))}
+        onChange={(id) => set(choose(id, typed.unitId))}
       />
-      {isThere && <DayMenu outlineId={typed.outlineId} value={typed.day} onChange={(day) => set({ day })} />}
+      {isThere && (
+        <>
+          <ErrorText text={error} />
+          <DayMenu outline={outline} value={typed.day} onChange={(day) => set({ day })} />
+        </>
+      )}
       <UnitMenu typed={typed} units={units} set={set} />
       <AskField {...field('maxSlides')} label="Most slides" help="Leave it empty if you do not want to say." />
       <AskField {...field('notes')} label="Anything else" help="Such as what you want on the slides, or left out." long />
@@ -110,11 +123,13 @@ interface OutlineMenuProps {
   outlines: PlanInfo[];
   units: AskUnit[] | undefined;
   value: string;
+  /** The chosen one has an edit that does not go. */
+  unfinished: boolean;
   changing: boolean;
   onChange(id: string): void;
 }
 
-function OutlineMenu({ outlines, units, value, changing, onChange }: OutlineMenuProps) {
+function OutlineMenu({ outlines, units, value, unfinished, changing, onChange }: OutlineMenuProps) {
   const label = ({ title, unitId }: PlanInfo) => {
     const unit = units?.find(({ id }) => id === unitId);
     return unit ? `${title} (${unit.label})` : title;
@@ -127,23 +142,25 @@ function OutlineMenu({ outlines, units, value, changing, onChange }: OutlineMenu
     <AskSelect
       label="Lesson outline"
       field="outline"
-      about={isGone ? 'The outline that you chose is no longer there. Choose another one.' : value !== '' && <Unfinished outlineId={value} />}
+      about={
+        isGone
+          ? 'The outline that you chose is no longer there. Choose another one.'
+          : unfinished && 'This outline has an edit that is not finished. Claude gets the last whole version.'
+      }
       help={`Claude gets it as it is when you ${changing ? 'save the change' : 'add this request'}.`}
       {...{ value, options, onChange }}
     />
   );
 }
 
-const useOutline = (id: string) => useQuery('outlines:get', { id }, ['lesson_outline']);
-
-function Unfinished({ outlineId }: { outlineId: string }) {
-  const { data } = useOutline(outlineId);
-  return data && data.unfinished !== null ? 'This outline has an edit that is not finished. Claude gets the last whole version.' : null;
+interface DayMenuProps {
+  /** Undefined while it is read. */
+  outline: PlansInvoke['outlines:get'][1] | undefined;
+  value: string;
+  onChange(day: string): void;
 }
 
-/** For an outline that is there. */
-function DayMenu({ outlineId, value, onChange }: { outlineId: string; value: string; onChange(day: string): void }) {
-  const { data: outline, error } = useOutline(outlineId);
+function DayMenu({ outline, value, onChange }: DayMenuProps) {
   const days = (outline?.content.days ?? []).map(({ title }, i) => {
     const name = `Day ${i + 1}`;
     // Many a title says it already.
@@ -154,14 +171,11 @@ function DayMenu({ outlineId, value, onChange }: { outlineId: string; value: str
   const isMissing = !options.some((option) => option.value === value);
   if (isMissing) options.push({ value, label: `Day ${value}` });
   return (
-    <>
-      <ErrorText text={error} />
-      <AskSelect
-        label="Slides for"
-        field="day"
-        about={isMissing && outline && `The outline has no day ${value} any more. Choose the day again.`}
-        {...{ value, options, onChange }}
-      />
-    </>
+    <AskSelect
+      label="Slides for"
+      field="day"
+      about={isMissing && outline && `The outline has no day ${value} any more. Choose the day again.`}
+      {...{ value, options, onChange }}
+    />
   );
 }

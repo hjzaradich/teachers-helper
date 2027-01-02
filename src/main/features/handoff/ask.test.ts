@@ -432,7 +432,7 @@ describe('slides', () => {
     expect(job(id)).toMatchObject({ type: 'slide-deck', title: `${twoDays.title}, day 2`, files: [], job: { type: 'slide-deck', input } });
     expect(job(id).job.input).toEqual(input);
     const [shown] = await valueOf<HandoffInvoke['handoff:preview'][1]>('handoff:preview', { jobIds: [id] });
-    expect(shown!.told).toContainEqual({ label: 'Outline', text: twoDays.title });
+    expect(shown!.told).toContainEqual({ label: 'Lesson outline', text: twoDays.title });
     expect(shown!.told.slice(-3)).toEqual([
       { label: 'Slides for', text: 'day 2' }, { label: 'Most slides', text: '12' }, { label: 'Anything else', text: 'Few words.' },
     ]);
@@ -526,7 +526,7 @@ describe('what Claude gets', () => {
     const told = toldTo('lab-draft', { ...form().input, equipment: [], budgetPerGroup: null, notes: '' });
     expect(told.slice(-3)).toEqual([
       { label: 'Equipment you have', text: 'not said' },
-      { label: 'Most to spend on one group', text: 'not said' },
+      { label: 'Most to spend on one group, in dollars', text: 'not said' },
       { label: 'Anything else', text: 'not said' },
     ]);
   });

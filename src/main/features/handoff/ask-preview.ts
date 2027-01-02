@@ -5,7 +5,7 @@ import { forClaude, type HandoffJob } from '../../handoff/formats';
 import type { JOB_TYPES, JobTypeName } from '../../handoff/job-types';
 import type { StoredJob } from './store';
 
-// What goes to Claude, in words for her. It is made from the job as it is kept, because that is what is sent.
+// What goes to Claude, in words for her: a field that is on a form has the same name here. It is made from the job as it is kept, because that is what is sent.
 
 type Preview = HandoffInvoke['handoff:preview'][1][number];
 type Told = Preview['told'];
@@ -24,10 +24,10 @@ const list = (label: string, none = NOT_SAID) => (values: string[]) => row(label
 const count = (label: string, none = NOT_SAID) => (value: number | null) => row(label, value === null ? none : numberText(value));
 
 const idea = text('Idea');
-const unit = text('Unit');
+const unit = text('Name of the unit');
 const topic = text('Topic');
 const notes = text('Anything else');
-const classMinutes = (value: number) => row('Length of a class', `${value} minutes`);
+const classMinutes = count('Minutes in a class');
 
 const TELL: Tell = {
   'lab-draft': {
@@ -38,7 +38,7 @@ const TELL: Tell = {
     groupsPerSection: count('Groups in a class'),
     studentsPerGroup: count('Students in a group'),
     equipment: list('Equipment you have'),
-    budgetPerGroup: (value) => row('Most to spend on one group', value === null ? NOT_SAID : dollars(value)),
+    budgetPerGroup: (value) => row('Most to spend on one group, in dollars', value === null ? NOT_SAID : dollars(value)),
     notes,
   },
   'rubric-draft': {
@@ -55,7 +55,7 @@ const TELL: Tell = {
     days: count('Days'),
     materials: (materials) =>
       materials.length === 0
-        ? row('Your files', 'none')
+        ? row('Files from this unit', 'none')
         : materials.flatMap((file) =>
             row(`Your file “${file.title}”`, file.complete ? file.text : `${ONLY_THE_BEGINNING}\n\n${file.text}`),
           ),
@@ -107,7 +107,7 @@ const dollars = (amount: number): string =>
 
 function tellOutline(outline: Input<'slide-deck'>['outline']): Told {
   return [
-    ...row('Outline', outline.title),
+    ...row('Lesson outline', outline.title),
     ...row('Topic', outline.topic),
     ...row('How the lesson goes', outline.summary),
     ...row('What students can do by the end', outline.objectives.join('\n')),

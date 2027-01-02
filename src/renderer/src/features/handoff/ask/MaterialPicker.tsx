@@ -78,7 +78,7 @@ export function MaterialPicker({ library, unitId, ticked, onChange }: MaterialPi
                 ticked={isTicked}
                 // A tick that is there can always be taken off.
                 disabled={why !== null && !isTicked}
-                about={why ?? (isSurelyCut(file) || tick?.cut ? 'Only the beginning of this file goes to Claude.' : null)}
+                about={why ?? howCut(file, tick)}
                 onTick={(on) => onChange(on ? [...without(file.id), { id: file.id, name: file.name }] : without(file.id))}
               />
             );
@@ -100,6 +100,12 @@ export function MaterialPicker({ library, unitId, ticked, onChange }: MaterialPi
       <ErrorText text={error} id={errorId} />
     </fieldset>
   );
+}
+
+function howCut(file: Material, tick: TickedFile | undefined): string | null {
+  if (isSurelyCut(file)) return 'Only the beginning of this file goes to Claude.';
+  // How much of it goes now, only reading it tells.
+  return tick?.cut ? 'Only the beginning of this file was in the request.' : null;
 }
 
 /** Why there is nothing to tick, or why it cannot be read now. */

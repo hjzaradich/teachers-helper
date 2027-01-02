@@ -236,7 +236,7 @@ test('what does not fit is said at its field, and nothing is added', async ({ la
   await expect(heading(page, 'Claude drafts')).toBeFocused();
   await link(page, 'See what Claude gets').click();
   await expect(page.getByText('$2.50')).toBeVisible();
-  await expect(page.getByText('90 minutes')).toBeVisible();
+  await expect(page.locator('.ask-told > div').filter({ hasText: 'Minutes in a class' }).getByRole('definition')).toHaveText('90');
   // For one request there is nothing to send here.
   await expect(button(page, 'Send')).toHaveCount(0);
 });

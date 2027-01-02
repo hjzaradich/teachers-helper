@@ -191,6 +191,11 @@ test('slides are asked for from an outline, for one day, and the outline that go
   await expect.poll(() => optionsOf(dayMenu(page))).toEqual(['All days', 'Day 1: Heat']);
   await expect(dayMenu(page)).toHaveValue('');
   expect(await chosen(unitMenu(page))).toBe('Biology: Enzymes');
+  // One without a unit, or none at all, leaves the unit that is there.
+  for (const none of ['o3', '']) {
+    await outlineMenu(page).selectOption(none);
+    expect(await chosen(unitMenu(page))).toBe('Biology: Enzymes');
+  }
 
   // By the address, as from the page of an outline.
   await goTo(page, 'Today');
@@ -233,7 +238,11 @@ test('slides are asked for from an outline, for one day, and the outline that go
   await expect(dayMenu(page)).toHaveValue('2');
   await expect(dayMenu(page)).toHaveAccessibleDescription('The outline has no day 2 any more. Choose the day again.');
   await button(page, 'Save the change').click();
-  await expect(page.getByRole('alert')).toHaveText('That outline has 1 day. Choose the day again.');
+  const noDay = '“Slides for” is a day that the outline no longer has. Choose another one.';
+  await expect(page.getByRole('alert')).toHaveText(noDay);
+  await expect(dayMenu(page)).toBeFocused();
+  await expect(dayMenu(page)).toHaveAttribute('aria-invalid', 'true');
+  await expect(dayMenu(page)).toHaveAccessibleDescription(new RegExp(noDay));
   await dayMenu(page).selectOption('');
   expect(await optionsOf(dayMenu(page))).toEqual(['All days', 'Day 1: Heat']);
   await button(page, 'Save the change').click();

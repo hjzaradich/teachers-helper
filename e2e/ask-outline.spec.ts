@@ -237,8 +237,9 @@ test('a request in the outbox is changed with its ticks, and says if a file has 
     await expect(tick(page, name)).toBeChecked({ checked: ticked });
   }
   // Its size did not tell before it was read.
-  await expect(tick(page, 'Notes.txt')).toHaveAccessibleDescription(ONLY_THE_BEGINNING);
-  await expect(page.getByText(ONLY_THE_BEGINNING)).toHaveCount(1);
+  const wasCut = 'Only the beginning of this file was in the request.';
+  await expect(tick(page, 'Notes.txt')).toHaveAccessibleDescription(wasCut);
+  await expect(page.getByText(wasCut)).toHaveCount(1);
   await button(page, 'Cancel').click();
 
   await rm(unitPath(documentsDir, 'Transport', 'Notes.txt'));
