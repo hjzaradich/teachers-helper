@@ -1,12 +1,13 @@
 // Classes, their rosters and their students. The functions that write must run inside a transaction.
 import { randomUUID } from 'node:crypto';
-import type { ClassInfo, RosterStudent, Student } from '../../../shared/contract/people';
+import { z } from 'zod';
+import type { ClassInfo, RosterEntry, RosterStudent, Student } from '../../../shared/contract/people';
 import { localDate } from '../../../shared/dates';
 import { plainName, sortNameOf } from '../../../shared/people/names';
-import type { RosterEntry } from '../../../shared/people/roster';
 import type { StudentRef } from '../../../shared/people/types';
 import { PlainError } from '../../plain-error';
 import { html } from '../../printing/html';
+import { dropDraft, keepDraft, readDraft } from '../../repos/drafts';
 import type { PrintDoc } from '../../printing/printer';
 import type { Db } from '../../vault/db';
 import { newStudentCode } from './seed';
@@ -14,6 +15,26 @@ import { newStudentCode } from './seed';
 const NO_CLASS = 'That class is not there any more. Go back to Classes.';
 const NO_STUDENT = 'That student is not there any more. Go back to Classes.';
 const SCHOOL_OK = 'school-ok';
+// A draft of names to add: `roster:new` for a new class, `roster:<classId>` for one that is there.
+const ROSTER_DRAFT = 'roster:';
+const rosterDraftKey = (classId: string | null) => `${ROSTER_DRAFT}${classId ?? 'new'}`;
+
+export const rosterDraftSchema = z.strictObject({
+  name: z.string().max(100),
+  form: z.strictObject({
+    // Far more than a whole year's names.
+    pasted: z.string().max(100_000),
+    edits: z.record(
+      z.string(),
+      z.strictObject({
+        name: z.string().max(100).optional(),
+        same: z.strictObject({ name: z.string(), id: z.string().nullable() }).optional(),
+      }),
+    ),
+  }),
+});
+
+type RosterDraft = z.infer<typeof rosterDraftSchema>;
 
 type StudentRow = Omit<StudentRef, 'practice'> & { practice: number; sortName: string };
 
@@ -93,6 +114,35 @@ function checkStudentName(name: string): string {
   return trimmed;
 }
 
+/** Null also for one that no longer has the right shape, such as after an update. */
+export function getRosterDraft(db: Db, classId: string | null): RosterDraft | null {
+  const kept = readDraft(db, rosterDraftKey(classId));
+  return (kept && rosterDraftSchema.safeParse(parsed(kept.content)).data) ?? null;
+}
+
+// An error from JSON.parse quotes the text, so it must not get as far as the log.
+function parsed(json: string): unknown {
+  try {
+    return JSON.parse(json);
+  } catch {
+    return undefined;
+  }
+}
+
+/** A draft of null drops it. Nothing is kept for a class that is gone. */
+export function setRosterDraft(db: Db, classId: string | null, draft: RosterDraft | null, now: Date): void {
+  const key = rosterDraftKey(classId);
+  if (!draft) dropDraft(db, key);
+  else if (classId === null || db.get('SELECT 1 FROM class WHERE id = ?', [classId])) {
+    keepDraft(db, key, JSON.stringify(draft), now);
+  }
+}
+
+/** They hold names of students, so deleting student data must take them all. */
+export function dropRosterDrafts(db: Db): void {
+  db.run('DELETE FROM draft WHERE instr(key, ?) = 1', [ROSTER_DRAFT]);
+}
+
 /** A class of her own. The practice classes are loaded elsewhere, and need no confirmation. */
 export function createClass(
   db: Db,
@@ -111,6 +161,7 @@ export function createClass(
     [id, checked, now.toISOString()],
   );
   addStudents(db, id, students, now);
+  dropDraft(db, rosterDraftKey(null));
   return { id };
 }
 
@@ -172,6 +223,9 @@ export function deleteClass(db: Db, id: string): { sampleIds: string[] } {
   );
   const sampleIds = onlyHere.flatMap((student) => deleteStudent(db, student.id).sampleIds);
   db.run('DELETE FROM class WHERE id = ?', [id]);
+  dropDraft(db, rosterDraftKey(id));
+  // Else they would still count as a loaded practice class, which could then not be loaded again.
+  db.run('DELETE FROM assignment WHERE practice AND id NOT IN (SELECT assignment_id FROM assignment_class)');
   return { sampleIds };
 }
 

@@ -1,8 +1,8 @@
 import { useRef, useState, type FormEvent, type MouseEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import type { ClassInfo, PeopleInvoke, RosterStudent } from '../../../../shared/contract/people';
+import type { ClassInfo, PeopleInvoke, RosterEntry, RosterStudent } from '../../../../shared/contract/people';
 import { sortNameOf } from '../../../../shared/people/names';
-import { EMPTY_ROSTER, rosterEntries, type RosterEntry } from '../../../../shared/people/roster';
+import { EMPTY_ROSTER, rosterEntries, type RosterForm } from '../../../../shared/people/roster';
 import type { StudentRef } from '../../../../shared/people/types';
 import { invoke } from '../../api';
 import { ErrorText } from '../../components/ErrorText';
@@ -14,24 +14,23 @@ import { useQuery } from '../../hooks/useQuery';
 import { onEscape } from '../../on-escape';
 import { savedText } from '../../saved-text';
 import { NameList, useRoster } from './NameList';
+import { useRosterDraft, type RosterDraft } from './useRosterDraft';
 
-// `former` is on its way into the contract. The main process sends it already.
-type ClassDetail = PeopleInvoke['classes:get'][1] & { former: StudentRef[] };
+type ClassDetail = PeopleInvoke['classes:get'][1];
 
-const getClass = async (id: string) => (await invoke('classes:get', { id })) as ClassDetail;
+const getClass = (id: string) => invoke('classes:get', { id });
 
 export function ClassPage() {
   const { id = '' } = useParams();
   const { data, error } = useQuery('classes:get', { id }, ['class', 'enrolment', 'student', 'seat', 'note']);
-  const detail = data as ClassDetail | undefined;
   return (
     <main className="screen">
       <p className="back">
         <Link to="/classes">Back to classes</Link>
       </p>
-      {error && !detail && <h1>Class</h1>}
+      {error && !data && <h1>Class</h1>}
       <ErrorText text={error} />
-      {detail && <ClassContent key={id} {...detail} />}
+      {data && <ClassContent key={id} {...data} />}
     </main>
   );
 }
@@ -40,7 +39,10 @@ function ClassContent({ info, students, former }: ClassDetail) {
   const { id, name, practice } = info;
   return (
     <>
-      <ClassHeading info={info} />
+      <ClassHeading
+        info={info}
+        roster={JSON.stringify([students.map((student) => student.id), former.map((student) => student.id)])}
+      />
       {practice && <PracticeNote />}
       <nav className="people-links" aria-label={name}>
         <Link to={`/classes/${id}/seating`}>Seating</Link>
@@ -65,8 +67,11 @@ function useReturnFocus() {
   };
 }
 
-function ClassHeading({ info: { id, name } }: { info: ClassInfo }) {
-  const [step, setStep] = useState<'idle' | 'renaming' | { deleting: string }>('idle');
+/** `roster` is who is and was in the class, as one text that changes when they do. */
+function ClassHeading({ info: { id, name }, roster }: { info: ClassInfo; roster: string }) {
+  const [step, setStep] = useState<'idle' | 'renaming' | { deleting: string; of: string }>('idle');
+  // The question counts who would be deleted, so it goes when they change.
+  if (typeof step === 'object' && step.of !== roster) setStep('idle');
   const { error, run } = useAction();
   const navigate = useNavigate();
   const focus = useReturnFocus();
@@ -77,7 +82,7 @@ function ClassHeading({ info: { id, name } }: { info: ClassInfo }) {
 
   const askToDelete = (event: MouseEvent<HTMLButtonElement>) => {
     focus.from(event);
-    void run(async () => setStep({ deleting: await deleteQuestion(id, name) }));
+    void run(async () => setStep({ deleting: await deleteQuestion(id, name), of: roster }));
   };
   const remove = () =>
     run(async () => {
@@ -181,63 +186,99 @@ function CodeList({ id }: { id: string }) {
 }
 
 function Students({ classId, practice, students }: { classId: string; practice: boolean; students: RosterStudent[] }) {
-  const [adding, setAdding] = useState(false);
+  // Until she opens or closes it, it is open if names were typed and not added.
+  const [chosen, setChosen] = useState<boolean | null>(null);
+  const unsaved = useQuery('classes:getDraft', { classId }, []);
+  const adding = chosen ?? !!unsaved.data;
   const focus = useReturnFocus();
+  const heading = useRef<HTMLHeadingElement>(null);
   const close = () => {
-    setAdding(false);
+    setChosen(false);
     focus.back();
   };
   return (
     <>
       <div className="people-heading">
-        <h2>Students</h2>
+        <h2 ref={heading} tabIndex={-1}>
+          Students
+        </h2>
         <button
           type="button"
           onClick={(event) => {
             focus.from(event);
-            setAdding(true);
+            setChosen(true);
           }}
         >
           Add students
         </button>
       </div>
-      {adding && <AddStudents classId={classId} practice={practice} onDone={close} />}
+      {adding && <AddStudents classId={classId} practice={practice} students={students} onDone={close} />}
       {students.length === 0 && <p className="help">No students in this class yet.</p>}
       <ul className="people-list" aria-label="Students">
+        {/* When a row goes, the focus that was in it goes to the heading. */}
         {students.map((student) => (
-          <StudentRow key={student.id} classId={classId} student={student} />
+          <StudentRow key={student.id} classId={classId} student={student} onRemoved={() => heading.current?.focus()} />
         ))}
       </ul>
     </>
   );
 }
 
-function AddStudents({ classId, practice, onDone }: { classId: string; practice: boolean; onDone(): void }) {
-  const [form, setForm] = useState(EMPTY_ROSTER);
+interface AddStudentsProps {
+  classId: string;
+  practice: boolean;
+  /** Who is in the class now. */
+  students: RosterStudent[];
+  onDone(): void;
+}
+
+function AddStudents(props: AddStudentsProps) {
+  const kept = useRosterDraft(props.classId);
+  return kept.draft === undefined ? null : <AddForm {...props} kept={kept} />;
+}
+
+function AddForm({ classId, practice, students, onDone, kept }: AddStudentsProps & { kept: RosterDraft }) {
+  const [form, setForm] = useState(kept.draft?.form ?? EMPTY_ROSTER);
   const [asking, setAsking] = useState(false);
-  const cancel = () => (form.pasted ? setAsking(true) : onDone());
   const { roster, error: loadError } = useRoster(form, practice);
   const { error, run } = useAction();
+  const type = (next: RosterForm) => {
+    setForm(next);
+    kept.keep('', next);
+  };
+  const discard = () =>
+    void run(async () => {
+      await kept.discard();
+      onDone();
+    });
+  const cancel = () => (form.pasted ? setAsking(true) : discard());
   const save = (event: FormEvent) => {
     event.preventDefault();
     if (!roster) return;
     void run(async () => {
-      const students = rosterEntries(roster.lines);
-      if (typeof students === 'string') return students;
-      await invoke('classes:addStudents', { id: classId, students });
+      const entries = rosterEntries(roster.lines, new Set(students.map((student) => student.id)));
+      if (typeof entries === 'string') return entries;
+      kept.hold();
+      try {
+        await invoke('classes:addStudents', { id: classId, students: entries });
+      } catch (thrown) {
+        kept.release('', form);
+        throw thrown;
+      }
+      await kept.discard();
       onDone();
     });
   };
   return (
     <form onSubmit={save} onKeyDown={onEscape(cancel)}>
-      <NameList form={form} onChange={setForm} roster={roster} />
-      <ErrorText text={error ?? loadError} />
+      <NameList form={form} onChange={type} roster={roster} />
+      <ErrorText text={error ?? kept.error ?? loadError} />
       {asking && (
         <Question
           text="Discard these names? None of them are added yet."
           yes="Discard"
           no="Keep typing"
-          onYes={onDone}
+          onYes={discard}
           onNo={() => setAsking(false)}
         />
       )}
@@ -253,7 +294,13 @@ function AddStudents({ classId, practice, onDone }: { classId: string; practice:
   );
 }
 
-function StudentRow({ classId, student }: { classId: string; student: RosterStudent }) {
+interface StudentRowProps {
+  classId: string;
+  student: RosterStudent;
+  onRemoved(): void;
+}
+
+function StudentRow({ classId, student, onRemoved }: StudentRowProps) {
   const [step, setStep] = useState<'idle' | 'renaming' | 'removing'>('idle');
   const { error, run } = useAction();
   const focus = useReturnFocus();
@@ -285,7 +332,12 @@ function StudentRow({ classId, student }: { classId: string; student: RosterStud
           text={`Remove ${name} from this class? Notes and scores are kept.`}
           yes="Remove"
           no="Keep in class"
-          onYes={() => void run(() => invoke('classes:removeStudent', { id: classId, studentId: id }))}
+          onYes={() =>
+            void run(async () => {
+              await invoke('classes:removeStudent', { id: classId, studentId: id });
+              onRemoved();
+            })
+          }
           onNo={close}
         />
       )}
@@ -300,7 +352,8 @@ function RenameStudent({ student, onDone }: { student: RosterStudent; onDone(): 
   const { error, run } = useAction();
   const type = (text: string) => {
     setName(text);
-    setSortName(sortNameOf(text));
+    // A sort name of her own stays.
+    if (sortName === sortNameOf(name)) setSortName(sortNameOf(text));
   };
   const save = (event: FormEvent) => {
     event.preventDefault();

@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { completeFirstRun, expect, goTo, lastPdfText, loadPractice, test } from './fixtures';
+import { completeFirstRun, expect, goTo, lastPdfText, loadPractice, test, unlock } from './fixtures';
 
 const PRACTICE_LINE = 'Practice class: these students are made up.';
 
@@ -130,6 +130,12 @@ test('a student in two classes, renaming, leaving and coming back, and deleting'
   await button(page, 'Save name').click();
   await expect(roster(page)).toHaveText(['Ana Ruiz', 'Bo van Dyke']);
 
+  // A sort name of her own is not worked out again from the name.
+  await button(page, 'Rename Bo van Dyke').click();
+  await page.getByLabel('Name', { exact: true }).fill('Beau van Dyke');
+  await expect(page.getByLabel('Sorted by (last name first)')).toHaveValue('van Dyke, Bo');
+  await page.keyboard.press('Escape');
+
   await button(page, 'Remove Ana Ruiz').click();
   await expect(page.getByRole('alertdialog')).toContainText('Notes and scores are kept.');
   await page.keyboard.press('Escape');
@@ -137,6 +143,7 @@ test('a student in two classes, renaming, leaving and coming back, and deleting'
   await button(page, 'Remove Ana Ruiz').click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Remove', exact: true }).click();
   await expect(roster(page)).toHaveText(['Bo van Dyke']);
+  await expect(page.getByRole('heading', { name: 'Students', exact: true })).toBeFocused();
   await expect(left(page).getByRole('link')).toHaveText(['Ana Ruiz']);
   await button(page, 'Add back Ana Ruiz').click();
   await expect(roster(page)).toHaveText(['Ana Ruiz', 'Bo van Dyke']);
@@ -158,7 +165,23 @@ test('a student in two classes, renaming, leaving and coming back, and deleting'
   await button(page, 'Save name').click();
   await expect(heading(page, 'Period 6')).toBeVisible();
 
-  // Ana is in Period 1 too, so only the other two go.
+  await button(page, 'Add students').click();
+  await paste(page).fill('Cy Zhou');
+  await page.getByLabel('The same student, in Period 6').check();
+  await button(page, 'Add to class').click();
+  await expect(page.getByRole('alert')).toContainText('Already in this class: Cy Zhou.');
+  await button(page, 'Cancel').click();
+  await button(page, 'Discard').click();
+
+  // The question goes when the roster changes, because its number could be wrong.
+  await button(page, 'Delete class').click();
+  await expect(page.getByRole('alertdialog')).toContainText('2 students are in no other class');
+  await button(page, 'Remove Cy Zhou').click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Remove', exact: true }).click();
+  await expect(left(page).getByRole('link')).toHaveText(['Cy Zhou']);
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
+
+  // Ana is in Period 1 too, so only the other two go, the one who left included.
   await button(page, 'Delete class').click();
   await expect(page.getByRole('alertdialog')).toContainText(
     'Delete “Period 6”? 2 students are in no other class and are deleted with it',
@@ -166,6 +189,67 @@ test('a student in two classes, renaming, leaving and coming back, and deleting'
   await page.getByRole('alertdialog').getByRole('button', { name: 'Delete class' }).click();
   await expect(heading(page, 'Classes')).toBeVisible();
   await expect(page.getByRole('link', { name: /Period/ })).toHaveText(['Period 1']);
+});
+
+test('what is typed into a roster is still there after a lock', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  const { page } = ctx;
+  await completeFirstRun(ctx, 'correct horse');
+  const lockAndUnlock = async () => {
+    await button(page, 'Lock').click();
+    await unlock(page, 'correct horse');
+    await goTo(page, 'Classes');
+  };
+
+  await newClass(page, 'Period 1', 'Ana Ruiz\nJorden Kim', { first: true });
+  await read(page, 2).fill('Jordan Kim');
+  await lockAndUnlock();
+  await expect(page.getByText('You have a new class that is not saved yet.')).toBeVisible();
+  await button(page, 'Go on with it').click();
+  await expect(page.getByLabel('Class name')).toHaveValue('Period 1');
+  await expect(paste(page)).toHaveValue('Ana Ruiz\nJorden Kim');
+  await expect(read(page, 2)).toHaveValue('Jordan Kim');
+  await page.getByLabel('My school allows me to keep class records in this app').check();
+  await save(page, 'Period 1');
+  await goTo(page, 'Classes');
+  await expect(page.getByRole('link', { name: 'Period 1', exact: true })).toBeVisible();
+  await expect(page.getByText('You have a new class that is not saved yet.')).toHaveCount(0);
+
+  const open = () => page.getByRole('link', { name: 'Period 1', exact: true }).click();
+  await open();
+  await button(page, 'Add students').click();
+  await paste(page).fill('Sam Le');
+  await read(page, 1).fill('Sam Lee');
+  await lockAndUnlock();
+  await open();
+  await expect(read(page, 1)).toHaveValue('Sam Lee');
+
+  // Discarded on purpose, it does not come back.
+  await button(page, 'Cancel').click();
+  await button(page, 'Discard').click();
+  await lockAndUnlock();
+  await open();
+  await expect(button(page, 'Add students')).toBeVisible();
+  await expect(paste(page)).toHaveCount(0);
+
+  // Nor once it is added.
+  await button(page, 'Add students').click();
+  await expect(paste(page)).toHaveValue('');
+  await paste(page).fill('Sam Lee');
+  await button(page, 'Add to class').click();
+  await expect(roster(page)).toHaveCount(3);
+  await lockAndUnlock();
+  await open();
+  await expect(roster(page)).toHaveCount(3);
+  await expect(paste(page)).toHaveCount(0);
+
+  await goTo(page, 'Classes');
+  await button(page, 'New class').click();
+  await page.getByLabel('Class name').fill('Period 2');
+  await page.keyboard.press('Escape');
+  await button(page, 'Discard').click();
+  await expect(heading(page, 'Classes')).toBeVisible();
+  await expect(page.getByText('You have a new class that is not saved yet.')).toHaveCount(0);
 });
 
 test('the code list puts names beside codes', async ({ launchApp }) => {

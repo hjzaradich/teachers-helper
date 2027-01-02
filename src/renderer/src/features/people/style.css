@@ -17,6 +17,11 @@
   margin-bottom: 0;
 }
 
+/* Given focus only to be read out. */
+.people-heading h2:focus {
+  outline: none;
+}
+
 .people-heading:has(h2) {
   margin-top: var(--space-4);
 }

@@ -40,6 +40,7 @@ function ClassList() {
         {classes && classes.length > 0 && newClass}
       </div>
       <ErrorText text={loadError ?? error} />
+      <UnsavedClass />
       {classes?.length === 0 && (
         <>
           <p>No classes yet.</p>
@@ -59,6 +60,23 @@ function ClassList() {
         </>
       )}
     </main>
+  );
+}
+
+/** What she typed for a new class and did not save, as after a lock. */
+function UnsavedClass() {
+  const { data } = useQuery('classes:getDraft', { classId: null }, ['draft']);
+  const navigate = useNavigate();
+  if (!data) return null;
+  return (
+    <div className="question">
+      <p>You have a new class that is not saved yet.</p>
+      <div className="actions">
+        <button type="button" onClick={() => void navigate('/classes/new')}>
+          Go on with it
+        </button>
+      </div>
+    </div>
   );
 }
 

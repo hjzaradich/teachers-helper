@@ -50,7 +50,7 @@ export function NameList({ form, onChange, roster }: NameListProps) {
                   aria-label={`Name ${i + 1}`}
                   maxLength={100}
                   spellCheck={false}
-                  value={line.name}
+                  value={line.typed}
                   onChange={(event) => edit(line.key, { name: event.target.value })}
                 />
                 {line.matches.length > 0 && (

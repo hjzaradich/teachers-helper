@@ -9,14 +9,19 @@ import {
   createClass,
   deleteClass,
   deleteStudent,
+  dropRosterDrafts,
   getClass,
+  getRosterDraft,
   getStudent,
   isSchoolOk,
   listStudents,
   removeStudent,
   renameClass,
+  setRosterDraft,
   updateStudent,
 } from './classes';
+import { practiceClasses } from '../../content/practice';
+import { hasPractice, loadPractice, planSamples } from './practice';
 import { seedStarters } from './seed';
 
 const now = new Date('2027-01-08T15:00:00');
@@ -170,6 +175,70 @@ describe('deleting', () => {
     expect([count('note'), count('sample'), count('task')]).toEqual([0, 0, 0]);
     expect(readDraft(db, `conference:${ana}`)).toBeNull();
     expect(readDraft(db, `conference:${bo}`)).not.toBeNull();
+  });
+});
+
+describe('the practice classes, deleted one by one', () => {
+  const load = () =>
+    db.transaction(() =>
+      loadPractice(db, practiceClasses, planSamples(practiceClasses, (png) => png), '2027-01-08', now),
+    );
+
+  it('leave nothing of the practice behind, so that they can be loaded again', () => {
+    load();
+    for (const { id } of db.all<{ id: string }>('SELECT id FROM class')) db.transaction(() => deleteClass(db, id));
+    expect(hasPractice(db)).toBe(false);
+    expect([count('assignment'), count('score'), count('sample')]).toEqual([0, 0, 0]);
+    load();
+    expect(count('class')).toBe(practiceClasses.length);
+  });
+
+  it('do not take a real assignment that no class has', () => {
+    const id = make('P1');
+    db.run("INSERT INTO assignment(id, title, day, created_at) VALUES('a', 'Mine', '2027-01-05', '')");
+    db.run("INSERT INTO assignment_class(assignment_id, class_id) VALUES('a', ?)", [id]);
+    db.transaction(() => deleteClass(db, id));
+    expect(count('assignment')).toBe(1);
+  });
+});
+
+describe('what is typed and not saved', () => {
+  const draft = { name: 'P1', form: { pasted: 'Ana Ruiz', edits: { 'Ana Ruiz#0': { name: 'Anna Ruiz' } } } };
+  const keep = (classId: string | null, value: typeof draft | null = draft) => setRosterDraft(db, classId, value, now);
+
+  it('is kept for the new class and for each class, and dropped when asked', () => {
+    const id = make('P2');
+    keep(null);
+    keep(id);
+    expect(getRosterDraft(db, null)).toEqual(draft);
+    expect(getRosterDraft(db, id)).toEqual(draft);
+    keep(null, null);
+    expect(getRosterDraft(db, null)).toBeNull();
+    expect(getRosterDraft(db, id)).toEqual(draft);
+  });
+
+  it('goes once the new class is saved, and with a deleted class', () => {
+    keep(null);
+    const id = make('P1');
+    expect(getRosterDraft(db, null)).toBeNull();
+    keep(id);
+    db.transaction(() => deleteClass(db, id));
+    expect(readDraft(db, `roster:${id}`)).toBeNull();
+    keep(id);
+    expect(readDraft(db, `roster:${id}`)).toBeNull();
+  });
+
+  it('can all be cleared at once, and nothing else with it', () => {
+    keep(null);
+    keep(make('P2'));
+    keepDraft(db, 'lab:new', 'x', now);
+    dropRosterDrafts(db);
+    expect(count('draft')).toBe(1);
+  });
+
+  it('is nothing if it no longer has the right shape', () => {
+    keepDraft(db, 'roster:new', 'not json', now);
+    expect(getRosterDraft(db, null)).toBeNull();
   });
 });
 

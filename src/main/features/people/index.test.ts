@@ -109,8 +109,7 @@ describe('the people channels', () => {
     await value('classes:rename', { id, name: 'Period 1' });
     await value('students:update', { id: studentId, name: 'Ana Ruiz', sortName: 'Ruiz, Ana', preferredName: 'Annie', pronunciation: '' });
     expect(await value('students:get', { id: studentId })).toMatchObject({ preferredName: 'Annie', classes: [{ id: other, name: 'P2' }] });
-    // `former` is on its way into the contract.
-    expect(await value('classes:get', { id })).toHaveProperty('former.length', 1);
+    expect((await value('classes:get', { id })).former).toHaveLength(1);
   });
 
   it.each(['classes:delete', 'students:delete'] as const)('%s removes rows, saves, and only then the files', async (channel) => {
@@ -121,6 +120,16 @@ describe('the people channels', () => {
     await value(channel, { id: channel === 'classes:delete' ? classId : studentId });
     expect(steps).toEqual(['rows', 'flushed', 'files sm']);
     expect(await value('students:list')).toEqual([]);
+  });
+
+  it('keeps and gives back what is typed, telling only of the draft', async () => {
+    const draft = { name: 'P1', form: { pasted: 'Ana', edits: { 'Ana#0': { same: { name: 'ana', id: null } } } } };
+    await value('classes:setDraft', { classId: null, draft });
+    expect(changed).toEqual([['draft']]);
+    expect(await value('classes:getDraft', { classId: null })).toEqual(draft);
+    await makeClass();
+    expect(await value('classes:getDraft', { classId: null })).toBeNull();
+    expect(changed[1]).toContain('draft');
   });
 
   it('prints the code list', async () => {

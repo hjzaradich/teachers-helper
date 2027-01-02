@@ -24,6 +24,18 @@ describe('readRoster', () => {
     expect(entries(form('Sam Lee\nJorden Kim', edited))).toMatchObject([{ name: 'Sam Lee' }, { name: 'Jordan Kim' }]);
   });
 
+  it('reads a corrected "Kim, Jordan" as the pasted list does', () => {
+    const edits = { 'Jorden Kim#0': { name: 'Kim, Jordan' } };
+    expect(entries(form('Jorden Kim', edits))).toEqual([{ name: 'Jordan Kim', sortName: 'Kim, Jordan' }]);
+    // The field keeps what she typed.
+    expect(readRoster(form('Jorden Kim', edits), [], false).lines[0]!.typed).toBe('Kim, Jordan');
+  });
+
+  it('keeps a last name of several words when only the first name is corrected', () => {
+    const edits = { 'Ana de la Cruz#0': { name: 'Anna de la Cruz' } };
+    expect(entries(form('de la Cruz, Ana', edits))).toEqual([{ name: 'Anna de la Cruz', sortName: 'de la Cruz, Anna' }]);
+  });
+
   it('points out names that are there twice, and keeps both', () => {
     const roster = readRoster(form('Sam Lee\nsam  lee'), [], false);
     expect(roster.repeated).toEqual(['Sam Lee']);
@@ -58,6 +70,13 @@ describe('rosterEntries', () => {
   it('asks again when the student who was chosen is gone', () => {
     const edits = { 'Ana Ruiz#0': { same: { name: 'ana ruiz', id: 'deleted' } } };
     expect(entries(form('Ana Ruiz', edits), [ana])).toMatch(/Say for each student/);
+  });
+
+  it('says that a student is in this class already, rather than adding nobody', () => {
+    const { lines } = readRoster(form('Ana Ruiz', { 'Ana Ruiz#0': { same: { name: 'ana ruiz', id: 'a' } } }), [ana], false);
+    expect(rosterEntries(lines, new Set(['a']))).toBe(
+      'Already in this class: Ana Ruiz. Take that line out of the box, or choose “Someone else”.',
+    );
   });
 
   it('will not make two lines one student', () => {

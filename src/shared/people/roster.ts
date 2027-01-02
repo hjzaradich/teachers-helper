@@ -1,12 +1,8 @@
 // The names she is about to add to a class: what was pasted, what she corrected, and which of them are
-// students she already has. It all fits in `RosterForm`, which is what would be kept through a lock.
+// students she already has. It all fits in `RosterForm`, which is kept through a lock.
+import type { RosterEntry } from '../contract/people';
 import type { StudentRef } from './types';
 import { plainName, readPastedNames, sortNameOf, type TypedName } from './names';
-
-/** With an id, a student she already has is enrolled, or comes back, and no new one is made. */
-export interface RosterEntry extends TypedName {
-  studentId?: string;
-}
 
 export type Known = StudentRef & { classNames: string[] };
 
@@ -26,10 +22,27 @@ export const EMPTY_ROSTER: RosterForm = { pasted: '', edits: {} };
 
 export interface RosterLine extends TypedName {
   key: string;
+  /** What stands in the line's own field. */
+  typed: string;
   /** Students she already has who have this name. */
   matches: Known[];
   /** One of `matches`, null for someone else, or undefined while she has not said. */
   same: string | null | undefined;
+}
+
+/** The name in a line she has corrected. A comma is read as in the pasted list: "Kim, Jordan". */
+function corrected(typed: string, read: TypedName): TypedName {
+  if (typed === read.name) return read;
+  if (typed.includes(',')) return readPastedNames(typed).names[0] ?? { name: '', sortName: '' };
+  // A last name of several words stays whole while it is still at the end.
+  const comma = read.sortName.indexOf(', ');
+  const last = read.sortName.slice(0, comma);
+  if (comma > 0 && plainName(typed).endsWith(` ${plainName(last)}`)) {
+    const words = typed.trim().split(/\s+/);
+    const first = words.slice(0, -last.split(' ').length);
+    return { name: typed, sortName: `${words.slice(first.length).join(' ')}, ${first.join(' ')}` };
+  }
+  return { name: typed, sortName: sortNameOf(typed) };
 }
 
 /** `practice` is the kind of the class: practice and real students never mix. */
@@ -44,13 +57,14 @@ export function readRoster(
     seen.set(read.name, n + 1);
     const key = `${read.name}#${n}`;
     const edit = form.edits[key];
-    const name = edit?.name ?? read.name;
+    const typed = edit?.name ?? read.name;
+    const { name, sortName } = corrected(typed, read);
     const plain = plainName(name);
     const matches = known.filter((student) => student.practice === practice && plainName(student.name) === plain);
     const answer = edit?.same?.name === plain ? edit.same.id : undefined;
     const gone = typeof answer === 'string' && matches.every(({ id }) => id !== answer);
     const same = matches.length === 0 || gone ? undefined : answer;
-    return { key, name, sortName: name === read.name ? read.sortName : sortNameOf(name), matches, same };
+    return { key, typed, name, sortName, matches, same };
   });
 
   const counts = new Map<string, { name: string; count: number }>();
@@ -64,11 +78,18 @@ export function readRoster(
   return { lines, repeated: [...counts.values()].filter(({ count }) => count > 1).map(({ name }) => name) };
 }
 
-/** What to send, or a sentence about what she still has to do. */
-export function rosterEntries(lines: RosterLine[]): RosterEntry[] | string {
+/**
+ * What to send, or a sentence about what she still has to do. `enrolled` are the ids of the students who
+ * are in the class now.
+ */
+export function rosterEntries(lines: RosterLine[], enrolled = new Set<string>()): RosterEntry[] | string {
   if (lines.some(({ name }) => !name.trim())) return 'A name is empty. Type it, or take its line out of the box.';
   if (lines.some(({ matches, same }) => matches.length > 0 && same === undefined)) {
     return 'Say for each student you already have whether it is the same one.';
+  }
+  const there = lines.filter(({ same }) => same && enrolled.has(same)).map(({ name }) => name);
+  if (there.length > 0) {
+    return `Already in this class: ${there.join(', ')}. Take that line out of the box, or choose “Someone else”.`;
   }
   const ids = lines.flatMap(({ same }) => same ?? []);
   if (new Set(ids).size < ids.length) {

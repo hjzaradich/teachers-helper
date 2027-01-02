@@ -12,12 +12,15 @@ import {
   deleteClass,
   deleteStudent,
   getClass,
+  getRosterDraft,
   getStudent,
   isSchoolOk,
   listClasses,
   listStudents,
   removeStudent,
   renameClass,
+  rosterDraftSchema,
+  setRosterDraft,
   updateStudent,
 } from './classes';
 import { hasPractice, loadPractice, planSamples, removePractice } from './practice';
@@ -33,9 +36,11 @@ const PRACTICE_TABLES = [
 ];
 // Everything that a change to a roster, or deleting a class or student, can touch.
 const ROSTER_TABLES = ['class', 'student', 'enrolment', 'seat', 'group_member', 'picked', 'app_value'];
+// A practice assignment goes with the last class that has it, and with it all that hangs on it.
+const ASSIGNMENT_TABLES = ['assignment', 'assignment_class', 'rubric', 'criterion', 'level'];
 const DELETE_TABLES = [
   ...ROSTER_TABLES, 'keep_apart', 'note', 'note_draft', 'contact', 'score', 'criterion_score', 'comment_use', 'sample',
-  'conference_sheet', 'task', 'draft',
+  'conference_sheet', 'task', 'draft', ...ASSIGNMENT_TABLES,
 ];
 const JPEG_QUALITY = 85;
 
@@ -71,7 +76,20 @@ export function registerPeople({ vault, clock, onDay, attachments, printer }: Fe
   handle(
     'classes:create',
     z.strictObject({ name: className, students: entries, schoolOk: z.boolean() }),
-    (input) => vault.write((db) => createClass(db, input, clock.now()), ROSTER_TABLES),
+    (input) => vault.write((db) => createClass(db, input, clock.now()), [...ROSTER_TABLES, 'draft']),
+    UNLOCKED,
+  );
+  handle(
+    'classes:getDraft',
+    z.strictObject({ classId: id.nullable() }),
+    (req) => vault.read((db) => getRosterDraft(db, req.classId)),
+    UNLOCKED,
+  );
+  handle(
+    'classes:setDraft',
+    z.strictObject({ classId: id.nullable(), draft: rosterDraftSchema.nullable() }),
+    // Only 'draft', or the screens would read the students again at every letter.
+    (input) => vault.write((db) => setRosterDraft(db, input.classId, input.draft, clock.now()), ['draft']),
     UNLOCKED,
   );
   handle(
