@@ -195,10 +195,11 @@ describe('scores', () => {
     choose(0, 4);
     comment('c1', 0, 'Clear steps');
     const read = () => {
-      const all = vi.spyOn(db, 'all');
+      const spies = [vi.spyOn(db, 'all'), vi.spyOn(db, 'get')];
       const found = scores(ana);
-      const queries = all.mock.calls.filter(([sql]) => /\b(criterion|level|comment_use)\b/.test(sql)).length;
-      all.mockRestore();
+      const asked = spies.flatMap((spy) => spy.mock.calls.map(([sql]) => sql));
+      const queries = asked.filter((sql) => /\b(criterion|level|comment_use)\b/.test(sql)).length;
+      spies.forEach((spy) => spy.mockRestore());
       return { found, queries };
     };
     const one = read();

@@ -96,3 +96,4 @@ Each task against itself: N3's sums, N4's group sizes, N5's dates and heights an
 - Run at a9e0c89: the Mac build failed, because a Mac takes `Timer.tsx` and `timer.ts` for one module (so does Windows). Renamed to `timer-state.ts`, and a unit test now refuses such pairs. On Linux 361 of 363: a test pressed Enter before the closed dialog was gone, and the display of the runner started anew between two programs (`-noreset` now).
 - Task J1a: first version f26d88c..610dce8, in review.
 - Ruling: the lab editor keeps saving only after a pause, while the rubric editor also saves on leaving a field (`sendOnLeave`) — no change of Milestone 1 without need — costs one line later.
+- Task J1a: complete (f26d88c..610dce8, review approved; its one minor, a test that counted only half of the queries, mended).
