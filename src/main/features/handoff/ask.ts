@@ -10,9 +10,11 @@ import { slideDeckInputSchema } from '../../handoff/slide-deck';
 import { handle } from '../../ipc/register';
 import { PlainError } from '../../plain-error';
 import type { FeatureContext } from '../context';
+import { openOwnFile, showFolder, showRequest } from './ask-open';
+import { previewOf } from './ask-preview';
 import type { HandoffEngine } from './engine';
 import { notReady } from './not-ready';
-import { addJob, changeJob, getJob, markJob, newJobId, removeJob, type NewJob } from './store';
+import { addJob, changeJob, getJob, listBatches, markJob, newJobId, removeJob, type NewJob } from './store';
 import type { HandoffParts } from '.';
 
 // From a form to a job, and everything she does with a job until its answer comes.
@@ -84,7 +86,7 @@ function titleFrom(text: string): string {
   return `${start.replace(/ [^ ]*$/, '')}…`;
 }
 
-export function registerAsk({ vault, clock }: FeatureContext, { files }: HandoffParts, engine: HandoffEngine): void {
+export function registerAsk({ vault, clock, settings }: FeatureContext, { files }: HandoffParts, engine: HandoffEngine): void {
   const sources: Sources = { vault, files };
 
   handle(
@@ -131,11 +133,36 @@ export function registerAsk({ vault, clock }: FeatureContext, { files }: Handoff
   );
   handle('handoff:send', jobsSchema, ({ jobIds }) => engine.send(jobIds), UNLOCKED);
 
-  // Nothing stands behind these yet. What they take is checked all the same.
-  handle('handoff:preview', jobsSchema, notReady, UNLOCKED);
-  // As long as the name of a file can be.
-  handle('handoff:openFile', jobSchema.extend({ name: z.string().min(1).max(255) }), notReady, UNLOCKED);
+  handle(
+    'handoff:preview',
+    jobsSchema,
+    ({ jobIds }) => vault.read((db) => jobIds.map((id) => previewOf(getJob(db, id)))),
+    UNLOCKED,
+  );
+  handle(
+    'handoff:openFile',
+    // As long as the name of a file can be.
+    jobSchema.extend({ name: z.string().min(1).max(255) }),
+    async ({ jobId, name }) => {
+      // The name only chooses among the files of the job. Where the file is, the library says.
+      const file = vault.read((db) => getJob(db, jobId)).files.find((one) => one.name === name);
+      if (!file) throw new PlainError('This file is not part of the request.');
+      await openOwnFile((await files.pathOf(file.materialId)).path);
+    },
+    UNLOCKED,
+  );
+  handle('handoff:showFolder', z.void(), () => showFolder(settings.get().handoffDir), UNLOCKED);
+  handle(
+    'handoff:showRequest',
+    z.strictObject({ batchId: requestSchema.shape.batchId }),
+    ({ batchId }) => {
+      const batch = vault.read(listBatches).find(({ id }) => id === batchId);
+      if (!batch) throw new PlainError('That request is no longer there.');
+      return showRequest(batchId, [batch.dir, settings.get().handoffDir]);
+    },
+    UNLOCKED,
+  );
+
+  // Nothing stands behind this yet. What it takes is checked all the same.
   handle('handoff:topicLabels', z.void(), notReady, UNLOCKED);
-  handle('handoff:showFolder', z.void(), notReady, UNLOCKED);
-  handle('handoff:showRequest', z.strictObject({ batchId: requestSchema.shape.batchId }), notReady, UNLOCKED);
 }

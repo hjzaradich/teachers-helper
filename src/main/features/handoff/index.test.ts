@@ -103,11 +103,7 @@ it.each([
 });
 
 it.each<[string, unknown]>([
-  ['handoff:preview', { jobIds: ['j'] }],
-  ['handoff:openFile', { jobId: 'j', name: 'a.pdf' }],
   ['handoff:topicLabels', undefined],
-  ['handoff:showFolder', undefined],
-  ['handoff:showRequest', { batchId: '2027-01-06-k3f9x2ab' }],
 ])('says that %s is not ready, and refuses what does not fit it', async (channel, payload) => {
   expect(await ask(channel, payload)).toEqual(NOT_READY);
   expect(await ask(channel, { more: 1 })).toEqual(REFUSED);
@@ -115,6 +111,10 @@ it.each<[string, unknown]>([
 
 it.each<[string, unknown, string]>([
   ['handoff:askAgain', { jobId: 'j' }, 'That request is no longer there.'],
+  ['handoff:preview', { jobIds: ['j'] }, 'That request is no longer there.'],
+  ['handoff:openFile', { jobId: 'j', name: 'a.pdf' }, 'That request is no longer there.'],
+  ['handoff:showRequest', { batchId: '2027-01-06-k3f9x2ab' }, 'That request is no longer there.'],
+  ['handoff:showFolder', undefined, 'The hand-off folder is not there. Check that its disk is connected, or choose another folder in Settings.'],
   ['handoff:removeJob', { jobId: 'j' }, 'That request is no longer there.'],
   ['handoff:send', { jobIds: ['j'] }, 'That request is no longer there.'],
   ['handoff:importText', { text: '{}' }, 'This is not an answer from Claude that the app can use. Ask Claude to make it again.'],
