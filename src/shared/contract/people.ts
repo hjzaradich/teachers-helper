@@ -105,6 +105,11 @@ export interface PeopleInvoke {
   'students:delete': [{ id: string }, void];
   'students:timeline': [{ id: string }, TimelineEntry[]];
   'students:deleteAll': [{ passcode: string; backupsToo: boolean }, { ok: boolean }];
+  /**
+   * What a deletion of all student data that has not finished still owes: 'backups' if old backups may
+   * hold it, 'copies' if only older files here may. Null if nothing, or while one is running.
+   */
+  'students:deletionLeft': [void, { left: 'backups' | 'copies' | null }];
   'tags:list': [void, Tag[]];
   'tags:save': [{ id: string | null; name: string; tone: Tone }, { id: string }];
   'tags:delete': [{ id: string }, void];
@@ -154,6 +159,7 @@ export const PEOPLE_CHANNELS: Record<keyof PeopleInvoke, true> = {
   'students:delete': true,
   'students:timeline': true,
   'students:deleteAll': true,
+  'students:deletionLeft': true,
   'tags:list': true,
   'tags:save': true,
   'tags:delete': true,
