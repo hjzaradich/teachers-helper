@@ -1,5 +1,5 @@
 // What she does with a draft, through the channels.
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, truncateSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -19,10 +19,14 @@ import { addDraft, addJob, decideDraft, getDraft, listBatches, makeBatch, markJo
 import { registerHandoff, type HandoffParts } from '.';
 
 type Listener = (event: unknown, payload: unknown) => Promise<unknown>;
-const { listeners } = vi.hoisted(() => ({ listeners: new Map<string, Listener>() }));
+const { listeners, picks } = vi.hoisted(() => ({
+  listeners: new Map<string, Listener>(),
+  picks: { next: async (): Promise<string[]> => [] },
+}));
 vi.mock('electron', () => ({
   app: { isPackaged: true, on: () => {} },
-  BrowserWindow: { getAllWindows: () => [] },
+  BrowserWindow: { getAllWindows: () => [], fromWebContents: () => null },
+  dialog: { showOpenDialog: async () => picks.next().then((filePaths) => ({ canceled: filePaths.length === 0, filePaths })) },
   ipcMain: { handle: (channel: string, listener: Listener) => listeners.set(channel, listener) },
 }));
 
@@ -129,6 +133,78 @@ it('takes a pasted answer', async () => {
   expect(await ask('handoff:importText', { text: `Here it is:\n\`\`\`json\n${text}\n\`\`\`` })).toEqual({ ok: true, value: { added: 1, message: null } });
   expect(await ask('handoff:importText', { text })).toEqual({ ok: true, value: { added: 0, message: 'You have this answer already.' } });
   expect(await ask('handoff:importText', { text: 'Hello' })).toMatchObject({ ok: false, message: expect.stringContaining('not an answer') as string });
+});
+
+describe('a file that she chooses', () => {
+  const choose = (name: string, content?: string) => {
+    const file = join(root, name);
+    if (content !== undefined) writeFileSync(file, content);
+    picks.next = async () => [file];
+    return file;
+  };
+  const answer = () => {
+    const jobId = sent();
+    return JSON.stringify(sampleResult(vault.read(listBatches)[0]!.id, jobId));
+  };
+
+  it('is taken in, and nothing happens if she chooses none', async () => {
+    choose('result.json', answer());
+    expect(await ask('handoff:importFile')).toEqual({ ok: true, value: { added: 1, message: null } });
+    picks.next = async () => [];
+    expect(await ask('handoff:importFile')).toEqual({ ok: true, value: { added: 0, message: null } });
+  });
+
+  it('is refused in the same words as a pasted one', async () => {
+    for (const text of ['Hello', '{}', answer().replace('"version":1', '"version":2'), answer().replace(/"batchId":"[^"]+"/, '"batchId":"2027-01-01-aaaaaaaa"')]) {
+      choose('other.json', text);
+      const refused = await ask('handoff:importFile');
+      expect(refused).toMatchObject({ ok: false });
+      expect(refused).toEqual(await ask('handoff:importText', { text }));
+    }
+  });
+
+  it('is not read to its end if it is far too big', async () => {
+    truncateSync(choose('huge.json', ''), 3_000_000_000); // takes no room on the disk
+    expect(await ask('handoff:importFile')).toEqual({ ok: false, message: 'This is too big to be an answer from Claude.' });
+  });
+
+  it('says that it cannot be read, and tells nobody its name', async () => {
+    const folder = join(root, 'Secret folder');
+    mkdirSync(folder);
+    for (const path of [join(root, 'Secret gone.json'), folder]) {
+      picks.next = async () => [path];
+      const refused = (await ask('handoff:importFile')) as { ok: boolean; message: string };
+      expect(refused).toMatchObject({ ok: false, message: expect.stringContaining('could not be read') as string });
+      expect(JSON.stringify([refused, vi.mocked(console.error).mock.calls])).not.toContain('Secret');
+    }
+  });
+
+  it('is not taken in after a lock that came while she was choosing', async () => {
+    const file = choose('result.json', answer());
+    picks.next = async () => {
+      await vault.lock();
+      return [file];
+    };
+    expect(await ask('handoff:importFile')).toEqual({ ok: false, message: "Teacher's Helper is locked." });
+  });
+});
+
+it('names what is missing in a lab, whatever the draft holds', async () => {
+  const id = receive();
+  for (const [content, said] of [
+    [{ ...sampleLab(), title: '' }, /title is missing/],
+    [{ ...sampleLab(), title: '  ' }, /title is missing/],
+    [{ ...sampleLab(), title: 'x'.repeat(201) }, /title is too long/],
+    [{ ...sampleLab(), title: 7 }, /title is missing/],
+    [null, /title is missing/],
+    [[], /title is missing/],
+    ['text', /title is missing/],
+    [{ title: 'Foam' }, /^Something in this draft is missing/],
+  ] as const) {
+    expect(await ask('drafts:save', { id, content, leftOut: [] })).toMatchObject({ ok: true });
+    expect(await ask('drafts:approve', { id })).toEqual({ ok: false, message: expect.stringMatching(said) as string });
+  }
+  expect(labs()).toEqual([]);
 });
 
 it.each(['rubric-draft', 'lesson-outline', 'slide-deck', 'question-set'] as const)('says that approving a %s is not ready, and keeps it', async (type) => {

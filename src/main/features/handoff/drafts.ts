@@ -3,11 +3,13 @@ import type { HandoffJob } from '../../handoff/formats';
 import { JOB_TYPES, type JobTypeName } from '../../handoff/job-types';
 import { pastedResult } from '../../handoff/read-result';
 import { handle } from '../../ipc/register';
+import { PlainError } from '../../plain-error';
 import type { Db } from '../../vault/db';
 import type { FeatureContext } from '../context';
+import { chooseAnswer, readAnswer } from './answer-file';
 import { approversWith, makeApprove } from './approve';
+import { arrivalNotice } from './arrivals';
 import type { HandoffEngine } from './engine';
-import { notReady } from './not-ready';
 import { bringBackDraft, decideDraft, getDraft, jobOfDraft, listDrafts, saveDraft, setDraftUnit } from './store';
 import type { HandoffParts } from '.';
 
@@ -19,10 +21,25 @@ const DRAFT = ['claude_draft'];
 const idSchema = z.string().min(1).max(100);
 const draftSchema = z.strictObject({ id: idSchema });
 
-export function registerDrafts({ vault, clock }: FeatureContext, parts: HandoffParts, engine: HandoffEngine): void {
+export function registerDrafts(context: FeatureContext, parts: HandoffParts, engine: HandoffEngine): void {
+  const { vault, clock } = context;
+  // Once for an answer, however many drafts are in it.
+  engine.onArrival(arrivalNotice(context));
   const approveDraft = makeApprove({ vault, clock }, approversWith(parts), () => engine.changed());
 
-  handle('handoff:importFile', z.void(), notReady, UNLOCKED);
+  handle(
+    'handoff:importFile',
+    z.void(),
+    async (_, event) => {
+      const path = await chooseAnswer(event.sender);
+      if (path === null) return { added: 0, message: null };
+      const bytes = await readAnswer(path);
+      // It can be locked while she is choosing.
+      if (vault.state() !== 'unlocked') throw new PlainError("Teacher's Helper is locked.");
+      return engine.take(bytes);
+    },
+    UNLOCKED,
+  );
   // No limit here: a text that is too long must be told so in words, which reading it does.
   handle('handoff:importText', z.strictObject({ text: z.string() }), ({ text }) => engine.take(pastedResult(text)), UNLOCKED);
 
