@@ -55,3 +55,9 @@ Branch `claude/project-thread-bxd3l7`, from `m2-students` at 9be20f6. Track revi
 - Task S4: review: two Important. A lock late in the export went unnoticed: fixed (5c24826, 343a0cd), a lock at any time before the last file ends it. Repeated escaping logic: Ruling: left for J1, as this track may not edit labs.
 - Task S4: Ruling: indentation and empty lines of a note are kept as hard spaces — the brief says as typed — a text search for two plain spaces misses them.
 - The Mac run at ce030f6 (S1 to S3 as first built) is green.
+- HEIC: its test ran and passed on GitHub's Mac at ce030f6 (the one skipped test there is the refusal, which is for other machines).
+- Whole-track review at e9d5fe3: ready to join, no Critical, no Important; the fix rounds of S3 and S4 verified there. Three of seven minors fixed (d36062d contract flag `unfinished`, 4bb0230), diff read by the managing session. Task S3: complete (3ae7a57..4bb0230). Task S4: complete (644b0e9..4bb0230). Track S: complete.
+- minor (for J1): raise the vault's limit of listeners, of which about nine of ten are taken (`setMaxListeners`); one helper for `answer`, `isLocked`, `logFailure` and `codeOf`, which samples, conference, export, delete-all and backup share or repeat.
+- minor (deferred): starting another export takes away the notice of a half-made folder, as banners cannot be closed; a student's page in the export says "could not be read" for a sample deleted meanwhile.
+- minor (for J2, on a Mac): time a whole class's PDF with two pictures each (limit 10 seconds), and heavy real scans.
+- Checks at 4bb0230: 1969 unit tests, lint, type check, conference and export end-to-end files. `samples.spec` last ran in the cloud at ce030f6.
