@@ -54,7 +54,8 @@ test('if the last save fails, quitting leaves the app open with everything in it
   const { app, page } = await launchApp();
   await completeFirstRun({ app, page }, 'correct horse');
   const inTheWay = `${userDataDir}/vault.thdb.tmp`;
-  mkdirSync(inTheWay);
+  // A save from first run may be using that name just now.
+  await expect(() => mkdirSync(inTheWay)).toPass();
   await addTask(page, 'Order yeast');
 
   await app.evaluate(({ app }) => app.quit());
