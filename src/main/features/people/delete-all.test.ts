@@ -258,6 +258,13 @@ async function oldCopies() {
 const ownCopies = () => readdirSync(paths.userData).filter((name) => /^pre-restore-|^vault\.damaged-/.test(name));
 
 describe('Delete all student data', () => {
+  it('finishes where there was never a work sample', async () => {
+    rmSync(paths.attachmentsDir, { recursive: true, force: true });
+    await value('classes:create', { name: 'Period 1', students: [{ name: NAME, sortName: NAME }], schoolOk: true });
+    expect(await deleteAll()).toEqual(DONE);
+    expect(unfinished()).toBeNull();
+  });
+
   it('leaves no row about a student in any copy in the app folder, and everything else as it was', async () => {
     const { zeb } = await fill();
     const { backup } = await oldCopies();
