@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { RECORDING } from '../../../shared/capture/shortcut';
 import type { IpcInvoke, IpcReply } from '../../../shared/ipc-contract';
 import { configureIpc } from '../../ipc/register';
 import { resolvePaths } from '../../paths';
@@ -11,20 +12,24 @@ import type { FeatureContext } from '../context';
 import { addToRoster, createClass, deleteStudent, listStudents, removeStudent } from '../people/classes';
 import { deleteNote, listContacts, listNotes, listTags, saveContact, updateNote } from '../people/notes';
 import { seedStarters } from '../people/seed';
+import type { CaptureShortcut } from './shortcut';
 import { registerCapture } from '.';
 
 type Listener = (event: unknown, payload: unknown) => Promise<unknown>;
-const { listeners, closeCaptureWindow } = vi.hoisted(() => ({
-  listeners: new Map<string, Listener>(),
-  closeCaptureWindow: vi.fn(),
-}));
+const { listeners } = vi.hoisted(() => ({ listeners: new Map<string, Listener>() }));
+const hide = vi.fn();
+const shortcut = {
+  state: () => ({ shortcut: 'Control+Alt+N', shortcutTaken: true }),
+  change: vi.fn(() => false),
+  pause: vi.fn(),
+  resume: vi.fn(),
+};
 
 vi.mock('electron', () => ({
   app: { isPackaged: true },
-  BrowserWindow: {},
+  BrowserWindow: { fromWebContents: (sender: unknown) => ({ of: sender }) },
   ipcMain: { handle: (channel: string, listener: Listener) => listeners.set(channel, listener) },
 }));
-vi.mock('../../windows/capture-window', () => ({ closeCaptureWindow }));
 
 const now = new Date('2027-01-08T15:00:00');
 const secret = 'correct horse';
@@ -33,7 +38,7 @@ let vault: Vault;
 let changed: string[][];
 
 const ask = async <K extends keyof IpcInvoke>(channel: K, payload?: IpcInvoke[K][0]) =>
-  (await listeners.get(channel)!({ senderFrame: { url: 'app://bundle/capture.html' } }, payload)) as IpcReply<IpcInvoke[K][1]>;
+  (await listeners.get(channel)!({ senderFrame: { url: 'app://bundle/capture.html' }, sender: 'page' }, payload)) as IpcReply<IpcInvoke[K][1]>;
 const value = async <K extends keyof IpcInvoke>(channel: K, payload?: IpcInvoke[K][0]) => {
   const reply = await ask(channel, payload);
   if (!reply.ok) throw new Error(reply.message);
@@ -51,18 +56,17 @@ const tasks = () => vault.read(listTasks);
 
 beforeEach(async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
-  closeCaptureWindow.mockClear();
+  vi.clearAllMocks();
   root = mkdtempSync(join(tmpdir(), 'th-capture-'));
   const paths = resolvePaths(join(root, 'user'), join(root, 'documents'));
   vault = new Vault(paths, { kdf: { name: 'scrypt', N: 1024, r: 8, p: 1 } });
   await vault.create(secret, 'AAAAAAAAAAAAAAAAAAAAAAAA');
   vault.write((db) => seedStarters(db, now), []);
   configureIpc({ isUnlocked: () => vault.state() === 'unlocked' });
-  registerCapture({
-    vault,
-    clock: { now: () => now },
-    settings: { get: () => ({ shortcut: 'Control+Alt+N' }) },
-  } as unknown as FeatureContext);
+  registerCapture({ vault, clock: { now: () => now } } as unknown as FeatureContext, {
+    shortcut: shortcut as unknown as CaptureShortcut,
+    hide,
+  });
   changed = [];
   vault.on('changed', (tables) => void changed.push(tables));
 });
@@ -266,10 +270,21 @@ describe('saving a line', () => {
 });
 
 it('says how things are and closes while locked too', async () => {
-  const state = { suggestDictation: false, shortcut: 'Control+Alt+N' };
+  const state = { suggestDictation: false, shortcut: 'Control+Alt+N', shortcutTaken: true };
   expect(await value('capture:state')).toEqual({ locked: false, ...state });
   await vault.lock();
   expect(await value('capture:state')).toEqual({ locked: true, ...state });
   await value('capture:close');
-  expect(closeCaptureWindow).toHaveBeenCalledOnce();
+  expect(hide).toHaveBeenCalledOnce();
+});
+
+it('changes the shortcut, lets go of it while she records one, and takes it back at a lock', async () => {
+  expect(await value('capture:setShortcut', { shortcut: 'Control+Alt+J' })).toEqual({ ok: false });
+  expect(shortcut.change).toHaveBeenCalledExactlyOnceWith('Control+Alt+J');
+  expect(await value('capture:setShortcut', { shortcut: RECORDING })).toEqual({ ok: true });
+  expect(shortcut.pause).toHaveBeenCalledExactlyOnceWith({ of: 'page' });
+  expect(shortcut.change).toHaveBeenCalledTimes(1);
+  await vault.lock();
+  expect(shortcut.resume).toHaveBeenCalledOnce();
+  expect(await ask('capture:setShortcut', { shortcut: 'Control+Alt+J' })).toMatchObject({ ok: false });
 });

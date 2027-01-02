@@ -3,6 +3,7 @@
 .capture {
   min-height: 100vh;
   padding: var(--space-4);
+  border: 1px solid var(--line); /* the window has no frame */
 }
 
 .capture p {

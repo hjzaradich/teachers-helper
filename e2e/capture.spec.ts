@@ -1,5 +1,7 @@
+import { mkdirSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
 import type { ElectronApplication, Page } from '@playwright/test';
-import { completeFirstRun, expect, failWith, loadPractice, openCapture, test, unlock } from './fixtures';
+import { completeFirstRun, expect, failWith, goTo, loadPractice, mainWindow, openCapture, test, unlock } from './fixtures';
 
 const PASSCODE = 'correct horse';
 const PRACTICE = 'Practice class: these students are made up.';
@@ -17,6 +19,23 @@ const captured = async (page: Page, name: string) =>
     note?.source === 'capture' && note.at > openedAt ? [note] : [],
   );
 
+/** False too once the window is gone: one that is locked is made anew when it is hidden. */
+const isShown = async (app: ElectronApplication, box: Page): Promise<boolean> =>
+  app.browserWindow(box).then((win) => win.evaluate((w) => w.isVisible())).catch(() => false);
+const closes = (app: ElectronApplication, box: Page, timeout = 5000) =>
+  expect.poll(() => isShown(app, box), { timeout }).toBe(false);
+const pressShortcut = (app: ElectronApplication) => app.evaluate(() => (globalThis as any).__thTest.captureShortcut());
+/** A click on the main window, which hides the box. */
+const clickElsewhere = async (app: ElectronApplication, box: Page) => {
+  const win = await app.browserWindow(box);
+  const main = await mainWindow(app);
+  await expect(async () => {
+    // A test beside this one may have taken the focus. A locked window goes once it is hidden.
+    await win.evaluate((w) => !w.isDestroyed() && w.isVisible() && w.focus());
+    await main.evaluate((w) => w.focus());
+    expect(await isShown(app, box)).toBe(false);
+  }).toPass({ timeout: 5000 });
+};
 const field = (box: Page) => box.getByLabel('Student, tag, note');
 const willSave = (box: Page) => box.getByTestId('will-save');
 const savedLine = (box: Page) => box.getByTestId('saved');
@@ -59,11 +78,10 @@ async function hold(app: ElectronApplication, channel: string) {
 }
 
 test('a line for one student becomes a note on the timeline, and the box closes', async ({ launchApp }) => {
-  const { page, box, problems } = await start(launchApp);
+  const { app, page, box, problems } = await start(launchApp);
   await field(box).fill('ada praise explained osmosis');
   await expect(willSave(box)).toHaveText('Ada Lockhart, Period 3 Biology · Praise · Explained osmosis');
   await expect(box.getByText(PRACTICE)).toBeVisible();
-  const closed = box.waitForEvent('close', { timeout: 8000 });
   await field(box).press('Enter');
   await expect(savedLine(box)).toHaveText('Saved for Ada Lockhart');
   await expect(box.getByText(PRACTICE)).toBeVisible();
@@ -71,7 +89,7 @@ test('a line for one student becomes a note on the timeline, and the box closes'
   expect(await captured(page, 'Ada Lockhart')).toMatchObject([{ text: 'Explained osmosis', tag: { name: 'Praise' } }]);
   await page.evaluate((id) => void (location.hash = `/classes/students/${id}`), await idOf(page, 'Ada Lockhart'));
   await expect(page.getByText('Explained osmosis', { exact: true })).toBeVisible();
-  await closed;
+  await closes(app, box, 8000);
   expect(problems).toEqual([]);
 });
 
@@ -370,9 +388,8 @@ test('Escape closes and clears, and composing keys do nothing', async ({ launchA
     }
   });
   await expect(field(box)).toHaveValue('ada praise helped');
-  const closed = box.waitForEvent('close');
-  await box.keyboard.press('Escape').catch(() => {}); // the page goes before the key is up
-  await closed;
+  await box.keyboard.press('Escape');
+  await closes(app, box);
   expect(await captured(page, 'Ada Lockhart')).toEqual([]);
   await expect(field(await openCapture(app))).toHaveValue('');
   expect(problems).toEqual([]);
@@ -405,9 +422,8 @@ test('while locked the passcode comes first and no name is on the page', async (
   await invoke(page, 'vault:lock');
   await expect(passcode).toBeVisible();
   expect(await pageText(box)).not.toMatch(/ada|lockhart/i);
-  const closed = box.waitForEvent('close');
   await box.keyboard.press('Escape').catch(() => {}); // the page goes before the key is up
-  await closed;
+  await closes(app, box);
   const again = await openCapture(app);
   await expect(again.getByLabel('Passcode', { exact: true })).toBeFocused();
   await unlock(page, PASSCODE);
@@ -440,4 +456,243 @@ test('dictation is suggested only where the Mac keeps it', async ({ launchApp })
   });
   await box.reload();
   await expect(box.getByText(tip)).toBeVisible();
+});
+
+test('the shortcut shows the box, ready to type in, in under 300 ms, and closes it again', async ({ launchApp }) => {
+  const { app, box } = await start(launchApp);
+  await pressShortcut(app);
+  await closes(app, box);
+  const times: number[] = [];
+  for (let i = 0; i < 5; i++) {
+    times.push(
+      await (await app.browserWindow(box)).evaluate(
+        (win) =>
+          new Promise<number>((done) => {
+            const from = performance.now();
+            win.once('focus', () => done(performance.now() - from));
+            (globalThis as any).__thTest.captureShortcut();
+          }),
+      ),
+    );
+    await box.keyboard.type('a');
+    await expect(field(box)).toHaveValue('a');
+    await box.keyboard.press('Escape');
+    await closes(app, box);
+  }
+  console.log(`from the shortcut to the focus, in ms: ${times.map((ms) => ms.toFixed(1)).join(', ')}`);
+  expect(times.sort((a, b) => a - b)[2]).toBeLessThan(300);
+  expect(app.windows()).toHaveLength(2);
+});
+
+test('a click elsewhere hides the box and keeps the line, and the shortcut brings it back in the field', async ({ launchApp }) => {
+  const { app, page, box } = await start(launchApp);
+  await field(box).fill('ada praise helped');
+  await clickElsewhere(app, box);
+  expect(await openCapture(app)).toBe(box);
+  await expect(field(box)).toHaveValue('ada praise helped');
+  await expect(field(box)).toBeFocused();
+
+  // With Undo shown it stays too. It was for a box that closes by itself, which this one no longer is.
+  await field(box).press('Enter');
+  await expect(undo(box)).toBeVisible();
+  await undo(box).focus();
+  await clickElsewhere(app, box);
+  await openCapture(app);
+  // Playwright has every page believe that it is always focused, so the page does not get this by itself.
+  await box.evaluate(() => void window.dispatchEvent(new Event('focus')));
+  await expect(undo(box)).toBeVisible();
+  await expect(field(box)).toBeFocused();
+  await expect(undo(box)).toHaveCount(0, { timeout: 7000 });
+  await box.waitForTimeout(300);
+  expect(await isShown(app, box)).toBe(true);
+  expect(await captured(page, 'Ada Lockhart')).toHaveLength(1);
+});
+
+test('a save goes on when the box is hidden', async ({ launchApp }) => {
+  const { app, page, box } = await start(launchApp);
+  const saves = await hold(app, 'capture:save');
+  await field(box).fill('ada praise helped');
+  await field(box).press('Enter');
+  await expect.poll(saves.count).toBe(1);
+  await clickElsewhere(app, box);
+  await saves.release(0);
+  await expect.poll(() => captured(page, 'Ada Lockhart')).toHaveLength(1);
+  await openCapture(app);
+  await expect(field(box)).toHaveValue('');
+});
+
+test('a lock empties the box, shown or hidden, and nothing with a name is loaded before it is shown', async ({ launchApp }) => {
+  const { app, page, box, problems } = await start(launchApp);
+  await field(box).fill('ada praise helped');
+  await expect(willSave(box)).toContainText('Ada Lockhart');
+  await clickElsewhere(app, box);
+  const gone = box.waitForEvent('close');
+  await invoke(page, 'vault:lock');
+  await gone;
+  await unlock(page, PASSCODE);
+  await app.evaluate(({ ipcMain }) => {
+    const real = (ipcMain as any)._invokeHandlers.get('capture:read');
+    (globalThis as any).reads = 0;
+    ipcMain.removeHandler('capture:read');
+    ipcMain.handle('capture:read', (event, req) => ((globalThis as any).reads++, real(event, req)));
+  });
+  await loadPractice(page).catch(() => {}); // already there: whatever changes, a hidden box asks for nothing
+  await invoke(page, 'tags:save', { id: null, name: 'Extra', tone: 'neutral' });
+  const next = await openCapture(app);
+  await expect(field(next)).toHaveValue('');
+  expect(await app.evaluate(() => (globalThis as any).reads)).toBe(0);
+
+  // Half a passcode does not stay either.
+  await invoke(page, 'vault:lock');
+  const passcode = next.getByLabel('Passcode', { exact: true });
+  await expect(passcode).toBeFocused();
+  await passcode.fill('corr');
+  await clickElsewhere(app, next);
+  const last = await openCapture(app);
+  await expect(last.getByLabel('Passcode', { exact: true })).toHaveValue('');
+  expect(problems).toEqual([]);
+});
+
+test('a page that ends is made again, and the box still opens', async ({ launchApp }) => {
+  const { app, box } = await start(launchApp);
+  await field(box).press('Escape');
+  await closes(app, box);
+  const next = app.waitForEvent('window');
+  await (await app.browserWindow(box)).evaluate((win) => win.webContents.forcefullyCrashRenderer());
+  await next;
+  const again = await openCapture(app);
+  await expect(field(again)).toBeFocused();
+  await field(again).fill('ada praise helped');
+  await expect(willSave(again)).toContainText('Ada Lockhart');
+});
+
+test('the hidden window is none to the Dock, and holds up no quit', async ({ launchApp, relaunch }) => {
+  const { app, box } = await start(launchApp);
+  await field(box).press('Escape');
+  await closes(app, box);
+  const main = await mainWindow(app);
+  const mainShown = () => main.evaluate((win) => win.isVisible());
+  await main.evaluate((win) => win.close());
+  expect(await mainShown()).toBe(false);
+  await app.evaluate(({ app }) => void app.emit('activate'));
+  await expect.poll(mainShown).toBe(true);
+  expect(await isShown(app, box)).toBe(false);
+
+  await openCapture(app);
+  const quits = async (running: ElectronApplication) => {
+    const ended = new Promise((done) => running.process().once('exit', (code) => done(code)));
+    await running.evaluate(({ app }) => void setTimeout(() => app.quit()));
+    expect(await ended).toBe(0);
+  };
+  await quits(app);
+
+  // A start with data: locked, the box is there and asks for the passcode.
+  const next = await relaunch();
+  const locked = await openCapture(next.app);
+  await expect(locked.getByLabel('Passcode', { exact: true })).toBeFocused();
+  await quits(next.app);
+});
+
+const shownShortcut = (page: Page) => page.getByTestId('capture-shortcut');
+const change = (page: Page) => page.getByRole('button', { name: 'Change shortcut' });
+const recording = (page: Page) => page.getByRole('button', { name: 'Press the new shortcut' });
+const isHeld = (app: ElectronApplication, shortcut: string) =>
+  app.evaluate(({ globalShortcut }, s) => globalShortcut.isRegistered(s), shortcut);
+
+test('a new shortcut is recorded in Settings, and survives a restart', async ({ launchApp, relaunch }) => {
+  const ctx = await launchApp();
+  const { app, page } = ctx;
+  await completeFirstRun(ctx, PASSCODE);
+  await goTo(page, 'Settings');
+  await expect(shownShortcut(page)).toHaveText(/^(⌃⌥N|Ctrl\+Alt\+N)$/);
+
+  // Refused in words, and it goes on listening. ⌘K must not open the search box.
+  await change(page).click();
+  await recording(page).press('n');
+  await expect(page.getByRole('alert')).toHaveText('Hold ⌃, ⌥ or ⌘ and press one other key.');
+  await recording(page).press('ControlOrMeta+k');
+  await expect(page.getByRole('alert')).toHaveText('Your Mac or this app needs that one. Try another, such as ⌃⌥N.');
+  await expect(page.getByRole('dialog', { name: 'Search' })).toHaveCount(0);
+  await recording(page).press('Control+Alt+F7');
+  await expect(shownShortcut(page)).toHaveText(/F7$/);
+  await expect(page.getByRole('status').filter({ hasText: 'Saved.' })).toBeVisible();
+  expect(await isHeld(app, 'Control+Alt+F7')).toBe(true);
+  expect(await isHeld(app, 'Control+Alt+N')).toBe(false);
+
+  // While she records it is let go, and it comes back with Escape and when she goes elsewhere.
+  for (const leave of [() => recording(page).press('Escape'), () => page.keyboard.press('Tab')]) {
+    await change(page).click();
+    await expect.poll(() => isHeld(app, 'Control+Alt+F7')).toBe(false);
+    await leave();
+    await expect(change(page)).toBeVisible();
+    await expect.poll(() => isHeld(app, 'Control+Alt+F7')).toBe(true);
+  }
+
+  const again = await relaunch();
+  await unlock(again.page, PASSCODE);
+  await goTo(again.page, 'Settings');
+  await expect(shownShortcut(again.page)).toHaveText(/F7$/);
+  expect(await isHeld(again.app, 'Control+Alt+F7')).toBe(true);
+});
+
+test('a shortcut that another app has is not taken, and said to be taken at the next start', async ({ launchApp, documentsDir }) => {
+  const ctx = await launchApp();
+  const { app, page } = ctx;
+  await completeFirstRun(ctx, PASSCODE);
+  await goTo(page, 'Settings');
+  const taken = page.getByRole('alert').filter({ hasText: 'Another app is using that shortcut.' });
+  await change(page).click();
+  await recording(page).press('Control+Alt+F8');
+  await expect(shownShortcut(page)).toHaveText(/F8$/);
+  const refuse = (running: ElectronApplication, name: string) =>
+    running.evaluate(({ globalShortcut }, shortcut) => {
+      const real = globalShortcut.register.bind(globalShortcut);
+      globalShortcut.register = (asked, press) => asked !== shortcut && real(asked, press);
+    }, name);
+  await refuse(app, 'Control+Alt+F9');
+  await change(page).click();
+  await recording(page).press('Control+Alt+F9');
+  await expect(taken).toHaveText('Another app is using that shortcut.');
+  await expect(shownShortcut(page)).toHaveText(/F8$/);
+  expect(await isHeld(app, 'Control+Alt+F8')).toBe(true);
+
+  // A real other app, that holds it when this one starts.
+  await app.close();
+  const otherDir = path.join(documentsDir, 'other app');
+  mkdirSync(otherDir);
+  writeFileSync(path.join(otherDir, 'settings.json'), JSON.stringify({ shortcut: 'Control+Alt+F8' }));
+  const other = await launchApp({ env: { TH_USER_DATA_DIR: otherDir } });
+  expect(await isHeld(other.app, 'Control+Alt+F8')).toBe(true);
+  const again = await launchApp();
+  await unlock(again.page, PASSCODE);
+  await goTo(again.page, 'Settings');
+  await expect(again.page.getByText('Another app is using that shortcut. Choose another one.')).toBeVisible();
+  await expect(field(await openCapture(again.app))).toBeFocused(); // New note still works
+});
+
+test('the fullest box fits without scrolling', async ({ launchApp }) => {
+  const { app, page, box } = await start(launchApp);
+  const students = ['Jordan Adams', 'Jordan Bell'].map((name) => ({ name, sortName: name }));
+  await invoke(page, 'classes:create', { name: 'Period 9', students, schoolOk: true });
+  await app.evaluate(({ ipcMain }) => {
+    ipcMain.removeHandler('capture:state');
+    ipcMain.handle('capture:state', () => ({ ok: true, value: { locked: false, suggestDictation: true, shortcut: '' } }));
+  });
+  await box.reload();
+  await field(box).fill('ada praise explained osmosis');
+  await field(box).press('Enter');
+  await expect(undo(box)).toBeVisible();
+  await field(box).fill('jordan praise asked a good question about the lab');
+  await expect(box.getByRole('option')).toHaveCount(3);
+  await expect(box.getByText('Press the microphone key to speak.')).toBeVisible();
+  await expect(box.getByText(PRACTICE)).toBeVisible();
+  const [needed, has] = await box.evaluate(() => [document.documentElement.scrollHeight, innerHeight]);
+  expect(needed).toBeLessThanOrEqual(has!);
+  if (process.env.TH_PICTURES) {
+    for (const colorScheme of ['light', 'dark'] as const) {
+      await box.emulateMedia({ colorScheme });
+      const picture = await app.evaluate(() => (globalThis as any).__thTest.capturePicture());
+      writeFileSync(path.join(process.env.TH_PICTURES, `${colorScheme}.png`), Buffer.from(picture, 'base64'));
+    }
+  }
 });

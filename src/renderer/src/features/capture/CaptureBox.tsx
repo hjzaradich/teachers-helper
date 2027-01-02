@@ -93,6 +93,16 @@ export function CaptureBox({ suggestDictation }: { suggestDictation: boolean }) 
     return () => input.removeEventListener('beforeinput', notice);
   }, []);
 
+  // The window is shown again: she starts in the field, and it must not close on her for what was saved before.
+  useEffect(() => {
+    const startAgain = () => {
+      mayClose.current = false;
+      field.current?.focus();
+    };
+    window.addEventListener('focus', startAgain);
+    return () => window.removeEventListener('focus', startAgain);
+  }, []);
+
   /** Asks what the line means. Only the answer to the newest question counts. */
   const read = (text: string) => {
     if (!text.trim()) {
