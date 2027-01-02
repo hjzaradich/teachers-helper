@@ -49,3 +49,6 @@ Branch `claude/project-thread-uchd3n`, from `m2-students` at 9be20f6 (the track'
 - For J2's Mac checklist: whether macOS reports a shortcut another app holds (second app with ⌃⌥N); a click in another app hides the box; over a full-screen app with the focus going back; the Dock icon stays; recording with ⌥ and ⌘; ⌥1 and ⌥T in the box; dictating over a line.
 - Task Q2: fix round 1/5 (one Important, minors, `capture:fit`, `settings.ts`, and Q1's last finding; afcb8b3..ee0b968), in re-review beside Q3.
 - For the joining thread: `shortcut` may also leave the type of `settings:update` in `ipc-contract.ts`, and `capture:fit` may join the list in `ipc-contract.test.ts`.
+- Task Q2: re-review approved, and Q1's last finding with it. Task Q1: complete (c373c7e..ee0b968). Task Q2: complete (02c7b56..ee0b968).
+- Task Q3: first version fe58be5..829be0c, in review beside Q4. Shared files, each in its own commit: `contract/class-view.ts` (`practice`), `App.tsx` (route), `ClassPage.tsx` (link).
+- Ruling: when a pair cannot be kept apart with the sizes she chose, no groups are shown and the last grouping stays — groups with that pair in them would be on the projector before she could see it — costs a second try with other sizes.
