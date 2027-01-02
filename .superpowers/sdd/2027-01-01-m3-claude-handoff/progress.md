@@ -59,3 +59,4 @@ Each task against itself: N1, N2 and N4 agree. N3 left open how the base file is
 - Mac run of the foundation (295bf26, `mac-test/claude-foundation`): test and mac green.
 - Milestone 1 is on `main` (5285134) and merged in here. `TeachingFiles` now goes through the library's newer way of waiting for the disk.
 - R19: the lab track's note, that `labs:get` needs a fingerprint before a Claude draft may change a lab under an open page, does not apply: a draft from Claude always becomes a new lab and never changes one. The data-handling summary is reworded in J1, step 5.
+- Track B: B1 joined (769f768): 1,550 unit tests and the hand-off e2e files pass.
