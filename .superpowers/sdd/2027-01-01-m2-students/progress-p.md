@@ -38,3 +38,6 @@ Branch `claude/project-thread-fiut3y`, from the joining branch at 3e3ff81 and `m
 - Task P1: new minors, to be fixed with P3's round: `practice:remove` leaves roster drafts of practice classes; a discard that fails leaves later typing unkept without a word; closing a restored form leaves focus on nothing.
 - Task P3: first version 4ce60be.
 - For the joining thread: `AboutLink` in `features/today/TaskRow.tsx` sends a task about a student to a lab page.
+- Task P3: review: two Important (details, task, tag and contact forms lose typing at a lock), seven minor. Asked the joining thread for `people:getDraft` and `people:setDraft`; the fix round waits for its answer, and P2 is built meanwhile.
+- The joining thread allowed `people:getDraft`, `people:setDraft` (fields limited in size) and the `AboutLink` fix, each as a commit of its own. P5 clears these drafts too, also those with no student.
+- Task P2: first version 26cd749. Delete on a seated student sends them to the list: kept, as the keyboard form of dragging there.
