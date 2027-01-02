@@ -115,7 +115,7 @@ function DeletePlan({ channels, plan: { id, title, unitId } }: Pick<SavedPlanPro
 }
 
 interface PrintPlanProps {
-  /** What is printed, as in "the answers", if the page has more than one thing to print. */
+  /** Which copy is printed, as in "with answers", if there is more than one. */
   what?: string;
   editing: Pick<ReturnType<typeof useSavedPlan>, 'settled'>;
   print(to: 'printer' | 'file'): Promise<{ savedAs: string | null }>;

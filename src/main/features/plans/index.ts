@@ -1,12 +1,10 @@
 import { z } from 'zod';
-import { questionSetSchema, type QuestionSet } from '../../../shared/draft-formats';
 import { handle } from '../../ipc/register';
-import { PlainError } from '../../plain-error';
 import type { FeatureContext } from '../context';
-import { outlineDoc } from './documents';
-import { firstMissing } from './missing';
+import { outlineDoc, questionsDoc } from './documents';
 import { getOutline, OUTLINES } from './outlines';
-import { deletePlan, getPlan, listPlans, savePlan, type PlanKind } from './saved-plans';
+import { QUESTIONS } from './questions';
+import { deletePlan, getPlan, listPlans, savePlan } from './saved-plans';
 
 const UNLOCKED = { requiresUnlocked: true };
 
@@ -15,22 +13,6 @@ const unitId = z.string().min(1).max(100).nullable();
 const to = z.enum(['printer', 'file']);
 
 const saveSchema = planSchema.extend({ unitId, content: z.json() });
-
-const QUESTIONS: PlanKind<QuestionSet> = {
-  table: 'question_set',
-  key: 'questions',
-  gone: 'That question set is no longer there.',
-  schema: questionSetSchema,
-  // Without the names of its places yet, so the sentence is a general one.
-  missing: (content) =>
-    firstMissing(questionSetSchema, content, {
-      whole: 'The question set',
-      rows: {},
-      needs: {},
-      many: {},
-      otherwise: 'Something in this question set is missing or too long.',
-    }),
-};
 
 /** Called once, at start-up. */
 export function registerPlans({ vault, clock, printer }: FeatureContext): void {
@@ -52,12 +34,18 @@ export function registerPlans({ vault, clock, printer }: FeatureContext): void {
 
   handle('questions:list', z.void(), () => vault.read((db) => listPlans(db, QUESTIONS)), UNLOCKED);
   handle('questions:get', planSchema, ({ id }) => vault.read((db) => getPlan(db, QUESTIONS, id)), UNLOCKED);
-  // Nothing stands behind these yet. What they take is checked all the same.
-  handle('questions:save', saveSchema, notReady, UNLOCKED);
-  handle('questions:delete', planSchema, notReady, UNLOCKED);
-  handle('questions:print', planSchema.extend({ answers: z.boolean(), to }), notReady, UNLOCKED);
-}
-
-function notReady(): never {
-  throw new PlainError('This is not ready yet.');
+  handle('questions:save', saveSchema, (input) => savePlan(vault, QUESTIONS, input, clock.now()), UNLOCKED);
+  handle(
+    'questions:delete',
+    planSchema,
+    ({ id }) => vault.write((db) => deletePlan(db, QUESTIONS, id), [QUESTIONS.table, 'draft']),
+    UNLOCKED,
+  );
+  handle(
+    'questions:print',
+    planSchema.extend({ answers: z.boolean(), to }),
+    ({ id, answers, to: where }) =>
+      printer.output(vault.read((db) => questionsDoc(getPlan(db, QUESTIONS, id).content, { answers })), where),
+    UNLOCKED,
+  );
 }

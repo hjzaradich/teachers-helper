@@ -131,7 +131,7 @@ it('takes a pasted answer', async () => {
   expect(await ask('handoff:importText', { text: 'Hello' })).toMatchObject({ ok: false, message: expect.stringContaining('not an answer') as string });
 });
 
-it.each(['rubric-draft', 'question-set'] as const)('says that approving a %s is not ready, and keeps it', async (type) => {
+it.each(['rubric-draft'] as const)('says that approving a %s is not ready, and keeps it', async (type) => {
   const job = sampleRequests()[type]!.jobs[0]!;
   const [done] = sampleAnswer(type)!.jobs;
   const id = write((db) => {

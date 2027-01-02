@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Question } from '../../components/Question';
 import { moved } from './outline-edit';
 
@@ -11,6 +11,8 @@ interface PlanRowsProps<T> {
   /** What the list belongs to, as in "day 1", if there are others like it on the page. */
   of?: string;
   max: number;
+  /** Names the rows A, B, C in place of 1, 2, 3. */
+  lettered?: boolean;
   /** Of the heading of each row. */
   level: 2 | 3 | 4;
   /** Shown beside the heading of a row. */
@@ -25,11 +27,13 @@ type Does = 'up' | 'down' | 'remove';
 let keysMade = 0;
 const newKey = () => (keysMade += 1);
 
+const letterOf = (index: number) => String.fromCharCode(65 + index);
+
 /**
  * A list she can add to, remove from and put in another order. Focus goes along with a row that is moved, to the
  * first field of a new one, and to the row in the place of a removed one.
  */
-export function PlanRows<T>({ items, onChange, blank, name, of, max, level, aside, askFirst, children }: PlanRowsProps<T>) {
+export function PlanRows<T>({ items, onChange, blank, name, of, max, lettered, level, aside, askFirst, children }: PlanRowsProps<T>) {
   const list = useRef<HTMLUListElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
   const focusNext = useRef<{ row: number; on: Does | 'field' } | null>(null);
@@ -40,7 +44,9 @@ export function PlanRows<T>({ items, onChange, blank, name, of, max, level, asid
   const [asking, setAsking] = useState<number | null>(null);
   const id = useId();
 
-  useEffect(() => {
+  // Part of the render that changes the rows. An effect that runs later could still be that of an earlier render, such as
+  // one for a save that answered, and would look for the new row among the old ones.
+  useLayoutEffect(() => {
     if (!focusNext.current) return;
     const { row, on } = focusNext.current;
     focusNext.current = null;
@@ -49,7 +55,7 @@ export function PlanRows<T>({ items, onChange, blank, name, of, max, level, asid
     const button = (does: Does) => item?.querySelector<HTMLElement>(`:scope > div > .plan-row-buttons > [data-does="${does}"]:enabled`);
     const target =
       on === 'field'
-        ? item?.querySelector<HTMLElement>('input, textarea')
+        ? item?.querySelector<HTMLElement>('input:not([type="checkbox"], [type="radio"]), textarea')
         : // At either end, the button that brought it there is off.
           (button(on) ?? button(on === 'up' ? 'down' : 'up'));
     (target ?? addButton.current)?.focus();
@@ -81,8 +87,9 @@ export function PlanRows<T>({ items, onChange, blank, name, of, max, level, asid
       {items.length > 0 && (
         <ul className={`plan-rows plan-rows-${level}`} ref={list}>
           {items.map((item, index) => {
-            const label = `${name} ${index + 1}`;
-            const which = `${label.toLowerCase()}${of ? ` of ${of}` : ''}`;
+            const place = lettered ? letterOf(index) : index + 1;
+            const label = `${name} ${place}`;
+            const which = `${name.toLowerCase()} ${place}${of ? ` of ${of}` : ''}`;
             const headingId = `${id}-${index}`;
             return (
               <li key={keys[index]}>
@@ -99,7 +106,7 @@ export function PlanRows<T>({ items, onChange, blank, name, of, max, level, asid
                   {asking === keys[index] && (
                     <Question
                       text={`Remove ${which} and everything in it? You cannot get it back.`}
-                      yes={`Remove ${label.toLowerCase()}`}
+                      yes={`Remove ${name.toLowerCase()} ${place}`}
                       no="Keep it"
                       onYes={() => remove(index)}
                       onNo={() => keep(index)}

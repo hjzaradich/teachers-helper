@@ -19,7 +19,6 @@ vi.mock('electron', () => ({
   ipcMain: { handle: (channel: string, listener: Listener) => listeners.set(channel, listener) },
 }));
 
-const NOT_READY = { ok: false, message: 'This is not ready yet.' };
 const REFUSED = { ok: false, message: 'That could not be done.' };
 
 let db: Db;
@@ -110,16 +109,16 @@ it('saves, prints and deletes outlines, and prints the last whole version', asyn
   }
 });
 
-it('has a sentence for an unfinished question set too', async () => {
-  db.run("INSERT INTO question_set(id, title, content, created_at, updated_at) VALUES('1', 'Cells', '{}', 'then', 'now')");
-  db.run("INSERT INTO draft(key, content, updated_at) VALUES('questions:1', '{\"title\":\"\"}', 'now')");
-  expect(await ask('questions:get', { id: '1' })).toMatchObject({
-    value: { unfinished: { title: '' }, missing: 'Something in this question set is missing or too long.' },
-  });
-});
-
-it('has nothing behind the rest of the question sets yet', async () => {
-  expect(await ask('questions:save', { id: '2', unitId: null, content: {} })).toEqual(NOT_READY);
-  expect(await ask('questions:delete', { id: '2' })).toEqual(NOT_READY);
-  expect(await ask('questions:print', { id: '2', answers: true, to: 'file' })).toEqual(NOT_READY);
+it('deletes a question set with its unfinished version, and has nothing for one that is gone', async () => {
+  const [job] = sampleAnswer('question-set')!.jobs;
+  const content = job.status === 'done' ? job.output : null;
+  db.run("INSERT INTO question_set(id, title, content, created_at, updated_at) VALUES('1', 'Cells', ?, 'then', 'now')", [JSON.stringify(content)]);
+  expect(await ask('questions:save', { id: '1', unitId: null, content: { title: '' } })).toMatchObject({ ok: true });
+  expect(await ask('questions:get', { id: '1' })).toMatchObject({ value: { unfinished: { title: '' }, missing: 'The question set needs a title.' } });
+  expect(await ask('questions:delete', { id: '1' })).toEqual({ ok: true, value: undefined });
+  expect(db.all('SELECT key FROM draft')).toEqual([]);
+  const gone = { ok: false, message: 'That question set is no longer there.' };
+  for (const [channel, more] of [['get', {}], ['delete', {}], ['print', { answers: true, to: 'file' }], ['save', { unitId: null, content }]] as const) {
+    expect(await ask(`questions:${channel}`, { id: '1', ...more }), channel).toEqual(gone);
+  }
 });
