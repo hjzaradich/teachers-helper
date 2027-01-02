@@ -47,3 +47,6 @@ Branch `claude/project-thread-fiut3y`, from the joining branch at 3e3ff81 and `m
 - Task P2: fix round 1/5 (one Important, eight minor, rename forms; 1f137ea), in re-review.
 - Task P3: re-review of round 1: both Important addressed; one new Important (Cancel in the note editor loses an edit without asking). Round 2 running.
 - Ruling: a form that saves as typed also has `Cancel`, which puts back what was there when it opened — a pause can otherwise leave half a name for good — costs one more button.
+- Task P2: re-review approved. Task P2: complete. Minors to fix with P4: Fill after a shrink uses the old grid size; a queued step wipes the error before it; a name form that cannot load has no way to close. Deferred: dragging near the edge does not scroll the chart.
+- Task P3: fix round 2/5 (one new Important and three minor; shared `AsTypedForm.tsx`), in re-review.
+- Seen once: `library-folder.test.ts` gave an unhandled rejection on a timing limit when the whole suite ran beside lint and type check; clean on its own. Told the joining thread at hand-over.
