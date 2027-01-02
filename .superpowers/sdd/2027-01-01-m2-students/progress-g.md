@@ -31,3 +31,9 @@ Branch `claude/project-thread-mu8xdx`, made from `claude/project-thread-0wl7bf` 
 - Task G2: minor (deferred): a surname alone, or a name typed in the wrong case, is neither taken out nor refused when a comment goes to the bank, because many surnames and first names are ordinary words.
 - From track P: an assignment whose only class was deleted is still listed, with no classes and `Its class was deleted.`, so that she can delete it or give it to another class. Goes into G3.
 - Task G2: fix round 1/5 (5 addressed, 0 open; commit bc3c597, diff read by the managing session). Task G2: complete (commits 445a75b..bc3c597)
+- Task G3: fix round 1/5 (6 addressed, 0 open; commit 376bc19, diff read by the managing session). Task G3: complete (commits c0f65ad..376bc19)
+- Task G3: Ruling: choosing a level for a student marked missing or excused takes the mark away — she is plainly scoring, and the levels underneath are kept either way — costs an extra M if it was a slip.
+- Task G3: minor (deferred): the question before deleting an assignment does not say how many scores go with it, because the list does not know of part-scored students.
+- Task G4: Ruling: a score row belongs to the assignment, so a student who is in two of its classes is locked as soon as one of the two is Final — else a final score could change — costs a reopen in a rare case.
+- Task G4: Ruling: while names are hidden, comments show `{name}` and can be edited; one that names a classmate is not shown until names are back; notes (N) are off, because a note belongs to a named student — costs a key press to show names.
+- Task G4: Ruling: a class with no students cannot be made Final; an assignment that is Final can still be renamed or deleted, and a comment from it can be saved to the bank — none of these changes a score.
