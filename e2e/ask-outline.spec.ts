@@ -152,6 +152,7 @@ test('a file that cannot go along is named, and keeps its tick until she takes i
   );
   await expect(tick(page, 'Locked.pdf')).toBeChecked();
   await tick(page, 'Locked.pdf').uncheck();
+  await expect(page.getByRole('alert')).toHaveCount(0);
 
   await rm(unitPath(documentsDir, 'Transport', 'Notes.txt'));
   await expect(picker(page).getByText('This file is no longer in this unit.')).toBeVisible();

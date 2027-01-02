@@ -60,6 +60,8 @@ type Sources = Pick<FeatureContext, 'vault'> &
   Pick<HandoffParts, 'files'> & {
     /** The request that is changed, or asked for again. */
     before?: StoredJob;
+    /** It is asked for again just as it was, so there is no form to change anything in. */
+    again?: boolean;
   };
 
 type Builders = {
@@ -68,8 +70,8 @@ type Builders = {
 
 const BUILDERS: Builders = {
   'lab-draft': (ask, jobId) => ({ ask, job: labDraftJob(jobId, titleFrom(ask.input.idea), ask.input), files: [] }),
-  'lesson-outline': async (ask, jobId, { vault, files, before }) => {
-    const materials = await readMaterials(ask, { vault, files, names: namesBefore(before) });
+  'lesson-outline': async (ask, jobId, { vault, files, before, again }) => {
+    const materials = await readMaterials(ask, { vault, files, names: namesBefore(before), again });
     return { ask, job: lessonOutlineJob(jobId, titleFrom(ask.input.topic), { ...ask.input, materials }), files: [] };
   },
   'question-set': notReady,
@@ -115,7 +117,7 @@ export function registerAsk({ vault, clock, settings }: FeatureContext, { files 
     jobSchema,
     async ({ jobId }) => {
       const before = vault.read((db) => getJob(db, jobId));
-      const made = await buildJob(before.ask, newJobId(), { ...sources, before });
+      const made = await buildJob(before.ask, newJobId(), { ...sources, before, again: true });
       vault.write(
         (db) => {
           const { state } = getJob(db, jobId);

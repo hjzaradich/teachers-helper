@@ -26,7 +26,7 @@ export function OutlineForm(props: AskFormProps<'lesson-outline'>) {
     type: 'lesson-outline',
     props,
     start: () => (ask ? typedFrom(ask) : blank(unit)),
-    arrive: (typed) => (unit ? { ...movedTo(typed, unit), ticked: unit.id === typed.unitId ? typed.ticked : [] } : typed),
+    arrive: (typed) => (unit && unit.id !== typed.unitId ? { ...movedTo(typed, unit), ticked: [] } : typed),
     read: (typed) => {
       const unitId = unitStillThere(typed.unitId, units);
       const problem = firstProblem(typed, OUTLINE_LIMITS) ?? problemWithFiles(typed.ticked, unitId, library.data);

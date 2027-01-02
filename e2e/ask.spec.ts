@@ -50,9 +50,9 @@ const input = (idea: string) => ({
 const addJob = (page: Page, idea: string, jobId: string | null = null) =>
   invoke<{ jobId: string }>(page, 'handoff:ask', { jobId, ask: { type: 'lab-draft', unitId: null, input: input(idea) } });
 
-/** Holds up the answers of a channel until `letGo`. The work itself is done only then. */
-const holdUp = (app: ElectronApplication, channel: string) =>
-  app.evaluate(({ ipcMain }, name) => {
+/** Holds up the answers of a channel until `letGo`. The work itself is done only then, or is refused with `message`. */
+const holdUp = (app: ElectronApplication, channel: string, message?: string) =>
+  app.evaluate(({ ipcMain }, { name, message }) => {
     const real = (ipcMain as any)._invokeHandlers.get(name);
     const gate = new Promise<void>((resolve) => ((globalThis as any).__letGo = resolve));
     (globalThis as any).__held = 0;
@@ -60,9 +60,9 @@ const holdUp = (app: ElectronApplication, channel: string) =>
     ipcMain.handle(name, async (...args) => {
       (globalThis as any).__held++;
       await gate;
-      return real(...args);
+      return message === undefined ? real(...args) : { ok: false, message };
     });
-  }, channel);
+  }, { name: channel, message });
 const letGo = (app: ElectronApplication) => app.evaluate(() => (globalThis as any).__letGo());
 const held = (app: ElectronApplication): Promise<number> => app.evaluate(() => (globalThis as any).__held);
 
@@ -429,4 +429,133 @@ test('what she types while a request is being added is not lost', async ({ launc
   await expect(page.getByRole('heading', { level: 3 })).toHaveText(['Foam']);
   await open(page, '/claude-drafts/ask/lab-draft');
   await expect(page.getByLabel('Idea')).toHaveValue('Foam and salt');
+});
+
+test('a refusal that comes while she is elsewhere is told in the outbox and at the form, also after a lock', async ({ launchApp }) => {
+  const ctx = await launchApp(); await completeFirstRun(ctx, PASSCODE);
+  const { app, page } = ctx;
+  const refusal = page.getByRole('alert').filter({ hasText: 'Your request for a lab was not added.' });
+  await open(page, '/claude-drafts/ask/lab-draft');
+  await page.getByLabel('Name of the unit').fill('Enzymes');
+  await page.getByLabel('Idea').fill('Foam');
+  await holdUp(app, 'handoff:ask', 'The file is gone.');
+  await button(page, 'Add to the outbox').click();
+  await goTo(page, 'Claude drafts');
+  await expect(heading(page, 'Claude drafts')).toBeVisible();
+  await expect(refusal).toHaveCount(0);
+  await letGo(app);
+  await expect(refusal).toBeVisible();
+  await button(page, 'Lock').click();
+  await unlock(page, PASSCODE);
+  await goTo(page, 'Claude drafts');
+  await expect(refusal).toBeVisible();
+  await link(page, 'Back to the form').press('Enter');
+  await expect(heading(page, 'Ask Claude for a lab')).toBeFocused();
+  await expect(page.getByRole('alert')).toHaveText('The file is gone.');
+  await expect(page.getByLabel('Idea')).toHaveValue('Foam');
+
+  // It stands until she does something about it.
+  await goTo(page, 'Claude drafts');
+  await expect(refusal).toBeVisible();
+  await link(page, 'Back to the form').click();
+  await page.getByLabel('Idea').fill('Foam and salt');
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await goTo(page, 'Claude drafts');
+  await expect(heading(page, 'Claude drafts')).toBeVisible();
+  await expect(refusal).toHaveCount(0);
+});
+
+test('a refused change of a request is told in the outbox too, and is gone with the request', async ({ launchApp }) => {
+  const ctx = await launchApp(); await completeFirstRun(ctx, PASSCODE);
+  const { app, page } = ctx;
+  await addJob(page, 'Foam');
+  await goTo(page, 'Claude drafts');
+  await failWith(app, 'handoff:ask', 'The file is gone.');
+  await link(page, 'Change').click();
+  await button(page, 'Save the change').click();
+  await expect(page.getByRole('alert')).toHaveText('The file is gone.');
+  await link(page, 'Back to Claude drafts').click();
+  const refusal = page.getByRole('alert').filter({ hasText: 'The change to your request for a lab was not saved.' });
+  await expect(refusal).toBeVisible();
+  await link(page, 'Back to the form').click();
+  await expect(heading(page, 'Change your request for a lab')).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveText('The file is gone.');
+  await button(page, 'Cancel').click();
+  await expect(heading(page, 'Claude drafts')).toBeVisible();
+  await expect(refusal).toHaveCount(0);
+
+  await link(page, 'Change').click();
+  await button(page, 'Save the change').click();
+  await link(page, 'Back to Claude drafts').click();
+  await expect(refusal).toBeVisible();
+  await button(page, 'Remove').click();
+  await button(page, 'Remove it').click();
+  await expect(page.getByRole('heading', { level: 3 })).toHaveCount(0);
+  await expect(refusal).toHaveCount(0);
+});
+
+test('coming from another unit during an add is not taken for typing', async ({ launchApp }) => {
+  const ctx = await launchApp(); await completeFirstRun(ctx, PASSCODE);
+  const { app, page } = ctx;
+  const [enzymes, cells] = [await addUnit(page, 'Enzymes'), await addUnit(page, 'Cells')];
+  await open(page, `/claude-drafts/ask/lab-draft?unit=${enzymes}`);
+  await page.getByLabel('Idea').fill('Foam');
+  await holdUp(app, 'handoff:ask');
+  await button(page, 'Add to the outbox').click();
+  await goTo(page, 'Today');
+  await open(page, `/claude-drafts/ask/lab-draft?unit=${cells}`);
+  await expect(page.getByLabel('Name of the unit')).toHaveValue('Cells');
+  await letGo(app);
+  await expect(heading(page, 'Claude drafts')).toBeFocused();
+  await expect(page.getByText('You ask for a lab, in Enzymes.')).toBeVisible();
+  await open(page, '/claude-drafts/ask/lab-draft');
+  await expect(page.getByLabel('Idea')).toHaveValue('');
+});
+
+test('a unit name that she wrote stays when she comes from an outline of the same unit', async ({ launchApp }) => {
+  const ctx = await launchApp(); await completeFirstRun(ctx, PASSCODE);
+  const { page } = ctx;
+  const unit = await addUnit(page, 'Enzymes');
+  await open(page, `/claude-drafts/ask/lab-draft?unit=${unit}`);
+  await page.getByLabel('Name of the unit').fill('Enzymes and heat');
+  await goTo(page, 'Today');
+  await open(page, `/claude-drafts/ask/lab-draft?unit=${unit}&outline=o1`);
+  await expect(page.getByLabel('Name of the unit')).toHaveValue('Enzymes and heat');
+});
+
+test('a double click on Send to Claude… opens the page and sends nothing', async ({ launchApp, documentsDir }) => {
+  const ctx = await launchApp(); await completeFirstRun(ctx, PASSCODE);
+  const { page } = ctx;
+  await addJob(page, 'Foam');
+  await goTo(page, 'Claude drafts');
+  const box = (await button(page, 'Send to Claude…').boundingBox())!;
+  // Near the left end, because the other button is not as wide.
+  const position = { x: 20, y: box.height / 2 };
+  const [x, y] = [box.x + position.x, box.y + position.y];
+  // The worst case: the button that sends comes up right under the pointer.
+  await page.evaluate((css) => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(css);
+    document.adoptedStyleSheets.push(sheet);
+  }, `.ask-end button { position: fixed; left: ${box.x}px; top: ${box.y}px; }`);
+  await button(page, 'Send to Claude…').dblclick({ position });
+  await expect(button(page, 'Send')).toBeVisible();
+  await page.waitForTimeout(300);
+  expect(requests(documentsDir)).toEqual([]);
+
+  // And a page that is there before the second click comes.
+  await goTo(page, 'Claude drafts');
+  await expect(button(page, 'Send to Claude…')).toBeVisible();
+  await page.mouse.move(x, y);
+  await page.mouse.down({ clickCount: 1 });
+  await page.mouse.up({ clickCount: 1 });
+  await expect(button(page, 'Send')).toBeVisible();
+  await page.mouse.down({ clickCount: 2 });
+  await page.mouse.up({ clickCount: 2 });
+  await page.waitForTimeout(300);
+  await expect(heading(page, 'What Claude gets')).toBeVisible();
+  expect(requests(documentsDir)).toEqual([]);
+  // A click of its own does send.
+  await page.mouse.click(x, y);
+  await expect.poll(() => requests(documentsDir).length).toBe(1);
 });

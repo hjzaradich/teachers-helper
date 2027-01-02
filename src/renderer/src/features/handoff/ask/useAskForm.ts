@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useNavigate } from 'react-router';
 import type { Ask, JobTypeName } from '../../../../../shared/contract/handoff';
 import { invoke, messageOf } from '../../../api';
@@ -36,7 +36,17 @@ export interface UnitTyped {
  * What she typed and has not added, for each form and each request that she changes. Only here, in the memory of the
  * window: it is there after a lock, and gone once the app has quit.
  */
-const kept = new Map<string, { typed: UnitTyped; cameFrom: string | null }>();
+const kept = new Map<string, Kept>();
+
+interface Kept {
+  typed: UnitTyped;
+  cameFrom: string | null;
+  /** What she typed last, if only the unit that she came from has changed it since. */
+  before?: UnitTyped;
+}
+
+/** True if she has typed nothing since she submitted this. */
+const isStill = (now: Kept | undefined, submitted: UnitTyped): boolean => !now || now.typed === submitted || now.before === submitted;
 
 /** What ends with an add: null if it went well, or what went wrong. */
 type Ended = (submitted: UnitTyped, error: string | null) => void;
@@ -46,15 +56,43 @@ const adding = new Set<string>();
 /** The form that is open now, by its key. */
 const open = new Map<string, Ended>();
 
+/** A request that could not be added, or a change that could not be saved. */
+export interface Refusal {
+  type: JobTypeName;
+  jobId: string | null;
+  message: string;
+}
+
+/** Those she has done nothing about yet, by the key of the form. Most likely she was elsewhere when it came. */
+const refused = new Map<string, Refusal>();
+let refusals: Refusal[] = [];
+const listeners = new Set<() => void>();
+
+function setRefused(key: string, refusal: Refusal | null): void {
+  if (refusal) refused.set(key, refusal);
+  else if (!refused.delete(key)) return;
+  refusals = [...refused.values()];
+  for (const listener of listeners) listener();
+}
+
+const listen = (listener: () => void) => {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+};
+
+/** For the outbox, which is where she looks for what she has asked for. */
+export const useRefusals = (): Refusal[] => useSyncExternalStore(listen, () => refusals);
+
 /** Adds or changes one request. What she typed since she submitted it stays. */
 async function add(key: string, submitted: UnitTyped, jobId: string | null, ask: Ask): Promise<void> {
   adding.add(key);
   let error: string | null = null;
   try {
     await invoke('handoff:ask', { jobId, ask });
-    if (kept.get(key)?.typed === submitted) kept.delete(key);
+    if (isStill(kept.get(key), submitted)) kept.delete(key);
   } catch (thrown) {
     error = messageOf(thrown);
+    setRefused(key, { type: ask.type, jobId, message: error });
   } finally {
     adding.delete(key);
   }
@@ -85,12 +123,12 @@ export function useAskForm<Typed extends UnitTyped>({ type, props: { jobId, unit
     const typedBefore = before.typed as Typed;
     if (cameFrom === null || cameFrom === before.cameFrom) return typedBefore;
     const now = arrive ? arrive(typedBefore) : unit ? movedTo(typedBefore, unit) : typedBefore;
-    kept.set(key, { typed: now, cameFrom });
+    kept.set(key, { typed: now, cameFrom, before: before.before ?? typedBefore });
     return now;
   });
   const latest = useRef(typed);
   const [problem, setProblem] = useState<FieldProblem | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState(() => refused.get(key)?.message ?? null);
   const [busy, setBusy] = useState(() => adding.has(key));
   /** True once a request was added that lacks what she typed since. */
   const [addedWithout, setAddedWithout] = useState(false);
@@ -102,23 +140,29 @@ export function useAskForm<Typed extends UnitTyped>({ type, props: { jobId, unit
       setBusy(false);
       setError(failed);
       if (failed !== null) return;
-      if ((kept.get(key)?.typed ?? submitted) === submitted) void navigate('/claude-drafts');
+      if (isStill(kept.get(key), submitted)) void navigate('/claude-drafts');
       else setAddedWithout(true);
     };
     open.set(key, ended);
     return () => void (open.get(key) === ended && open.delete(key));
   }, [key, navigate]);
 
+  const clearError = () => {
+    setError(null);
+    setRefused(key, null);
+  };
+
   const set = (patch: Partial<Typed>) => {
     latest.current = { ...latest.current, ...patch };
     kept.set(key, { typed: latest.current, cameFrom });
     setProblem(null);
+    clearError();
     setTyped(latest.current);
   };
 
   const submit = () => {
     if (adding.has(key)) return;
-    setError(null); // so that the same error is announced again
+    clearError(); // so that the same error is announced again
     setAddedWithout(false);
     let ask: Ask | { problem: FieldProblem };
     try {
@@ -135,15 +179,13 @@ export function useAskForm<Typed extends UnitTyped>({ type, props: { jobId, unit
   const cancel = () => {
     if (adding.has(key)) return;
     kept.delete(key);
+    setRefused(key, null);
     void navigate('/claude-drafts');
   };
 
   return { typed, set, problem, showProblem: setProblem, error, busy, addedWithout, submit, cancel, changing: jobId !== null };
 }
 
-/** The same for another unit. */
-export const movedTo = <Typed extends UnitTyped>(typed: Typed, { id, name }: AskUnit): Typed => ({
-  ...typed,
-  unitId: id,
-  ...(typed.unit !== undefined && { unit: name }),
-});
+/** The same for another unit. For the one it is for already, a name that she wrote stays. */
+export const movedTo = <Typed extends UnitTyped>(typed: Typed, { id, name }: AskUnit): Typed =>
+  id === typed.unitId ? typed : { ...typed, unitId: id, ...(typed.unit !== undefined && { unit: name }) };

@@ -10,6 +10,7 @@ import { KIND_WORDS } from '../words';
 import { AskLinks } from './AskLinks';
 import { FORM_KINDS } from './forms';
 import { Steps } from './Steps';
+import { useRefusals, type Refusal } from './useAskForm';
 import './ask.css';
 
 /** What she has asked for and not sent, and what to do in Claude once she has. */
@@ -18,6 +19,7 @@ export function Outbox() {
   const heading = useRef<HTMLHeadingElement>(null);
   const { data, error } = useQuery('handoff:get', undefined, ['handoff', 'handoff_job', 'handoff_batch', 'unit']);
   const navigate = useNavigate();
+  const refusals = useRefusals().filter(({ jobId }) => jobId === null || data?.outbox.some(({ id }) => id === jobId));
   return (
     <>
       {data && data.sent.length > 0 && <Steps sent={data.sent} />}
@@ -26,6 +28,9 @@ export function Outbox() {
           Not sent yet
         </h2>
         <ErrorText text={error} />
+        {refusals.map((refusal) => (
+          <Refused key={refusal.jobId ?? refusal.type} refusal={refusal} />
+        ))}
         {data?.outbox.length === 0 && <p className="help">What you ask Claude for will wait here until you send it.</p>}
         {data && data.outbox.length > 0 && (
           <>
@@ -45,6 +50,23 @@ export function Outbox() {
         <AskLinks unitId={null} kinds={FORM_KINDS} />
       </section>
     </>
+  );
+}
+
+/** The reason is at the form, where she can do something about it. */
+function Refused({ refusal: { type, jobId } }: { refusal: Refusal }) {
+  const id = useId();
+  const kind = KIND_WORDS[type];
+  return (
+    <div className="ask-refused">
+      <ErrorText
+        id={id}
+        text={jobId === null ? `Your request for ${kind} was not added.` : `The change to your request for ${kind} was not saved.`}
+      />
+      <Link to={`/claude-drafts/ask/${type}${jobId === null ? '' : `?${new URLSearchParams({ job: jobId })}`}`} aria-describedby={id}>
+        Back to the form
+      </Link>
+    </div>
   );
 }
 

@@ -53,6 +53,7 @@ let paths: Record<string, string>;
 let texts: Record<string, string | null | Error>;
 /** How many were being read at the same time, at most. */
 let atOnce: number;
+let files: Pick<TeachingFiles, 'pathOf' | 'textOf'>;
 const ask = (channel: string, payload?: unknown) =>
   listeners.get(channel)!({ senderFrame: { url: 'app://bundle/index.html' } }, payload);
 const valueOf = async <T>(channel: string, payload?: unknown) => {
@@ -80,7 +81,7 @@ beforeEach(async () => {
     vault, clock: { now: () => now }, onDay: () => {},
     settings: { get: () => ({ handoffDir }), onChange: (fn: () => void) => void (changed = fn) } as unknown as FeatureContext['settings'],
   };
-  const files: Pick<TeachingFiles, 'pathOf' | 'textOf'> = {
+  files = {
     textOf: async (id, max) => {
       atOnce = Math.max(atOnce, ++reading);
       await new Promise((resolve) => setTimeout(resolve, 1));
@@ -169,6 +170,8 @@ describe('buildJob', () => {
 const long = (length: number) => 'x'.repeat(length);
 
 describe('a lesson outline', () => {
+  const DOES_NOT_FIT = (name: string) =>
+    `“${name}” does not fit any more, because the files before it leave too little of the ${FILE_LIMITS.together.toLocaleString('en-US')} characters that can go. Ask without it, or without another of the files.`;
   type OutlineAsk = Extract<Ask, { type: 'lesson-outline' }>;
   const outline = (materialIds: string[] = [], patch: Partial<OutlineAsk['input']> = {}, unitId: string | null = 'u1'): OutlineAsk => ({
     type: 'lesson-outline', unitId, materialIds,
@@ -227,12 +230,65 @@ describe('a lesson outline', () => {
     expect(sent.map(({ text, complete }) => [text.length, complete])).toEqual([...Array(5).fill([18_000, true]), [10_000, false]]);
   });
 
+  it('sends no scrap of a file that would hardly fit, but a short file that does', async () => {
+    const ids = ['m1', 'm2', 'm3', 'm4', 'm5', 'm6'];
+    for (const id of ids.slice(0, 5)) put(id, `${id}.txt`, long(id === 'm5' ? 19_501 : 20_000)); // 499 are left
+    put('m6', 'm6.txt', 'Water moves through the membrane. '.repeat(15).trim());
+    const refused = { ok: false, message: DOES_NOT_FIT('m6.txt') };
+    expect(await askFor(outline(ids))).toEqual(refused);
+    texts.m6 = 'Water moves through the membrane. '.repeat(14).trim();
+    expect(materialsOf(await addOutline(outline(ids))).at(-1)).toEqual({ title: 'm6.txt', text: texts.m6, complete: true });
+    texts.m5 = long(19_500);
+    texts.m6 = 'Water moves through the membrane. '.repeat(15).trim();
+    expect(materialsOf(await addOutline(outline(ids))).at(-1)).toMatchObject({ complete: false, text: expect.stringMatching(/^Water .* (Water|moves|through|the|membrane\.)$/) });
+  });
+
+  it('looks each file up again once it was read', async () => {
+    put('m1', 'Notes.txt', 'Cell walls.');
+    const change = (sql: string) => vi.spyOn(files, 'textOf').mockImplementationOnce(async () => {
+      vault.write((db) => db.run(sql), []);
+      return { text: 'Cell walls.', complete: true };
+    });
+    change("UPDATE material SET path = 'Walls.txt'");
+    expect(materialsOf(await addOutline(outline(['m1'])))).toMatchObject([{ title: 'Walls.txt' }]);
+    const gone = { ok: false, message: '“Walls.txt” is no longer in this unit. Ask without it, or put the file back and tick it again.' };
+    change("UPDATE material SET unit_id = 'u2'");
+    expect(await askFor(outline(['m1']))).toEqual(gone);
+    vault.write((db) => db.run("UPDATE material SET unit_id = 'u1'"), []);
+    change('DELETE FROM material');
+    expect(await askFor(outline(['m1']))).toEqual(gone);
+  });
+
+  it('gives files of the same name titles that tell them apart', async () => {
+    const folder = long(250);
+    for (const [id, name] of [
+      ['m1', 'Notes.txt'], ['m2', 'Week 1/Notes.txt'], ['m3', 'Week 2/Lab/Notes.txt'], ['m4', 'Week 2/Other.txt'],
+      ['m5', `${folder}1/Notes.txt`], ['m6', `${folder}2/Notes.txt`],
+    ] as const) put(id, name, 'Cell walls.');
+    const titles = materialsOf(await addOutline(outline(['m1', 'm2', 'm3', 'm4', 'm5', 'm6']))).map(({ title }) => title);
+    expect(titles.slice(0, 4)).toEqual(['Notes.txt', 'Notes.txt in Week 1', 'Notes.txt in Week 2 › Lab', 'Other.txt']);
+    expect(new Set(titles).size).toBe(6);
+    for (const title of titles.slice(4)) {
+      expect(title).toMatch(/^Notes\.txt in xxx/);
+      expect(title.length).toBeLessThanOrEqual(255);
+    }
+  });
+
+  it('says in words that hold later if the app was locked meanwhile', async () => {
+    put('m1', 'Notes.txt', 'Cell walls.');
+    vi.spyOn(files, 'textOf').mockImplementationOnce(async () => {
+      await vault.lock();
+      throw new PlainError("Teacher's Helper is locked.");
+    });
+    expect(await askFor(outline(['m1']))).toEqual({ ok: false, message: "Teacher's Helper was locked before this was added. Try again." });
+  });
+
   it('refuses a file that nothing would be left for, and names it', async () => {
     const ids = ['m1', 'm2', 'm3', 'm4', 'm5', 'm6'];
     for (const id of ids) put(id, `${id}.txt`, long(20_000));
     expect(await askFor(outline(ids))).toEqual({
       ok: false,
-      message: `“m6.txt” does not fit any more, because the files before it already fill the ${FILE_LIMITS.together.toLocaleString('en-US')} characters that can go. Ask without it, or without another of the files.`,
+      message: DOES_NOT_FIT('m6.txt'),
     });
     expect((await view()).outbox).toEqual([]);
     expect(materialsOf(await addOutline(outline(ids.slice(0, 5))))).toHaveLength(5);
@@ -268,7 +324,9 @@ describe('a lesson outline', () => {
     expect(materialsOf(id)).toMatchObject([{ text: 'Water moves.' }]);
     await valueOf('handoff:send', { jobIds: [id] });
     vault.write((db) => markJob(db, id, 'failed', now, 'No.'), []);
-    expect(await ask('handoff:askAgain', { jobId: id })).toEqual(gone);
+    expect(await ask('handoff:askAgain', { jobId: id })).toEqual({
+      ok: false, message: '“Reading.docx” is no longer in this unit, so this cannot be asked again as it was. Fill in a new request without that file.',
+    });
     expect(job(id).state).toBe('failed');
   });
 
