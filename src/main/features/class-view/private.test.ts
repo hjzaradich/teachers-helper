@@ -23,6 +23,7 @@ const { listeners } = vi.hoisted(() => ({ listeners: new Map<string, Listener>()
 vi.mock('electron', () => ({
   app: { isPackaged: true },
   BrowserWindow: {},
+  powerSaveBlocker: { start: () => 1, stop: () => {} },
   ipcMain: { handle: (channel: string, listener: Listener) => listeners.set(channel, listener) },
 }));
 
@@ -33,6 +34,7 @@ const fours = { by: 'size', size: 4 } as const;
 let root: string;
 let vault: Vault;
 let classView: FeatureContext['classView'];
+let holds: (() => boolean)[];
 
 const ask = async <K extends keyof IpcInvoke>(channel: K, payload?: IpcInvoke[K][0]) =>
   (await listeners.get(channel)!({ senderFrame: { url: 'app://bundle/index.html' } }, payload)) as IpcReply<IpcInvoke[K][1]>;
@@ -72,7 +74,14 @@ beforeEach(async () => {
   await vault.create('correct horse', 'AAAAAAAAAAAAAAAAAAAAAAAA');
   classView = classViewState();
   configureIpc({ isUnlocked: () => vault.state() === 'unlocked' });
-  registerClassView({ vault, classView } as unknown as FeatureContext);
+  holds = [];
+  registerClassView({
+    vault,
+    classView,
+    clock: { now: () => new Date() },
+    mainWindow: () => null,
+    holdLock: (fn: () => boolean) => holds.push(fn),
+  } as unknown as FeatureContext);
 });
 
 afterEach(async () => {
@@ -171,7 +180,7 @@ describe('class view', () => {
     }
     await value('classView:enter', { classId: id });
     expect(classView.isOn()).toBe(true);
-    expect(await value('classView:current')).toEqual({ classId: id });
+    expect(await value('classView:current')).toEqual({ classId: id, endsAt: null });
     // Only for the class that is shown.
     const other = makeClass('P2', 'Di');
     expect(await ask('classView:pick', { classId: other.id })).toEqual({ ok: false, message: OFF });
@@ -186,6 +195,36 @@ describe('class view', () => {
     expect(await ask('classView:enter', { classId: id })).toEqual({ ok: false, message: GONE });
     expect(classView.isOn()).toBe(false);
     expect(await value('classView:current')).toBeNull();
+  });
+
+  it('runs a timer that holds off the lock, until it is stopped or class view is left', async () => {
+    const { id } = makeClass('P1', 'Ana');
+    const held = () => holds.some((holds) => holds());
+    const endsAt = new Date(Date.now() + 60_000).toISOString();
+    expect(await ask('classView:timer', { endsAt })).toMatchObject({ ok: false });
+    await value('classView:enter', { classId: id });
+    expect(await ask('classView:timer', { endsAt: 'soon' })).toMatchObject({ ok: false });
+    expect(held()).toBe(false);
+    await value('classView:timer', { endsAt });
+    expect(held()).toBe(true);
+    // Entered again, as after an unlock, it goes on.
+    await value('classView:enter', { classId: id });
+    expect(await value('classView:current')).toEqual({ classId: id, endsAt });
+    await value('classView:timer', { endsAt: null });
+    expect(held()).toBe(false);
+    await value('classView:timer', { endsAt });
+    await value('classView:leave');
+    expect(held()).toBe(false);
+  });
+
+  it('calls on nobody who is away, and gives them their turn when they are back', async () => {
+    const { id, ids } = makeClass('P1', 'Ana', 'Bo', 'Cy');
+    const pick = async (here: string[]) => (await value('classView:pick', { classId: id, here }))?.studentId;
+    await value('classView:enter', { classId: id });
+    expect(await pick([])).toBeUndefined();
+    const first = [await pick(ids.slice(1)), await pick(ids.slice(1))];
+    expect(first.sort()).toEqual(ids.slice(1).sort());
+    expect(await pick(ids)).toBe(ids[0]);
   });
 
   it('gives the names for a projector, the seats and who is made up', async () => {
@@ -273,7 +312,7 @@ it('answers nothing for the projector beyond the names, on the whole practice cl
     'className', 'practice', 'rows', 'cols', 'students', 'id', 'shownName', 'seat', 'row', 'col',
     'groups', 'studentId', 'group', 'role',
     // the other answers of the contract
-    'classId', 'members', 'allKeptApart',
+    'classId', 'endsAt', 'members', 'allKeptApart',
   ];
   const keysOf = (answer: unknown): string[] =>
     answer === null || typeof answer !== 'object'
@@ -297,6 +336,7 @@ it('answers nothing for the projector beyond the names, on the whole practice cl
     tested.add('classView:getPrivate');
     await heard('classView:setPrivate', { classId: id, keepApart: pairs, roles });
     await heard('classView:enter', { classId: id });
+    await heard('classView:timer', { endsAt: new Date(Date.now() + 60_000).toISOString() });
     await heard('classView:current');
     await heard('classView:pick', { classId: id });
     const here = students.map((student) => student.id);
@@ -316,6 +356,5 @@ it('answers nothing for the projector beyond the names, on the whole practice cl
       if (names.get(student.id) !== student.name) expect(text).not.toContain(student.name);
     }
   }
-  // All that there are, but for the timer, which has nothing to do until the timer is built.
-  expect([...tested, 'classView:timer'].sort()).toEqual(Object.keys(CLASS_VIEW_CHANNELS).sort());
+  expect([...tested].sort()).toEqual(Object.keys(CLASS_VIEW_CHANNELS).sort());
 });

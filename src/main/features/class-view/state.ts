@@ -49,14 +49,21 @@ export function classViewData(db: Db, classId: string): ClassViewData {
   };
 }
 
-/** The next name, kept so that nobody comes twice before everyone has come once. Null for an empty class. */
-export function pickStudent(db: Db, classId: string, random: Random): { studentId: string } | null {
+/**
+ * The next name, kept so that nobody comes twice before everyone has come once. Only from those who are
+ * here, if that is said. Null if there is nobody.
+ */
+export function pickStudent(
+  db: Db,
+  { classId, here }: { classId: string; here?: string[] },
+  random: Random,
+): { studentId: string } | null {
   const ids = shownClass(db, classId).students.map((student) => student.id);
   const before = db
     .all<{ id: string }>('SELECT student_id AS id FROM picked WHERE class_id = ? ORDER BY position', [classId])
     .map((row) => row.id)
     .filter((id) => ids.includes(id));
-  const next = pickNext(ids, before, random);
+  const next = pickNext(here ? ids.filter((id) => here.includes(id)) : ids, before, random);
   if (!next) return null;
   db.run('DELETE FROM picked WHERE class_id = ?', [classId]);
   next.picked.forEach((id, position) =>

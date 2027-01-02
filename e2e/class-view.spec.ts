@@ -1,5 +1,8 @@
-import type { Page } from '@playwright/test';
-import { completeFirstRun, expect, failWith, goTo, loadPractice, test, unlock } from './fixtures';
+import { mkdirSync } from 'node:fs';
+import path from 'node:path';
+import type { ElectronApplication, Page } from '@playwright/test';
+import { shownNames } from '../src/shared/people/names';
+import { completeFirstRun, expect, failWith, goTo, loadPractice, mainWindow, openCapture, setNow, test, unlock } from './fixtures';
 
 const PRIVATE_LINE = 'Only you see this. Class view never shows it.';
 const PRACTICE_LINE = 'Practice class: these students are made up.';
@@ -7,7 +10,15 @@ const button = (page: Page, name: string) => page.getByRole('button', { name, ex
 const pairs = (page: Page) => page.getByRole('list', { name: 'Kept apart' }).getByRole('listitem');
 const role = (page: Page, n: number) => page.getByRole('textbox', { name: `Role ${n}`, exact: true });
 const chooser = (page: Page) => page.getByRole('dialog', { name: 'Class view' });
-const inClassView = (page: Page, id: string) => expect(page).toHaveURL(new RegExp(`#/class-view/${id}$`));
+const leaveButton = (page: Page) => button(page, 'Leave class view');
+const inClassView = async (page: Page, className: string) => {
+  await expect(leaveButton(page)).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: className, exact: true })).toBeVisible();
+};
+const leave = async (page: Page) => {
+  await leaveButton(page).click();
+  await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
+};
 
 const invoke = (page: Page, channel: string, req?: unknown): Promise<any> =>
   page.evaluate(([name, payload]) => (window as any).th.invoke(name, payload), [channel, req] as const);
@@ -136,12 +147,12 @@ test('class view is entered from the sidebar, and asks which class only where it
   await chooser(page).getByRole('button', { name: 'Go to Classes' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Classes' })).toBeVisible();
 
-  const one = await makeClass(page, 'Period 1', ['Ana Ruiz']);
+  await makeClass(page, 'Period 1', ['Ana Ruiz']);
   await classView.click();
-  await inClassView(page, one);
+  await inClassView(page, 'Period 1');
+  await leave(page);
 
   const two = await makeClass(page, 'Period 2', []);
-  await page.evaluate(() => void (location.hash = '/today'));
   await classView.click();
   await expect(chooser(page).getByRole('listitem')).toHaveText(['Period 1', 'Period 2']);
   await expect(chooser(page).getByText(PRACTICE_LINE)).toHaveCount(0);
@@ -150,13 +161,15 @@ test('class view is entered from the sidebar, and asks which class only where it
   await expect(classView).toBeFocused();
   await page.keyboard.press('Enter');
   await chooser(page).getByRole('button', { name: 'Period 1', exact: true }).click();
-  await inClassView(page, one);
+  await inClassView(page, 'Period 1');
+  await leave(page);
 
   // On a page of a class that is there, it is that one.
   for (const path of ['', '/groups', '/seating', '/conference']) {
     await page.evaluate((to) => void (location.hash = to), `/classes/${two}${path}`);
     await classView.click();
-    await inClassView(page, two);
+    await inClassView(page, 'Period 2');
+    await leave(page);
   }
   await page.evaluate(() => void (location.hash = '/classes/notes'));
   await classView.click();
@@ -171,4 +184,482 @@ test('class view is entered from the sidebar, and asks which class only where it
   await openSettings(page, 'Period 3 Biology');
   await expect(page.getByText(PRACTICE_LINE)).toBeVisible();
   await expect(pairs(page)).not.toHaveCount(0);
+});
+
+const TOOLS = ['Timer', 'Pick a name', 'Groups', 'Seats'];
+const openTool = (page: Page, tool: string) =>
+  page.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name: tool, exact: true }).click();
+const tool = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
+const names = (page: Page) => tool(page, 'Groups').getByRole('group', { name: 'Who is here' }).locator('label');
+const timeIsUp = (page: Page) => page.getByTestId('time-said');
+const lockScreen = (page: Page) => page.getByRole('heading', { name: "Teacher's Helper is locked" });
+const hook = (app: ElectronApplication, name: string) => app.evaluate((_, key) => (globalThis as any).__thTest[key], name);
+const visibleWindows = (app: ElectronApplication) =>
+  app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((win) => win.isVisible()).length);
+
+const lockFromMenu = async (app: ElectronApplication, page: Page) => {
+  await app.evaluate(({ Menu }) => {
+    const menu = Menu.getApplicationMenu()!.items.flatMap((item) => item.submenu?.items ?? []);
+    menu.find(({ label }) => label === 'Lock')!.click();
+  });
+  await expect(lockScreen(page)).toBeVisible();
+};
+const unlockInPlace = async (page: Page) => {
+  await page.getByLabel('Passcode', { exact: true }).fill('correct horse');
+  await button(page, 'Unlock').click();
+  await expect(leaveButton(page)).toBeVisible();
+};
+
+/** Opens class view for a class, and returns its students as the private screens have them. */
+async function enter(page: Page, className: string) {
+  const { id } = (await invoke(page, 'classes:list')).find((each: any) => each.name === className);
+  const { students } = await invoke(page, 'classes:get', { id });
+  await button(page, 'Class view').click();
+  await expect(chooser(page).or(leaveButton(page))).toBeVisible();
+  if (await chooser(page).isVisible()) await chooser(page).getByRole('button', { name: className, exact: true }).click();
+  await inClassView(page, className);
+  return { id, students };
+}
+
+async function startPractice(ctx: { app: ElectronApplication; page: Page }, className: string) {
+  await completeFirstRun(ctx, 'correct horse');
+  await loadPractice(ctx.page);
+  return enter(ctx.page, className);
+}
+
+/** All that is kept about the students of a class, but for the names that may be shown. */
+async function secretsOf(page: Page, students: any[]): Promise<string[]> {
+  const shown = shownNames(students);
+  const secrets = new Set<string>();
+  for (const { id, code, name } of students) {
+    secrets.add(code);
+    if (shown.get(id) !== name) secrets.add(name);
+    secrets.add((await invoke(page, 'students:get', { id })).pronunciation);
+    for (const entry of await invoke(page, 'students:timeline', { id })) {
+      if (entry.kind === 'note') secrets.add(entry.note.text).add(entry.note.tag?.name);
+      if (entry.kind === 'contact') secrets.add(entry.contact.topic).add(entry.contact.outcome);
+      if (entry.kind === 'sample') secrets.add(entry.sample.title);
+      if (entry.kind === 'score') {
+        secrets.add(entry.title);
+        if (entry.percent !== null) secrets.add(`${entry.percent}%`);
+        for (const comment of entry.comments) secrets.add(comment.text);
+      }
+    }
+  }
+  return [...secrets].filter(Boolean);
+}
+
+/** All that the page says: in sight, to a screen reader, in a tooltip, in a field or in any other attribute. */
+const allOf = async (app: ElectronApplication, page: Page) => {
+  const inPage = await page.evaluate(() => {
+    const elements = [...document.querySelectorAll('*')];
+    return [
+      document.title,
+      document.body.innerText,
+      document.body.textContent,
+      ...elements.flatMap((each) => [...each.attributes].map(({ value }) => value)),
+      ...elements.map((each) => (each instanceof HTMLInputElement ? each.value : '')),
+    ].join('\n');
+  });
+  const title = await (await mainWindow(app)).evaluate((win) => win.getTitle());
+  return [inPage, await page.locator('body').ariaSnapshot(), title].join('\n');
+};
+
+/** Keeps watch for the app's own screens, however short they are there. */
+const watchForShell = (page: Page) =>
+  page.evaluate(() => {
+    const seen: string[] = ((window as any).seen = []);
+    const look = (node: Node) => {
+      if (node instanceof Element && (node.matches('.shell, .banners p') || node.querySelector('.shell, .banners p'))) {
+        seen.push(node.textContent!);
+      }
+    };
+    new MutationObserver((changes) => changes.forEach(({ addedNodes }) => addedNodes.forEach(look))).observe(document, {
+      childList: true,
+      subtree: true,
+    });
+  });
+const shellSeen = (page: Page): Promise<string[]> => page.evaluate(() => (window as any).seen);
+
+test('the projector shows names and nothing else', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  const { app, page } = ctx;
+  await setNow(app, '2027-01-08T07:00');
+  await completeFirstRun(ctx, 'correct horse');
+  await loadPractice(page);
+  const { id } = (await invoke(page, 'classes:list')).find((each: any) => each.name === 'Period 3 Biology');
+  const period3 = (await invoke(page, 'classes:get', { id })).students;
+  const secrets = await secretsOf(page, period3);
+  expect(secrets.length).toBeGreaterThan(period3.length * 4);
+  const task = `Call home about ${period3[0].name}`;
+  await invoke(page, 'tasks:add', { title: task, dueDate: '2027-01-08' });
+  secrets.push(task);
+  // The private screen does hold them, so that looking for them here means something.
+  await page.evaluate((to) => void (location.hash = to), `/classes/students/${period3[0].id}`);
+  await expect(page.getByText(period3[0].code).first()).toBeVisible();
+  const check = async (where: string) => {
+    const all = await allOf(app, page);
+    expect(secrets.filter((secret) => all.includes(secret)), where).toEqual([]);
+    expect(all.match(/\d%/), where).toBeNull();
+    await expect(page.getByText(PRACTICE_LINE)).toHaveCount(1);
+  };
+  const box = await openCapture(app);
+  expect(await visibleWindows(app)).toBe(2);
+
+  await enter(page, 'Period 3 Biology');
+  await expect.poll(() => visibleWindows(app)).toBe(1); // the box that was open went
+  await setNow(app, '2027-01-08T07:30');
+  await expect.poll(async () => (await hook(app, 'notifications')).length).toBe(1);
+  expect((await hook(app, 'notifications'))[0].body).toBe("Something is due today. Open Teacher's Helper to see it.");
+  await app.evaluate(() => (globalThis as any).__thTest.captureShortcut());
+  await app.evaluate(({ app }) => void (app.emit('activate'), app.emit('second-instance')));
+  expect(await visibleWindows(app)).toBe(1);
+  await page.keyboard.press('ControlOrMeta+k');
+  await expect(page.getByRole('dialog', { name: 'Search' })).toHaveCount(0);
+
+  const shown = [...shownNames(period3).values()];
+  for (const each of TOOLS) {
+    await openTool(page, each);
+    await expect(tool(page, each)).toBeVisible();
+    await check(each);
+    if (each === 'Pick a name') {
+      await button(page, 'Pick').click();
+      await expect.poll(async () => shown.includes(await tool(page, each).getByRole('status').innerText())).toBe(true);
+    }
+    if (each === 'Groups') {
+      await expect(names(page)).toHaveText(shown.toSorted((a, b) => a.localeCompare(b, 'en', { numeric: true })));
+      await button(page, 'Make groups').click();
+      await expect(page.getByRole('region', { name: /^Group \d$/ }).first()).toBeVisible();
+    }
+    if (each === 'Seats') {
+      await expect(page.getByRole('cell').filter({ hasText: /./ })).toHaveCount(shown.length);
+      await button(page, 'From the back').click();
+    }
+    await check(`${each}, used`);
+  }
+  await page.keyboard.press('Escape');
+  await check('asking');
+  await lockFromMenu(app, page);
+  const locked = await allOf(app, page);
+  expect([...secrets, ...shown].filter((secret) => locked.includes(secret))).toEqual([]);
+  await unlockInPlace(page);
+  await check('unlocked');
+  expect(box.isClosed()).toBe(true); // made anew at the lock
+});
+
+test('an unlock or a loaded page goes straight to class view, and banners wait until it is left', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  const { app, page } = ctx;
+  await startPractice(ctx, 'Period 2 Biology');
+  await watchForShell(page);
+  await lockFromMenu(app, page);
+  await unlockInPlace(page);
+  await page.evaluate(() => history.back());
+  await page.evaluate(() => void (location.hash = '/classes'));
+  await app.evaluate(({ BrowserWindow }) => {
+    for (const win of BrowserWindow.getAllWindows()) win.webContents.send('backup:error', { message: 'The backup did not work.' });
+  });
+  await page.waitForTimeout(300);
+  await inClassView(page, 'Period 2 Biology');
+  expect(await shellSeen(page)).toEqual([]);
+
+  await leave(page);
+  await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
+  await expect(page.getByText('The backup did not work.')).toBeVisible();
+  expect(await invoke(page, 'classView:current')).toBeNull();
+
+  // Loaded again with Today in the address.
+  await enter(page, 'Period 2 Biology');
+  await page.evaluate(() => void (location.hash = '/today'));
+  await page.addInitScript(() => {
+    const seen: boolean[] = ((window as any).seen = []);
+    new MutationObserver(() => document.querySelector('.shell') && seen.push(true)).observe(document, { childList: true, subtree: true });
+  });
+  await page.reload();
+  await inClassView(page, 'Period 2 Biology');
+  expect(await shellSeen(page)).toEqual([]);
+
+  // A class that is gone by the time of the unlock: Today, and class view is off.
+  const { classId } = await invoke(page, 'classView:current');
+  await invoke(page, 'classes:delete', { id: classId });
+  await lockFromMenu(app, page);
+  await unlock(page, 'correct horse');
+  expect(await invoke(page, 'classView:current')).toBeNull();
+  await openCapture(app);
+  await expect.poll(() => visibleWindows(app)).toBe(2);
+});
+
+test('a running timer holds off the lock until it ends, and goes on through a lock', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  const { app, page } = ctx;
+  await page.clock.install();
+  await startPractice(ctx, 'Period 1 Biology');
+  const idle = (seconds: number) => app.evaluate((_, n) => (globalThis as any).__thTest.setIdleSeconds(n), seconds);
+  const clock = page.getByRole('timer');
+  const later = async (minutes: number) => {
+    const now = await page.evaluate(() => Date.now());
+    await setNow(app, new Date(now + minutes * 60_000).toISOString());
+  };
+  /** What she hears, in place of the sound itself. */
+  await page.evaluate(() => {
+    (window as any).sounds = 0;
+    (window as any).AudioContext = class {
+      constructor() {
+        (window as any).sounds++;
+        throw new Error('No sound here');
+      }
+    };
+  });
+  const sounds = () => page.evaluate(() => (window as any).sounds);
+
+  await page.getByLabel('Minutes').fill('91');
+  await button(page, 'Start').click();
+  await expect(page.getByRole('alert')).toHaveText('Type a whole number of minutes, from 1 to 90.');
+  await page.getByLabel('Minutes').fill('90');
+  await page.keyboard.press('Enter');
+  await expect(clock).toHaveText(/^(90:00|89:5\d)$/);
+  await expect(button(page, 'Pause')).toBeFocused();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await idle(901);
+  await page.waitForTimeout(1500);
+  await expect(clock).toBeVisible();
+  expect(await hook(app, 'powerBlocked')).toBe(true);
+
+  // A pause lets go of both, and it then locks. The time that was left is there afterwards.
+  await idle(0);
+  await button(page, 'Pause').click();
+  await expect.poll(() => hook(app, 'powerBlocked')).toBe(false);
+  const left = await clock.innerText();
+  await idle(901);
+  await expect(lockScreen(page)).toBeVisible();
+  await idle(0);
+  await unlockInPlace(page);
+  await expect(clock).toHaveText(left);
+  await button(page, 'Stop').click();
+
+  // The main process knows the end by itself, though the window counts on.
+  await button(page, '5 minutes').click();
+  await expect(clock).toHaveText(/^(5:00|4:5\d)$/);
+  await idle(901);
+  await page.waitForTimeout(800);
+  await expect(lockScreen(page)).toHaveCount(0);
+  await later(6);
+  await expect(lockScreen(page)).toBeVisible();
+  await expect.poll(() => hook(app, 'powerBlocked')).toBe(false);
+  await setNow(app, null);
+  await idle(0);
+  await unlockInPlace(page);
+  await openTool(page, 'Seats');
+  await expect(page.getByText(/^4:\d\d$/)).toBeVisible();
+  await expect(timeIsUp(page)).toBeEmpty();
+  await page.clock.runFor(5 * 60_000);
+  await expect(timeIsUp(page)).toHaveText('Time is up');
+  expect(await sounds()).toBe(1);
+
+  await openTool(page, 'Timer');
+  await expect(page.locator('.class-view-up')).toHaveText('Time is up');
+  await page.getByLabel('Play a sound at the end').uncheck();
+  await button(page, '1 minute').click();
+  await expect(timeIsUp(page)).toBeEmpty();
+  await page.clock.runFor(61_000);
+  await expect(timeIsUp(page)).toHaveText('Time is up');
+  expect(await sounds()).toBe(1);
+
+  // Leaving stops it.
+  await button(page, '10 minutes').click();
+  await expect.poll(() => hook(app, 'powerBlocked')).toBe(true);
+  await leave(page);
+  expect(await hook(app, 'powerBlocked')).toBe(false);
+  await enter(page, 'Period 1 Biology');
+  await expect(clock).toHaveText('0:00');
+});
+
+test('thirty picks are thirty students', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  const { page } = ctx;
+  const { students } = await startPractice(ctx, 'Period 1 Biology');
+  await openTool(page, 'Pick a name');
+  const name = tool(page, 'Pick a name').getByRole('status');
+  const picked: string[] = [];
+  for (let i = 0; i < 30; i++) {
+    await button(page, 'Pick').click();
+    await expect(name).not.toHaveText(picked.at(-1) ?? '');
+    picked.push(await name.innerText());
+  }
+  expect(picked.toSorted()).toEqual([...shownNames(students).values()].sort());
+});
+
+test('groups keep the pairs apart, without those who are away', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  const { app, page } = ctx;
+  const { id, students } = await startPractice(ctx, 'Period 5 Biology');
+  const shown = shownNames(students);
+  const { keepApart: pairs } = await invoke(page, 'classView:getPrivate', { classId: id });
+  expect(pairs.length).toBeGreaterThan(0);
+  const away = students.find((each: any) => !pairs.flat().includes(each.id));
+  const groups = page.getByRole('region', { name: /^Group \d+$/ });
+  const made = async () =>
+    (await groups.all()).reduce<Promise<string[][]>>(
+      async (all, group) => [...(await all), await group.locator('li span:first-child').allInnerTexts()],
+      Promise.resolve([]),
+    );
+
+  await openTool(page, 'Groups');
+  const tickOf = () => names(page).filter({ hasText: new RegExp(`^${shown.get(away.id)}$`) }).getByRole('checkbox');
+  await tickOf().uncheck();
+  await expect(button(page, 'Who is here: 31 of 32')).toBeVisible();
+  for (let i = 0; i < 4; i++) {
+    await button(page, 'Make groups').click();
+    await expect(groups).toHaveCount(8);
+    const all = await made();
+    expect(all.flat()).toHaveLength(31);
+    expect(all.flat()).not.toContain(shown.get(away.id));
+    for (const [a, b] of pairs) {
+      expect(all.filter((group) => group.includes(shown.get(a)!) && group.includes(shown.get(b)!))).toEqual([]);
+    }
+  }
+  await expect(groups.first()).toContainText(/Materials|Recorder|Timekeeper|Reporter/);
+  const last = await made();
+
+  // Nothing tells which pair it was, and no groups are shown.
+  await page.getByLabel('Number of groups').check();
+  await page.getByLabel('How many').fill('1');
+  await button(page, 'Make groups').click();
+  await expect(tool(page, 'Groups').getByRole('status')).toHaveText('Try again with other sizes');
+  await expect(groups).toHaveCount(0);
+
+  // Who is away stays so in the other tools, and through a lock.
+  await openTool(page, 'Pick a name');
+  await lockFromMenu(app, page);
+  await unlockInPlace(page);
+  await openTool(page, 'Groups');
+  expect(await made()).toEqual(last);
+  await button(page, 'Who is here: 31 of 32').click();
+  await expect(tickOf()).not.toBeChecked();
+  // Escape closes the list, and does not ask as well.
+  await page.keyboard.press('Escape');
+  await expect(names(page)).toHaveCount(0);
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
+  await leave(page);
+
+  await enter(page, 'Period 5 Biology');
+  await openTool(page, 'Groups');
+  await expect(page.getByText('From last time')).toBeVisible();
+  expect(await made()).toEqual(last);
+  await expect(button(page, 'Who is here: 32 of 32')).toBeVisible();
+});
+
+test('the seats are turned around for the back of the room', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  const { page } = ctx;
+  await completeFirstRun(ctx, 'correct horse');
+  const id = await makeClass(page, 'Period 1', ['Ana Ruiz', 'Bo Lind', 'Cy Zhou']);
+  const [ana, bo] = (await invoke(page, 'classes:get', { id })).students;
+  await invoke(page, 'classes:setGrid', { id, rows: 2, cols: 3 });
+  await invoke(page, 'classes:setSeat', { id, studentId: ana.id, seat: { row: 0, col: 0 } });
+  await invoke(page, 'classes:setSeat', { id, studentId: bo.id, seat: { row: 1, col: 1 } });
+  await enter(page, 'Period 1');
+  await expect(page.getByText(PRACTICE_LINE)).toHaveCount(0);
+  await openTool(page, 'Seats');
+  const cells = page.getByRole('cell');
+  const front = page.getByText('Front of the room');
+  const isAbove = async () => (await front.boundingBox())!.y < (await page.getByRole('cell').first().boundingBox())!.y;
+  const first = (await invoke(page, 'classes:get', { id })).students.map((each: any) => each.name);
+  expect(first).toContain('Ana Ruiz');
+  const shown = shownNames([ana, bo]);
+  const at = (...place: string[]) => place;
+  await expect(cells).toHaveText(at(shown.get(ana.id)!, '', '', '', shown.get(bo.id)!, ''));
+  expect(await isAbove()).toBe(true);
+  await button(page, 'From the back').click();
+  await expect(cells).toHaveText(at('', shown.get(bo.id)!, '', '', '', shown.get(ana.id)!));
+  expect(await isAbove()).toBe(false);
+  await expect(page.getByRole('listitem')).toHaveCount(1); // without a seat
+});
+
+test('Escape asks first, and class view that cannot be left says so', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  const { app, page } = ctx;
+  await startPractice(ctx, 'Period 1 Biology');
+  const question = page.getByRole('alertdialog');
+  await openTool(page, 'Seats');
+  await page.keyboard.press('Escape');
+  await expect(question).toContainText('Leave class view?');
+  await page.keyboard.press('Escape');
+  await expect(question).toHaveCount(0);
+  await expect(page.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name: 'Seats' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await question.getByRole('button', { name: 'Stay' }).click();
+  await expect(question).toHaveCount(0);
+
+  const restore = await app.evaluateHandle(({ ipcMain }) => (ipcMain as any)._invokeHandlers.get('classView:leave'));
+  await failWith(app, 'classView:leave', 'Something went wrong. Try again.');
+  await page.keyboard.press('Escape');
+  await question.getByRole('button', { name: 'Leave' }).click();
+  await expect(page.getByRole('alert')).toHaveText('Class view could not be left. Something went wrong. Try again.');
+  await expect(page.getByRole('navigation', { name: 'Main' })).toHaveCount(0);
+  await app.evaluate(({ ipcMain }, handler) => void (ipcMain as any)._invokeHandlers.set('classView:leave', handler), restore);
+  await page.keyboard.press('Escape');
+  await question.getByRole('button', { name: 'Leave' }).click();
+  await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
+  await page.keyboard.press('ControlOrMeta+k');
+  await expect(page.getByRole('dialog', { name: 'Search' })).toBeVisible();
+});
+
+test('everything fits the projector: nothing is cut off and nothing scrolls', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  const { page } = ctx;
+  await completeFirstRun(ctx, 'correct horse');
+  await loadPractice(page);
+  const pictures = process.env.TH_PICTURES;
+  if (pictures) mkdirSync(pictures, { recursive: true });
+  const look = async (name: string) => {
+    const wrong = await page.evaluate(() => {
+      const clipped = [...document.querySelectorAll<HTMLElement>('.class-view, .class-view *')]
+        .filter((each) => !each.matches('.class-view-unseen, .class-view-unseen *, input'))
+        .filter((each) => getComputedStyle(each).display !== 'inline' && each.clientWidth > 0)
+        .filter((each) => each.scrollWidth > each.clientWidth + 1 || each.scrollHeight > each.clientHeight + 1)
+        .map((each) => `${each.tagName}.${each.className} ${each.scrollWidth}>${each.clientWidth} ${each.scrollHeight}>${each.clientHeight}`);
+      const fits = [...document.querySelectorAll<HTMLElement>('.class-view-fit')];
+      return { clipped, small: fits.filter((each) => parseFloat(getComputedStyle(each).fontSize) < 18).length };
+    });
+    for (const colorScheme of pictures ? (['dark', 'light'] as const) : []) {
+      await page.emulateMedia({ colorScheme });
+      await page.screenshot({ path: path.join(pictures!, `${name}-${colorScheme}.png`) });
+    }
+    expect(wrong, name).toEqual({ clipped: [], small: 0 });
+  };
+  await page.setViewportSize({ width: 1280, height: 720 });
+  for (const className of ['Period 5 Biology', 'Period 6 Biology']) {
+    await enter(page, className);
+    await look(`${className} timer`);
+    await button(page, '5 minutes').click();
+    await look(`${className} timer on`);
+    await openTool(page, 'Pick a name');
+    await button(page, 'Pick').click();
+    await expect(tool(page, 'Pick a name').getByRole('status')).not.toBeEmpty();
+    await look(`${className} pick`);
+    await openTool(page, 'Groups');
+    await look(`${className} here`);
+    await button(page, 'Make groups').click();
+    await expect(page.getByRole('region', { name: 'Group 8', exact: true })).toBeVisible();
+    await look(`${className} groups`);
+    await page.getByLabel('Number of groups').check();
+    await page.getByLabel('How many').fill('3');
+    await button(page, 'Make groups').click();
+    await expect(page.getByRole('region', { name: /^Group \d$/ })).toHaveCount(3);
+    await look(`${className} three groups`);
+    await openTool(page, 'Seats');
+    await look(`${className} seats`);
+    await leave(page);
+  }
+
+  // A long name is made smaller, and not cut off.
+  await makeClass(page, 'Long', ['Wolfeschlegelsteinhausenbergerdorff Keihanaikukauakahihuliheekahaunaele', 'Bo Lind']);
+  await enter(page, 'Long');
+  await openTool(page, 'Pick a name');
+  for (let i = 0; i < 2; i++) {
+    await button(page, 'Pick').click();
+    await expect(tool(page, 'Pick a name').getByRole('status')).not.toBeEmpty();
+    await look(`long ${i}`);
+  }
 });
