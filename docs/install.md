@@ -90,6 +90,46 @@ If this happens before you have finished setting up, the app starts over and sho
 
 Your Mac may ask again after you install a newer version. Choose **Allow** again.
 
+## Adding the Claude skill
+
+The Claude skill teaches Claude how to answer requests from Teacher's Helper. You add it once, to your own Claude account. The app works without it.
+
+The app uses the skill from version 0.4.0 on.
+
+If you added the skill when you tried the Claude part, you can go on using it. You only need to add it again if the person who helps you says that it has changed.
+
+### Get the file
+
+1. Open the Releases page, as above.
+2. If **claude-skill.zip** or **teachers-helper-skill.zip** is in your **Downloads** folder from an earlier time, move it to the Trash.
+3. Under **Assets**, download **claude-skill.zip**. If it is not there, this version has no skill, and you can skip this part.
+4. Open your **Downloads** folder.
+5. If you see **claude-skill.zip**, double-click it. If your Mac has already opened it, you do not need to.
+6. You now have **teachers-helper-skill.zip**. This is the file for Claude. Do not open it.
+
+If you opened **teachers-helper-skill.zip** too, and have a folder called **teachers-helper**, download **claude-skill.zip** again.
+
+### Add it to Claude
+
+1. Open the Claude app on your Mac and sign in. If you only use Claude in a web browser, get the Mac app from <https://claude.com/download>. Claude can only reach a folder on your Mac through the app.
+2. If an older **teachers-helper** is in your list of skills, remove it first.
+3. Click **Plugins** in the sidebar. Click **Add**, then **Upload skill**. If you do not see that, choose **Upload plugin**.
+   If your sidebar says **Customize** instead: click it, then **Skills**, the **+** button, **Create skill** and **Upload a skill**.
+4. Choose **teachers-helper-skill.zip**.
+5. Check that **teachers-helper** is in your list and turned on.
+
+If Claude says that code execution or file creation is off, open **Settings**, then **Capabilities**, and turn on **Code execution and file creation**. It may be called **Create and edit files**.
+
+### Check your privacy setting
+
+Claude Free, Pro and Max plans have a setting that lets your chats be used to improve Claude. To check it:
+
+1. In Claude, open **Settings**, then **Privacy**.
+2. Find **Help Improve our AI models**.
+3. Turn it off if you do not want your chats used this way.
+
+If you do not see this setting, your plan may not have it. Whatever you choose, do not give Claude anything about your students.
+
 ## Installing a newer version
 
 1. Quit the app. Click its icon in the menu bar at the top of the screen and choose **Quit**. If there is no icon there, click the app, then press the **Command** and **Q** keys together.

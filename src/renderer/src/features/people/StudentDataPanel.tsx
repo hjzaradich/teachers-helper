@@ -150,9 +150,9 @@ function DeleteAllForm({ owed, onDeleted, onCancel }: DeleteAllFormProps) {
         marked Final.
       </p>
       <p>
-        These stay: your classes, without students; your assignments and their rubrics; teaching materials; labs; tags;
-        the comment bank; and tasks that are not linked to a student, even if you typed a name in one. Look through
-        those on Today.
+        These stay: your classes, without students; your assignments and their rubrics; teaching materials; labs; lesson
+        outlines and questions; your requests to Claude and its drafts; tags; the comment bank; and tasks that are not
+        linked to a student. A name that you typed in any of these stays too, so look through them.
       </p>
       <p>
         The copies of your data that this app keeps on this Mac are deleted too, such as the one from before a restore.

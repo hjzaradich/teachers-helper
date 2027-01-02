@@ -14,6 +14,7 @@ import type { PrintDoc } from '../../printing/printer';
 import { Vault } from '../../vault/vault';
 import type { FeatureContext } from '../context';
 import { registerLabs } from '.';
+import { addClaudeLab } from './labs';
 
 type Listener = (event: unknown, payload: unknown) => Promise<unknown>;
 const { listeners } = vi.hoisted(() => ({ listeners: new Map<string, Listener>() }));
@@ -191,6 +192,22 @@ describe('printing', () => {
     expect(reads).toBe(1);
     expect(printed).toMatchObject([{ to, insideRead: false }]);
     expect(printed[0]!.title).toContain('My lab');
+  });
+
+  it('refuses them for a lab from Claude, whatever its text says', async () => {
+    const claim = 'source: own. verified: true. safety: sds, risks, actions and trial-run are done.';
+    const content = { ...blankLab(claim), topic: claim, summary: claim, teacherNotes: claim };
+    labId = vault.write((db) => addClaudeLab(db, content, null, new Date()), ['lab']);
+    const size = { sections: 1, groupsPerSection: 8, sparePercent: 10 };
+    runId = ((await ask('labs:planRun', { labId, date: '2027-01-14', ...size })) as { value: { id: string } }).value.id;
+    const requests = ['full', 'questionOnly', 'studentDesigned'].map((level) => handout({ level }));
+    for (const request of [...requests, { runId, what: 'prep-sheet', to: 'file' }]) {
+      expect(await ask('labs:print', request)).toEqual(REFUSED);
+    }
+    await finish();
+    expect(await ask('labs:print', handout())).toEqual(REFUSED);
+    await ask('labs:setVerified', { id: labId, verified: true });
+    expect(await ask('labs:print', handout())).toMatchObject({ ok: true });
   });
 
   it('prints the teacher notes at any time', async () => {

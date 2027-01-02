@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { LabContent, StarterLab } from '../../../shared/content-formats';
 import type { Lab, LabRun, LabSummary, SavedLab } from '../../../shared/contract/labs';
 import { localDate } from '../../../shared/dates';
+import { labRecordSchema } from '../../../shared/lab-record';
 import { changesPrep, restartsSafetyCheck } from '../../../shared/labs/changes';
 import { SAFETY_STEPS } from '../../../shared/labs/words';
 import type { SafetyStep } from '../../../shared/types';
@@ -71,9 +72,7 @@ export function saveLab(
 ): SavedLab {
   const { content, unitId } = input;
   const before = input.id === null ? null : contentOf(findLab(db, input.id));
-  if (unitId !== null && !db.get('SELECT 1 FROM unit WHERE id = ?', [unitId])) {
-    throw new PlainError('That unit is no longer there. Choose another one.');
-  }
+  checkUnit(db, unitId);
   if (input.id === null || !before) {
     const newId = insertLab(db, { content, unitId, source: 'own', verified: true }, now);
     return { id: newId, safetyReset: false, runsKeepOldPrep: false };
@@ -91,6 +90,21 @@ export function saveLab(
   const safetyReset = mayBeLessSafe && Object.values(safetyOf(db, id)).some(Boolean);
   if (mayBeLessSafe) db.run('DELETE FROM lab_safety WHERE lab_id = ?', [id]);
   return { id, safetyReset, runsKeepOldPrep: changesPrep(before, content) && hasRunFrom(db, id, localDate(now)) };
+}
+
+/**
+ * A lab that Claude wrote and she approved. Where it is from and that nobody has verified it are set here, and the
+ * check lets nothing through but what is in a lab, so no answer can say otherwise. Must run inside a transaction.
+ */
+export function addClaudeLab(db: Db, content: LabContent, unitId: string | null, now: Date): string {
+  checkUnit(db, unitId);
+  return insertLab(db, { content: labRecordSchema.parse(content), unitId, source: 'claude', verified: false }, now);
+}
+
+function checkUnit(db: Db, unitId: string | null): void {
+  if (unitId !== null && !db.get('SELECT 1 FROM unit WHERE id = ?', [unitId])) {
+    throw new PlainError('That unit is no longer there. Choose another one.');
+  }
 }
 
 const hasRunFrom = (db: Db, labId: string, today: string): boolean =>

@@ -15,7 +15,7 @@ export interface UnitPlace {
 }
 
 /** What she reads for a file, from its path inside the unit. */
-const fileName = (path: string): string => shownName(path.slice(path.lastIndexOf('/') + 1));
+export const fileName = (path: string): string => shownName(path.slice(path.lastIndexOf('/') + 1));
 
 /** What she reads for each folder in that path. */
 const folderNames = (path: string): string[] => path.split('/').slice(0, -1).map(shownName);

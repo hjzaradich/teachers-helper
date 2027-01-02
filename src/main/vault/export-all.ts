@@ -7,6 +7,7 @@ import { PlainError } from '../plain-error';
 import { toCsv } from './csv';
 import { Db, type SqlValue } from './db';
 import { uniqueNames } from './export-all-names';
+import { planPages } from './export-all-plans';
 import { rubricPages } from './export-all-rubrics';
 import { SAMPLES, studentsPart } from './export-all-students';
 
@@ -56,6 +57,8 @@ export async function exportAll(
   const tables = tableFiles(db);
   const { files: labs, unreadable: unreadableLabs } = labFiles(db);
   const rubrics = rubricPages(db).map(({ name, text }) => ({ name: `rubrics/${name}`, content: BOM + text }));
+  const plans = planPages(db);
+  const [outlines, questions] = [plans.outlines, plans.questions].map((pages) => pages.map(({ name, text }) => ({ name, content: BOM + text }))) as [ExportFile[], ExportFile[]];
   const students = studentsPart(db);
   const stored = db.export();
   // From here on `db` is not used, as it can be closed.
@@ -70,9 +73,10 @@ export async function exportAll(
     fileCount++;
   };
   try {
-    const folders = ['tables', ...(labs.length > 0 ? ['labs'] : []), ...(rubrics.length > 0 ? ['rubrics'] : [])];
+    const pages = { labs, rubrics, outlines, questions };
+    const folders = ['tables', ...Object.entries(pages).flatMap(([name, files]) => (files.length > 0 ? [name] : []))];
     for (const name of [...folders, ...students.folders]) await mkdir(join(folder, name));
-    for (const file of [...tables, ...labs, ...rubrics, database]) await write(file);
+    for (const file of [...tables, ...Object.values(pages).flat(), database]) await write(file);
 
     // One at a time, so that they are never all in memory.
     const unreadable = new Map<string, string>();
@@ -91,8 +95,8 @@ export async function exportAll(
     }
     for (const { name, text } of students.pages(new Set(unreadable.keys()))) await write({ name, content: BOM + text });
 
-    const has = { labs: labs.length > 0, rubrics: rubrics.length > 0, students: students.folders.length > 0, samples: made.size > 0 };
-    const content = readmeText(tables, has, { labs: unreadableLabs, samples: [...unreadable.values()] }, now, appVersion);
+    const has = { labs: labs.length > 0, rubrics: rubrics.length > 0, outlines: outlines.length > 0, questions: questions.length > 0, students: students.folders.length > 0, samples: made.size > 0 };
+    const content = readmeText(tables, has, { labs: unreadableLabs, plans: plans.unreadable, samples: [...unreadable.values()] }, now, appVersion);
     await write({ name: README, content });
     checkOpen();
   } catch (error) {
@@ -180,8 +184,8 @@ function labPage(db: Db, id: string): ReturnType<typeof labMarkdown> | null {
 
 function readmeText(
   tables: ExportFile[],
-  has: { labs: boolean; rubrics: boolean; students: boolean; samples: boolean },
-  unreadable: { labs: string[]; samples: string[] },
+  has: { labs: boolean; rubrics: boolean; outlines: boolean; questions: boolean; students: boolean; samples: boolean },
+  unreadable: { labs: string[]; plans: string[]; samples: string[] },
   now: Date,
   appVersion: string,
 ): string {
@@ -200,6 +204,8 @@ function readmeText(
     ...(has.samples ? ['work samples/  -  the work samples, as pictures and PDFs, in a folder for each student'] : []),
     ...(has.rubrics ? ['rubrics/  -  one page for each rubric'] : []),
     ...(has.labs ? ['labs/  -  one page for each lab, for a text editor such as TextEdit or Notepad'] : []),
+    ...(has.outlines ? ['outlines/  -  one page for each lesson outline'] : []),
+    ...(has.questions ? ['questions/  -  one page for each set of hooks and check-in questions, with the answers'] : []),
     `${DATABASE}  -  all of the tables together, as an SQLite database`,
     `${README}  -  this page`,
     '',
@@ -213,6 +219,9 @@ function readmeText(
     '',
     ...(unreadable.labs.length > 0
       ? ['These labs could not be read, so their pages hold the text as it is stored:', '', ...unreadable.labs, '']
+      : []),
+    ...(unreadable.plans.length > 0
+      ? ['These outlines and question sets could not be read, so they are only in the tables, as they are stored:', '', ...unreadable.plans, '']
       : []),
     ...(unreadable.samples.length > 0
       ? ['These work samples could not be read, or were deleted while this export was made, so they are not in this export:', '', ...unreadable.samples, '']

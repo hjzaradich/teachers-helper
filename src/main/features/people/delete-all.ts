@@ -74,14 +74,17 @@ const datedBefore = (db: Db, at: string) =>
 function deleteStudentRows(db: Db, backupsToo: boolean): boolean {
   db.run('DELETE FROM student');
   db.run('UPDATE assignment_class SET final_at = NULL');
-  // A draft can name a student without referring to them. Only those of labs and rubrics are known not to.
-  db.run("DELETE FROM draft WHERE instr(key, 'lab:') <> 1 AND instr(key, 'rubric:') <> 1");
+  // A draft can name a student without referring to them. Only those of her teaching are known not to.
+  db.run(`DELETE FROM draft WHERE ${TEACHING_DRAFTS.map(() => 'instr(key, ?) <> 1').join(' AND ')}`, TEACHING_DRAFTS);
   const backupsOwed = backupsToo || readNote(db)?.left === 'backups';
   db.run('INSERT INTO app_value(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', [
     UNFINISHED, backupsOwed ? 'backups' : 'copies',
   ]);
   return backupsOwed;
 }
+
+/** What the keys of unfinished labs, rubrics, outlines and question sets begin with. */
+const TEACHING_DRAFTS = ['lab:', 'rubric:', 'outline:', 'questions:'];
 
 interface DeleteAllOptions {
   vault: Pick<

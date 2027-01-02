@@ -1,0 +1,84 @@
+/* Question sets. Loaded for every screen, so the names start with "plan". */
+
+.plan-question {
+  font-weight: 500;
+}
+
+.plan-text ol {
+  margin: 0 0 var(--space-2);
+  padding-left: var(--space-5);
+}
+
+.plan-right {
+  color: var(--accent);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.plan-pick {
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius);
+  background: var(--notice);
+  color: var(--on-notice);
+  font-weight: 600;
+}
+
+/* The buttons of one copy stay together. */
+.plan-actions > .plan-copy {
+  flex: 1 0 100%;
+  margin-top: 0;
+}
+
+.plan-actions + .plan-editor > .lab-text {
+  margin-top: var(--space-4);
+}
+
+/* Still to be read, and quieter than what she keeps. */
+.plan-left-out,
+.plan-left-out h3 {
+  color: var(--ink-quiet);
+}
+
+.plan-editor .plan-left-out textarea {
+  border-color: var(--line);
+  background: none;
+}
+
+.plan-row-head .check {
+  margin: 0;
+}
+
+/* Up to five choices in each of up to 30 questions, so they have no boxes around them. */
+
+.plan-choices {
+  margin-bottom: var(--space-4);
+}
+
+.plan-choices .plan-rows > li {
+  padding: 0;
+  border: 0;
+}
+
+.plan-choices .plan-row-head {
+  justify-content: flex-start;
+  margin-bottom: var(--space-1);
+}
+
+.plan-choices .plan-row-buttons {
+  margin-top: var(--space-1);
+}
+
+.plan-choices .plan-row-buttons > [data-does='remove'] {
+  padding-inline: var(--space-2);
+  border-color: transparent;
+  background: none;
+  color: var(--ink-quiet);
+}
+
+.plan-choices .plan-row-buttons > [data-does='remove']:hover {
+  background: var(--hover);
+}
+
+.plan-choices > [role='status'] > p {
+  margin: var(--space-3) 0 0;
+}

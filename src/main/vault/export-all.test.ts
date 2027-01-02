@@ -12,10 +12,13 @@ const now = new Date(2027, 0, 4, 15, 5);
 const NAME = "Teacher's Helper export 2027-01-04 1505";
 const TABLES = [
   'app_value', 'assignment', 'assignment_class', 'checklist', 'checklist_item', 'checklist_template',
-  'checklist_template_item', 'class', 'comment', 'comment_use', 'conference_sheet', 'contact', 'course', 'criterion',
-  'criterion_score', 'draft', 'enrolment', 'group_member', 'keep_apart', 'lab', 'lab_run', 'lab_safety', 'level', 'material',
-  'note', 'note_draft', 'owned_equipment', 'picked', 'rubric', 'sample', 'school_answer', 'school_date', 'score',
-  'seat', 'starter_seed', 'student', 'tag', 'task', 'unit',
+  'checklist_template_item', 'class', 'claude_draft', 'comment', 'comment_use', 'conference_sheet',
+  'contact', 'course', 'criterion', 'criterion_score', 'draft', 'enrolment',
+  'group_member', 'handoff_batch', 'handoff_job', 'keep_apart', 'lab', 'lab_run',
+  'lab_safety', 'lesson_outline', 'level', 'material', 'note', 'note_draft',
+  'owned_equipment', 'picked', 'question_set', 'rubric', 'sample', 'school_answer',
+  'school_date', 'score', 'seat', 'starter_seed', 'student', 'tag',
+  'task', 'unit',
 ];
 
 let tmp: string;

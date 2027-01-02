@@ -186,6 +186,10 @@ export function withheld(text: string, student: Named, others: Named[]): string 
   return spansOf(rest, forms).length > 0 ? HOLDS_SURNAME : null;
 }
 
+/** Whether one of these students is named, by any part of the name. One part alone must match in case, as above. */
+export const namesAnyone = (text: string, students: Named[]): boolean =>
+  spansOf(text, students.flatMap((student) => [...formsOf(student), ...laterNames(student)])).length > 0;
+
 const folded = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 /** Every word of the query in the text, topic, kind or unit. Those with more of them in the topic come first. */

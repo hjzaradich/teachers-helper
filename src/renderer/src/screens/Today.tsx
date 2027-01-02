@@ -16,7 +16,7 @@ import { useQuery } from '../hooks/useQuery';
 import '../features/today/style.css';
 
 // 'day' is announced when the date changes. A backup is in no table, so it has an event of its own.
-const TABLES = ['task', 'lab', 'unit', 'checklist', 'school_answer', 'day'];
+const TABLES = ['task', 'lab', 'unit', 'checklist', 'school_answer', 'claude_draft', 'day'];
 
 export function Today() {
   const { data: view, error } = useQuery('today:get', undefined, TABLES, 'backup:changed');
@@ -99,7 +99,7 @@ function Lists({ view, newTask }: { view: TodayView; newTask: RefObject<HTMLInpu
   const [opening, setOpening] = useState<{ id: string } | null>(null);
   const [showDone, setShowDone] = useState(false);
   const focused = useCallback((asked: object) => setOpening((now) => (now === asked ? null : now)), []);
-  const { today, topThree, due, prep, later, done, checklists, school } = view;
+  const { today, topThree, due, prep, later, done, checklists, school, drafts: fromClaude } = view;
 
   const setDraft = (id: string, draft: Draft | null) =>
     setDrafts((all) => {
@@ -160,6 +160,13 @@ function Lists({ view, newTask }: { view: TodayView; newTask: RefObject<HTMLInpu
         {due.length > 0 && <Section title="Due">{rows(due)}</Section>}
         {prep.length > 0 && <Section title="Lab prep">{rows(prep, true)}</Section>}
         <Checklists checklists={checklists} school={school} />
+        {fromClaude > 0 && (
+          <p className="today-section">
+            <Link to="/claude-drafts">
+              {fromClaude === 1 ? '1 draft from Claude is waiting' : `${fromClaude} drafts from Claude are waiting`}
+            </Link>
+          </p>
+        )}
         {later.length > 0 && <Section title="All other tasks">{rows(later)}</Section>}
         {done.length > 0 && (
           <section className="today-section" aria-label="Done">

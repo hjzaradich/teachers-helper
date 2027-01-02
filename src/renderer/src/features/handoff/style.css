@@ -1,0 +1,11 @@
+/* The Claude hand-off. Loaded after base.css, and for every screen, so the names start with "handoff". */
+
+.handoff-state {
+  font-weight: 600;
+}
+
+/* What Claude wrote in lines and paragraphs. */
+.handoff-written {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}

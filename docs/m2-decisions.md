@@ -43,7 +43,8 @@ Copied from the milestone's ledgers when it ended on 2027-01-02. The ledgers the
 - After "Load the practice class" in Settings the button is gone, and the focus with it.
 - The log shows `Refused today:get: locked` now and then at a lock. Harmless.
 - To be seen on a Mac: whether a print window asked for just before class view can come up on the projector.
-- **Before Milestone 3:** a surname alone, or a name typed in the wrong case, can get into the comment bank. The bank outlives "Delete all student data", and its topics are planned for requests to Claude. Settle this first.
+- A surname alone, or a name typed in the wrong case, can get into the text of a comment in the bank, and the bank outlives "Delete all student data". The question before that deletion says so. The text never goes to Claude.
+- Settled for Milestone 3, because topics are planned for requests to Claude: a new or changed topic is refused if it holds any part of the name of any student, in the bank as well as when a given comment is saved to it. One word in the wrong case is let through, since many names are ordinary words ("will", "mark"). So topics are never ticked for her when she asks Claude, those she wrote say so, and she sees the exact words before they go (Task A4).
 
 ## Classes, students and notes
 

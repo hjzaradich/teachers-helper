@@ -100,3 +100,14 @@ it('counts the school questions that have an answer', () => {
   answer('a question that is no longer asked', 'Yes');
   expect(view().school).toEqual({ answered: 1, total: schoolQuestions.length });
 });
+
+it('counts the drafts from Claude that wait, and not those she has decided', () => {
+  db.run("INSERT INTO handoff_job(id, type, title, ask, job, state, created_at) VALUES('j', 'lab-draft', 'Foam', '{}', '{}', 'answered', '')");
+  for (const [id, state] of [['a', 'waiting'], ['b', 'waiting'], ['c', 'approved'], ['d', 'discarded'], ['e', 'replaced']]) {
+    db.run(
+      "INSERT INTO claude_draft(id, job_id, type, title, received, content, note, state, received_at) VALUES(?, 'j', 'lab-draft', 'Foam', '{}', '{}', '', ?, '')",
+      [id, state],
+    );
+  }
+  expect(view().drafts).toBe(2);
+});

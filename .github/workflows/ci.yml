@@ -34,6 +34,12 @@ jobs:
         run: npm run dist:dir && TH_APP_PATH=dist/linux-unpacked/teachers-helper xvfb-run -a npm run e2e:packaged -- --trace off
       - name: Check that the menu bar icon is in the app
         run: test -f dist/linux-unpacked/resources/trayTemplate.png
+      - run: npm run skill
+      - uses: actions/upload-artifact@v6
+        with:
+          name: skill
+          path: dist/claude-skill.zip
+          if-no-files-found: error
 
   mac:
     if: >-
@@ -86,6 +92,10 @@ jobs:
         with:
           name: dmg
           path: dmg
+      - uses: actions/download-artifact@v7
+        with:
+          name: skill
+          path: skill-zip
       - name: Check that the tag matches the version
         run: |
           version="$(node -p 'require("./package.json").version')"
@@ -93,12 +103,12 @@ jobs:
             echo "Tag $GITHUB_REF_NAME does not match version $version in package.json" >&2
             exit 1
           fi
-      - name: Attach the installers to the release
+      - name: Attach the installers and the Claude skill to the release
         run: |
           if gh release view "$GITHUB_REF_NAME" > /dev/null; then
-            gh release upload "$GITHUB_REF_NAME" dmg/*.dmg --clobber
+            gh release upload "$GITHUB_REF_NAME" dmg/*.dmg skill-zip/claude-skill.zip --clobber
           else
             prerelease=()
             if [[ "$GITHUB_REF_NAME" == v0.0.* ]]; then prerelease=(--prerelease); fi
-            gh release create "$GITHUB_REF_NAME" dmg/*.dmg --verify-tag --generate-notes "${prerelease[@]}"
+            gh release create "$GITHUB_REF_NAME" dmg/*.dmg skill-zip/claude-skill.zip --verify-tag --generate-notes "${prerelease[@]}"
           fi

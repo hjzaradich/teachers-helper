@@ -98,7 +98,7 @@ it('makes a quit wait until the export has been written', async () => {
   await held[0];
   const folder = readdirSync(root).find((name) => name.startsWith("Teacher's Helper export"))!;
   expect(readdirSync(join(root, folder)).sort()).toEqual(['README.txt', 'database.sqlite', 'tables']);
-  expect(await exporting).toMatchObject({ ok: true, value: { ok: true, fileCount: 41 } });
+  expect(await exporting).toMatchObject({ ok: true, value: { ok: true, fileCount: 46 } });
 });
 
 const exportsIn = () => readdirSync(root).filter((name) => name.startsWith("Teacher's Helper export"));

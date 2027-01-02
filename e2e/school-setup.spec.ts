@@ -133,7 +133,7 @@ test('the summary for whoever approves apps is one page, and can be printed or s
   await page.getByRole('button', { name: 'Save as PDF' }).click();
   await expect.poll(() => printed(app)).toEqual(['file']);
   const text = (await lastPdfText(app)).replace(/\s+/g, ' ');
-  for (const phrase of ['AES-256-GCM', 'no network connections', 'No student record goes to it', `Version ${version}`]) {
+  for (const phrase of ['AES-256-GCM', 'no network connections', 'puts no student record in a request', `Version ${version}`]) {
     expect(text).toContain(phrase);
   }
   expect(text).toContain('Page 1 of 1');

@@ -11,8 +11,8 @@ export function dataSummary({ version, date }: { version: string; date: string }
   return {
     title: "Teacher's Helper data handling",
     // Smaller text and closer headings than usual, so that one page holds it with room to spare for the Mac's own font.
-    body: html`<style>h1 { margin-bottom: 4pt; } h2 { margin: 7pt 0 2pt; font-size: 11pt; } p { margin: 2pt 0; } ul { margin: 2pt 0; }</style>
-    <div style="font-size: 9pt; line-height: 1.3">
+    body: html`<style>h1 { margin-bottom: 4pt; } h2 { margin: 5.5pt 0 1.5pt; font-size: 11pt; } p { margin: 2pt 0; } ul { margin: 2pt 0; }</style>
+    <div style="font-size: 8.5pt; line-height: 1.28">
       <h1>Teacher's Helper: how it handles data</h1>
       <p>Version ${version}, made ${made}. A Mac app for one teacher. Its source code is public.</p>
 
@@ -22,8 +22,8 @@ export function dataSummary({ version, date }: { version: string; date: string }
         about them, which students to keep apart, the last groups with their roles, and who has been picked in class. No
         field is for health, accommodations or discipline, and the app asks her to leave these out where she writes a note
         or a family contact. Before her first class of real students she has to confirm that her school allows it.</p>
-      <p>For teaching: tasks, checklists, school dates and notes, labs, rubrics, and a list of teaching files and the
-        words in them.</p>
+      <p>For teaching: tasks, checklists, school dates and notes, labs, rubrics, lesson outlines, questions, requests
+        to Claude with their drafts, and a list of teaching files and the words in them.</p>
 
       <h2>Where it is kept</h2>
       <p>On the teacher's own Mac; there is no server. The app keeps what she enters in one encrypted file in the
@@ -60,6 +60,7 @@ export function dataSummary({ version, date }: { version: string; date: string }
         <li>An export she makes herself. It holds everything, with the student records and student work.</li>
         <li>Any page she saves as a PDF or prints, and a file of scores she saves for a spreadsheet.</li>
         <li>Teaching files, the index of their text, and a small settings file with folder places, reminder time and the like.</li>
+        <li>Requests to Claude and its answers, in the hand-off folder, until each is answered and decided, or removed. After restoring a backup she may have to clear some herself.</li>
         <li>The daily reminder: it can show the title of a task or checklist, and the app takes it away when it locks.</li>
       </ul>
 
@@ -71,10 +72,13 @@ export function dataSummary({ version, date }: { version: string; date: string }
         an Intel processor macOS may send the audio to Apple.</p>
 
       <h2>Claude</h2>
-      <p>Claude is an online AI service from the company Anthropic. No student record goes to it: this version sends it
-        nothing and has no way to. A later version is planned to make request files, which the teacher hands to Claude
-        herself. They would hold teaching materials, topic labels and what she types or pastes about a lesson. The app will
-        not put student records in them. This page will be updated when that version comes.</p>
+      <p>Claude is an online AI service from the company Anthropic, used with the teacher's own account. The app itself sends
+        nothing to it. For a draft, such as a lab, the app writes a request file and she hands it to Claude. It holds what she
+        types in the form, the text of teaching files she chooses or such a file itself, an outline she wants slides from, and
+        topic labels she ticks. She is shown all of it first. The app puts no student record in a request, and the part that
+        makes requests does not read them. What she types and which files she chooses is up to her; the forms ask her to leave
+        students out. What Anthropic may do with a request depends on her plan and her privacy settings there, such as
+        “Help Improve our AI models”.</p>
     </div>`,
   };
 }

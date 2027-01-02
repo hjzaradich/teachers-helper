@@ -129,6 +129,17 @@ it('does not log a missing or damaged file as unreadable', () => {
   log.mockRestore();
 });
 
+it('tells of a change once it is saved, and a listener that fails does not undo it', () => {
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const store = new SettingsStore(file, defaults);
+  const seen: string[] = [];
+  store.onChange(() => { throw new Error('no'); });
+  store.onChange(() => seen.push(store.get().handoffDir));
+  expect(store.update({ handoffDir: '/h' }).handoffDir).toBe('/h');
+  expect(seen).toEqual(['/h']);
+  log.mockRestore();
+});
+
 it('takes no shortcut from a screen, as capture:setShortcut checks it, but reads it from the file', () => {
   expect(settingsPatchSchema.safeParse({ shortcut: 'Control+Alt+J' }).success).toBe(false);
   expect(settingsPatchSchema.safeParse({ autoLockMinutes: 20 }).success).toBe(true);

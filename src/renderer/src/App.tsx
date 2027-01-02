@@ -13,11 +13,14 @@ import { Conference } from './features/conference/Conference';
 import { SheetPage } from './features/conference/SheetPage';
 import { Grading } from './features/grading/Grading';
 import { Palette as GradingPalette } from './features/grading/Palette';
+import { ClaudeDrafts } from './features/handoff/ClaudeDrafts';
+import { Palette as DraftsPalette } from './features/handoff/Palette';
 import { Palette as LabsPalette } from './features/labs/Palette';
 import { Palette as LibraryPalette } from './features/library/Palette';
 import { Classes } from './features/people/Classes';
 import { Palette as PeoplePalette } from './features/people/Palette';
 import { StudentPage } from './features/people/StudentPage';
+import { Palette as PlansPalette } from './features/plans/Palette';
 import { Checklists } from './features/today/Checklists';
 import { Palette as TodayPalette } from './features/today/Palette';
 import { SchoolSetup } from './features/today/SchoolSetup';
@@ -88,6 +91,7 @@ const SCREENS: Record<string, ReactElement> = {
   '/classes': <Classes />,
   '/grading': <Grading />,
   '/teaching': <Teaching />,
+  '/claude-drafts': <ClaudeDrafts />,
   '/school-setup': <SchoolSetup />,
   '/settings': <Settings />,
 };
@@ -203,6 +207,8 @@ function Shell() {
       <TodayPalette />
       <LibraryPalette />
       <LabsPalette />
+      <PlansPalette />
+      <DraftsPalette />
       <PeoplePalette />
       <GradingPalette />
       {searching !== null && (

@@ -5,8 +5,8 @@ import { latestVersion, migrate, MIGRATIONS, NewerVersionError, type Migration }
 describe('migrate', () => {
   it('migrates a new database to the latest version, once', async () => {
     const db = await Db.create();
-    expect(migrate(db)).toEqual({ from: 0, to: 4 });
-    expect(migrate(db)).toEqual({ from: 4, to: 4 });
+    expect(migrate(db)).toEqual({ from: 0, to: 5 });
+    expect(migrate(db)).toEqual({ from: 5, to: 5 });
     expect(db.all<{ name: string }>("SELECT name FROM sqlite_master WHERE type='table'").map((r) => r.name)).toContain('task');
   });
 
@@ -50,6 +50,17 @@ describe('migrate', () => {
     expect(db.userVersion()).toBe(0);
     expect(db.all('SELECT name FROM sqlite_master')).toEqual([]);
     expect(latestVersion([step(2), step(1)])).toBe(2);
+  });
+
+  it('adds the tables of the Claude hand-off to data in format 3, and keeps the unfinished edits', async () => {
+    const db = await Db.create();
+    migrate(db, MIGRATIONS.filter(({ version }) => version <= 3));
+    db.run("INSERT INTO draft(key, content, updated_at) VALUES('lab:1', 'mine', '')");
+    expect(migrate(db)).toEqual({ from: 3, to: 5 });
+    expect(db.all('SELECT key, content FROM draft')).toEqual([{ key: 'lab:1', content: 'mine' }]);
+    for (const table of ['handoff_batch', 'handoff_job', 'claude_draft', 'lesson_outline', 'question_set']) {
+      expect(db.all(`SELECT * FROM ${table}`)).toEqual([]);
+    }
   });
 
   it('takes along what belongs to a row that is deleted, and only unlinks the rest', async () => {
@@ -114,11 +125,16 @@ describe('migrate', () => {
     const setNull = references.filter((ref) => ref.on_delete === 'SET NULL').map((ref) => `${ref.table}.${ref.from}`);
     expect(setNull.sort()).toEqual([
       'checklist.template_id',
+      'claude_draft.unit_id',
       'comment_use.comment_id',
       'comment_use.criterion_id',
+      'handoff_job.batch_id',
+      'handoff_job.unit_id',
       'lab.unit_id',
+      'lesson_outline.unit_id',
       'note.tag_id',
       'note_draft.tag_id',
+      'question_set.unit_id',
       'sample.assignment_id',
       'task.lab_id',
       'task.unit_id',

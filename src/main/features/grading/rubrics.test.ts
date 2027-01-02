@@ -5,7 +5,7 @@ import { keepDraft, readDraft } from '../../repos/drafts';
 import { Db } from '../../vault/db';
 import { migrate } from '../../vault/migrations';
 import { copyRubric, seedStarters } from '../people/seed';
-import { acceptRubric, deleteRubric, getRubric, listRubrics, saveRubric } from './rubrics';
+import { acceptRubric, addClaudeRubric, deleteRubric, getRubric, listRubrics, saveRubric } from './rubrics';
 
 const now = new Date('2027-01-08T15:00:00Z');
 let db: Db;
@@ -235,5 +235,30 @@ describe('starters', () => {
     expect(listRubrics(db).map((r) => r.title)).not.toContain(first!.title);
     expect(readDraft(db, `rubric:${first!.id}`)).toBeNull();
     expect(count(`SELECT count(*) n FROM criterion WHERE rubric_id = '${first!.id}'`)).toBe(0);
+  });
+});
+
+describe('a rubric from Claude', () => {
+  const draft = () => ({
+    title: 'Cell model',
+    criteria: [
+      { name: 'Proteins', weight: 2, basis: 'two proteins', levels: [1, 4, 2].map((points) => ({ points, description: `Shows ${points}` })) },
+    ],
+  });
+
+  it('becomes a template of her own, with the levels from most to fewest points', () => {
+    const id = addClaudeRubric(db, draft(), now);
+    const { rubric, assignment } = getRubric(db, id);
+    expect(assignment).toBeNull();
+    expect(rubric).toMatchObject({ title: 'Cell model', draft: false, criteria: [{ name: 'Proteins', weight: 2 }] });
+    expect(rubric.criteria[0]!.levels.map(({ points, description }) => [points, description])).toEqual([[4, 'Shows 4'], [2, 'Shows 2'], [1, 'Shows 1']]);
+    expect(db.all<{ points: number }>('SELECT points FROM level ORDER BY rowid').map(({ points }) => points)).toEqual([4, 2, 1]);
+  });
+
+  it('is refused while two levels are worth the same', () => {
+    const content = draft();
+    content.criteria[0]!.levels[1]!.points = 2;
+    expect(() => addClaudeRubric(db, content, now)).toThrow('Two levels of “Proteins” are worth the same points. Change one first.');
+    expect(count('SELECT COUNT(*) AS n FROM rubric')).toBe(0);
   });
 });

@@ -90,7 +90,7 @@ function LabView({ lab }: { lab: Lab }) {
       </dl>
       <BeforeYouPrint lab={lab} level={level} onLevel={setLevel} />
       <PlannedRuns lab={lab} />
-      <Content content={content} level={level} onLevel={setLevel} />
+      <LabContents content={content} level={level} onLevel={setLevel} />
     </>
   );
 }
@@ -161,7 +161,8 @@ interface ContentProps {
   onLevel(level: InquiryLevel): void;
 }
 
-function Content({ content, level, onLevel }: ContentProps) {
+/** Everything a lab is made of, from its equipment to the notes, to be read. */
+export function LabContents({ content, level, onLevel }: ContentProps) {
   const procedure = content.procedures[level];
   const questions = askedQuestions(content);
   const unasked = unaskedAnswers(content);

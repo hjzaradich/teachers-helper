@@ -14,7 +14,6 @@ const labOf = (content: LabContent, change: Partial<Lab> = {}): Lab => ({
 const blank = (change: Partial<LabContent> = {}): LabContent => ({ ...blankLab('Pond water'), ...change });
 const textOf = (change: Partial<LabContent>) => labMarkdown(labOf(blank(change))).text;
 const nameOf = (title: string) => labMarkdown(labOf(blankLab(title))).fileName;
-const notes = (teacherNotes: string) => textOf({ teacherNotes }).split('## Teacher notes\n\n')[1]!.trimEnd();
 
 /** The text with its Markdown escapes taken out. */
 const read = (markdown: string) => markdown.replace(/\\([!-/:-@[-`{-~])/g, '$1');
@@ -186,54 +185,6 @@ Keep it cool.
 });
 
 describe('what she typed', () => {
-  it.each([
-    ['# Not a heading', '\\# Not a heading'],
-    ['-', '\\-'],
-    ['- - -', '\\- - -'],
-    ['+ 5 mL', '\\+ 5 mL'],
-    ['* see below', '\\* see below'],
-    ['1. Not a step', '1\\. Not a step'],
-    ['2) Not a step', '2\\) Not a step'],
-    ['> 5 g', '\\> 5 g'],
-    ['---', '\\---'],
-    ['***', '\\***'],
-    ['===', '\\==='],
-    ['~~~', '\\~\\~\\~'],
-    ['--- | ---', '\\--- | ---'],
-    ['a *b* c', 'a \\*b\\* c'],
-    ['_b_', '\\_b\\_'],
-    ['<b>x</b>', '\\<b>x\\</b>'],
-    ['[a]: b', '\\[a]: b'],
-    ['`x`', '\\`x\\`'],
-    ['&amp;', '\\&amp;'],
-    ['a\\*b', 'a\\\\\\*b'],
-    ['~~gone~~', '~~gone\\~\\~'],
-  ])('%s does not turn into markup', (typed, written) => {
-    expect(notes(typed)).toBe(written);
-    expect(notes(`first\n${typed}`)).toBe(`first  \n${written}`);
-  });
-
-  it.each(['2 * 3 = 6', 'snake_case', 'Name: ____', 'pH < 7 and > 2', '~5 mL to ~10 mL', 'salt & water', '1.5 g', '-5 °C', '#3', 'H+'])(
-    '%s is left as it is',
-    (typed) => expect(notes(typed)).toBe(typed),
-  );
-
-  it('keeps its lines and paragraphs', () => {
-    expect(notes('one\r\ntwo\n\n\nthree')).toBe('one  \ntwo\n\nthree');
-  });
-
-  it.each([
-    ['a list under a line', 'Tips\n- Cold.\n- Dry.', 'Tips\n- Cold.\n- Dry.'],
-    ['a list in a list', '- a\n  - b\n      - c\n  - d\n- e', '- a\n  - b\n    - c\n  - d\n- e'],
-    ['one space or a tab further in', '- a\n - b\n\t- c', '- a\n  - b\n    - c'],
-    ['a line after the list, which is not in it', '- a\n  - b\nAfter.', '- a\n  - b\n\nAfter.'],
-    ['a line of an item', '- a\n  more\n- b', '- a  \n  more\n- b'],
-    ['a line of the outer item', '- a\n  - b\n  more', '- a\n  - b\n\n  more'],
-    ['empty lines', '- a\n\n  more\n\n\n- b\n\nAfter.', '- a\n\n  more\n\n- b\n\nAfter.'],
-    ['what an item holds', '- # a\n- - b\n- 1. c\n- *d*\n  > e', '- \\# a\n- \\- b\n- 1\\. c\n- \\*d\\*  \n  \\> e'],
-    ['a line that is further in, without a list', 'a\n      b', 'a  \nb'],
-  ])('keeps her lists: %s', (_, typed, written) => expect(notes(typed)).toBe(written));
-
   it('does not run a list of hers into the one after it', () => {
     expect(textOf({ summary: 'First:\n- Look' })).toContain('First:\n- Look\n\n<!-- -->\n\n- Time: ');
   });

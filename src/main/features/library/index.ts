@@ -9,17 +9,18 @@ import { broadcast, handle } from '../../ipc/register';
 import { PlainError } from '../../plain-error';
 import { isMac } from '../../platform';
 import { testHooks } from '../../test-hooks';
-import type { FeatureContext } from '../context';
-import { addFiles } from './add-files';
+import type { FeatureContext, TeachingFiles } from '../context';
+import { addBytes, addFiles } from './add-files';
+import { canRead } from './extract';
 import { findOnDisk, folderName, makeFolder } from './folders';
-import { LibraryIndex } from './index-client';
+import { LibraryIndex, type NoText } from './index-client';
 import { forkIndexWorker } from './index-process';
 import { LibraryFolder } from './library-folder';
 import {
-  courseFolder, deleteUnit, listCourses, listForIndex, materialPlace, saveCourse, saveUnit, searchHits, setKind, unitPlace,
+  courseFolder, deleteUnit, fileName, listCourses, listForIndex, materialPlace, saveCourse, saveUnit, searchHits, setKind, unitPlace,
   type UnitPlace,
 } from './library';
-import { insideLibrary, materialPath, whyNotOpen } from './open';
+import { insideLibrary, materialPath, readyToRead, whyNotOpen } from './open';
 import type { Found } from './scan';
 
 const NO_LIBRARY =
@@ -32,6 +33,15 @@ const NOT_OPENED = {
   away: 'This file still has to be downloaded, and its name does not say what it is. It is shown in Finder instead.',
 };
 const NOT_HERE_YET = 'This file cannot be read yet. It may still have to be downloaded, such as from iCloud. Try again in a while.';
+const NOT_IN_UNIT = 'That file is no longer in this unit.';
+const STILL_LOOKING = 'Your library is still being looked through. Try again in a minute.';
+const NO_TEXT: Record<NoText, string> = {
+  gaveUp: 'This file could not be read, because it is very large or reading it took too long. Save the part you need as a smaller file and use that.',
+  unreachable: NOT_HERE_YET,
+  busy: 'This file is still being read. Try again in a minute.',
+  gone: NOT_IN_UNIT,
+  down: "The text in your files cannot be read just now. Quit and reopen Teacher's Helper, then try again.",
+};
 
 // How long a quit waits while a half-made copy is taken away.
 const CLEAN_UP_MS = 2000;
@@ -44,7 +54,7 @@ const unlocked = { requiresUnlocked: true };
 export function registerLibrary(
   { vault, settings, paths, onDay, mainWindow }: FeatureContext,
   { settleMs }: { settleMs?: number } = {},
-): void {
+): TeachingFiles {
   const libraryDir = () => settings.get().libraryDir;
   // Not a table: whether the folder is there, how many files are in no unit, and that files are being read.
   const tell = () => broadcast('data:changed', { tables: ['library'] });
@@ -94,10 +104,15 @@ export function registerLibrary(
     if (quitting.signal.aborted || folder.hangs()) app.once('quit', () => process.kill(process.pid, 'SIGKILL'));
   });
 
+  /** For after a wait, in which anything can have happened. */
+  const checkUnlocked = () => {
+    if (vault.state() !== 'unlocked') throw new PlainError("Teacher's Helper is locked.");
+  };
+
   /** Throws a PlainError if the file is no longer in the list. */
   const placeOf = (materialId: string) => {
     const place = vault.read((db) => materialPlace(db, materialId));
-    if (!place) throw new PlainError('That file is no longer in this unit.');
+    if (!place) throw new PlainError(NOT_IN_UNIT);
     return place;
   };
 
@@ -111,6 +126,19 @@ export function registerLibrary(
       folder.rescanSoon(); // the list can be behind
       throw error;
     }
+  };
+
+  /** For something that is to be added to a unit: finds its folder, now and again when its turn comes. */
+  const folderForAdding = (unitId: string) => {
+    const place = vault.read((db) => unitPlace(db, unitId));
+    if (!place) throw new PlainError('That unit is no longer there, so nothing was added.');
+    const dir = libraryDir();
+    return async () => {
+      const found = await folder.answer(() => inLibrary(dir, () => insideLibrary(dir, [place.courseFolder, place.unitFolder])));
+      if (found !== null) return found;
+      folder.rescanSoon();
+      throw new PlainError('The folder for this unit cannot be found, so nothing was added. Put it back in Finder first.');
+    };
   };
 
   const show = (path: string) => {
@@ -217,15 +245,7 @@ export function registerLibrary(
     'library:addFiles',
     z.strictObject({ unitId: z.string(), paths: z.array(z.string().refine(isAbsolute)).min(1) }),
     async ({ unitId, paths }) => {
-      const place = vault.read((db) => unitPlace(db, unitId));
-      if (!place) throw new PlainError('That unit is no longer there, so nothing was added.');
-      const dir = libraryDir();
-      const findFolder = async () => {
-        const found = await folder.answer(() => inLibrary(dir, () => insideLibrary(dir, [place.courseFolder, place.unitFolder])));
-        if (found !== null) return found;
-        folder.rescanSoon();
-        throw new PlainError('The folder for this unit cannot be found, so nothing was added. Put it back in Finder first.');
-      };
+      const findFolder = folderForAdding(unitId);
       await findFolder(); // says at once if nothing can be added
       // Once more in its turn: it can have waited for minutes.
       const result = await inTurn(async () => {
@@ -289,7 +309,7 @@ export function registerLibrary(
       // The first scan can take long, or never end. What was read earlier is found without it.
       if (!indexed) updateIndex(libraryDir(), null);
       const { hits, incomplete } = await index.search(text, MOST_HITS + 1);
-      if (vault.state() !== 'unlocked') throw new PlainError("Teacher's Helper is locked.");
+      checkUnlocked();
       return {
         hits: vault.read((db) => searchHits(db, hits.slice(0, MOST_HITS))),
         more: hits.length > MOST_HITS,
@@ -302,6 +322,51 @@ export function registerLibrary(
     },
     unlocked,
   );
+
+  const ready = (path: string) => folder.inTime(inLibrary(libraryDir(), () => readyToRead(path)), NOT_HERE_YET);
+  const lookAgain = async () => {
+    try {
+      await folder.inTime(folder.rescan(), STILL_LOOKING);
+    } catch (error) {
+      if (error instanceof PlainError) throw error;
+      throw new PlainError('Your library could not be looked through just now. Please try again.'); // it has been logged
+    }
+  };
+
+  return {
+    async textOf(materialId, max) {
+      const path = await findMaterial(materialId);
+      if (!canRead(path)) return null;
+      // The index reads what the last look at the disk gave it.
+      const isKnown = async () => index.isUpToDate({ key: materialId, path, ...(await ready(path)) });
+      if (!(await isKnown())) {
+        await lookAgain();
+        checkUnlocked();
+        placeOf(materialId); // says so if it has left the list
+        if (!(await isKnown())) throw new PlainError('This file is changing just now. Try again in a moment.');
+      }
+      const text = await index.textOf(materialId, max);
+      checkUnlocked();
+      if (typeof text === 'string') throw new PlainError(NO_TEXT[text]);
+      return text;
+    },
+    async pathOf(materialId) {
+      const name = fileName(placeOf(materialId).path);
+      const path = await findMaterial(materialId);
+      const { bytes } = await ready(path);
+      return { path, name, bytes };
+    },
+    async addFile(unitId, name, bytes) {
+      const findFolder = folderForAdding(unitId);
+      await findFolder(); // as for files she adds
+      const path = await inTurn(async () => {
+        const into = await findFolder();
+        return folder.track(addBytes(into, name, bytes, quitting.signal));
+      });
+      if (!quitting.signal.aborted) folder.edited();
+      return { path };
+    },
+  };
 }
 
 /** What she typed, on one line. */

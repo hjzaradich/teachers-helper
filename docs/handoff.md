@@ -6,16 +6,16 @@
 |---|---|---|---|
 | 0. An app that installs | `docs/superpowers/plans/2027-01-01-m0-installable-shell.md` | `m0-installable-shell` | Finished 2027-01-01, on `main`. Not published on its own: see "Handed to the teacher" |
 | 1. Day-one tools | `docs/superpowers/plans/2027-01-01-m1-day-one-tools.md` | `m1-day-one-tools` | Finished 2027-01-01, on `main`. Published as `v0.2.0` on 2027-01-02 |
-| 2. Students, on a practice class | `docs/superpowers/plans/2027-01-01-m2-students.md` | `m2-students` | Finished 2027-01-02, on `main` as version 0.3.0. Waits to be published |
-| 3. Claude hand-off | Not written yet | | Can start. Read "Before Milestone 3" in `docs/m2-decisions.md` first |
+| 2. Students, on a practice class | `docs/superpowers/plans/2027-01-01-m2-students.md` | `m2-students` | Finished 2027-01-02, on `main` as version 0.3.0. Not published by itself: it goes out with 0.4.0 |
+| 3. Claude hand-off | `docs/superpowers/plans/2027-01-01-m3-claude-handoff.md` | `m3-claude-handoff` | Finished 2027-01-02, on `main` as version 0.4.0. Waits to be published |
 
-Last change: 2027-01-02. Milestone 2 is finished. What was decided and put off is in `docs/m1-decisions.md` and `docs/m2-decisions.md` for Milestones 1 and 2, and under "Milestone 0: decisions and deferred items" at the end of this file for Milestone 0.
+Last change: 2027-01-02. Milestone 3 is finished. What was decided and put off is in `docs/m1-decisions.md`, `docs/m2-decisions.md` and `docs/m3-decisions.md`, and under "Milestone 0: decisions and deferred items" at the end of this file for Milestone 0.
 
 The task-by-task record of a running milestone is its ledger, `.superpowers/sdd/<plan name>/progress.md`.
 
 ## Waiting on the project owner
 
-- 2027-01-02: publish `v0.3.0` from `main`, after a try in the Windows test copy. The steps are under "Publishing a build".
+- 2027-01-02: try version 0.4.0 in the Windows test copy, which opens `m3-claude-handoff`. Then publish `v0.4.0` from `main`. The steps are under "Publishing a build".
 - Optional: the branch `mac-test/v0.0.1` can be deleted now that the release exists.
 - 2027-01-01, optional: the branch `mac-test/probe` is left over from a push test before hand-over. It holds nothing of its own and can be deleted from the repository's Branches page. Sessions cannot delete branches.
 
@@ -28,6 +28,7 @@ Each build passed on goes here: date, version, link, and what came back.
 - 2027-01-01, `v0.0.1` (install trial): https://github.com/hjzaradich/teachers-helper/releases/tag/v0.0.1. Installed and opened on the teacher's Mac the same day, showing its window as expected. The signing fallback is not needed.
 - `v0.1.0` was not published. The project owner chose on 2027-01-01 to skip it, because Milestone 0 alone gives the teacher little to use. Her next version after the trial is `v0.2.0`, the first with the day-one tools. The Mac checklist for Milestone 0 was folded into `docs/mac-checklist-m1.md`.
 - 2027-01-02, `v0.2.0` (day-one tools): https://github.com/hjzaradich/teachers-helper/releases/tag/v0.2.0. Both installers are there. The links to the `arm64` installer, `docs/install.md` and `docs/mac-checklist-m1.md` went to the project owner to pass on. Her checklist answers are awaited.
+- `v0.3.0` was not published. The project owner chose on 2027-01-02 to go straight to `v0.4.0`, which contains it. Its Mac checks were folded into `docs/mac-checklist-m3.md`.
 
 ## Setting up the Project
 
@@ -88,16 +89,16 @@ The project owner, in GitHub:
 2. Under "Choose a tag", type the version the session gave, such as `v0.0.1`, and choose "Create new tag on publish".
 3. Under "Target", pick the branch the session named.
 4. Use the version as the title. For a trial build (`v0.0.x`), tick "Set as a pre-release".
-5. Choose "Publish release". GitHub then builds the two installer files and adds them to the release. That takes about 15 minutes.
+5. Choose "Publish release". GitHub then builds three files and adds them to the release: the two installers and `claude-skill.zip`, the Claude skill. That takes about 15 minutes.
 6. Tell the session it is published.
 
-The session then checks that the release holds both installer files:
+The session then checks that the release holds all three files:
 
 ```bash
 gh api 'repos/{owner}/{repo}/releases/tags/v0.0.1' --jq '[.prerelease, (.assets | length)]'
 ```
 
-Expected: `[true,2]` for a trial and `[false,2]` for a milestone release. If the count is still 0 after 30 minutes, read the run:
+Expected: `[true,3]` for a trial and `[false,3]` for a milestone release. A build from a branch that does not have `scripts/build-skill.js` yet holds the two installers only. If the count is still below the expected number after 30 minutes, read the run:
 
 ```bash
 gh api 'repos/{owner}/{repo}/actions/runs?branch=v0.0.1&per_page=1' --jq '.workflow_runs[0] | [.status, .conclusion, .html_url]'
@@ -127,14 +128,16 @@ scripts/wait-for-ci.sh main
 
 ## The Claude hand-off trial kit
 
-Milestone 1, task 13. It finds out whether the teacher's Claude account can do the hand-off as designed, before Milestone 3 is built.
+Milestone 1, task 13. It finds out whether the teacher's Claude account can do the hand-off as designed, before Milestone 3 is finished.
 
 - `npm run trial-kit` makes `dist/Teachers-Helper-Claude-trial.zip`, in a cloud session. The project owner passes it on. It needs no release.
 - `skill/teachers-helper/` is the skill with its checker. `trial-kit/` is the sample request and the teacher's steps. `src/main/handoff/` has the request and result formats, and a test keeps the sample request and the checker in step with them.
 - After a change to the lab shape or the job's instructions, run `npx vitest run src/main/handoff -u` and make the kit again.
 - Checked on 2027-01-01 with Claude playing the teacher's session, never in a real teacher account: with the skill and a folder, and in a normal chat with neither the skill nor files. Both gave results the app's format accepts.
 - Anthropic's help pages say on that date that Claude for Teachers includes Cowork, and that a teacher account is a Team plan, where code execution is on by default. Cowork runs in the cloud and reaches her folder through the Claude Mac app, so that app has to be open.
-- Left for Milestone 3: what the app does when the result file of a batch it has already imported changes, and attaching the skill to each release.
+- The teacher tried it on 2027-01-01 on her own Mac: she could add the skill, the shared folder worked, and the result file came back in about 10 minutes. It passes the checker and the app's own schema. It does not need a teacher account. So the folder is the main route, and a normal chat the second. The result file itself is not in the repository.
+- Left for Milestone 3: what the app does when the result file of a batch it has already imported changes.
+- `npm run skill` makes `dist/teachers-helper-skill.zip`, the zip to give to Claude, and `dist/claude-skill.zip`, which holds only that one. The release job attaches `claude-skill.zip`, so that Safari, which opens downloaded zips, leaves the inner one whole. The trial kit holds the inner one.
 
 ## The other Claude drafts
 
@@ -227,7 +230,6 @@ The plan:
 
 ## Questions still open for the teacher
 
-- Whether her Claude for Teachers account has Cowork and file creation turned on. The trial kit in Milestone 1 finds out.
 - The school questions behind the "In a week" list in the spec's appendix.
 
 ## Milestone 0: decisions and deferred items

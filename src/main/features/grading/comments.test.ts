@@ -62,6 +62,20 @@ describe('the comment bank', () => {
     expect(() => acceptComment(db, 'gone')).toThrow('That comment is no longer there.');
   });
 
+  it('refuses a new topic with the name of any student, and lets one that is there already stay', () => {
+    saveComment(db, { ...entry, topic: 'Brown algae' }, now);
+    const { id } = listComments(db)[0]!;
+    db.run("INSERT INTO class(id, name, position, created_at) VALUES('c1', 'One', 0, '')");
+    addStudent('s1', 'Ana Brown', 'c1', '', '2027-01-02');
+    for (const topic of ['Brown units', 'As Ana did', 'ana brown']) {
+      const message = 'The topic holds a student’s name. Write a topic without it.';
+      expect(() => saveComment(db, { ...entry, topic }, now)).toThrow(message);
+      expect(() => saveComment(db, { ...entry, id, topic }, now)).toThrow(message);
+    }
+    saveComment(db, { ...entry, id, topic: 'Brown algae', text: 'Better.' }, now);
+    expect(listComments(db)).toMatchObject([{ topic: 'Brown algae', text: 'Better.' }]);
+  });
+
   it('refuses an empty topic or text, one that is gone, and a kind outside the three', () => {
     expect(() => saveComment(db, { ...entry, topic: '  ' }, now)).toThrow('Give the comment a topic.');
     expect(() => saveComment(db, { ...entry, text: '' }, now)).toThrow('Write the comment.');
@@ -114,6 +128,11 @@ describe('saving a given comment to the bank', () => {
     expect(listComments(db)).toEqual([]);
     commentFromUse(db, { useId, kind: 'praise', topic: 'Maximum and minimum' }, now);
     expect(listComments(db)).toHaveLength(1);
+  });
+
+  it('refuses the name of a student of another class in the topic', () => {
+    const useId = use('Label your axes.');
+    expect(() => commentFromUse(db, { useId, kind: 'praise', topic: 'Chen units' }, now)).toThrow('The topic holds a student’s name.');
   });
 
   it('refuses a comment that is gone', () => {

@@ -1,15 +1,22 @@
 import { randomUUID } from 'node:crypto';
 import { constants } from 'node:fs';
-import { copyFile, cp, link, lstat, mkdir, open, readdir, realpath, rename, rm, rmdir, stat, utimes } from 'node:fs/promises';
+import { copyFile, cp, link, lstat, mkdir, open, readdir, realpath, rename, rm, rmdir, stat, utimes, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join } from 'node:path';
+import { PlainError } from '../../plain-error';
 import { isAlias } from './alias';
-import { isPackage, sameOnDisk, shownName } from './folders';
+import { isPackage, safeName, sameOnDisk, shownName } from './folders';
 import { isHidden } from './scan';
 
 // A Mac's own disk makes such a copy at once and without using more space.
 const COPY = constants.COPYFILE_EXCL | constants.COPYFILE_FICLONE;
 
 const MAX_NAME_BYTES = 255;
+
+// What a copy is called until it is whole.
+const hiddenName = () => `.adding-${randomUUID()}`;
+const HIDDEN = /^\.adding-[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/;
+// A copy that is still being made is never this old. On a shared disk, another computer can be making one.
+const LEFT_MS = 24 * 60 * 60 * 1000;
 
 // In "1. Cells and membranes", what follows the dot is no extension.
 const MAX_EXTENSION = 20;
@@ -31,6 +38,7 @@ interface Added {
  */
 export async function addFiles(unitDir: string, sources: string[], signal?: AbortSignal): Promise<Added> {
   const result: Added = { added: 0, refused: [] };
+  await sweep(unitDir);
   for (const source of new Set(sources)) {
     try {
       const left = await addOne(unitDir, source, signal);
@@ -43,6 +51,60 @@ export async function addFiles(unitDir: string, sources: string[], signal?: Abor
     }
   }
   return result;
+}
+
+/**
+ * Writes a file that the app made into a unit's folder, in the same way: under a hidden name first, and never over
+ * another file. Returns where it is. Throws a PlainError if it could not be written.
+ */
+export async function addBytes(unitDir: string, name: string, bytes: Uint8Array, signal?: AbortSignal): Promise<string> {
+  const safe = safeFileName(name);
+  const hidden = join(unitDir, hiddenName());
+  await sweep(unitDir);
+  try {
+    signal?.throwIfAborted();
+    await unlessStopped(writeFile(hidden, bytes, { flag: 'wx', flush: true }), signal);
+    return await putInPlace(hidden, unitDir, safe, false);
+  } catch (error) {
+    logFailure(error);
+    throw new PlainError(
+      codeOf(error) === 'ENOSPC'
+        ? 'The disk is full, so the file was not added to the unit. Make some room, then try again.'
+        : 'The file could not be added to the unit. Check that you can save files in its folder, then try again.',
+    );
+  } finally {
+    await rm(hidden, { force: true, maxRetries: 3 }).catch(logFailure);
+  }
+}
+
+/** Its ending stays, and the rest becomes what a unit's name would. One without a letter or digit gets another name. */
+function safeFileName(name: string): string {
+  const shown = withoutInvisible(name);
+  const extension = /\.[a-z\d]{1,10}$/i.exec(shown)?.[0] ?? '';
+  const wanted = shown.slice(0, shown.length - extension.length);
+  const hasName = /[\p{L}\p{N}]/u.test(wanted);
+  // Once more, because a long name can have been cut inside an emoji.
+  const start = hasName ? withoutInvisible(safeName(wanted)) : /^\.pptx$/i.test(extension) ? 'Slides' : 'File';
+  return `${isHidden(start) ? '_' : ''}${start}${extension}`;
+}
+
+/** Without signs that are not seen or that turn the text around, but for the one that joins emoji into one. */
+const withoutInvisible = (text: string): string =>
+  text.replace(/(?<=\p{Extended_Pictographic}[\ufe0f\p{Emoji_Modifier}]?)(\u200d)(?=\p{Extended_Pictographic})|\p{Cf}/gu, (_, joiner = '') => joiner);
+
+/** Removes half copies that a crash left here long ago. */
+async function sweep(unitDir: string): Promise<void> {
+  try {
+    for (const name of await readdir(unitDir)) {
+      if (!HIDDEN.test(name)) continue;
+      const path = join(unitDir, name);
+      // Not the time of the content, which a copy takes over from its original.
+      const { ctimeMs } = await lstat(path);
+      if (Date.now() - ctimeMs > LEFT_MS) await rm(path, { recursive: true, force: true });
+    }
+  } catch (error) {
+    logFailure(error); // no reason not to add anything
+  }
 }
 
 /** Returns the parts of a folder that could not be copied. Throws if nothing was added. */
@@ -58,7 +120,7 @@ async function addOne(unitDir: string, source: string, signal?: AbortSignal): Pr
   if (unit.includes(from[0])) throw new Error('The unit is inside this folder');
   if (from.includes(unit[0])) return 'there already';
 
-  const hidden = join(unitDir, `.adding-${randomUUID()}`);
+  const hidden = join(unitDir, hiddenName());
   try {
     const left = await unlessStopped(copy(source, hidden, entry.isDirectory(), signal), signal);
     await putInPlace(hidden, unitDir, name, entry.isDirectory());
@@ -149,15 +211,15 @@ function unlessStopped<T>(work: Promise<T>, signal?: AbortSignal): Promise<T> {
   });
 }
 
-/** Gives a finished copy its real name, or the first one with a number that is free. */
-async function putInPlace(hidden: string, dir: string, name: string, isFolder: boolean): Promise<void> {
+/** Gives a finished copy its real name, or the first one with a number that is free. Returns where it then is. */
+async function putInPlace(hidden: string, dir: string, name: string, isFolder: boolean): Promise<string> {
   const taken = new Set<string>();
   for (let tries = 0; tries < MAX_TRIES; tries++) {
     for (const other of await readdir(dir)) taken.add(sameOnDisk(other));
     let number = 1;
     while (taken.has(sameOnDisk(numbered(name, number, isFolder)))) number++;
     const free = numbered(name, number, isFolder);
-    if (await (isFolder ? placeFolder : placeFile)(hidden, join(dir, free))) return;
+    if (await (isFolder ? placeFolder : placeFile)(hidden, join(dir, free))) return join(dir, free);
     taken.add(sameOnDisk(free));
   }
   throw new Error('No name was free');

@@ -10,9 +10,12 @@ import { CaptureShortcut } from './features/capture/shortcut';
 import { registerClassView } from './features/class-view';
 import { registerConference } from './features/conference';
 import type { FeatureContext } from './features/context';
+import { registerHandoff } from './features/handoff';
 import { registerGrading } from './features/grading';
 import { registerLabs } from './features/labs';
+import { addClaudeLab } from './features/labs/labs';
 import { registerLibrary } from './features/library';
+import { registerPlans } from './features/plans';
 import { registerPeople } from './features/people';
 import { registerSamples } from './features/samples';
 import { registerToday } from './features/today';
@@ -210,8 +213,10 @@ function start() {
     holdLock: (fn) => void lockHolds.push(fn),
   };
   registerToday(features);
-  registerLibrary(features);
+  const files = registerLibrary(features);
   registerLabs(features);
+  registerHandoff(features, { files, addClaudeLab });
+  registerPlans(features);
   registerPeople(features);
   registerCapture(features, {
     shortcut: captureShortcut,

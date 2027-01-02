@@ -9,6 +9,7 @@ import { Question } from '../../components/Question';
 import { useAction } from '../../hooks/useAction';
 import { useQuery } from '../../hooks/useQuery';
 import { momentText } from '../../moment-text';
+import { AskLinks } from '../handoff/ask/AskLinks';
 
 const DRAFT_NOTE = 'Draft, not yet verified by you.';
 
@@ -54,6 +55,7 @@ export function Rubrics() {
           New rubric
         </button>
       </div>
+      <AskLinks unitId={null} kinds={['rubric-draft']} />
       {unfinished.data && (
         <div className="grade-notice">
           <p>You have a new rubric that is not saved yet, from {momentText(unfinished.data.keptAt)}.</p>

@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { appendFileSync, closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs';
 import * as fsp from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -10,7 +10,8 @@ import { configureIpc } from '../../ipc/register';
 import { resolvePaths } from '../../paths';
 import { addTask, listTasks } from '../../repos/tasks';
 import { Vault } from '../../vault/vault';
-import type { FeatureContext } from '../context';
+import { PlainError } from '../../plain-error';
+import type { FeatureContext, TeachingFiles } from '../context';
 import { registerLibrary } from '.';
 import { FakeProcess } from './fake-index-process';
 import { saveCourse, saveUnit } from './library';
@@ -82,6 +83,7 @@ vi.mock('electron', () => ({
 let root: string;
 let dir: string;
 let vault: Vault;
+let files: TeachingFiles;
 let changed: string[][];
 let onDay: (today: string) => void;
 const mainWindow = { previewFile: (path: string) => previewed.push(path) };
@@ -110,7 +112,7 @@ beforeEach(async () => {
   await vault.create('correct horse', generateRecoveryCode());
   changed = [];
   vault.on('changed', (tables) => changed.push(tables));
-  registerLibrary({
+  files = registerLibrary({
     vault,
     paths: resolvePaths(join(root, 'user'), join(root, 'documents')),
     settings: { get: () => ({ libraryDir: dir }) },
@@ -652,4 +654,159 @@ it('still finds what it read after another library folder was chosen and then th
   await allRead();
   expect((await search('osmosis')).hits).toMatchObject([{ name: 'a.txt', snippet: 'osmosis' }]);
   expect(workers.flatMap((worker) => worker.read())).toHaveLength(2);
+});
+
+/** A file with a size but nothing in it takes no room, like one that is still in iCloud. */
+const sendAway = (path: string) => {
+  writeFileSync(path, '');
+  truncateSync(path, 100_000);
+};
+const refusal = async (work: Promise<unknown>) => {
+  const error = await work.then(() => null, (reason: unknown) => reason);
+  expect(error).toBeInstanceOf(PlainError);
+  return (error as PlainError).message;
+};
+
+it('gives the text of a file as it was written, and the beginning of a long one', async () => {
+  const { materialId } = await withFile('notes.txt');
+  const path = 'Biology/Enzymes/notes.txt';
+  write(path, 'Le caf\u00e9\u2019s Osmosis\n\nStep 1:\tMIX');
+  // The list does not know of the change yet.
+  expect(await files.textOf(materialId, 20_000)).toEqual({ text: 'Le caf\u00e9\u2019s Osmosis\n\nStep 1:\tMIX', complete: true });
+  write(path, 'word '.repeat(10_000));
+  const long = await files.textOf(materialId, 20_000);
+  expect(long?.complete).toBe(false);
+  expect(long!.text.length).toBeLessThanOrEqual(20_000);
+});
+
+it('gives null for a file without text it can read', async () => {
+  const { materialId, unitDir } = await withFile('locked.pdf');
+  writeFileSync(join(unitDir, 'locked.pdf'), readFileSync(join(__dirname, 'samples', 'locked.pdf')));
+  expect(await files.textOf(materialId, 100)).toBeNull();
+  put('Biology/Cells/Poster.pages/Data/index');
+  put('Biology/Cells/photo.png');
+  await ask('library:rescan');
+  const all = (await get()).courses[0].units.flatMap(({ materials }) => materials);
+  expect(all).toHaveLength(3);
+  for (const { id, name } of all) expect(await files.textOf(id, 100), name).toBeNull();
+});
+
+it('says where a file is, with its name and its size now', async () => {
+  const { materialId, unitDir } = await withFile('Week 1:2.pdf');
+  const path = join(unitDir, 'Week 1:2.pdf');
+  appendFileSync(path, 'more');
+  expect(await files.pathOf(materialId)).toEqual({ path, name: 'Week 1/2.pdf', bytes: 5 });
+});
+
+it('says so plainly when a file is gone, still in iCloud, an alias or a folder', async () => {
+  const { materialId, unitDir } = await withFile('notes.txt');
+  const path = join(unitDir, 'notes.txt');
+  const both = async () => [await refusal(files.textOf(materialId, 100)), await refusal(files.pathOf(materialId))];
+  writeFileSync(path, 'book\0\0\0\0mark\0\0\0\0and where it leads');
+  for (const message of await both()) expect(message).toContain('alias');
+  sendAway(path);
+  for (const message of await both()) expect(message).toContain('iCloud');
+  rmSync(path);
+  for (const message of await both()) expect(message).toMatch(/cannot be found|no longer/);
+
+  put('Biology/Cells/Poster.pages/Data/index');
+  await ask('library:rescan');
+  const poster = (await get()).courses[0].units.find(({ name }) => name === 'Cells')!.materials[0];
+  expect(await refusal(files.pathOf(poster.id))).toContain('PDF');
+  expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toMatch(/notes|Poster/);
+});
+
+it('does not take a file that leads out of the library', async () => {
+  const { materialId, unitDir } = await withFile('notes.txt');
+  rmSync(join(unitDir, 'notes.txt'));
+  writeFileSync(join(root, 'secret.txt'), 'x');
+  symlinkSync(join(root, 'secret.txt'), join(unitDir, 'notes.txt'));
+  expect(await refusal(files.textOf(materialId, 100))).toContain('outside your library');
+  expect(await refusal(files.pathOf(materialId))).toContain('outside your library');
+});
+
+it('neither reads nor writes through a link to another place in the library', async () => {
+  const { unitId, materialId, unitDir, source } = await withFile('notes.txt');
+  write('Chemistry/Acids/key.txt', 'answers');
+  const acids = join(dir, 'Chemistry', 'Acids');
+  rmSync(join(unitDir, 'notes.txt'));
+  symlinkSync(join(acids, 'key.txt'), join(unitDir, 'notes.txt'));
+  expect(await refusal(files.textOf(materialId, 100))).toContain('link to something else');
+  expect(await refusal(files.pathOf(materialId))).toContain('link to something else');
+
+  rmSync(unitDir, { recursive: true });
+  symlinkSync(acids, unitDir);
+  expect(await refusal(files.addFile(unitId, 'Enzymes.pptx', new Uint8Array(1)))).toContain('link to something else');
+  expect(await ask('library:addFiles', { unitId, paths: [source('a.pdf')] })).toMatchObject({ ok: false, message: /link to something else/ });
+  expect(readdirSync(acids)).toEqual(['key.txt']);
+});
+
+it('works in a library that is itself reached through a link', async () => {
+  const { unitId, materialId, unitDir } = await withFile('notes.txt');
+  const real = dir;
+  dir = join(root, 'Way');
+  symlinkSync(real, dir);
+  expect(await files.textOf(materialId, 100)).toEqual({ text: 'x', complete: true });
+  expect(await files.pathOf(materialId)).toMatchObject({ path: join(unitDir, 'notes.txt') });
+  expect(await files.addFile(unitId, 'Enzymes.pptx', new Uint8Array(1))).toEqual({ path: join(unitDir, 'Enzymes.pptx') });
+});
+
+it('says that a file could not be read when it is too large to look into, and not that it has no text', async () => {
+  const { materialId, unitDir } = await withFile('notes.txt');
+  system.isMac = false; // on a Mac, a file without room on the disk is one in iCloud
+  truncateSync(join(unitDir, 'notes.txt'), 201 * 1024 * 1024);
+  expect(await refusal(files.textOf(materialId, 100))).toContain('could not be read');
+});
+
+it('says plainly when the library cannot be looked through, or the file changes all the time', async () => {
+  const { materialId, unitDir } = await withFile('notes.txt');
+  const path = join(unitDir, 'notes.txt');
+  const read = vault.read.bind(vault);
+  appendFileSync(path, 'more');
+  // The first read finds the file, and the next one belongs to the scan.
+  let reads = 0;
+  const broken = vi.spyOn(vault, 'read').mockImplementation((fn) => {
+    if (++reads > 1) throw new Error('/secret');
+    return read(fn);
+  });
+  expect(await refusal(files.textOf(materialId, 100))).toContain('could not be looked through');
+  broken.mockRestore();
+
+  // The scan is over by the time it reads the vault, so what it found no longer holds.
+  const busy = vi.spyOn(vault, 'read').mockImplementation((fn) => {
+    appendFileSync(path, 'more');
+    return read(fn);
+  });
+  const message = await refusal(files.textOf(materialId, 100));
+  expect(message).toContain('changing');
+  expect(message).not.toContain('iCloud');
+  busy.mockRestore();
+  expect(await files.textOf(materialId, 100)).toMatchObject({ complete: true });
+});
+
+it('says that text cannot be read when the process does not run', async () => {
+  const { materialId } = await withFile('notes.txt');
+  system.dies = true;
+  workers.at(-1)?.exit();
+  expect(await refusal(files.textOf(materialId, 100))).toContain('reopen');
+});
+
+it('adds a file that the app made, lists it, and never replaces one', async () => {
+  const { unitId, unitDir } = await withFile();
+  const bytes = new TextEncoder().encode('deck');
+  expect(await files.addFile(unitId, 'Enzymes.pptx', bytes)).toEqual({ path: join(unitDir, 'Enzymes.pptx') });
+  expect(await files.addFile(unitId, 'Enzymes.pptx', bytes)).toEqual({ path: join(unitDir, 'Enzymes (2).pptx') });
+  await vi.waitFor(async () => expect(await namesNow()).toEqual(['Enzymes (2).pptx', 'Enzymes.pptx', 'notes.pdf']));
+  expect(readdirSync(unitDir)).toHaveLength(3);
+});
+
+it('adds no file to a unit that is gone or whose folder is', async () => {
+  const { unitId, unitDir } = await withFile();
+  const add = (id: string) => refusal(files.addFile(id, 'Enzymes.pptx', new Uint8Array(1)));
+  expect(await add('no')).toContain('That unit is no longer there');
+  rmSync(unitDir, { recursive: true });
+  expect(await add(unitId)).toContain('The folder for this unit cannot be found');
+  rmSync(dir, { recursive: true });
+  expect(await add(unitId)).toContain('library folder');
+  expect(existsSync(dir)).toBe(false);
 });
