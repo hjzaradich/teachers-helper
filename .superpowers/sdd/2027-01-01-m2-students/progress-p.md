@@ -50,3 +50,7 @@ Branch `claude/project-thread-fiut3y`, from the joining branch at 3e3ff81 and `m
 - Task P2: re-review approved. Task P2: complete. Minors to fix with P4: Fill after a shrink uses the old grid size; a queued step wipes the error before it; a name form that cannot load has no way to close. Deferred: dragging near the edge does not scroll the chart.
 - Task P3: fix round 2/5 (one new Important and three minor; shared `AsTypedForm.tsx`), in re-review.
 - Seen once: `library-folder.test.ts` gave an unhandled rejection on a timing limit when the whole suite ran beside lint and type check; clean on its own. Told the joining thread at hand-over.
+- Task P3: re-review of round 2 approved. Task P3: complete. Minors to fix with P5: an error of Done stays while she types a good name; Keep typing puts the focus on Cancel. Deferred: a refused `Discard changes` when the old name has been taken meanwhile.
+- Task P4: first version 2bed0b3, in review.
+- Ruling: `Who haven't I noticed?` starts closed on the class page — the roster is right above it and would be listed twice — costs her one click.
+- From the joining thread: the timeline uses `isScoreFinal` from `final.ts`, and lists a score whose class was deleted (`classId` null, not final).
