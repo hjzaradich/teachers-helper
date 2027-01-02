@@ -29,3 +29,13 @@ Spec: docs/superpowers/specs/2027-01-01-teachers-helper-design.md (read). Branch
 - Task B1: fix round 1/5 (5 addressed, 0 open; 769f768). Complete (8c469af..769f768, review clean). Minor, goes along with the next fix: a failed unit change uses the same banner id as a failed text save, so one can hide the other.
 - From the joining session, for Track C: links from an approved outline and question set. Built with B2's fix round.
 - Task B2: built (c709bf3), in review.
+- Task B2: review of c709bf3 approved, no critical or important finding. Its minors, the links for Track C and the banner id were done in d9e9060. After it: lint and typecheck clean, 1534 unit tests passed, whole end-to-end suite 235 passed. d9e9060 itself has not been reviewed.
+- RB6: content of a lab draft that does not fit its schema, apart from the title, would crash its page — import checks it and the page changes only the title, so it cannot happen now — costs a guard in `LabDraft.tsx` if the lab format ever changes.
+- For the joining session: an exported `LabFacts` in `LabPage.tsx` would replace 18 repeated lines in `LabDraft.tsx`; the rules for scrolling data tables in `inbox.css` could serve the lab kit's own page too; `lookAt` is empty for labs, so nothing tells her when a lab differs from what she asked for.
+
+## Paused on 2027-01-02, to save usage. Resume here
+
+1. Merge `origin/claude/project-thread-s839ru` (92a4d1a or later: B1 and the finished Milestone 1).
+2. One fresh review of the whole track: everything of Track B since 295bf26, d9e9060 above all, with the deferred minors here. One fix wave if needed.
+3. Lint, typecheck, unit tests and the whole end-to-end suite once, then push.
+4. Tell the joining session ("Build the Claude drafts milestone") the commit. B3 waits for F4.
