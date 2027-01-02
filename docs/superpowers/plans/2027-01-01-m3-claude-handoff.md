@@ -333,7 +333,7 @@ interface DraftInfo { id: string; type: JobTypeName; title: string; unitName: st
 interface Draft extends DraftInfo { unitId: string | null; content: unknown; input: unknown; leftOut: string[]; note: string; lookAt: string[]; edited: boolean; becameId: string | null }
 'handoff:get': [void, HandoffView];
 'handoff:ask': [{ jobId: string | null; ask: Ask }, { jobId: string }];   // with a jobId it changes one that is still in the outbox
-'handoff:getAsk': [{ jobId: string }, Ask];  'handoff:askAgain': [{ jobId: string }, { jobId: string }];  'handoff:removeJob': [{ jobId: string }, void];
+'handoff:getAsk': [{ jobId: string }, { ask: Ask; files: { materialId: string; name: string; complete: boolean }[] }];  'handoff:askAgain': [{ jobId: string }, { jobId: string }];  'handoff:removeJob': [{ jobId: string }, void];
 'handoff:preview': [{ jobIds: string[] }, { jobId: string; title: string; told: { label: string; text: string }[]; files: string[]; instructions: string }[]];  'handoff:openFile': [{ jobId: string; name: string }, void];
 'handoff:topicLabels': [void, string[]];
 'handoff:send': [{ jobIds: string[] }, void];  'handoff:showFolder': [void, void];  'handoff:showRequest': [{ batchId: string }, void];

@@ -1,6 +1,7 @@
 // Rubric templates, and the copy that an assignment uses. The functions that write must run inside a transaction.
 import { randomUUID } from 'node:crypto';
 import type { Rubric, RubricInput } from '../../../shared/contract/grading';
+import type { RubricDraft } from '../../../shared/draft-formats';
 import { changesMoreThanWording, problemIn, WORDING_ONLY } from '../../../shared/grading/rubric';
 import { PlainError } from '../../plain-error';
 import type { Db } from '../../vault/db';
@@ -139,6 +140,18 @@ export function saveRubric(db: Db, input: RubricInput, now: Date): { id: string 
     }
   });
   return { id };
+}
+
+/** Adds a rubric from Claude that she has looked at, as a template of her own. Gives its id. */
+export function addClaudeRubric(db: Db, { title, criteria }: RubricDraft, now: Date): string {
+  const input = criteria.map(({ name, weight, levels }) => {
+    if (new Set(levels.map(({ points }) => points)).size < levels.length) {
+      throw new PlainError(`Two levels of “${name}” are worth the same points. Change one first.`);
+    }
+    const sorted = [...levels].sort((a, b) => b.points - a.points);
+    return { id: null, name, weight, levels: sorted.map(({ points, description }) => ({ id: null, points, description })) };
+  });
+  return saveRubric(db, { id: null, title, criteria: input }, now).id;
 }
 
 /** She has looked at a starter and it suits her as it is. */
