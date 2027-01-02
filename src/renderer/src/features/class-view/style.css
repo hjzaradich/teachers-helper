@@ -4,3 +4,126 @@
   width: 100%;
   margin-top: var(--space-4);
 }
+
+/* Which class to show */
+
+.class-view-choice {
+  width: min(360px, calc(100vw - 2 * var(--space-5)));
+  max-height: 80vh;
+  margin-top: 14vh;
+  padding: var(--space-5);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  color: inherit;
+  box-shadow: 0 12px 40px var(--shadow);
+  overflow-y: auto;
+}
+
+.class-view-choice::backdrop {
+  background: var(--backdrop);
+}
+
+.class-view-choice > p:first-child {
+  margin-top: 0;
+}
+
+.class-view-choice ul {
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  list-style: none;
+}
+
+.class-view-choice li {
+  margin-bottom: var(--space-2);
+}
+
+.class-view-choice li button {
+  width: 100%;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* Group settings */
+
+/* Given focus only to be read out. */
+.group-settings h2:focus {
+  outline: none;
+}
+
+.group-settings .practice-note {
+  margin-top: var(--space-4);
+}
+
+.group-settings .panel > .help {
+  margin-bottom: var(--space-4);
+}
+
+.group-pair {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0 var(--space-3);
+}
+
+.group-pair .field {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.group-pair select {
+  width: 100%;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius);
+  background: var(--field);
+  color: inherit;
+  font: inherit;
+}
+
+.group-pair button {
+  margin-bottom: var(--space-4);
+}
+
+.group-list {
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  list-style: none;
+}
+
+.group-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.group-list .group-left {
+  display: block;
+}
+
+/* The name of the field stands beside it, so that eight of them stay short. */
+.group-list .field {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.group-list .field label {
+  flex: none;
+  width: 4em;
+  margin: 0;
+}
+
+.group-list .field input {
+  width: 260px;
+}
+
+.group-list [role='alert'] {
+  margin: var(--space-1) 0 0;
+}
