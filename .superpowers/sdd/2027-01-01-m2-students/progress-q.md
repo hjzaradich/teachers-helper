@@ -52,3 +52,8 @@ Branch `claude/project-thread-uchd3n`, from `m2-students` at 9be20f6 (the track'
 - Task Q2: re-review approved, and Q1's last finding with it. Task Q1: complete (c373c7e..ee0b968). Task Q2: complete (02c7b56..ee0b968).
 - Task Q3: first version fe58be5..829be0c, in review beside Q4. Shared files, each in its own commit: `contract/class-view.ts` (`practice`), `App.tsx` (route), `ClassPage.tsx` (link).
 - Ruling: when a pair cannot be kept apart with the sizes she chose, no groups are shown and the last grouping stays — groups with that pair in them would be on the projector before she could see it — costs a second try with other sizes.
+- Task Q3: review approved, four minor, which go into Q4's fix round: an old grouping that breaks a pair added since must not be shown; a refused `enter` must not leave the projector unguarded; a key list per channel in the test. Task Q3: complete (6094708..829be0c).
+- Task Q4: first version 2103056..27a9d14, in review. Shared files, each in its own commit: `contract/class-view.ts`, `reminders.ts`, `index.ts`, `App.tsx`.
+- Ruling: `Seats` starts as the room sees it, front of the room at the top, which is "from the back"; "from the front" turns it around for her, standing at the front — the other way round is wrong for whoever reads the wall — costs a label.
+- Ruling: the unlock screen in class view still shows the notes about a restore or new keys — they say which passcode works and name nobody — costs a line on the projector in a rare case.
+- Ruling: whoever is unticked as absent is not picked by `Pick a name` either — costs nothing if wrong.
