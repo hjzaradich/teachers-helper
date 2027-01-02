@@ -6,6 +6,7 @@ const s = (name: string, preferredName = '', className = 'Period 1'): CaptureStu
   name,
   preferredName,
   className,
+  practice: false,
 });
 const students = [s('Jordan Kim'), s('Jordan Kaur'), s('Ana Ruiz'), s('Maximilian Ott', 'Max'), s("Sam O'Neil"), s('Zoë Hart-Lee')];
 const tags = ['Lab skills', 'Participation', 'Praise', 'Concern'].map((name) => ({ name }));
@@ -64,6 +65,21 @@ describe('readCapture', () => {
     expect(options('sam praise', who)).toEqual(['Sam Bell', 'Sam Diaz', 'Sam Wu']);
     expect(options('samm praise', who)).toEqual(['Sam Bell', 'Sam Diaz', 'Sam Wu']);
   });
+
+  it('says when more fit than it offers', () => {
+    const who = ['Sam Young', 'Sam Diaz', 'Sam Wu', 'Sam Bell'].map((name) => s(name));
+    expect(read('sam praise', who).who).toMatchObject({ kind: 'choose', more: true });
+    expect(read('samm praise', who).who).toMatchObject({ kind: 'choose', more: true });
+    expect(read('sam praise', who.slice(1)).who).toMatchObject({ kind: 'choose', more: false });
+  });
+
+  it.each([
+    ['jordan praise good', 'jordan'],
+    ['  Jordan K., praise good', '  Jordan K.'],
+    ['ana', 'ana'],
+    ['Ruiz, Ana: praise', 'Ruiz, Ana'],
+    ['buy agar', ''],
+  ])('says which part of the line is the name: %s', (line, named) => expect(read(line).named).toBe(named));
 
   it('asks between two with the very same name', () => {
     expect(options('ana ruiz praise', [s('Ana Ruiz'), s('Ana Ruiz', '', 'Period 2')])).toEqual(['Ana Ruiz', 'Ana Ruiz']);
@@ -272,7 +288,7 @@ describe('readCapture', () => {
 
   it('does not see a student in an ordinary sentence', () => {
     for (const line of ['an idea for Friday', 'Order yeast', 'ask office about roster', '', '  - ', 'praise for ana']) {
-      expect(read(line)).toEqual({ who: { kind: 'none' }, tag: null, contact: false, text: line });
+      expect(read(line)).toEqual({ who: { kind: 'none' }, tag: null, contact: false, text: line, named: '' });
     }
   });
 

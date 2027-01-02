@@ -179,14 +179,30 @@ export const lastNotes = (page: Page, studentId: string): Promise<{ text: string
     studentId,
   );
 
-/** Opens the capture window, as the shortcut does, and returns its page. */
+/** The main window, in the main process. The hidden window of quick capture is there too after first run. */
+export const mainWindow = (app: ElectronApplication) => app.browserWindow(app.windows()[0]!);
+
+/** Shows the capture window, if it is not shown, with the shortcut, and returns its page. */
 export async function openCapture(app: ElectronApplication): Promise<Page> {
   const isCapture = (page: Page) => page.url().endsWith('capture.html');
-  const opened = app.windows().find(isCapture);
-  const next = opened ? undefined : app.waitForEvent('window');
-  await app.evaluate(() => (globalThis as any).__thTest.captureShortcut());
-  const page = opened ?? (await next!);
-  await page.waitForURL(/capture\.html$/);
+  let page!: Page;
+  let isShown = false;
+  // It is made anew at a lock: the old one can still be listed for a moment, without its window.
+  await expect(async () => {
+    page = app.windows().find(isCapture)!;
+    isShown = await (await app.browserWindow(page)).evaluate((win) => {
+      // The app of a test that runs beside this one shares the screen, and takes the focus when its windows
+      // open. Only a click on another window of this app counts as a click elsewhere.
+      const hides = win.listeners('blur');
+      if (!(win as any).shielded) {
+        (win as any).shielded = true;
+        win.removeAllListeners('blur');
+        win.on('blur', () => (win.constructor as any).getFocusedWindow() && hides.forEach((hide: any) => hide()));
+      }
+      return win.isVisible();
+    });
+  }).toPass();
+  if (!isShown) await app.evaluate(() => (globalThis as any).__thTest.captureShortcut());
   return page;
 }
 

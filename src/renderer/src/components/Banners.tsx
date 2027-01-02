@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { invoke, on } from '../api';
+import { mayBeOnProjector } from '../features/class-view/visit';
 
 const RECOVERY_CODE_BROKEN =
   'Your recovery code may no longer work, because a file was damaged. Make a new one in Settings, under Security.';
@@ -48,7 +49,8 @@ on('vault:state', ({ state, recoveryCodeBroken }) => {
   if (recoveryCodeBroken) showBanner('recovery', RECOVERY_CODE_BROKEN);
   else clearBanner('recovery');
   // At the next lock, not at an unlock: what was lost to a lock is said after that lock, and must stay.
-  if (state === 'locked') {
+  // In class view they have not been seen yet.
+  if (state === 'locked' && !mayBeOnProjector()) {
     clearBanner('practice');
     clearBanner('autosave');
     clearBanner('keys-backups');

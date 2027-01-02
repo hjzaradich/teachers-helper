@@ -8,7 +8,7 @@ import path from 'node:path';
 import { crc32, deflateSync } from 'node:zlib';
 import type { Page } from '@playwright/test';
 import { makeLockedPdf, makePdf } from '../src/main/features/samples/testing';
-import { completeFirstRun, expect, goTo, loadPractice, test as base, unlock } from './fixtures';
+import { completeFirstRun, expect, goTo, loadPractice, mainWindow, test as base, unlock } from './fixtures';
 
 const PASSCODE = 'correct horse';
 const MB = 1024 * 1024;
@@ -513,7 +513,7 @@ test('a page of a PDF fits a window that is made narrower', async ({ launchApp, 
     ]);
   await expect.poll(async () => new Set(await look()).size).toBe(1);
   const [before] = await look();
-  await ctx.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(800, 600));
+  await (await mainWindow(ctx.app)).evaluate((win) => win.setSize(800, 600));
   await expect.poll(async () => (await look())[0]).toBeLessThan(before! - 200);
   await expect.poll(async () => new Set(await look()).size).toBe(1);
 });

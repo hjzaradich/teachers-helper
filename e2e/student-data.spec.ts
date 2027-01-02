@@ -33,6 +33,7 @@ test('all student data goes only with the passcode, and the screen says when it 
   await button(page, 'Delete all student data').click();
   await expect(passcode(page)).toBeFocused();
   await expect(form(page)).toContainText('These stay: your classes, without students');
+  await expect(form(page)).toContainText('tasks that are not linked to a student, even if you typed a name in one. Look through those on Today.');
   await expect(form(page)).toContainText('Backups made before today still hold this data.');
   await expect(page.getByLabel('Delete those backups too')).not.toBeChecked();
   await expect(confirm(page)).toBeDisabled();
@@ -111,20 +112,21 @@ test('a deletion that did not finish is said after a restart, until it is finish
   await expect(banner).toBeVisible();
 
   // Nothing of it may be on the projector: opening class view, and unlocking while it is up.
-  await page.evaluate(() => void (location.hash = '/class-view/any'));
-  await expect(page.getByRole('heading', { name: 'Class view' })).toBeVisible();
+  const [{ id: classId }] = await invoke(page, 'classes:list');
+  await page.evaluate((id) => void (location.hash = `/class-view/${id}`), classId);
+  const leave = button(page, 'Leave class view');
+  await expect(leave).toBeVisible();
   await expect(page.getByText('student data')).toHaveCount(0);
   await invoke(page, 'vault:lock');
   await expect(page.getByRole('heading', { name: "Teacher's Helper is locked" })).toBeVisible();
   await expect(page.getByText('student data')).toHaveCount(0);
-  await page.evaluate(() => void (location.hash = '/class-view/any'));
   await page.getByLabel('Passcode', { exact: true }).fill('correct horse');
   await button(page, 'Unlock').click();
-  await expect(page.getByRole('heading', { name: 'Class view' })).toBeVisible();
+  await expect(leave).toBeVisible();
   // Long enough for a banner to have come, as the one above did.
   await page.waitForTimeout(500);
   await expect(page.getByText('student data')).toHaveCount(0);
-  await page.getByRole('link', { name: 'Leave class view' }).click();
+  await leave.click();
   await expect(banner).toBeVisible();
 
   // A class made since, with a student of hers, is hers to keep.

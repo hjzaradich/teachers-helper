@@ -4,3 +4,457 @@
   width: 100%;
   margin-top: var(--space-4);
 }
+
+/* Which class to show */
+
+.class-view-choice {
+  width: min(360px, calc(100vw - 2 * var(--space-5)));
+  max-height: 80vh;
+  margin-top: 14vh;
+  padding: var(--space-5);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  color: inherit;
+  box-shadow: 0 12px 40px var(--shadow);
+  overflow-y: auto;
+}
+
+.class-view-choice::backdrop {
+  background: var(--backdrop);
+}
+
+.class-view-choice > p:first-child {
+  margin-top: 0;
+}
+
+.class-view-choice ul {
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  list-style: none;
+}
+
+.class-view-choice li {
+  margin-bottom: var(--space-2);
+}
+
+.class-view-choice li button {
+  width: 100%;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* Group settings */
+
+/* Given focus only to be read out. */
+.group-settings h2:focus {
+  outline: none;
+}
+
+.group-settings .practice-note {
+  margin-top: var(--space-4);
+}
+
+.group-settings .panel > .help {
+  margin-bottom: var(--space-4);
+}
+
+.group-pair {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0 var(--space-3);
+}
+
+.group-pair .field {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.group-pair select {
+  width: 100%;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius);
+  background: var(--field);
+  color: inherit;
+  font: inherit;
+}
+
+.group-pair button {
+  margin-bottom: var(--space-4);
+}
+
+.group-list {
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  list-style: none;
+}
+
+.group-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.group-list .group-left {
+  display: block;
+}
+
+/* The name of the field stands beside it, so that eight of them stay short. */
+.group-list .field {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.group-list .field label {
+  flex: none;
+  width: 4em;
+  margin: 0;
+}
+
+.group-list .field input {
+  width: 260px;
+}
+
+.group-list [role='alert'] {
+  margin: var(--space-1) 0 0;
+}
+
+/* Class view itself: the whole window, in type that reads from the back of a room. Nothing moves. */
+
+.class-view {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  padding: 1em 1.4em;
+  font-size: clamp(14px, 1.5vw, 34px);
+  line-height: 1.3;
+  overflow: hidden;
+}
+
+.class-view header,
+.class-view-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5em;
+}
+
+.class-view h1 {
+  flex: 1 1 8em;
+  min-width: 0;
+  margin: 0;
+  font-size: 1.1em;
+  overflow-wrap: anywhere;
+}
+
+.class-view nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3em;
+}
+
+.class-view button {
+  padding: 0.3em 0.8em;
+}
+
+.class-view [aria-current='true'],
+.class-view [aria-pressed='true'] {
+  background: var(--selected);
+  font-weight: 600;
+}
+
+.class-view .class-view-leave {
+  font-size: max(12px, 0.7em);
+}
+
+.class-view-time {
+  margin: 0;
+  padding: 0 0.4em;
+  font-size: 1.4em;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.class-view-unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  clip-path: inset(50%);
+  overflow: hidden;
+}
+
+/* Over what is there, which keeps its place. */
+.class-view-asking {
+  position: absolute;
+  z-index: 1;
+  top: 5em;
+  left: 50%;
+  width: min(30em, 90vw);
+  transform: translateX(-50%);
+}
+
+.class-view-asking .question {
+  box-shadow: 0 12px 40px var(--shadow);
+}
+
+.class-view > section {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0.8em 0;
+}
+
+.class-view .practice-note {
+  flex: none;
+  margin: 0;
+  font-size: max(12px, 0.7em);
+}
+
+.class-view [role='alert'] {
+  margin: 0.5em 0;
+}
+
+.class-view fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.class-view .class-view-controls fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2em 1em;
+}
+
+.class-view input[type='checkbox'],
+.class-view input[type='radio'] {
+  flex: none;
+  width: 0.9em;
+  height: 0.9em;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.class-view-controls label {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+}
+
+.class-view .field {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  margin: 0;
+}
+
+.class-view .field label {
+  margin: 0;
+}
+
+.class-view .field input[type='number'] {
+  width: 4em;
+  padding: 0.3em;
+}
+
+.class-view-fit {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.class-view-fit[data-tight] {
+  overflow-wrap: anywhere;
+}
+
+/* Timer */
+
+.class-view-timer {
+  align-items: center;
+  justify-content: center;
+  gap: 1em;
+}
+
+.class-view-timer p[role='timer'],
+.class-view-timer .class-view-up {
+  margin: 0;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.class-view-clock {
+  font-size: min(27vw, 50vh);
+  font-variant-numeric: tabular-nums;
+}
+
+.class-view-up {
+  font-size: min(17vw, 50vh);
+}
+
+.class-view-clock[data-at='idle'],
+.class-view-clock[data-at='paused'] {
+  color: var(--ink-quiet);
+}
+
+.class-view-timer .class-view-controls {
+  justify-content: center;
+}
+
+.class-view-timer form {
+  display: flex;
+  gap: 0.4em;
+  margin-left: 1em;
+}
+
+.class-view-timer .check {
+  margin: 0;
+}
+
+/* Pick a name */
+
+.class-view-picked {
+  display: flex;
+}
+
+.class-view-picked p {
+  margin: auto;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
+}
+
+.class-view-picker .class-view-controls {
+  justify-content: center;
+  font-size: 1.3em;
+}
+
+/* Groups */
+
+.class-view-groups .class-view-fit {
+  margin-top: 0.8rem;
+}
+
+.class-view-here {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8.5em, 1fr));
+  gap: 0.35em 1em;
+}
+
+.class-view-here label {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+}
+
+.class-view-again {
+  margin: auto;
+  font-size: 2.5em;
+  text-align: center;
+}
+
+.class-view-last {
+  margin: 0.5em 0 0;
+  color: var(--ink-quiet);
+}
+
+.class-view-cards {
+  display: grid;
+  grid-auto-rows: minmax(min-content, 1fr);
+  gap: 0.5em;
+  height: 100%;
+}
+
+.class-view-cards section {
+  padding: 0.3em 0.6em;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+.class-view-fit h2 {
+  margin: 0;
+  color: var(--ink-quiet);
+  font-size: 0.8em;
+}
+
+.class-view-fit ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(9em, 100%), 1fr));
+  gap: 0 1em;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.class-view-cards li span:first-child {
+  font-weight: 600;
+}
+
+.class-view-role {
+  color: var(--ink-quiet);
+  font-size: 0.75em;
+}
+
+/* Seats */
+
+.class-view-room {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4em;
+  margin-top: 0.8rem;
+}
+
+.class-view-front {
+  flex: none;
+  margin: 0;
+  border-radius: var(--radius);
+  background: var(--selected);
+  font-size: max(12px, 0.7em);
+  text-align: center;
+}
+
+.class-view-chart {
+  display: grid;
+  flex: 1;
+  gap: 0.25em;
+}
+
+.class-view-chart [role='row'] {
+  display: contents;
+}
+
+.class-view-chart [role='cell'] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 1.6em;
+  padding: 0 0.2em;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius);
+  text-align: center;
+}
+
+.class-view-chart .class-view-taken {
+  border-style: solid;
+  border-color: var(--control-line);
+  background: var(--surface);
+  font-weight: 600;
+}
+
+.class-view-waiting {
+  flex: none;
+}

@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ElectronApplication, Page } from '@playwright/test';
-import { completeFirstRun, expect, failWith, goTo, test, unlock } from './fixtures';
+import { completeFirstRun, expect, failWith, goTo, mainWindow, test, unlock } from './fixtures';
 
 test('idle minutes are kept between 5 and 60', async ({ launchApp }) => {
   const ctx = await launchApp(); await completeFirstRun(ctx, 'correct horse'); await ctx.page.getByRole('link', { name: 'Settings' }).click();
@@ -364,8 +364,8 @@ test('only the code is on the printed page, in Settings as in first run', async 
   const ctx = await launchApp();
   const { app, page } = ctx;
   const printed = async () => {
-    const base64 = await app.evaluate(async ({ BrowserWindow }) =>
-      (await BrowserWindow.getAllWindows()[0].webContents.printToPDF({})).toString('base64'));
+    const base64 = await (await mainWindow(app)).evaluate(async (win) =>
+      (await win.webContents.printToPDF({})).toString('base64'));
     const { extractText } = await import('unpdf');
     const { text, totalPages } = await extractText(new Uint8Array(Buffer.from(base64, 'base64')), { mergePages: true });
     return { words: text.replace(/\s+/g, ' ').trim(), totalPages };
