@@ -63,6 +63,7 @@ beforeEach(async () => {
   registerPeople({
     vault,
     clock: { now: () => time },
+    paths: resolvePaths(join(root, 'user'), join(root, 'documents')),
     onDay: () => {},
     attachments: { remove: async (ids: string[]) => void steps.push(`files ${ids.join()}`) },
     printer: {

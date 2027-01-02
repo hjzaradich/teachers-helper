@@ -4,6 +4,7 @@ import { localDate } from '../../../shared/dates';
 import { practiceClasses } from '../../content/practice';
 import { handle } from '../../ipc/register';
 import { PlainError } from '../../plain-error';
+import type { Backups } from '../../vault/backup';
 import type { FeatureContext } from '../context';
 import {
   addStudents,
@@ -26,6 +27,7 @@ import {
   setSeat,
   updateStudent,
 } from './classes';
+import { studentDataDeleter } from './delete-all';
 import { fieldsSchema, getFormDraft, setFormDraft } from './form-drafts';
 import {
   addNote,
@@ -185,6 +187,20 @@ export function registerPeople(context: FeatureContext): void {
     'students:delete',
     byId,
     (req) => removeFiles(vault.write((db) => deleteStudent(db, req.id), DELETE_TABLES)),
+    UNLOCKED,
+  );
+
+  const deleteStudentData = studentDataDeleter({
+    vault,
+    attachments,
+    attachmentsDir: context.paths.attachmentsDir,
+    // The app passes the whole of it, though the context names only what other features use.
+    backups: context.backups as Backups,
+  });
+  handle(
+    'students:deleteAll',
+    z.strictObject({ passcode: z.string(), backupsToo: z.boolean() }),
+    deleteStudentData,
     UNLOCKED,
   );
 

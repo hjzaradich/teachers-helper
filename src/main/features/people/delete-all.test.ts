@@ -1,0 +1,395 @@
+import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { IpcInvoke, IpcReply } from '../../../shared/ipc-contract';
+import { decryptBytes } from '../../crypto/envelope';
+import { parseKeyFile, unlockWithPasscode } from '../../crypto/keyfile';
+import { configureIpc } from '../../ipc/register';
+import { PlainError } from '../../plain-error';
+import { resolvePaths, type Paths } from '../../paths';
+import { keepDraft } from '../../repos/drafts';
+import { Attachments, newFileKey, owedFile } from '../../vault/attachments';
+import { Backups } from '../../vault/backup';
+import { Db, type SqlValue } from '../../vault/db';
+import { Vault } from '../../vault/vault';
+import type { FeatureContext } from '../context';
+import { registerPeople } from '.';
+import { studentDataDeleter } from './delete-all';
+
+type Listener = (event: unknown, payload: unknown) => Promise<unknown>;
+const { listeners, sent } = vi.hoisted(() => ({ listeners: new Map<string, Listener>(), sent: [] as string[] }));
+
+vi.mock('electron', () => ({
+  app: { isPackaged: true },
+  BrowserWindow: { getAllWindows: () => [{ webContents: { send: (channel: string) => sent.push(channel) } }] },
+  nativeImage: { createFromBuffer: () => ({ toJPEG: () => Buffer.from('jpeg') }) },
+  ipcMain: { handle: (channel: string, listener: Listener) => listeners.set(channel, listener) },
+}));
+
+const PASSCODE = 'correct horse';
+const NAME = 'Zebulon Quist';
+
+let root: string;
+let paths: Paths;
+let backupDir: string;
+let vault: Vault;
+let backups: Backups;
+let time: Date;
+
+const ask = async <K extends keyof IpcInvoke>(channel: K, payload?: unknown) =>
+  (await listeners.get(channel)!({ senderFrame: { url: 'app://bundle/index.html' } }, payload)) as IpcReply<IpcInvoke[K][1]>;
+const value = async <K extends keyof IpcInvoke>(channel: K, payload?: unknown) => {
+  const reply = await ask(channel, payload);
+  if (!reply.ok) throw new Error(reply.message);
+  return reply.value;
+};
+const deleteAll = (backupsToo = false, passcode = PASSCODE) => ask('students:deleteAll', { passcode, backupsToo });
+const DONE = { ok: true, value: { ok: true } };
+const leftOver = (...words: RegExp[]) => {
+  const message = expect.stringMatching(
+    new RegExp(`^Your student records are deleted, but .*${words.map((w) => w.source).join('.*')}.*press Delete all student data again\\.$`),
+  );
+  return { ok: false, message };
+};
+
+beforeEach(async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  root = mkdtempSync(join(tmpdir(), 'th-delete-all-'));
+  paths = resolvePaths(join(root, 'user'), join(root, 'documents'));
+  backupDir = join(root, 'Backups');
+  time = new Date('2027-01-08T15:00:00');
+  const clock = { now: () => time };
+  vault = new Vault(paths, { clock, kdf: { name: 'scrypt', N: 1024, r: 8, p: 1 } });
+  await vault.create(PASSCODE, 'AAAAAAAAAAAAAAAAAAAAAAAA');
+  backups = new Backups({ paths, getBackupDir: () => backupDir, clock, appVersion: '0' });
+  sent.length = 0;
+  configureIpc({ isUnlocked: () => vault.state() === 'unlocked' });
+  registerPeople({
+    vault,
+    clock,
+    paths,
+    backups,
+    onDay: () => {},
+    attachments: new Attachments({ dir: paths.attachmentsDir }),
+  } as Partial<FeatureContext> as FeatureContext);
+});
+
+afterEach(async () => {
+  await vault.lock().catch(() => {});
+  await backups.settled();
+  rmSync(root, { recursive: true, force: true });
+  vi.restoreAllMocks();
+});
+
+const rows = (db: Db, table: string) => db.all<Record<string, SqlValue>>(`SELECT * FROM "${table}" ORDER BY rowid`);
+
+/** Every table, and of those the ones about students with the columns that name one. From the schema. */
+function schema(db: Db) {
+  const tables = db
+    .all<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")
+    .map(({ name }) => name);
+  const aboutStudents = new Map<string, string[]>();
+  for (const table of tables) {
+    const links = db.all<{ table: string; from: string }>(`SELECT "table", "from" FROM pragma_foreign_key_list('${table}')`);
+    const columns = db.all<{ name: string }>(`SELECT name FROM pragma_table_info('${table}')`).map((c) => c.name);
+    const named = new Set([
+      ...links.filter((link) => link.table === 'student').map((link) => link.from),
+      ...columns.filter((column) => /^student(_|$)/.test(column)),
+    ]);
+    if (named.size > 0) aboutStudents.set(table, [...named]);
+  }
+  return { tables, aboutStudents };
+}
+
+/** The rows that are about a student, table by table. */
+const studentRows = (db: Db) => {
+  const { aboutStudents } = schema(db);
+  return Object.fromEntries(
+    [...aboutStudents, ['student', ['id']] as const].map(([table, columns]) => [
+      table,
+      db.all(`SELECT * FROM "${table}" WHERE ${columns.map((c) => `"${c}" IS NOT NULL`).join(' OR ')}`).length,
+    ]),
+  );
+};
+
+/** What must be the same after as before: everything else, and of the tables with both kinds the rest. */
+function whatStays(db: Db) {
+  const { tables, aboutStudents } = schema(db);
+  return Object.fromEntries(
+    tables.flatMap((table) => {
+      if (table === 'student' || table === 'draft') return [];
+      if (table === 'assignment_class') return [[table, rows(db, table).map((row) => ({ ...row, final_at: null }))]];
+      if (table === 'task') return [[table, rows(db, table).filter((row) => row.student_id === null)]];
+      return aboutStudents.has(table) ? [] : [[table, rows(db, table)]];
+    }),
+  );
+}
+
+const draftKeys = (db: Db) => db.all<{ key: string }>('SELECT key FROM draft ORDER BY key').map((d) => d.key);
+
+const filesIn = (dir: string): string[] =>
+  existsSync(dir)
+    ? readdirSync(dir, { recursive: true, withFileTypes: true })
+        .filter((entry) => entry.isFile())
+        .map((entry) => join(entry.parentPath, entry.name))
+    : [];
+
+/** Every data file under a folder, opened with her passcode and the keys that are there now. */
+async function dataFiles(dir: string) {
+  const key = unlockWithPasscode(parseKeyFile(readFileSync(paths.keysFile, 'utf8')), PASSCODE);
+  return Promise.all(
+    filesIn(dir)
+      .filter((file) => file.endsWith('.thdb'))
+      .map(async (file) => {
+        const plain = decryptBytes(key, readFileSync(file), 'vault');
+        return { file, plain, db: await Db.open(plain) };
+      }),
+  );
+}
+
+/** Made-up students everywhere they can be, and one of her own. Says what her own is called in files. */
+async function fill() {
+  await value('practice:load');
+  const { id: classId } = await value('classes:create', {
+    name: 'Period 1',
+    students: [{ name: NAME, sortName: 'Quist, Zebulon' }],
+    schoolOk: true,
+  });
+  const zeb = (await value('classes:get', { id: classId })).students[0]!.id;
+  await value('notes:add', { studentId: zeb, tagId: null, text: `${NAME} asked well.`, source: 'page' });
+  await value('notes:setDraft', { studentId: zeb, text: `Half about ${NAME}`, tagId: null });
+  await value('contacts:save', { id: null, studentId: zeb, method: 'phone', topic: `${NAME} at home`, outcome: '', day: '' });
+  await value('people:setDraft', { form: 'contact', studentId: zeb, fields: { topic: `${NAME} again` } });
+  await value('people:setDraft', { form: 'task', studentId: null, fields: { title: `Call ${NAME}` } });
+  await value('people:setDraft', { form: 'tag', studentId: null, fields: { name: `Like ${NAME}` } });
+  await value('classes:setDraft', {
+    classId: null,
+    draft: { name: 'Period 9', form: { pasted: `${NAME}\nAda Quist`, edits: {} } },
+  });
+  await value('classes:setDraft', { classId, draft: { name: 'Period 1', form: { pasted: NAME, edits: {} } } });
+  const key = newFileKey();
+  const attachments = new Attachments({ dir: paths.attachmentsDir });
+  await attachments.write('own-sample', 'file', key, Buffer.from('work'));
+  await attachments.write('own-sample', 'thumb', key, Buffer.from('small'));
+  await attachments.write('stray', 'file', key, Buffer.from('a file whose row was never written'));
+  writeFileSync(owedFile(paths.attachmentsDir), JSON.stringify([{ name: 'gone.tha', bytes: 1 }]));
+  vault.write((db) => {
+    const at = time.toISOString();
+    db.run(
+      "INSERT INTO sample(id, student_id, title, type, bytes, day, at, key) VALUES('own-sample', ?, ?, 'image/jpeg', 4, '2027-01-08', ?, ?)",
+      [zeb, `${NAME}, cells`, at, key],
+    );
+    db.run('INSERT INTO conference_sheet(student_id, content, updated_at) VALUES(?, ?, ?)', [zeb, NAME, at]);
+    db.run('INSERT INTO picked(class_id, student_id, position) VALUES(?, ?, 0)', [classId, zeb]);
+    db.run('INSERT INTO group_member(class_id, student_id, group_no) VALUES(?, ?, 1)', [classId, zeb]);
+    db.run("INSERT INTO task(id, title, created_at, student_id) VALUES('t1', ?, ?, ?)", [`Call about ${NAME}`, at, zeb]);
+    db.run("INSERT INTO task(id, title, created_at) VALUES('t2', 'Order slides', ?)", [at]);
+    db.run(
+      "INSERT INTO lab(id, title, content, source, created_at, updated_at) VALUES('lab', 'Osmosis', '{}', 'own', ?, ?)",
+      [at, at],
+    );
+    keepDraft(db, 'lab:lab', 'half a lab', time);
+    keepDraft(db, 'rubric:new', 'half a rubric', time);
+  }, ['task']);
+  await vault.flush();
+  return { classId, zeb };
+}
+
+/** A backup, a snapshot, the folder from before a restore, a damaged file and one from an upgrade. */
+async function oldCopies() {
+  const made = await backups.run('manual');
+  if (!made.ok) throw new Error(made.error);
+  await vault.lock();
+  await backups.restore(made.info.id);
+  await vault.unlock(PASSCODE);
+  copyFileSync(paths.vaultFile, join(paths.userData, 'vault.damaged-20270101T000000000Z.thdb'));
+  mkdirSync(paths.snapshotsDir, { recursive: true });
+  copyFileSync(paths.vaultFile, join(paths.snapshotsDir, 'vault-20270101T000000000Z.thdb'));
+  time = new Date('2027-01-08T15:05:00');
+  return { backup: join(backupDir, made.info.id) };
+}
+
+const ownCopies = () => readdirSync(paths.userData).filter((name) => /^pre-restore-|^vault\.damaged-/.test(name));
+
+describe('Delete all student data', () => {
+  it('leaves no row about a student in any copy in the app folder, and everything else as it was', async () => {
+    const { zeb } = await fill();
+    const { backup } = await oldCopies();
+    const before = vault.read((db) => ({ about: studentRows(db), stays: whatStays(db) }));
+    // Else a table could be left as it is for want of anything in it.
+    expect(Object.entries(before.about).filter(([, count]) => count === 0)).toEqual([]);
+    expect(vault.read((db) => db.get('SELECT 1 FROM assignment_class WHERE final_at IS NOT NULL'))).toBeDefined();
+    const staysCounts = Object.fromEntries(Object.entries(before.stays).map(([table, all]) => [table, all.length]));
+    for (const table of ['class', 'assignment', 'rubric', 'tag', 'comment', 'lab', 'task', 'app_value']) {
+      expect(staysCounts[table], table).toBeGreaterThan(0);
+    }
+
+    expect(await deleteAll()).toEqual(DONE);
+
+    const now = vault.read((db) => ({ about: studentRows(db), stays: whatStays(db), drafts: draftKeys(db) }));
+    expect(Object.entries(now.about).filter(([, count]) => count > 0)).toEqual([]);
+    expect(now.stays).toEqual(before.stays);
+    expect(now.drafts).toEqual(['lab:lab', 'rubric:new']);
+    expect(vault.read((db) => db.all('SELECT * FROM assignment_class WHERE final_at IS NOT NULL'))).toEqual([]);
+
+    expect(filesIn(paths.attachmentsDir)).toEqual([]);
+    expect(ownCopies()).toEqual([]);
+    const kept = await dataFiles(paths.userData);
+    // The data file and one new snapshot of it.
+    expect(kept.map(({ file }) => file).sort()).toEqual([expect.stringMatching(/snapshots/), paths.vaultFile]);
+    for (const { file, db, plain } of kept) {
+      expect(Object.entries(studentRows(db)).filter(([, count]) => count > 0), file).toEqual([]);
+      for (const text of [NAME, 'Ada Quist', zeb]) expect(plain.includes(text), `${text} in ${file}`).toBe(false);
+      db.close();
+    }
+    // The old backup is still there, with the data in it.
+    const [old] = await dataFiles(backup);
+    expect(old!.plain.includes(NAME)).toBe(true);
+    old!.db.close();
+  });
+
+  it('deletes the old backups too when asked, and makes a new one first', async () => {
+    await fill();
+    const { backup } = await oldCopies();
+    expect(await deleteAll(true)).toEqual(DONE);
+    expect(existsSync(backup)).toBe(false);
+    const left = await dataFiles(backupDir);
+    expect(left).toHaveLength(1);
+    expect(left[0]!.plain.includes(NAME)).toBe(false);
+    expect(Object.values(studentRows(left[0]!.db)).every((count) => count === 0)).toBe(true);
+    left[0]!.db.close();
+    expect(filesIn(join(backupDir, 'TH-attachments'))).toEqual([]);
+    expect(sent).toContain('backup:changed');
+  });
+
+  it('changes nothing for a wrong passcode', async () => {
+    await fill();
+    const { backup } = await oldCopies();
+    const state = () => ({
+      rows: vault.read((db) => ({ about: studentRows(db), stays: whatStays(db), drafts: draftKeys(db) })),
+      files: [paths.userData, backupDir].flatMap(filesIn).sort(),
+    });
+    const before = state();
+    expect(await deleteAll(true, 'wrong horse')).toEqual({ ok: true, value: { ok: false } });
+    expect(state()).toEqual(before);
+    expect(existsSync(backup)).toBe(true);
+    expect(vi.mocked(console.error).mock.calls.flat().join()).not.toContain('wrong horse');
+  });
+
+  it('forgets a deleted note that could still be undone', async () => {
+    const { zeb } = await fill();
+    const note = await value('notes:add', { studentId: zeb, tagId: null, text: 'Gone.', source: 'page' });
+    await value('notes:delete', { id: note.id });
+    expect(await deleteAll()).toEqual(DONE);
+    expect(await ask('notes:undoDelete', { id: note.id })).toEqual({
+      ok: false,
+      message: expect.stringContaining('too late'),
+    });
+  });
+
+  it('leaves the empty practice class, which can then be removed', async () => {
+    await fill();
+    expect(await deleteAll()).toEqual(DONE);
+    expect(await value('practice:status')).toEqual({ loaded: true });
+    await value('practice:remove');
+    expect(await value('practice:status')).toEqual({ loaded: false });
+  });
+
+  it('is finished by a second press when a later step fails', async () => {
+    await fill();
+    await oldCopies();
+    vi.spyOn(vault, 'removeSetAside').mockRejectedValueOnce(new Error('busy'));
+    vi.spyOn(vault, 'renewSnapshots').mockRejectedValueOnce(new Error('full'));
+    expect(await deleteAll()).toEqual(leftOver(/older copies/, /recent copies/));
+    expect(Object.values(vault.read(studentRows)).every((count) => count === 0)).toBe(true);
+    expect(ownCopies()).not.toEqual([]);
+    expect(await deleteAll()).toEqual(DONE);
+    expect(ownCopies()).toEqual([]);
+  });
+
+  it('removes no file while the deletion is not saved', async () => {
+    await fill();
+    await oldCopies();
+    const copies = ownCopies();
+    const attachments = filesIn(paths.attachmentsDir);
+    // A folder where the data file goes: no save can replace it.
+    const aside = join(root, 'aside.thdb');
+    renameSync(paths.vaultFile, aside);
+    mkdirSync(join(paths.vaultFile, 'in-the-way'), { recursive: true });
+    expect(await deleteAll(true)).toEqual({ ok: false, message: expect.stringContaining('could not be saved') });
+    expect(ownCopies()).toEqual(copies);
+    expect(filesIn(paths.attachmentsDir)).toEqual(attachments);
+    rmSync(paths.vaultFile, { recursive: true });
+    renameSync(aside, paths.vaultFile);
+    expect(await deleteAll()).toEqual(DONE);
+  });
+
+  it('keeps the old backups when no new one can be made', async () => {
+    await fill();
+    const { backup } = await oldCopies();
+    vi.spyOn(backups, 'run').mockResolvedValueOnce({ ok: false, error: 'The disk is full.' });
+    expect(await deleteAll(true)).toEqual(leftOver(/earlier backups were not deleted/, /The disk is full\./));
+    expect(existsSync(backup)).toBe(true);
+    expect(await deleteAll(true)).toEqual(DONE);
+    expect(existsSync(backup)).toBe(false);
+  });
+
+  it('says what is left when the backup folder cannot be cleared', async () => {
+    await fill();
+    await oldCopies();
+    vi.spyOn(backups, 'removeAll').mockRejectedValueOnce(new PlainError('The backup folder is not there.'));
+    expect(await deleteAll(true)).toEqual(leftOver(/The backup folder is not there\./, /1 earlier backup is still/));
+  });
+
+  it('stops waiting for a backup folder that does not answer', async () => {
+    await fill();
+    const removeAll = vi.spyOn(backups, 'removeAll');
+    vi.spyOn(backups, 'run').mockReturnValueOnce(new Promise(() => {}));
+    const remove = studentDataDeleter({
+      vault,
+      attachments: new Attachments({ dir: paths.attachmentsDir }),
+      attachmentsDir: paths.attachmentsDir,
+      backups,
+      backupLimitMs: 50,
+    });
+    await expect(remove({ passcode: PASSCODE, backupsToo: true })).rejects.toThrow(
+      /earlier backups were not deleted.*does not answer/,
+    );
+    expect(removeAll).not.toHaveBeenCalled();
+  });
+
+  it('says that a renamed backup still holds the data', async () => {
+    await fill();
+    const { backup } = await oldCopies();
+    cpSync(backup, join(backupDir, 'my copy'), { recursive: true });
+    expect(await deleteAll(true)).toEqual(leftOver(/1 earlier backup is still in the backup folder/));
+    expect(existsSync(join(backupDir, 'my copy'))).toBe(true);
+    expect(existsSync(backup)).toBe(false);
+  });
+
+  it('is not stopped halfway by a lock', async () => {
+    await fill();
+    await oldCopies();
+    const renew = vault.renewSnapshots.bind(vault);
+    let locked: Promise<void> | undefined;
+    vi.spyOn(vault, 'renewSnapshots').mockImplementationOnce(() => {
+      const renewed = renew();
+      locked = vault.lock();
+      return renewed;
+    });
+    expect(await deleteAll(true)).toEqual(DONE);
+    await locked;
+    expect(vault.state()).toBe('locked');
+    expect(ownCopies()).toEqual([]);
+    expect(filesIn(paths.attachmentsDir)).toEqual([]);
+    expect(filesIn(backupDir).filter((file) => file.endsWith('.thdb'))).toHaveLength(1);
+  });
+
+  it('refuses a second one while the first runs', async () => {
+    await fill();
+    const first = deleteAll();
+    expect(await deleteAll()).toEqual({ ok: false, message: expect.stringContaining('already being deleted') });
+    expect(await first).toEqual(DONE);
+  });
+});
