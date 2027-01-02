@@ -180,3 +180,153 @@ p.people-quiet > * {
 .people-name {
   flex: 1;
 }
+
+/* The seating chart, which takes more room than other screens. */
+
+.people-seating.screen {
+  max-width: 1100px;
+}
+
+.people-grid-size {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+  margin-bottom: var(--space-3);
+}
+
+.people-said {
+  min-height: 1.5em;
+  margin: var(--space-2) 0;
+}
+
+.people-room {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-5);
+  user-select: none;
+}
+
+.people-waiting {
+  flex: 0 0 160px;
+  padding: var(--space-2);
+  border: 1px dashed var(--control-line);
+  border-radius: var(--radius);
+}
+
+.people-waiting ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.people-waiting li + li {
+  margin-top: var(--space-1);
+}
+
+.people-waiting button,
+.people-seat > button:first-child {
+  width: 100%;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  touch-action: none;
+}
+
+.people-chart {
+  flex: 1;
+  min-width: 0;
+}
+
+.people-front {
+  margin-bottom: var(--space-3);
+  padding: var(--space-1);
+  border-bottom: 3px solid var(--control-line);
+  text-align: center;
+  color: var(--ink-quiet);
+}
+
+.people-seats {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.people-seat {
+  position: relative;
+}
+
+.people-seat > button:first-child {
+  height: 100%;
+  min-height: 52px;
+  padding: var(--space-1);
+  border-style: dashed;
+  background: transparent;
+}
+
+.people-seat > button.people-taken:first-child {
+  border-style: solid;
+  background: var(--button);
+}
+
+.people-room button.people-held {
+  background: var(--selected);
+  font-weight: 600;
+}
+
+.people-room button.people-over,
+.people-waiting.people-over {
+  border-color: var(--accent);
+  background: var(--hover);
+}
+
+.people-add-note {
+  display: none;
+  position: absolute;
+  z-index: 1;
+  top: calc(100% - var(--space-2));
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: var(--text-small);
+}
+
+.people-seat:focus-within .people-add-note {
+  display: block;
+}
+
+.people-beside {
+  position: absolute;
+  z-index: 2;
+  top: calc(100% + var(--space-1));
+  left: 0;
+  width: 320px;
+  padding: var(--space-3);
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: 0 8px 24px var(--shadow);
+  user-select: text;
+}
+
+.people-beside-left {
+  right: 0;
+  left: auto;
+}
+
+.people-beside h2 {
+  overflow-wrap: anywhere;
+}
+
+.people-beside .people-note {
+  margin: 0;
+}
+
+.people-dragged {
+  position: fixed;
+  z-index: 3;
+  transform: translate(-50%, -50%);
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: 0 4px 12px var(--shadow);
+  pointer-events: none;
+}

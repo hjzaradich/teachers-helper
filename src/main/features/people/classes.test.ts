@@ -17,7 +17,9 @@ import {
   listStudents,
   removeStudent,
   renameClass,
+  setGrid,
   setRosterDraft,
+  setSeat,
   updateStudent,
 } from './classes';
 import { practiceClasses } from '../../content/practice';
@@ -273,6 +275,70 @@ describe('names', () => {
   it('says what to do about a class or student that is gone', () => {
     expect(() => getClass(db, 'gone')).toThrow('That class is not there any more. Go back to Classes.');
     expect(() => getStudent(db, 'gone')).toThrow('That student is not there any more. Go back to Classes.');
+  });
+});
+
+describe('seating', () => {
+  let id: string;
+  beforeEach(() => {
+    id = make('P1', 'Ana Ruiz', 'Bo Lind', 'Cy Zhou');
+  });
+  const seats = () =>
+    Object.fromEntries(
+      getClass(db, id).students.flatMap((s) => (s.seat ? [[s.name, `${s.seat.row},${s.seat.col}`]] : [])),
+    );
+  const sit = (name: string, row: number, col: number) =>
+    db.transaction(() => setSeat(db, id, idOf(name), { row, col }));
+
+  it('changes two seated students over', () => {
+    sit('Ana Ruiz', 0, 0);
+    sit('Bo Lind', 1, 2);
+    sit('Ana Ruiz', 1, 2);
+    expect(seats()).toEqual({ 'Ana Ruiz': '1,2', 'Bo Lind': '0,0' });
+    expect(count('seat')).toBe(2);
+  });
+
+  it('sends the one in the seat to the list when the other came from there', () => {
+    sit('Ana Ruiz', 0, 0);
+    sit('Bo Lind', 0, 0);
+    expect(seats()).toEqual({ 'Bo Lind': '0,0' });
+  });
+
+  it('leaves a student who is put where they are, and unseats with null', () => {
+    sit('Ana Ruiz', 0, 0);
+    sit('Ana Ruiz', 0, 0);
+    expect(seats()).toEqual({ 'Ana Ruiz': '0,0' });
+    db.transaction(() => setSeat(db, id, idOf('Ana Ruiz'), null));
+    expect(seats()).toEqual({});
+  });
+
+  it('unseats only those outside a smaller grid', () => {
+    sit('Ana Ruiz', 0, 0);
+    sit('Bo Lind', 2, 0);
+    sit('Cy Zhou', 0, 3);
+    db.transaction(() => setGrid(db, id, 2, 3));
+    expect(getClass(db, id).info).toMatchObject({ seatRows: 2, seatCols: 3 });
+    expect(seats()).toEqual({ 'Ana Ruiz': '0,0' });
+  });
+
+  it('refuses a grid that is not 1 to 12 each way, and a seat outside the grid', () => {
+    for (const [rows, cols] of [[0, 6], [6, 13], [1.5, 6]] as const) {
+      expect(() => setGrid(db, id, rows, cols)).toThrow('A seating chart has 1 to 12 rows and seats in a row.');
+    }
+    db.transaction(() => setGrid(db, id, 2, 2));
+    for (const [row, col] of [[2, 0], [0, 2], [-1, 0]] as const) {
+      expect(() => sit('Ana Ruiz', row, col)).toThrow('That seat is not in the seating chart.');
+    }
+    expect(seats()).toEqual({});
+  });
+
+  it('frees the seat of a student who leaves, and seats only those in the class now', () => {
+    sit('Ana Ruiz', 0, 0);
+    const ana = idOf('Ana Ruiz');
+    remove(id, ana);
+    expect(count('seat')).toBe(0);
+    expect(() => setSeat(db, id, ana, { row: 0, col: 0 })).toThrow('That student is not in this class now.');
+    expect(() => setSeat(db, 'gone', ana, null)).toThrow('That class is not there any more.');
   });
 });
 

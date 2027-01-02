@@ -20,7 +20,9 @@ import {
   removeStudent,
   renameClass,
   rosterDraftSchema,
+  setGrid,
   setRosterDraft,
+  setSeat,
   updateStudent,
 } from './classes';
 import {
@@ -137,6 +139,18 @@ export function registerPeople(context: FeatureContext): void {
     'classes:removeStudent',
     z.strictObject({ id, studentId: id }),
     (input) => vault.write((db) => removeStudent(db, input.id, input.studentId, clock.now()), ROSTER_TABLES),
+    UNLOCKED,
+  );
+  handle(
+    'classes:setGrid',
+    z.strictObject({ id, rows: z.number(), cols: z.number() }),
+    (input) => vault.write((db) => setGrid(db, input.id, input.rows, input.cols), ['class', 'seat']),
+    UNLOCKED,
+  );
+  handle(
+    'classes:setSeat',
+    z.strictObject({ id, studentId: id, seat: z.strictObject({ row: z.number().int(), col: z.number().int() }).nullable() }),
+    (input) => vault.write((db) => setSeat(db, input.id, input.studentId, input.seat), ['seat']),
     UNLOCKED,
   );
   handle(

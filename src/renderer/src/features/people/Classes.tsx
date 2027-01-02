@@ -1,4 +1,4 @@
-import { Link, Navigate, Route, Routes, useNavigate, useParams } from 'react-router';
+import { Link, Navigate, Route, Routes, useNavigate } from 'react-router';
 import type { ClassInfo } from '../../../../shared/contract/people';
 import { invoke } from '../../api';
 import { ErrorText } from '../../components/ErrorText';
@@ -7,6 +7,7 @@ import { useAction } from '../../hooks/useAction';
 import { useQuery } from '../../hooks/useQuery';
 import { ClassPage } from './ClassPage';
 import { NewClass } from './NewClass';
+import { Seating } from './Seating';
 import './style.css';
 
 export function Classes() {
@@ -92,19 +93,5 @@ function ClassLinks({ classes }: { classes: ClassInfo[] }) {
         </li>
       ))}
     </ul>
-  );
-}
-
-/** Until the seating chart is built. */
-function Seating() {
-  const { id = '' } = useParams();
-  return (
-    <main className="screen">
-      <p className="back">
-        <Link to={`/classes/${id}`}>Back to the class</Link>
-      </p>
-      <h1>Seating</h1>
-      <p className="help">This arrives in a later build.</p>
-    </main>
   );
 }

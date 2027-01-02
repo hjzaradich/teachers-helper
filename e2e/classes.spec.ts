@@ -61,7 +61,7 @@ test('her first class: asked about the school once, names pasted and corrected, 
   await goTo(page, 'Today');
   const palette = await search(page, 'jordan');
   await palette.getByRole('option', { name: 'Jordan Kim, Period 4', exact: true }).click();
-  await expect(heading(page, 'Student')).toBeVisible();
+  await expect(heading(page, 'Jordan Kim')).toBeVisible();
   expect(page.url()).toContain('#/classes/students/');
 
   // The two who are alike are told apart by their codes.

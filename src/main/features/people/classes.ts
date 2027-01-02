@@ -4,6 +4,7 @@ import { z } from 'zod';
 import type { ClassInfo, RosterEntry, RosterStudent, Student } from '../../../shared/contract/people';
 import { localDate } from '../../../shared/dates';
 import { plainName, sortNameOf } from '../../../shared/people/names';
+import { MOST_SEATS_EACH_WAY, type Seat } from '../../../shared/people/seating';
 import type { StudentRef } from '../../../shared/people/types';
 import { PlainError } from '../../plain-error';
 import { html } from '../../printing/html';
@@ -203,6 +204,45 @@ export function removeStudent(db: Db, classId: string, studentId: string, now: D
   const where = 'WHERE class_id = ? AND student_id = ?';
   db.run(`UPDATE enrolment SET left_on = ? ${where} AND left_on IS NULL`, [localDate(now), classId, studentId]);
   for (const table of ['seat', 'group_member', 'picked']) db.run(`DELETE FROM ${table} ${where}`, [classId, studentId]);
+}
+
+/** Those whose seats are outside the new size go back to the list. */
+export function setGrid(db: Db, classId: string, rows: number, cols: number): void {
+  classOf(db, classId);
+  const fits = (n: number) => Number.isInteger(n) && n >= 1 && n <= MOST_SEATS_EACH_WAY;
+  if (!fits(rows) || !fits(cols)) throw new PlainError('A seating chart has 1 to 12 rows and seats in a row.');
+  db.run('DELETE FROM seat WHERE class_id = ? AND (row >= ? OR col >= ?)', [classId, rows, cols]);
+  db.run('UPDATE class SET seat_rows = ?, seat_cols = ? WHERE id = ?', [rows, cols, classId]);
+}
+
+/**
+ * Puts a student in a seat, or with null back on the list. Whoever sat there changes places with
+ * them, and goes to the list if they had no seat.
+ */
+export function setSeat(db: Db, classId: string, studentId: string, seat: Seat | null): void {
+  const { seatRows, seatCols } = classOf(db, classId);
+  const enrolled = 'SELECT 1 FROM enrolment WHERE class_id = ? AND student_id = ? AND left_on IS NULL';
+  if (!db.get(enrolled, [classId, studentId])) throw new PlainError('That student is not in this class now.');
+  if (seat && !(seat.row >= 0 && seat.row < seatRows && seat.col >= 0 && seat.col < seatCols)) {
+    throw new PlainError('That seat is not in the seating chart.');
+  }
+  const from = db.get<Seat>('SELECT row, col FROM seat WHERE class_id = ? AND student_id = ?', [classId, studentId]);
+  const there =
+    seat &&
+    db.get<{ studentId: string }>(
+      'SELECT student_id AS studentId FROM seat WHERE class_id = ? AND row = ? AND col = ?',
+      [classId, seat.row, seat.col],
+    );
+  if (there?.studentId === studentId) return;
+
+  // Both go before either is put back, because a seat holds one student.
+  const unseat = (id: string) => db.run('DELETE FROM seat WHERE class_id = ? AND student_id = ?', [classId, id]);
+  const put = (id: string, { row, col }: Seat) =>
+    db.run('INSERT INTO seat(class_id, student_id, row, col) VALUES(?, ?, ?, ?)', [classId, id, row, col]);
+  unseat(studentId);
+  if (there) unseat(there.studentId);
+  if (seat) put(studentId, seat);
+  if (there && from) put(there.studentId, from);
 }
 
 /** Takes out a student and everything about them. Returns the sample files to delete. */
