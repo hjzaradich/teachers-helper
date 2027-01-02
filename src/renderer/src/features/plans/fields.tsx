@@ -1,6 +1,6 @@
 import { useState, type ComponentProps } from 'react';
 import { TextArea, TextField } from '../labs/fields';
-import { linesOf } from './outline-edit';
+import { linesOf } from './any-content';
 
 // The lab editor's fields. Their `path` is for showing what kept a lab from being saved. A plan is saved as she
 // types, and says in one place what it needs.

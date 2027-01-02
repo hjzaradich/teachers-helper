@@ -1,5 +1,6 @@
 // What the outline's editor does to an outline. No React here, so that it can be tested by itself.
 import { SEGMENT_WORDS, startTimes } from '../../../../shared/plans/words';
+import { fieldsOf, listOf, textOf } from './any-content';
 
 type SegmentKind = keyof typeof SEGMENT_WORDS;
 
@@ -71,10 +72,6 @@ export function asOutline(content: unknown): OutlineEdit {
 }
 
 const isKind = (value: unknown): value is SegmentKind => typeof value === 'string' && Object.hasOwn(SEGMENT_WORDS, value);
-export const textOf = (value: unknown): string => (typeof value === 'string' ? value : '');
-export const listOf = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
-export const fieldsOf = (value: unknown): Record<string, unknown> =>
-  typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};
 
 export function moved<T>(items: T[], from: number, to: number): T[] {
   const next = items.filter((_, i) => i !== from);
@@ -102,5 +99,3 @@ export function totalText(segments: SegmentEdit[], classMinutes: number | null):
   const difference = over === 0 ? '' : `, ${Math.abs(over)} ${over > 0 ? 'over' : 'under'}`;
   return `${total} of ${classMinutes} minutes${difference}`;
 }
-
-export const linesOf = (text: string): string[] => text.split('\n').filter((line) => line.trim() !== '');

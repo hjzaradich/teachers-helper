@@ -1,7 +1,7 @@
 // What the slides' editor does to a deck. No React here, so that it can be tested by itself.
 import type { LibraryView, Material, Unit } from '../../../../shared/contract/library';
 import type { SlideDeck } from '../../../../shared/draft-formats';
-import { fieldsOf, listOf, textOf } from './outline-edit';
+import { fieldsOf, listOf, textOf } from './any-content';
 
 /** A deck while she edits it. Anything can be empty. */
 export type DeckEdit = SlideDeck;

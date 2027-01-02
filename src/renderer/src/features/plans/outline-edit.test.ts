@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { asOutline, BLANK_SEGMENT, linesOf, minutesFrom, minutesOf, moved, startsOf, totalText } from './outline-edit';
+import { asOutline, BLANK_SEGMENT, minutesFrom, minutesOf, moved, startsOf, totalText } from './outline-edit';
 
 const segment = (title: string, minutes: number, questions: string[] = []) => ({
   minutes, kind: 'teach', title, teacherDoes: 'Explain.', studentsDo: 'Listen.', uses: ['Board'],
@@ -59,9 +59,4 @@ it('counts only whole minutes of 0 or more, so that no start goes backwards', ()
   expect(segments.map(minutesOf)).toEqual([20, 0, 0, 0, 30]);
   expect(startsOf(segments)).toEqual([0, 20, 20, 20, 20]);
   expect(totalText(segments, 50)).toBe('50 of 50 minutes');
-});
-
-it('takes one thing from each line', () => {
-  expect(linesOf('Board\n\n  \nRed, blue pens\n')).toEqual(['Board', 'Red, blue pens']);
-  expect(linesOf('')).toEqual([]);
 });
