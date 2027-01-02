@@ -74,7 +74,7 @@ export const listNotes = (db: Db, studentId: string): Note[] =>
   db.all<NoteRow>(`${SELECT_NOTES} WHERE student_id = ?`, [studentId]).map(toNote);
 
 /**
- * The newest notes that have every word of `text`, in the note or in the student's name. The words are
+ * The newest notes that have every word of `text`, in the note or in a name of the student. The words are
  * looked for here and not in SQL, which knows nothing of accents.
  */
 export function searchNotes(db: Db, filter: NoteFilter): PeopleInvoke['notes:search'][1] {
@@ -94,7 +94,11 @@ export function searchNotes(db: Db, filter: NoteFilter): PeopleInvoke['notes:sea
 
   const words = plainName(text).split(' ').filter(Boolean);
   const names = new Map(
-    db.all<{ id: string; name: string }>('SELECT id, name FROM student').map(({ id, name }) => [id, name]),
+    db
+      .all<{ id: string; name: string; preferredName: string }>(
+        'SELECT id, name, preferred_name AS preferredName FROM student',
+      )
+      .map((student) => [student.id, student]),
   );
   const rows = db.all<NoteRow>(
     `${SELECT_NOTES} ${wanted.length ? `WHERE ${wanted.join(' AND ')}` : ''}
@@ -103,12 +107,13 @@ export function searchNotes(db: Db, filter: NoteFilter): PeopleInvoke['notes:sea
   );
   const matching = words.length
     ? rows.filter((row) => {
-        const haystack = plainName(`${row.text} ${names.get(row.studentId)!}`);
+        const { name, preferredName } = names.get(row.studentId)!;
+        const haystack = plainName(`${row.text} ${name} ${preferredName}`);
         return words.every((word) => haystack.includes(word));
       })
     : rows;
   return {
-    notes: matching.slice(0, MOST_FOUND).map((row) => ({ ...toNote(row), studentName: names.get(row.studentId)! })),
+    notes: matching.slice(0, MOST_FOUND).map((row) => ({ ...toNote(row), studentName: names.get(row.studentId)!.name })),
     more: matching.length > MOST_FOUND,
   };
 }

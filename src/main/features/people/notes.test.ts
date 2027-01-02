@@ -240,6 +240,13 @@ describe('finding notes', () => {
     ]);
   });
 
+  it('matches the name a student goes by', () => {
+    db.run("UPDATE student SET preferred_name = 'Annie'");
+    add('Asked well');
+    expect(texts({ text: 'annie asked' })).toEqual(['Asked well']);
+    expect(search({ text: 'annie' })[0]!.studentName).toBe('Ana Ruiz');
+  });
+
   it('wants every word, in the note or the name, whatever the accents and capitals', () => {
     add('Présented the café model');
     expect(texts({ text: 'cafe RUIZ presented' })).toHaveLength(1);

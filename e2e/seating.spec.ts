@@ -304,6 +304,28 @@ test('a student who loses their seat takes the note panel with them for good', a
   await expect(noteField(page)).toHaveCount(0);
 });
 
+test('two changes of size made close together are both made', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  await completeFirstRun(ctx, 'correct horse');
+  const { app, page } = ctx;
+  const { id } = await withClass(page, ['Ana Ruiz']);
+  await app.evaluate(({ ipcMain }) => {
+    const real = (ipcMain as any)._invokeHandlers.get('classes:setGrid');
+    ipcMain.removeHandler('classes:setGrid');
+    ipcMain.handle('classes:setGrid', async (event, req) => {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      return real(event, req);
+    });
+  });
+  const size = () => invoke(page, 'classes:get', { id }).then(({ info }) => [info.seatRows, info.seatCols]);
+
+  await page.getByLabel('Rows').selectOption('4');
+  await page.getByLabel('Seats in a row').selectOption('8');
+  await expect.poll(size).toEqual([4, 8]);
+  await page.waitForTimeout(700);
+  expect(await size()).toEqual([4, 8]);
+});
+
 test('a move made while another is being saved is made after it', async ({ launchApp }) => {
   const ctx = await launchApp();
   const { app, page } = ctx;

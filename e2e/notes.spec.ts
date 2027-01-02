@@ -644,6 +644,12 @@ test('notes are found by words, tag, class and day, and lead to their student', 
   await expect(found(page)).toHaveCount(0);
   await expect(page.getByText('No notes found.')).toBeVisible();
 
+  const backwards = page.getByText('“To” is before “From”, so no day can match. Change one of them.');
+  await expect(backwards).toHaveCount(0);
+  await page.getByLabel('To', { exact: true }).fill('2026-09-01');
+  await expect(backwards).toBeVisible();
+  await expect(page.getByText('No notes found.')).toHaveCount(0);
+
   // From a class page that class is chosen, with those who left it.
   await goTo(page, 'Classes');
   await page.getByRole('link', { name: 'Period 2', exact: true }).click();
@@ -698,6 +704,37 @@ test('the found notes follow typing, and a late answer changes nothing', async (
   await expect.poll(() => app.evaluate(() => (globalThis as any).slowAnswered)).toBe(true);
   await page.waitForTimeout(200);
   expect(await found(page).count()).toBe(1);
+
+  // What an earlier search found does not stay under the error of a later one.
+  await failWith(app, 'notes:search', 'Something went wrong. Try again.');
+  await words(page).fill('note 1');
+  await expect(page.getByText('Something went wrong. Try again.')).toBeVisible();
+  await expect(found(page)).toHaveCount(0);
+});
+
+test('a note form stays when its student drops off the list of those without a note', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  await completeFirstRun(ctx, 'correct horse');
+  const { page } = ctx;
+  const { bo } = await withStudent(page);
+  await goTo(page, 'Classes');
+  await page.getByRole('link', { name: 'Period 1', exact: true }).click();
+  await button(page, "Who haven't I noticed?").click();
+  const listed = page.getByRole('list', { name: "Who haven't I noticed?" }).getByRole('listitem');
+
+  await button(page, 'Add note for Bo Lind').click();
+  await noteField(page).fill('Half a thought');
+  // As quick capture would, while the form is open.
+  await invoke(page, 'notes:add', { studentId: bo, tagId: null, text: 'Seen', source: 'capture' });
+  await expect(listed.filter({ hasText: 'Bo Lind' })).toHaveCount(1);
+  await page.waitForTimeout(300);
+  await expect(noteField(page)).toHaveValue('Half a thought');
+  await expect(listed).toHaveText([/Bo Lind/, /Ana Ruiz/]);
+
+  await button(page, 'Cancel').click();
+  await button(page, 'Discard').click();
+  await expect(listed).toHaveText([/Ana Ruiz/]);
+  await expect(button(page, "Who haven't I noticed?")).toBeFocused();
 });
 
 test('who has had no note is listed on the class page, and noted there', async ({ launchApp }) => {

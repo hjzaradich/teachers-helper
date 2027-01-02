@@ -33,6 +33,8 @@ function Search({ fromClass }: { fromClass: string | null }) {
   const classes = useQuery('classes:list', undefined, ['class', 'enrolment']);
   // A day that is only partly typed, such as with the year 0020, narrows nothing yet.
   const day = (typed: string | null) => (typed && isRealDate(typed) ? typed : null);
+  const from = day(filter.from);
+  const to = day(filter.to);
 
   return (
     <>
@@ -57,7 +59,13 @@ function Search({ fromClass }: { fromClass: string | null }) {
         <Field label="To" type="date" value={filter.to ?? ''} onChange={(to) => change({ to })} />
       </div>
       <ErrorText text={tags.error ?? classes.error} />
-      <Results filter={{ ...filter, from: day(filter.from), to: day(filter.to) }} />
+      {from && to && to < from ? (
+        <p className="help" role="status">
+          “To” is before “From”, so no day can match. Change one of them.
+        </p>
+      ) : (
+        <Results filter={{ ...filter, from, to }} />
+      )}
     </>
   );
 }
@@ -95,6 +103,8 @@ function Results({ filter }: { filter: NoteFilter }) {
   // What was found stays until the next answer is there, so that the list does not blink at each letter.
   const [last, setLast] = useState(data);
   if (data && data !== last) setLast(data);
+  // Not under the error of a later search, as if it were what that one found.
+  if (error && !data && last) setLast(undefined);
   const found = data ?? last;
   if (!found || !students.data) return <ErrorText text={error ?? students.error} />;
 

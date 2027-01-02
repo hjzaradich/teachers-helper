@@ -216,10 +216,13 @@ function Chart({ info, students }: ClassDetail) {
     });
   };
 
-  const resize = (size: { rows: number; cols: number }) =>
+  const resize = (change: Partial<Size>) =>
     later(async () => {
       say('');
-      const lost = outsideGrid((await latest()).students, size.rows, size.cols).length;
+      // The other measure as it is by now: she may have changed it a moment ago.
+      const now = await latest();
+      const size = { rows: now.info.seatRows, cols: now.info.seatCols, ...change };
+      const lost = outsideGrid(now.students, size.rows, size.cols).length;
       await invoke('classes:setGrid', { id: classId, ...size });
       if (lost) say(`${lost} ${lost === 1 ? 'student' : 'students'} went to the list.`);
     });
@@ -369,32 +372,40 @@ function Beside({ at, children }: { at: Seat; children: ReactNode }) {
   );
 }
 
-interface GridSizeProps {
+interface Size {
   rows: number;
   cols: number;
+}
+
+interface GridSizeProps extends Size {
   students: RosterStudent[];
-  onResize(size: { rows: number; cols: number }): void;
+  /** Only what she changed. */
+  onResize(change: Partial<Size>): void;
   children: ReactNode;
 }
 
 /** Rows and seats in a row. A smaller size asks first if someone would lose their seat. */
 function GridSize({ rows, cols, students, onResize, children }: GridSizeProps) {
-  const [asking, setAsking] = useState<{ rows: number; cols: number; from: HTMLSelectElement } | null>(null);
-  const choose = (size: { rows: number; cols: number }, from: HTMLSelectElement) => {
-    if (outsideGrid(students, size.rows, size.cols).length) setAsking({ ...size, from });
-    else onResize(size);
+  const [asking, setAsking] = useState<{ change: Partial<Size>; from: HTMLSelectElement } | null>(null);
+  const unseated = (change: Partial<Size>) => {
+    const size = { rows, cols, ...change };
+    return outsideGrid(students, size.rows, size.cols).length;
+  };
+  const choose = (change: Partial<Size>, from: HTMLSelectElement) => {
+    if (unseated(change)) setAsking({ change, from });
+    else onResize(change);
   };
   const answered = () => {
     asking?.from.focus();
     setAsking(null);
   };
-  const lost = asking ? outsideGrid(students, asking.rows, asking.cols).length : 0;
+  const lost = asking ? unseated(asking.change) : 0;
 
   return (
     <>
       <div className="people-grid-size">
-        <SizeSelect label="Rows" value={rows} onChange={(n, from) => choose({ rows: n, cols }, from)} />
-        <SizeSelect label="Seats in a row" value={cols} onChange={(n, from) => choose({ rows, cols: n }, from)} />
+        <SizeSelect label="Rows" value={rows} onChange={(n, from) => choose({ rows: n }, from)} />
+        <SizeSelect label="Seats in a row" value={cols} onChange={(n, from) => choose({ cols: n }, from)} />
         {children}
       </div>
       {asking && (
@@ -405,7 +416,7 @@ function GridSize({ rows, cols, students, onResize, children }: GridSizeProps) {
           yes="Make it smaller"
           no="Keep the size"
           onYes={() => {
-            onResize({ rows: asking.rows, cols: asking.cols });
+            onResize(asking.change);
             answered();
           }}
           onNo={answered}

@@ -46,14 +46,17 @@ function Gaps({ classId, title }: GapsProps) {
 }
 
 function GapList({ days, students, title }: PeopleInvoke['notes:unnoticed'][1] & Pick<GapsProps, 'title'>) {
-  /** Whose note is being written. */
-  const [noting, setNoting] = useState<string | null>(null);
-  // One who has left the list takes the form along, and it does not come back by itself.
-  if (noting && !students.some(({ student }) => student.id === noting)) setNoting(null);
+  /** Whose note is being written, as their row was and where it stood. */
+  const [noting, setNoting] = useState<{ row: (typeof students)[number]; at: number } | null>(null);
+  // One who has left the list, such as by a note from elsewhere, keeps their row until the form is done.
+  const listed = students.some(({ student }) => student.id === noting?.row.student.id);
+  const rows = !noting || listed ? students : [...students.slice(0, noting.at), noting.row, ...students.slice(noting.at)];
   const daysId = useId();
   const opener = useRef<HTMLButtonElement | null>(null);
   const { error, run } = useAction();
   const close = () => {
+    // The row goes with its button, so the focus goes to the title.
+    if (!listed) opener.current = title.current;
     setNoting(null);
     requestAnimationFrame(() => opener.current?.focus());
   };
@@ -78,39 +81,42 @@ function GapList({ days, students, title }: PeopleInvoke['notes:unnoticed'][1] &
         </select>
       </p>
       <ErrorText text={error} />
-      {students.length === 0 && (
+      {rows.length === 0 && (
         <p className="help" role="status">
           Everyone has a note from the last {days === 1 ? 'day' : `${days} days`}.
         </p>
       )}
       <ul className="people-list" aria-label={TITLE}>
-        {students.map(({ student: { id, name }, lastNoteDay }) => (
-          <li key={id}>
-            <div className="people-row">
-              <Link to={`/classes/students/${id}`}>{name}</Link>
-              <span className="people-quiet">{lastNoteDay ? `Last note ${dayWords(lastNoteDay)}` : 'No note yet'}</span>
-              <button
-                type="button"
-                aria-label={`Add note for ${name}`}
-                onClick={(event) => {
-                  opener.current = event.currentTarget;
-                  setNoting(id);
-                }}
-              >
-                Add note
-              </button>
-            </div>
-            {noting === id && (
-              <NoteForm
-                studentId={id}
-                source="page"
-                onDone={close}
-                // The row goes with its button, so the focus goes to the title.
-                onSaved={() => (opener.current = title.current)}
-              />
-            )}
-          </li>
-        ))}
+        {rows.map((row, at) => {
+          const { student: { id, name }, lastNoteDay } = row;
+          return (
+            <li key={id}>
+              <div className="people-row">
+                <Link to={`/classes/students/${id}`}>{name}</Link>
+                <span className="people-quiet">{lastNoteDay ? `Last note ${dayWords(lastNoteDay)}` : 'No note yet'}</span>
+                <button
+                  type="button"
+                  aria-label={`Add note for ${name}`}
+                  onClick={(event) => {
+                    opener.current = event.currentTarget;
+                    setNoting({ row, at });
+                  }}
+                >
+                  Add note
+                </button>
+              </div>
+              {noting?.row.student.id === id && (
+                <NoteForm
+                  studentId={id}
+                  source="page"
+                  onDone={close}
+                  // The row goes with its button, so the focus goes to the title.
+                  onSaved={() => (opener.current = title.current)}
+                />
+              )}
+            </li>
+          );
+        })}
       </ul>
     </>
   );
