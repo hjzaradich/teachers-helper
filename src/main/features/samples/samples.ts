@@ -18,15 +18,13 @@ const FILES_LEFT =
 
 type Files = Pick<FeatureContext, 'vault' | 'attachments'>;
 
-/** The newest first. `hasThumb` is always false: only the files can tell. */
+/** The newest first. */
 export const listSamples = (db: Db, studentId: string): Sample[] =>
-  db
-    .all<Omit<Sample, 'hasThumb'>>(
-      `SELECT id, student_id AS studentId, assignment_id AS assignmentId, title, type, day
-       FROM sample WHERE student_id = ? ORDER BY day DESC, at DESC, rowid DESC`,
-      [studentId],
-    )
-    .map((sample) => ({ ...sample, hasThumb: false }));
+  db.all<Sample>(
+    `SELECT id, student_id AS studentId, assignment_id AS assignmentId, title, type, day
+     FROM sample WHERE student_id = ? ORDER BY day DESC, at DESC, rowid DESC`,
+    [studentId],
+  );
 
 const hasSample = (db: Db, id: string) => !!db.get('SELECT 1 FROM sample WHERE id = ?', [id]);
 

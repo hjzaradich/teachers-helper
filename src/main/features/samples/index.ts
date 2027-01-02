@@ -59,11 +59,7 @@ export function registerSamples(ctx: FeatureContext): void {
   let lastAdd: Promise<unknown> = Promise.resolve();
 
   answer('samples:list', z.strictObject({ studentId: id }), ({ studentId }) =>
-    Promise.all(
-      vault
-        .read((db) => listSamples(db, studentId))
-        .map(async (sample) => ({ ...sample, hasThumb: (await readThumb(ctx, sample.id)) !== null })),
-    ),
+    vault.read((db) => listSamples(db, studentId)),
   );
   answer(
     'samples:add',

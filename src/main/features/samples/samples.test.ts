@@ -123,8 +123,8 @@ describe('samples:add', () => {
     const second = await value('samples:add', sample({ type: 'application/pdf', bytes: pdf, assignmentId: 'lab-ana' }));
 
     expect(await value('samples:list', { studentId: 'ana' })).toEqual([
-      { id: second.id, studentId: 'ana', assignmentId: 'lab-ana', title: 'Osmosis report', type: 'application/pdf', day: '2027-01-08', hasThumb: true },
-      { id, studentId: 'ana', assignmentId: null, title: 'Osmosis report', type: 'image/jpeg', day: '2027-01-08', hasThumb: true },
+      { id: second.id, studentId: 'ana', assignmentId: 'lab-ana', title: 'Osmosis report', type: 'application/pdf', day: '2027-01-08' },
+      { id, studentId: 'ana', assignmentId: null, title: 'Osmosis report', type: 'image/jpeg', day: '2027-01-08' },
     ]);
     expect(await value('samples:list', { studentId: 'bo' })).toEqual([]);
     expect(Buffer.from(await value('samples:bytes', { id }))).toEqual(jpeg());
@@ -250,10 +250,8 @@ describe('a sample that is there', () => {
   it('gets a thumbnail if it has none, or a damaged one', async () => {
     const thumb = join(dir, `${id}.thumb.tha`);
     rmSync(thumb);
-    expect(await only()).toMatchObject({ hasThumb: false });
     expect(await value('samples:thumb', { id })).toBeNull();
     writeFileSync(thumb, 'damaged');
-    expect(await only()).toMatchObject({ hasThumb: false });
     expect(await value('samples:thumb', { id })).toBeNull();
 
     expect((await ask('samples:setThumb', { id, thumb: Buffer.from('only text') })).ok).toBe(false);
