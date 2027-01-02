@@ -38,3 +38,8 @@ Branch `claude/project-thread-uchd3n`, from `m2-students` at 9be20f6 (the track'
 - Task Q1: 93c6036 reviewed: two Important (a pick outlives its line, a task is not linked to its student), four minor. All go into fix round 1/5.
 - Ruling: when more than three students fit, the box says so — a missing name must not read as "not in my class" — costs a line of text.
 - Task Q1: fix round 1/5 (all addressed by the implementer; b58acc3 contract, a1b5167), in re-review beside Q2.
+- Task Q1: re-review: five of six addressed; Enter and a quick Escape can still hide whose note it was. Goes into Q2's fix round (round 2/5 of Q1).
+- Task Q2: first version 8b69ca4..f138734, in review. Shared files, each in its own commit: `contract/capture.ts`, `tray.ts`, `index.ts`, `e2e/fixtures.ts` (`mainWindow` and a shield against focus stolen by other test runs), eleven e2e specs.
+- Ruling: pressing the shortcut again keeps the line, only Escape clears it. ⌃ with the usual command letters is refused as a shortcut — costs a few combinations.
+- Ruling: the capture window fits its height to what it holds, through a small channel `capture:fit` — 420 high and nearly empty looks broken — costs a channel.
+- Ruling: `shortcut` leaves `settingsPatchSchema` (`src/main/settings.ts`, shared): only `capture:setShortcut` may change it, which checks it.
