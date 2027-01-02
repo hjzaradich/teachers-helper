@@ -44,3 +44,6 @@ Branch `claude/project-thread-fiut3y`, from the joining branch at 3e3ff81 and `m
 - Task P3: fix round 1/5 (two Important, minors and three P1 leftovers; 82fd119, b52b70b and the commit after them), in re-review.
 - Task P2: review: one Important (a drop on the open note panel moves the noted student), eight minor; all go into fix round 1, with the two rename forms of the class page that lose typing at a lock.
 - For P5: `dropFormDrafts` in form-drafts.ts and `dropRosterDrafts` in classes.ts.
+- Task P2: fix round 1/5 (one Important, eight minor, rename forms; 1f137ea), in re-review.
+- Task P3: re-review of round 1: both Important addressed; one new Important (Cancel in the note editor loses an edit without asking). Round 2 running.
+- Ruling: a form that saves as typed also has `Cancel`, which puts back what was there when it opened — a pause can otherwise leave half a name for good — costs one more button.
