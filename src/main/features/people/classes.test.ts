@@ -9,7 +9,6 @@ import {
   createClass,
   deleteClass,
   deleteStudent,
-  dropRosterDrafts,
   getClass,
   getRosterDraft,
   getStudent,
@@ -228,14 +227,6 @@ describe('what is typed and not saved', () => {
     expect(readDraft(db, `roster:${id}`)).toBeNull();
     keep(id);
     expect(readDraft(db, `roster:${id}`)).toBeNull();
-  });
-
-  it('can all be cleared at once, and nothing else with it', () => {
-    keep(null);
-    keep(make('P2'));
-    keepDraft(db, 'lab:new', 'x', now);
-    dropRosterDrafts(db);
-    expect(count('draft')).toBe(1);
   });
 
   it('is nothing if it no longer has the right shape', () => {

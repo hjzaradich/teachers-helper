@@ -39,8 +39,3 @@ export function setFormDraft(
     keepDraft(db, key, JSON.stringify(fields), now);
   }
 }
-
-/** All of them, those that name no student too, for when all student data is deleted. */
-export function dropFormDrafts(db: Db): void {
-  db.run('DELETE FROM draft WHERE instr(key, ?) = 1', [PREFIX]);
-}

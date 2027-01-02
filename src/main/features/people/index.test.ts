@@ -10,7 +10,6 @@ import type { PrintDoc } from '../../printing/printer';
 import { Vault } from '../../vault/vault';
 import type { FeatureContext } from '../context';
 import { registerPeople } from '.';
-import { dropFormDrafts } from './form-drafts';
 
 type Listener = (event: unknown, payload: unknown) => Promise<unknown>;
 const { listeners } = vi.hoisted(() => ({ listeners: new Map<string, Listener>() }));
@@ -246,14 +245,6 @@ describe('drafts of short forms', () => {
     await keep('contact', student);
     await value('students:delete', { id: student });
     expect(draftKeys()).toEqual([]);
-  });
-
-  it('can all be cleared at once, and nothing else with them', async () => {
-    await keep('contact', student);
-    await keep('tag', null);
-    vault.write((db) => keepDraft(db, 'lab:1', '{}', new Date()), ['draft']);
-    vault.write(dropFormDrafts, ['draft']);
-    expect(draftKeys()).toEqual(['lab:1']);
   });
 
   it('goes with the practice class, and so do names typed for a practice class', async () => {

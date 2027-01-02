@@ -139,11 +139,6 @@ export function setRosterDraft(db: Db, classId: string | null, draft: RosterDraf
   }
 }
 
-/** They hold names of students, so deleting student data must take them all. */
-export function dropRosterDrafts(db: Db): void {
-  db.run('DELETE FROM draft WHERE instr(key, ?) = 1', [ROSTER_DRAFT]);
-}
-
 /**
  * What is typed and names a made-up student or a practice class. To be called before the practice class is
  * removed, which takes students and classes out without `deleteStudent` or `deleteClass`.

@@ -1,6 +1,7 @@
 import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { inspect } from 'node:util';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IpcInvoke, IpcReply } from '../../../shared/ipc-contract';
 import { keepBackups } from '../../backup-schedule';
@@ -48,9 +49,13 @@ const value = async <K extends keyof IpcInvoke>(channel: K, payload?: unknown) =
 };
 const deleteAll = (backupsToo = false, passcode = PASSCODE) => ask('students:deleteAll', { passcode, backupsToo });
 const DONE = { ok: true, value: { ok: true } };
+/** What the note says a deletion that has not finished still owes, or null once it has. */
+const unfinished = (from: Vault = vault) =>
+  from.read((db) => db.get<{ value: string }>("SELECT value FROM app_value WHERE key = 'deletion-unfinished'")?.value ?? null);
 const leftOver = (...words: RegExp[]) => {
+  const inOrder = words.map((w) => w.source).join('.*');
   const message = expect.stringMatching(
-    new RegExp(`^Your student records are deleted, but .*${words.map((w) => w.source).join('.*')}.*press Delete all student data again\\.$`),
+    new RegExp(`^Your student records are deleted, but (?=.*press Delete all student data again).*${inOrder}`),
   );
   return { ok: false, message };
 };
@@ -217,6 +222,7 @@ async function fill() {
     );
     keepDraft(db, 'lab:lab', 'half a lab', time);
     keepDraft(db, 'rubric:new', 'half a rubric', time);
+    keepDraft(db, 'later-feature:1', `about ${NAME}`, time);
   }, ['task']);
   await vault.flush();
   return { classId, zeb };
@@ -252,6 +258,7 @@ describe('Delete all student data', () => {
     }
 
     expect(await deleteAll()).toEqual(DONE);
+    expect(unfinished()).toBeNull();
 
     const now = vault.read((db) => ({ about: studentRows(db), stays: whatStays(db), drafts: draftKeys(db) }));
     expect(Object.entries(now.about).filter(([, count]) => count > 0)).toEqual([]);
@@ -348,7 +355,56 @@ describe('Delete all student data', () => {
     expect(filesIn(paths.attachmentsDir)).toEqual(attachments);
     rmSync(paths.vaultFile, { recursive: true });
     renameSync(aside, paths.vaultFile);
-    expect(await deleteAll()).toEqual(DONE);
+    expect(await deleteAll(true)).toEqual(DONE);
+  });
+
+  it('does not claim that no file was deleted when a later save works', async () => {
+    await fill();
+    vi.spyOn(vault, 'flush').mockRejectedValueOnce(new Error('full'));
+    const reply = await deleteAll();
+    expect(reply).toEqual({ ok: false, message: expect.stringContaining('could not be saved') });
+    expect(JSON.stringify(reply)).not.toContain('no file');
+  });
+
+  it('logs no more than the code of what went wrong', async () => {
+    await fill();
+    const failed = Object.assign(new Error(`EACCES: /somewhere/${NAME}.tha`), { code: 'EACCES' });
+    vi.spyOn(vault, 'removeSetAside').mockRejectedValueOnce(failed);
+    vi.spyOn(vault, 'flush').mockRejectedValueOnce(failed);
+    await deleteAll();
+    vi.spyOn(backups, 'removeAll').mockRejectedValueOnce(failed);
+    await deleteAll(true);
+    const logged = inspect(vi.mocked(console.error).mock.calls);
+    expect(logged).toContain('EACCES');
+    expect(logged).not.toContain(NAME);
+  });
+
+  it('keeps old backups owed until they are deleted', async () => {
+    await fill();
+    const { backup } = await oldCopies();
+    vi.spyOn(backups, 'run').mockResolvedValueOnce({ ok: false, error: 'The disk is full.' });
+    expect(await deleteAll(true)).toEqual(leftOver(/The disk is full\./, /with Delete those backups too ticked/));
+    expect(unfinished()).toBe('backups');
+    // With the box left unticked, she is not told that all is done.
+    expect(await deleteAll()).toEqual(leftOver(/may still hold student data/, /with Delete those backups too ticked/));
+    expect(unfinished()).toBe('backups');
+    expect(await deleteAll(true)).toEqual(DONE);
+    expect(existsSync(backup)).toBe(false);
+    expect(unfinished()).toBeNull();
+  });
+
+  it('notes what is owed with the rows, so that it is there after a quit that cut it short', async () => {
+    const app = quitting(1000);
+    await fill();
+    vi.spyOn(backups, 'removeAll').mockReturnValue(new Promise(() => {}));
+    void deleteAll(true);
+    await vi.waitFor(() => expect(backups.removeAll).toHaveBeenCalled(), { timeout: 5000 });
+    app.ask();
+    await vi.waitFor(() => expect(app.quit).toHaveBeenCalled(), { timeout: 5000 });
+    const next = new Vault(paths, { kdf: { name: 'scrypt', N: 1024, r: 8, p: 1 } });
+    await next.unlock(PASSCODE);
+    expect(unfinished(next)).toBe('backups');
+    await next.lock();
   });
 
   it('keeps the old backups when no new one can be made', async () => {
@@ -410,6 +466,9 @@ describe('Delete all student data', () => {
     expect(ownCopies()).toEqual([]);
     expect(filesIn(paths.attachmentsDir)).toEqual([]);
     expect(filesIn(backupDir).filter((file) => file.endsWith('.thdb'))).toHaveLength(1);
+    // The note could not be cleared behind the lock, and goes at the next unlock.
+    await vault.unlock(PASSCODE);
+    expect(unfinished()).toBeNull();
   });
 
   it('holds a quit until it has ended', async () => {
