@@ -80,6 +80,10 @@ test('a rubric from Claude is approved and used for an assignment on a practice 
   await button(page, 'Create assignment').click();
   await page.getByRole('listitem', { name: 'Membrane model' }).getByRole('link', { name: /0 of \d+ scored/ }).click();
   await expect(page.getByText(FIRST).first()).toBeVisible();
+  // The third key for each of the six criteria: 6 points of 8 and 3 of 4, which is 30 of 40.
+  await expect(page.locator('.grade-score-row[aria-current]')).toBeFocused();
+  for (let i = 0; i < 6; i++) await page.keyboard.press('3');
+  await expect(page.getByText('75%').first()).toBeVisible();
 
   const [{ id: rubricId }] = (await theirs(page)) as [Rubric];
   await invoke(page, 'rubrics:delete', { id: rubricId });

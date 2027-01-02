@@ -9,7 +9,7 @@ import type { Lab, LabSummary } from '../src/shared/contract/labs';
 import { sampleResult } from '../src/main/handoff/fixtures';
 import { requestSchema, resultFileName } from '../src/main/handoff/formats';
 import { BIG_LAB, BIG_LAB_NOTE } from './drafts-big-lab';
-import { completeFirstRun, expect, goTo, lastPdfText, test } from './fixtures';
+import { completeFirstRun, expect, goTo, lastPdfText, mainWindow, test } from './fixtures';
 
 const PASSCODE = 'correct horse';
 const CHECKER = path.resolve(__dirname, '../skill/teachers-helper/scripts/check_result.py');
@@ -60,7 +60,7 @@ async function openDraft(page: Page, documentsDir: string, lab = BIG_LAB): Promi
 
 /** As small as the app lets her make it. */
 async function makeSmallest(app: ElectronApplication, page: Page): Promise<void> {
-  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setSize(100, 100));
+  await (await mainWindow(app)).evaluate((win) => win.setSize(100, 100));
   await expect.poll(() => page.evaluate(() => window.innerWidth)).toBeLessThanOrEqual(800);
 }
 

@@ -37,7 +37,9 @@ function missing(content: unknown): string | null {
       if (!(typeof points === 'number' && points >= 0 && points <= MOST.points)) {
         return `The points in ${of} must be numbers from 0 to ${MOST.points}.`;
       }
-      if (!Number.isInteger(points)) return `The points of ${level} in ${of} must be a whole number.`;
+      if (!Number.isInteger(points)) {
+        return `The points of ${level} in ${of} must be a whole number here. You can set half points under Rubrics once it is approved.`;
+      }
       if (!textOf(description)) return `Describe ${level} of ${of}.`;
       if (textOf(description).length > MOST.description) {
         return tooLong(`The description of ${level} in ${of}`, MOST.description);

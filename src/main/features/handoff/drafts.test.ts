@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Ask, Draft } from '../../../shared/contract/handoff';
 import { generateRecoveryCode } from '../../crypto/recovery-code';
 import { total } from '../../../shared/grading/percent';
-import type { RubricDraft } from '../../../shared/draft-formats';
+import { rubricDraftSchema, type RubricDraft } from '../../../shared/draft-formats';
 import { sampleLab, sampleResult } from '../../handoff/fixtures';
 import { labDraftJob } from '../../handoff/lab-draft';
 import { sampleAnswer, sampleRequests } from '../../handoff/samples';
@@ -18,6 +18,7 @@ import type { FeatureContext } from '../context';
 import { getRubric, listRubrics } from '../grading/rubrics';
 import { addClaudeLab, getLab, listLabs } from '../labs/labs';
 import { makeApprove, type Approver } from './approve';
+import { rubricApprover } from './approve-rubric';
 import { addDraft, addJob, decideDraft, getDraft, listBatches, makeBatch, markJob, newJobId, saveDraft, jobOfDraft } from './store';
 import { registerHandoff, type HandoffParts } from '.';
 
@@ -257,6 +258,55 @@ describe('a rubric', () => {
     expect(percent([2, 3, 2, 1, 2, 1])).toEqual({ points: 16, outOf: 40, percent: 40 }); // 3+0+1+6+3+3
   });
 
+  it('counts a changed weight', async () => {
+    const id = receiveRubric();
+    const content = output();
+    content.criteria[0]!.weight = 2;
+    await save(id, content);
+    const rubric = await approved(id);
+    const levels = [2, 0, 0, 0, 0, 0];
+    const chosen = Object.fromEntries(rubric.criteria.map((c, i) => [c.id, c.levels[levels[i]!]!.id]));
+    expect(total(rubric.criteria, chosen)).toEqual({ points: 38, outOf: 48, percent: 79.2 }); // 2×3+8+4+8+8+4
+  });
+
+  it('has the limits of the draft format, each of them and one beyond it', () => {
+    const { missing } = rubricApprover({} as HandoffParts);
+    const level = { points: 1, description: 'Done.' };
+    const criterion = { name: 'Model', weight: 1, levels: [level, level], basis: '' };
+    /** `criteria` and `levels` say how many there are. */
+    interface Change { title?: string; criteria?: number; levels?: number; name?: string; weight?: number; points?: number; description?: string }
+    const of = (change: Change) => {
+      const { title = 'Cell model', criteria = 1, levels = 2, name = criterion.name, weight = 1 } = change;
+      const { points = level.points, description = level.description } = change;
+      const its = Array.from({ length: levels }, () => ({ points, description }));
+      return { title, criteria: Array.from({ length: criteria }, () => ({ name, weight, levels: its, basis: '' })) };
+    };
+    const x = (length: number) => 'x'.repeat(length);
+    for (const [at, beyond] of [
+      [{ title: x(1) }, { title: '' }],
+      [{ title: x(200) }, { title: x(201) }],
+      [{ criteria: 1 }, { criteria: 0 }],
+      [{ criteria: 12 }, { criteria: 13 }],
+      [{ name: x(1) }, { name: '' }],
+      [{ name: x(200) }, { name: x(201) }],
+      [{ weight: 0.001 }, { weight: 0 }],
+      [{ weight: 10 }, { weight: 10.001 }],
+      [{ levels: 2 }, { levels: 1 }],
+      [{ levels: 6 }, { levels: 7 }],
+      [{ points: 0 }, { points: -1 }],
+      [{ points: 100 }, { points: 101 }],
+      [{ points: 2 }, { points: 2.5 }],
+      [{ description: x(1) }, { description: '' }],
+      [{ description: x(1000) }, { description: x(1001) }],
+    ] as [Change, Change][]) {
+      expect([rubricDraftSchema.safeParse(of(at)).success, missing!(of(at))], JSON.stringify(at)).toEqual([true, null]);
+      expect([rubricDraftSchema.safeParse(of(beyond)).success, missing!(of(beyond))], JSON.stringify(beyond)).toEqual([
+        false,
+        expect.any(String),
+      ]);
+    }
+  });
+
   it('has its levels from most to fewest points, whatever their order was', async () => {
     const id = receiveRubric();
     const content = output();
@@ -296,7 +346,7 @@ describe('a rubric', () => {
       [broken((r) => (r.criteria[2].weight = 'abc')), 'The weight of criterion 3 must be a number above 0, up to 10.'],
       [broken((r) => (r.criteria[0].levels[1].points = 'abc')), 'The points in criterion 1 must be numbers from 0 to 100.'],
       [broken((r) => (r.criteria[0].levels[1].points = 101)), 'The points in criterion 1 must be numbers from 0 to 100.'],
-      [broken((r) => (r.criteria[0].levels[1].points = 2.5)), 'The points of level 2 in criterion 1 must be a whole number.'],
+      [broken((r) => (r.criteria[0].levels[1].points = 2.5)), 'The points of level 2 in criterion 1 must be a whole number here. You can set half points under Rubrics once it is approved.'],
       [broken((r) => (r.criteria[0].levels[2].description = '  ')), 'Describe level 3 of criterion 1.'],
       [
         broken((r) => (r.criteria[0].levels[2].description = 'x'.repeat(1001))),
