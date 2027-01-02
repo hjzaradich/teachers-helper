@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent, type MouseEvent } from 'react';
+import { useRef, useState, type FormEvent, type MouseEvent, type RefObject } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import type { ClassInfo, PeopleInvoke, RosterEntry, RosterStudent } from '../../../../shared/contract/people';
 import { sortNameOf } from '../../../../shared/people/names';
@@ -57,13 +57,14 @@ function ClassContent({ info, students, former }: ClassDetail) {
 }
 
 /** Puts the focus back on the button that opened a form or question, once that is gone. */
-function useReturnFocus() {
+function useReturnFocus(otherwise?: RefObject<HTMLButtonElement | null>) {
+  // Null for a form that was open from the start, as one that is restored is.
   const opener = useRef<HTMLButtonElement | null>(null);
   return {
     from: (event: MouseEvent<HTMLButtonElement>) => {
       opener.current = event.currentTarget;
     },
-    back: () => requestAnimationFrame(() => opener.current?.focus()),
+    back: () => requestAnimationFrame(() => (opener.current ?? otherwise?.current)?.focus()),
   };
 }
 
@@ -190,7 +191,8 @@ function Students({ classId, practice, students }: { classId: string; practice: 
   const [chosen, setChosen] = useState<boolean | null>(null);
   const unsaved = useQuery('classes:getDraft', { classId }, []);
   const adding = chosen ?? !!unsaved.data;
-  const focus = useReturnFocus();
+  const addButton = useRef<HTMLButtonElement>(null);
+  const focus = useReturnFocus(addButton);
   const heading = useRef<HTMLHeadingElement>(null);
   const close = () => {
     setChosen(false);
@@ -204,6 +206,7 @@ function Students({ classId, practice, students }: { classId: string; practice: 
         </h2>
         <button
           type="button"
+          ref={addButton}
           onClick={(event) => {
             focus.from(event);
             setChosen(true);

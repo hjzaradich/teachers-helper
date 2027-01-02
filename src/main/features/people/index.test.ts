@@ -4,11 +4,13 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IpcInvoke, IpcReply } from '../../../shared/ipc-contract';
 import { configureIpc } from '../../ipc/register';
+import { keepDraft } from '../../repos/drafts';
 import { resolvePaths } from '../../paths';
 import type { PrintDoc } from '../../printing/printer';
 import { Vault } from '../../vault/vault';
 import type { FeatureContext } from '../context';
 import { registerPeople } from '.';
+import { dropFormDrafts } from './form-drafts';
 
 type Listener = (event: unknown, payload: unknown) => Promise<unknown>;
 const { listeners } = vi.hoisted(() => ({ listeners: new Map<string, Listener>() }));
@@ -197,5 +199,68 @@ describe('notes and contacts', () => {
     expect(await ask('contacts:undoDelete', { id: 'none' })).toEqual({
       ok: false, message: 'It is too late to undo. The contact stays deleted.',
     });
+  });
+});
+
+describe('drafts of short forms', () => {
+  let student: string;
+  beforeEach(async () => {
+    await makeClass();
+    student = await onlyStudent();
+  });
+
+  const fields = { topic: 'Goggles' };
+  const keep = (form: string, studentId: string | null) => value('people:setDraft', { form, studentId, fields });
+  const kept = (form: string, studentId: string | null) => value('people:getDraft', { form, studentId });
+  const draftKeys = () => vault.read((db) => db.all<{ key: string }>('SELECT key FROM draft').map((d) => d.key));
+
+  it('keeps one for each form and student, until it is dropped', async () => {
+    await keep('contact', student);
+    await keep('tag', null);
+    expect(await kept('contact', student)).toEqual(fields);
+    expect(await kept('tag', null)).toEqual(fields);
+    expect(await kept('task', student)).toBeNull();
+    await value('people:setDraft', { form: 'contact', studentId: student, fields: null });
+    expect(await kept('contact', student)).toBeNull();
+  });
+
+  it('keeps nothing for a student who is not there', async () => {
+    await keep('task', 'nobody');
+    expect(draftKeys()).toEqual([]);
+  });
+
+  it('refuses too many fields, or a field far too long', async () => {
+    const set = (given: Record<string, string>) =>
+      ask('people:setDraft', { form: 'tag', studentId: null, fields: given });
+    expect((await set(Object.fromEntries([...'abcdefghi'].map((k) => [k, ''])))).ok).toBe(false);
+    expect((await set({ name: 'a'.repeat(10_001) })).ok).toBe(false);
+    expect(draftKeys()).toEqual([]);
+  });
+
+  it('goes with its student', async () => {
+    await keep('contact', student);
+    await value('students:delete', { id: student });
+    expect(draftKeys()).toEqual([]);
+  });
+
+  it('can all be cleared at once, and nothing else with them', async () => {
+    await keep('contact', student);
+    await keep('tag', null);
+    vault.write((db) => keepDraft(db, 'lab:1', '{}', new Date()), ['draft']);
+    vault.write(dropFormDrafts, ['draft']);
+    expect(draftKeys()).toEqual(['lab:1']);
+  });
+
+  it('goes with the practice class, and so do names typed for a practice class', async () => {
+    vault.write((db) => {
+      db.run("INSERT INTO class(id, name, position, practice, created_at) VALUES('pc', 'Practice 1', 9, 1, '')");
+      db.run("INSERT INTO student(id, code, name, sort_name, practice, created_at) VALUES('ps', 'PPPP', 'Bo Lind', '', 1, '')");
+      keepDraft(db, 'roster:pc', '{}', new Date());
+      keepDraft(db, 'roster:new', '{}', new Date());
+    }, ['draft']);
+    await keep('contact', 'ps');
+    await keep('task', student);
+    await value('practice:remove');
+    expect(draftKeys().sort()).toEqual([`people:task:${student}`, 'roster:new']);
   });
 });

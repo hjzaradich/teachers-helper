@@ -11,6 +11,8 @@ const timeline = (page: Page) => page.getByRole('list', { name: 'Timeline' });
 const entries = (page: Page) => timeline(page).locator(':scope > li');
 const entry = (page: Page, text: string) => entries(page).filter({ hasText: text });
 const undo = (page: Page) => button(page, 'Undo');
+/** The Undo of one of the things just done. */
+const undoOf = (page: Page, done: string) => page.locator('.people-undo').filter({ hasText: done }).getByRole('button');
 
 const invoke = (page: Page, channel: string, req?: unknown): Promise<any> =>
   page.evaluate(([name, payload]) => (window as any).th.invoke(name, payload), [channel, req] as const);
@@ -122,13 +124,13 @@ test('notes are added, undone, edited, deleted, filtered and kept in order', asy
 
   await entry(page, 'Asked about diffusion').getByRole('button', { name: 'Delete' }).click();
   await expect(entries(page)).toHaveCount(1);
-  await expect(undo(page)).toBeFocused();
-  await undo(page).click();
+  await expect(undoOf(page, 'Note deleted.')).toBeFocused();
+  await undoOf(page, 'Note deleted.').click();
   await expect(entries(page)).toHaveText([/Labelled both axes/, /Participation.*Asked about diffusion/]);
 
   // Undo goes away after five seconds.
   await entry(page, 'Labelled both axes').getByRole('button', { name: 'Delete' }).click();
-  await expect(undo(page)).toBeVisible();
+  await expect(undoOf(page, 'Note deleted.')).toBeVisible();
   await expect(undo(page)).toHaveCount(0, { timeout: 7000 });
   await expect(entries(page)).toHaveCount(1);
 
@@ -147,48 +149,75 @@ test('notes are added, undone, edited, deleted, filtered and kept in order', asy
 
   await failWith(app, 'notes:undoDelete', 'It is too late to undo. The note stays deleted.');
   await entry(page, 'Asked about diffusion').getByRole('button', { name: 'Delete' }).click();
-  await undo(page).click();
+  await undoOf(page, 'Note deleted.').click();
   await expect(page.getByRole('alert')).toHaveText('It is too late to undo. The note stays deleted.');
 });
 
-test('a family contact is kept as it is typed, edited and undone', async ({ launchApp }) => {
+test('a family contact is kept as it is typed, and made only when it is saved', async ({ launchApp }) => {
   const ctx = await launchApp();
   await completeFirstRun(ctx, 'correct horse');
   const { app, page } = ctx;
   await setNow(app, '2027-01-08T15:00');
   const { ana } = await withStudent(page);
-  const contacts = async () =>
-    (await invoke(page, 'students:timeline', { id: ana })).filter((e: any) => e.kind === 'contact').map((e: any) => e.contact);
+  const draft = () => invoke(page, 'people:getDraft', { form: 'contact', studentId: ana });
 
   await button(page, 'Add family contact').click();
   await button(page, 'Save contact').click();
   await expect(page.getByRole('alert')).toHaveText('Say what it was about.');
   await page.getByLabel('How').selectOption('phone');
-  await page.getByLabel('What it was about').fill('Missing goggles');
   await page.getByLabel('Outcome').fill('Will bring them Monday');
-  await expect.poll(contacts).toMatchObject([{ topic: 'Missing goggles', outcome: 'Will bring them Monday' }]);
-  await button(page, 'Save contact').click();
-  await expect(entries(page)).toHaveCount(1);
-  await expect(entry(page, 'Missing goggles')).toContainText('Phone');
-  await expect(entry(page, 'Missing goggles')).toContainText('Jan 8, 2027');
+  await page.getByLabel('Day', { exact: true }).fill('2027-01-07');
+  await expect(page.getByLabel('Outcome')).toHaveAttribute('maxlength', '5000');
 
-  await entry(page, 'Missing goggles').getByRole('button', { name: 'Edit' }).click();
+  // No topic yet, and the app locks.
+  await button(page, 'Lock').click();
+  await unlock(page, 'correct horse');
+  await open(page, ana);
+  await expect(page.getByLabel('How')).toHaveValue('phone');
+  await expect(page.getByLabel('Outcome')).toHaveValue('Will bring them Monday');
+  await expect(page.getByLabel('Day', { exact: true })).toHaveValue('2027-01-07');
+  await expect(entries(page)).toHaveCount(0);
+
+  await page.getByLabel('What it was about').fill('Missing goggles');
+  await expect.poll(draft).toMatchObject({ topic: 'Missing goggles' });
+  await expect(entries(page)).toHaveCount(0);
+  await button(page, 'Save contact').click();
+  await expect(entry(page, 'Missing goggles')).toContainText('Phone');
+  await expect(entry(page, 'Missing goggles')).toContainText('Jan 7, 2027');
+  expect(await draft()).toBeNull();
+  await undoOf(page, 'Contact added.').click();
+  await expect(entries(page)).toHaveCount(0);
+
+  await button(page, 'Add family contact').click();
+  await page.getByLabel('What it was about').fill('Homework');
+  await button(page, 'Save contact').click();
+  await entry(page, 'Homework').getByRole('button', { name: 'Edit' }).click();
   await page.getByLabel('Day', { exact: true }).fill('2027-01-05');
   await button(page, 'Done').click();
-  await expect(entry(page, 'Missing goggles')).toContainText('Jan 5, 2027');
-
-  await entry(page, 'Missing goggles').getByRole('button', { name: 'Delete' }).click();
+  await expect(entry(page, 'Homework')).toContainText('Jan 5, 2027');
+  await entry(page, 'Homework').getByRole('button', { name: 'Delete' }).click();
   await expect(entries(page)).toHaveCount(0);
-  await undo(page).click();
-  await expect(entry(page, 'Missing goggles')).toBeVisible();
+  await undoOf(page, 'Contact deleted.').click();
+  await expect(entry(page, 'Homework')).toBeVisible();
 
   await button(page, 'Add family contact').click();
   await page.getByLabel('What it was about').fill('Started by mistake');
-  await expect.poll(async () => (await contacts()).length).toBe(2);
   await button(page, 'Cancel').click();
   await button(page, 'Discard').click();
+  await expect(page.getByLabel('What it was about')).toHaveCount(0);
+  expect(await draft()).toBeNull();
   await expect(entries(page)).toHaveCount(1);
-  expect((await contacts()).length).toBe(1);
+
+  // A discard that fails says so, and the form stays.
+  await button(page, 'Add family contact').click();
+  await page.getByLabel('What it was about').fill('Lab fee');
+  const asked = await failCounting(app, 'people:setDraft');
+  await button(page, 'Cancel').click();
+  await button(page, 'Discard').click();
+  await expect(page.getByRole('alert')).toHaveText('Something went wrong. Try again.');
+  expect(await asked()).toBe(1);
+  await page.getByLabel('What it was about').fill('Lab fee due');
+  await expect.poll(asked).toBe(2);
 });
 
 test('the page edits the student, adds a task, links the sheet and deletes', async ({ launchApp }) => {
@@ -203,7 +232,7 @@ test('the page edits the student, adds a task, links the sheet and deletes', asy
   await expect(page.getByLabel('Sorted by (last name first)')).toHaveValue('Vale, Ana Ruiz');
   await page.getByLabel('Preferred name').fill('Annie');
   await page.getByLabel('Pronunciation').fill('AH-nah');
-  await button(page, 'Save details').click();
+  await button(page, 'Done').click();
   await expect(heading(page, 'Ana Ruiz Vale')).toBeVisible();
   await expect(page.getByText('Goes by Annie')).toBeVisible();
   await expect(page.getByText('Said: AH-nah')).toBeVisible();
@@ -275,7 +304,7 @@ test('tags are added, renamed and deleted in Settings', async ({ launchApp }) =>
   await button(page, 'Change Curiosity').click();
   await page.getByLabel('Name of the tag').fill('Questions');
   await tags.last().getByLabel('Tone').selectOption({ label: 'A worry' });
-  await button(page, 'Save tag').click();
+  await button(page, 'Done').click();
   await expect(tags.last()).toContainText('Questions');
   await expect(tags.last()).toContainText('A worry');
 
@@ -295,4 +324,159 @@ test('a task about a student leads to their page from Today', async ({ launchApp
   await goTo(page, 'Today');
   await page.getByRole('link', { name: 'Ana Ruiz', exact: true }).click();
   await expect(heading(page, 'Ana Ruiz')).toBeVisible();
+});
+
+/** Makes a channel fail, and counts how often it is asked from then on. */
+async function failCounting(app: ElectronApplication, channel: string): Promise<() => Promise<number>> {
+  await app.evaluate(({ ipcMain }, name) => {
+    const asked = ((globalThis as any).asked ??= {});
+    asked[name] = 0;
+    ipcMain.removeHandler(name);
+    ipcMain.handle(name, () => {
+      asked[name]++;
+      return { ok: false, message: 'Something went wrong. Try again.' };
+    });
+  }, channel);
+  return () => app.evaluate((_, name) => (globalThis as any).asked[name] as number, channel);
+}
+
+const lockWhenIdle = async (ctx: { app: ElectronApplication; page: Page }) => {
+  await setIdleSeconds(ctx.app, 901);
+  await expect(ctx.page.getByRole('heading', { name: "Teacher's Helper is locked" })).toBeVisible({ timeout: 5000 });
+  await setIdleSeconds(ctx.app, 0);
+  await unlock(ctx.page, 'correct horse');
+};
+
+test('an edit of a note survives a lock, and Cancel brings back what it said', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  await completeFirstRun(ctx, 'correct horse');
+  const { page } = ctx;
+  const { ana } = await withStudent(page);
+  await addNote(page, 'Asked a sharp question');
+  const said = async () => (await lastNotes(page, ana))[0]!.text;
+  const edit = () => entries(page).first().getByRole('button', { name: 'Edit' }).click();
+
+  await edit();
+  await expect(noteField(page)).toHaveAttribute('maxlength', '5000');
+  await noteField(page).fill('Asked about diffusion');
+  await expect.poll(said).toBe('Asked about diffusion');
+  await lockWhenIdle(ctx);
+  await open(page, ana);
+  await expect(entries(page)).toHaveText([/Asked about diffusion/]);
+
+  // Clearing the field and pausing saves what is left on the way.
+  await edit();
+  await noteField(page).fill('Ask');
+  await expect.poll(said).toBe('Ask');
+  await noteField(page).fill('');
+  await button(page, 'Cancel').click();
+  await expect(entries(page)).toHaveText([/Asked about diffusion/]);
+  await page.waitForTimeout(1000);
+  expect(await said()).toBe('Asked about diffusion');
+
+  await edit();
+  await noteField(page).fill('Something else');
+  await page.keyboard.press('Escape');
+  await expect(entries(page)).toHaveText([/Asked about diffusion/]);
+});
+
+test('two things undone in turn can both be taken back, and a digit chooses from a tag button', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  await completeFirstRun(ctx, 'correct horse');
+  const { page } = ctx;
+  await withStudent(page);
+  await addNote(page, 'First note');
+  await addNote(page, 'Second note');
+  for (const text of ['First note', 'Second note']) {
+    await entry(page, text).getByRole('button', { name: 'Delete' }).click();
+    await expect(entry(page, text)).toHaveCount(0);
+  }
+  const deleted = page.locator('.people-undo').filter({ hasText: 'Note deleted.' }).getByRole('button');
+  await expect(deleted).toHaveCount(2);
+  await deleted.first().click();
+  await expect(entries(page)).toHaveCount(1);
+  await deleted.click();
+  await expect(entries(page)).toHaveCount(2);
+
+  await button(page, 'Add note').click();
+  await tag(page, 'Praise').focus();
+  await page.keyboard.press('2');
+  await expect(tag(page, 'Participation')).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('details and tag names are saved as typed, and an empty name is not', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  await completeFirstRun(ctx, 'correct horse');
+  const { page } = ctx;
+  const { ana } = await withStudent(page);
+  const student = () => invoke(page, 'students:get', { id: ana });
+
+  await button(page, 'Edit details').click();
+  await page.getByLabel('Name', { exact: true }).fill('Ana Vale');
+  await expect.poll(student).toMatchObject({ name: 'Ana Vale', sortName: 'Vale, Ana' });
+  await page.getByLabel('Name', { exact: true }).fill('');
+  await expect(page.getByText('Type a name. An empty name is not saved.')).toBeVisible();
+  await page.getByLabel('Preferred name').fill('Annie');
+  await expect.poll(student).toMatchObject({ name: 'Ana Ruiz', preferredName: 'Annie' });
+  await page.getByLabel('Name', { exact: true }).fill('Ana Bell');
+  await expect.poll(student).toMatchObject({ name: 'Ana Bell' });
+  await lockWhenIdle(ctx);
+  await open(page, ana);
+  await expect(heading(page, 'Ana Bell')).toBeVisible();
+
+  await goTo(page, 'Settings');
+  const names = async () => (await invoke(page, 'tags:list')).map((t: { name: string }) => t.name);
+  await button(page, 'Change Praise').click();
+  await page.getByLabel('Name of the tag').fill('');
+  await expect(page.getByText('Type a name. An empty name is not saved.')).toBeVisible();
+  await page.getByLabel('Name of the tag').fill('Kudos');
+  await expect.poll(names).toContain('Kudos');
+  await page.getByLabel('Name of the tag').fill('Concern');
+  await button(page, 'Done').click();
+  await expect(page.getByRole('alert')).toHaveText('You already have a tag with that name. Type another name.');
+});
+
+test('a new task and a new tag are still there after a lock', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  await completeFirstRun(ctx, 'correct horse');
+  const { page } = ctx;
+  const { ana } = await withStudent(page);
+  const lock = async () => {
+    await button(page, 'Lock').click();
+    // Settings has a passcode field of its own, so the lock screen is waited for.
+    await expect(page.getByRole('heading', { name: "Teacher's Helper is locked" })).toBeVisible();
+    await unlock(page, 'correct horse');
+  };
+  const taskField = page.getByLabel('Task', { exact: true });
+
+  await button(page, 'Add a task').click();
+  await taskField.fill('Return the');
+  await page.getByLabel('Due date').fill('2027-02-01');
+  await goTo(page, 'Settings');
+  await page.getByLabel('New tag').fill('Curio');
+  await page.getByLabel('Tone').selectOption({ label: 'Good news' });
+  await lock();
+
+  await goTo(page, 'Settings');
+  await expect(page.getByLabel('New tag')).toHaveValue('Curio');
+  await expect(page.getByLabel('Tone')).toHaveValue('positive');
+  await button(page, 'Add tag').click();
+  await expect(page.getByLabel('New tag')).toHaveValue('');
+  await open(page, ana);
+  await expect(taskField).toHaveValue('Return the');
+  await expect(page.getByLabel('Due date')).toHaveValue('2027-02-01');
+  await button(page, 'Add task').click();
+  await expect(page.getByText('Task added. You find it on Today.')).toBeVisible();
+  await lock();
+  await open(page, ana);
+  await expect(heading(page, 'Ana Ruiz')).toBeVisible();
+  await expect(taskField).toHaveCount(0);
+
+  await button(page, 'Add a task').click();
+  await expect(taskField).toHaveValue('');
+  await taskField.fill('Not this one');
+  await button(page, 'Cancel').click();
+  expect(await invoke(page, 'people:getDraft', { form: 'task', studentId: ana })).toBeNull();
+  await goTo(page, 'Settings');
+  await expect(page.getByLabel('New tag')).toHaveValue('');
 });

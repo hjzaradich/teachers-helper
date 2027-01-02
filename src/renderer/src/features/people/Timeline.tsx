@@ -1,6 +1,6 @@
 import { useId, useState, type ReactNode } from 'react';
 import type { TimelineEntry } from '../../../../shared/contract/people';
-import { ContactForm, METHOD_WORDS } from './ContactForm';
+import { ContactEditor, METHOD_WORDS } from './ContactForm';
 import { NoteEditor } from './NoteForm';
 
 const KINDS: { kind: TimelineEntry['kind']; label: string }[] = [
@@ -88,7 +88,7 @@ function Entry({ entry, onDelete }: { entry: TimelineEntry; onDelete: TimelinePr
       return (
         <Editable
           about={['Family contact', dayWords(contact.day), contact.method && METHOD_WORDS[contact.method]]}
-          editor={(done) => <ContactForm studentId={contact.studentId} contact={contact} onDone={done} />}
+          editor={(done) => <ContactEditor contact={contact} onDone={done} />}
           onDelete={() => onDelete('contact', contact.id)}
         >
           {contact.topic}

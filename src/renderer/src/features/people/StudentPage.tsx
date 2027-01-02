@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useId, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import type { Student } from '../../../../shared/contract/people';
 import { sortNameOf } from '../../../../shared/people/names';
@@ -9,12 +9,14 @@ import { Field } from '../../components/Field';
 import { PracticeNote } from '../../components/PracticeNote';
 import { Question } from '../../components/Question';
 import { useAction } from '../../hooks/useAction';
+import { useAutoSave } from '../../hooks/useAutoSave';
 import { useQuery } from '../../hooks/useQuery';
 import { onEscape } from '../../on-escape';
 import { SamplesPanel } from '../samples/SamplesPanel';
-import { ContactForm } from './ContactForm';
+import { NewContactForm } from './ContactForm';
 import { NoteForm } from './NoteForm';
 import { Timeline } from './Timeline';
+import { useFormDraft, type Fields } from './useFormDraft';
 import './style.css';
 
 // Everything that the timeline is made from.
@@ -51,16 +53,23 @@ function StudentContent({ student }: { student: Student }) {
   const { id } = student;
   const timeline = useQuery('students:timeline', { id }, TIMELINE_TABLES);
   // Until she opens or closes it, the note form is open if a note was typed and not saved.
+  // The same goes for the other two forms.
   const unsaved = useQuery('notes:getDraft', { studentId: id }, []);
+  const unsavedContact = useQuery('people:getDraft', { form: 'contact', studentId: id }, []);
+  const unsavedTask = useQuery('people:getDraft', { form: 'task', studentId: id }, []);
   const [noting, setNoting] = useState<boolean | null>(null);
-  const [form, setForm] = useState<'contact' | 'task' | null>(null);
+  const [contacting, setContacting] = useState<boolean | null>(null);
+  const [tasking, setTasking] = useState<boolean | null>(null);
   const [taskAdded, setTaskAdded] = useState(false);
-  const [undoable, setUndoable] = useState<Undoable | null>(null);
+  const [undoables, setUndoables] = useState<Undoable[]>([]);
   const { error, run } = useAction();
   const addingNote = noting ?? !!unsaved.data;
+  const addingContact = contacting ?? !!unsavedContact.data;
+  const addingTask = tasking ?? !!unsavedTask.data;
 
   const offerUndo = (done: string, undo: () => Promise<void>) =>
-    setUndoable((last) => ({ turn: (last?.turn ?? 0) + 1, done, undo }));
+    setUndoables((last) => [...last, { turn: (last.at(-1)?.turn ?? 0) + 1, done, undo }]);
+  const gone = useCallback((turn: number) => setUndoables((last) => last.filter((each) => each.turn !== turn)), []);
   const remove = (kind: 'note' | 'contact', entryId: string) =>
     void run(async () => {
       await invoke(`${kind}s:delete`, { id: entryId });
@@ -77,14 +86,14 @@ function StudentContent({ student }: { student: Student }) {
         <button type="button" onClick={() => setNoting(true)}>
           Add note
         </button>
-        <button type="button" onClick={() => setForm('contact')}>
+        <button type="button" onClick={() => setContacting(true)}>
           Add family contact
         </button>
         <button
           type="button"
           onClick={() => {
             setTaskAdded(false);
-            setForm('task');
+            setTasking(true);
           }}
         >
           Add a task
@@ -99,36 +108,42 @@ function StudentContent({ student }: { student: Student }) {
           onSaved={(note) => offerUndo('Note saved.', () => invoke('notes:delete', { id: note.id }))}
         />
       )}
-      {form === 'contact' && (
-        <ContactForm
+      {addingContact && (
+        <NewContactForm
           studentId={id}
-          onDone={() => setForm(null)}
+          onDone={() => setContacting(false)}
           onAdded={(contactId) => offerUndo('Contact added.', () => invoke('contacts:delete', { id: contactId }))}
         />
       )}
-      {form === 'task' && (
+      {addingTask && (
         <TaskForm
           studentId={id}
           onAdded={() => {
             setTaskAdded(true);
-            setForm(null);
+            setTasking(false);
           }}
-          onCancel={() => setForm(null)}
+          onCancel={() => setTasking(false)}
         />
       )}
       <p className="help" role="status">
         {taskAdded && 'Task added. You find it on Today.'}
       </p>
-      <UndoLine
-        undoable={undoable}
-        onUndo={(taken) =>
-          void run(async () => {
-            setUndoable(null);
-            await taken.undo();
-          })
-        }
-        onGone={setUndoable}
-      />
+      {/* The element stays, so that a screen reader announces what is put in it. */}
+      <div role="status">
+        {undoables.map((undoable) => (
+          <UndoLine
+            key={undoable.turn}
+            undoable={undoable}
+            onUndo={() =>
+              void run(async () => {
+                gone(undoable.turn);
+                await undoable.undo();
+              })
+            }
+            onGone={gone}
+          />
+        ))}
+      </div>
       <ErrorText text={error ?? timeline.error} />
       {timeline.data && <Timeline entries={timeline.data} onDelete={remove} />}
     </>
@@ -136,31 +151,27 @@ function StudentContent({ student }: { student: Student }) {
 }
 
 interface UndoLineProps {
-  undoable: Undoable | null;
-  onUndo(taken: Undoable): void;
-  onGone(nothing: null): void;
+  undoable: Undoable;
+  onUndo(): void;
+  onGone(turn: number): void;
 }
 
-function UndoLine({ undoable, onUndo, onGone }: UndoLineProps) {
+/** One thing that can be taken back, for a few seconds from when it appears. */
+function UndoLine({ undoable: { turn, done }, onUndo, onGone }: UndoLineProps) {
+  const textId = useId();
   useEffect(() => {
-    if (!undoable) return;
-    const timer = setTimeout(() => onGone(null), UNDO_MS);
+    const timer = setTimeout(() => onGone(turn), UNDO_MS);
     return () => clearTimeout(timer);
-  }, [undoable, onGone]);
+  }, [turn, onGone]);
 
-  // The empty element stays, so that a screen reader announces what is put in it.
   return (
-    <div role="status">
-      {undoable && (
-        <p className="people-undo">
-          {undoable.done}{' '}
-          {/* A new button for each, so that each takes the focus from what has just gone. */}
-          <button key={undoable.turn} type="button" autoFocus onClick={() => onUndo(undoable)}>
-            Undo
-          </button>
-        </p>
-      )}
-    </div>
+    <p className="people-undo">
+      <span id={textId}>{done}</span>{' '}
+      {/* It takes the focus from what has just gone. */}
+      <button type="button" autoFocus aria-describedby={textId} onClick={onUndo}>
+        Undo
+      </button>
+    </p>
   );
 }
 
@@ -219,61 +230,129 @@ function Heading({ student }: { student: Student }) {
   );
 }
 
+const EMPTY_NAME = 'Type a name. An empty name is not saved.';
+
+/** Saved as she types. */
 function EditDetails({ student, onDone }: { student: Student; onDone(): void }) {
-  const [name, setName] = useState(student.name);
-  const [sortName, setSortName] = useState(student.sortName);
-  const [preferredName, setPreferredName] = useState(student.preferredName);
-  const [pronunciation, setPronunciation] = useState(student.pronunciation);
+  const { id, name, sortName, preferredName, pronunciation } = student;
+  // Kept while the name is empty.
+  const [opened] = useState({ name, sortName, preferredName, pronunciation });
+  const send = (next: typeof opened) =>
+    invoke('students:update', {
+      id,
+      ...next,
+      ...(!next.name.trim() && { name: opened.name, sortName: opened.sortName }),
+    });
+  const field = useAutoSave({
+    value: JSON.stringify(opened),
+    target: id,
+    save: (json) => send(JSON.parse(json) as typeof opened),
+  });
+  const typed = JSON.parse(field.text) as typeof opened;
+  const change = (next: Partial<typeof opened>) => field.setText(JSON.stringify({ ...typed, ...next }));
+  // A sort name of her own stays.
+  const typeName = (text: string) =>
+    change({ name: text, ...(typed.sortName === sortNameOf(typed.name) && { sortName: sortNameOf(text) }) });
   const { error, run } = useAction();
-  const typeName = (text: string) => {
-    setName(text);
-    // A sort name of her own stays.
-    if (sortName === sortNameOf(name)) setSortName(sortNameOf(text));
-  };
-  const save = (event: FormEvent) => {
-    event.preventDefault();
+  const done = () =>
     void run(async () => {
-      await invoke('students:update', { id: student.id, name, sortName, preferredName, pronunciation });
+      await send(typed);
       onDone();
     });
-  };
+
   return (
-    <form className="narrow-form" onSubmit={save} onKeyDown={onEscape(onDone)} noValidate>
-      <Field label="Name" type="text" maxLength={100} autoFocus value={name} onChange={typeName} />
-      <Field label="Sorted by (last name first)" type="text" maxLength={200} value={sortName} onChange={setSortName} />
-      <Field label="Preferred name" type="text" maxLength={100} value={preferredName} onChange={setPreferredName} />
-      <Field label="Pronunciation" type="text" maxLength={200} value={pronunciation} onChange={setPronunciation} />
-      <ErrorText text={error} />
+    <form
+      className="narrow-form"
+      onSubmit={(event) => {
+        event.preventDefault();
+        done();
+      }}
+      onKeyDown={onEscape(done)}
+      noValidate
+    >
+      <Field label="Name" type="text" maxLength={100} autoFocus value={typed.name} onChange={typeName} />
+      {!typed.name.trim() && <p className="help" role="status">{EMPTY_NAME}</p>}
+      <Field
+        label="Sorted by (last name first)"
+        type="text"
+        maxLength={200}
+        value={typed.sortName}
+        onChange={(value) => change({ sortName: value })}
+      />
+      <Field
+        label="Preferred name"
+        type="text"
+        maxLength={100}
+        value={typed.preferredName}
+        onChange={(value) => change({ preferredName: value })}
+      />
+      <Field
+        label="Pronunciation"
+        type="text"
+        maxLength={200}
+        value={typed.pronunciation}
+        onChange={(value) => change({ pronunciation: value })}
+      />
+      <ErrorText text={error ?? field.error} />
       <div className="actions">
-        <button type="button" onClick={onDone}>
-          Cancel
-        </button>
         <button type="submit" className="primary">
-          Save details
+          Done
         </button>
       </div>
     </form>
   );
 }
 
-function TaskForm({ studentId, onAdded, onCancel }: { studentId: string; onAdded(): void; onCancel(): void }) {
-  const [title, setTitle] = useState('');
-  const [dueDate, setDueDate] = useState('');
+interface TaskFormProps {
+  studentId: string;
+  onAdded(): void;
+  onCancel(): void;
+}
+
+function TaskForm(props: TaskFormProps) {
+  const { data, error } = useQuery('people:getDraft', { form: 'task', studentId: props.studentId }, []);
+  // The fields wait for what was kept, so that typing cannot take its place.
+  return data === undefined ? <ErrorText text={error} /> : <NewTask {...props} kept={data} />;
+}
+
+function NewTask({ studentId, onAdded, onCancel, kept }: TaskFormProps & { kept: Fields | null }) {
+  const [typed, setTyped] = useState({ title: kept?.title ?? '', dueDate: kept?.dueDate ?? '' });
+  const draft = useFormDraft('task', studentId);
   const { error, run } = useAction();
+  const change = (next: Partial<typeof typed>) => {
+    const all = { ...typed, ...next };
+    setTyped(all);
+    draft.keep(all.title || all.dueDate ? all : null);
+  };
   const save = (event: FormEvent) => {
     event.preventDefault();
     void run(async () => {
+      const { title, dueDate } = typed;
       await invoke('tasks:add', { title, dueDate: dueDate || null, link: { kind: 'student', id: studentId } });
+      await draft.drop();
       onAdded();
     });
   };
+  const cancel = () =>
+    void run(async () => {
+      await draft.drop();
+      onCancel();
+    });
+
   return (
-    <form className="narrow-form" onSubmit={save} onKeyDown={onEscape(onCancel)} noValidate>
-      <Field label="Task" type="text" maxLength={500} autoFocus value={title} onChange={setTitle} />
-      <Field label="Due date" type="date" value={dueDate} onChange={setDueDate} />
-      <ErrorText text={error} />
+    <form className="narrow-form" onSubmit={save} onKeyDown={onEscape(cancel)} noValidate>
+      <Field
+        label="Task"
+        type="text"
+        maxLength={500}
+        autoFocus
+        value={typed.title}
+        onChange={(title) => change({ title })}
+      />
+      <Field label="Due date" type="date" value={typed.dueDate} onChange={(dueDate) => change({ dueDate })} />
+      <ErrorText text={error ?? draft.error} />
       <div className="actions">
-        <button type="button" onClick={onCancel}>
+        <button type="button" onClick={cancel}>
           Cancel
         </button>
         <button type="submit" className="primary">

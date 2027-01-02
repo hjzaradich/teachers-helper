@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type FormEvent } from 'react';
+import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import type { Contact } from '../../../../shared/contract/people';
 import type { ContactMethod } from '../../../../shared/people/types';
 import { invoke } from '../../api';
@@ -7,7 +7,9 @@ import { Field } from '../../components/Field';
 import { Question } from '../../components/Question';
 import { useAction } from '../../hooks/useAction';
 import { useAutoSave } from '../../hooks/useAutoSave';
+import { useQuery } from '../../hooks/useQuery';
 import { onEscape } from '../../on-escape';
+import { useFormDraft, type Fields } from './useFormDraft';
 
 export const METHOD_WORDS: Record<ContactMethod, string> = {
   phone: 'Phone',
@@ -27,75 +29,141 @@ interface Typed {
 
 const EMPTY: Typed = { method: null, topic: '', outcome: '', day: '' };
 
-interface ContactFormProps {
+const toFields = ({ method, ...rest }: Typed): Fields => ({ method: method ?? '', ...rest });
+const fromFields = (fields: Fields | null): Typed => ({
+  ...EMPTY,
+  ...fields,
+  method: (fields?.method || null) as ContactMethod | null,
+});
+
+interface NewContactProps {
   studentId: string;
-  /** Left out for a new one. */
-  contact?: Contact;
   onDone(): void;
-  /** For a new one, once she has saved it. */
-  onAdded?(id: string): void;
+  onAdded(id: string): void;
 }
 
-/** A family contact, saved as she types it from the moment it says what it was about. */
-export function ContactForm({ studentId, contact, onDone, onAdded }: ContactFormProps) {
-  const id = useRef(contact?.id ?? null);
-  const discarded = useRef(false);
-  // One save at a time, so that a new contact has its id before the next change to it is sent.
-  const last = useRef<Promise<unknown>>(Promise.resolve());
-  const send = (typed: Typed) => {
-    const next = last.current
-      .catch(() => {})
-      .then(async () => {
-        if (discarded.current) return;
-        id.current = (await invoke('contacts:save', { id: id.current, studentId, ...typed })).id;
-      });
-    last.current = next;
-    return next;
+/** A new family contact. It is made when she saves it, and until then what she types is kept. */
+export function NewContactForm(props: NewContactProps) {
+  const { data, error } = useQuery('people:getDraft', { form: 'contact', studentId: props.studentId }, []);
+  // The fields wait for what was kept, so that typing cannot take its place.
+  return data === undefined ? <ErrorText text={error} /> : <NewContact {...props} kept={fromFields(data)} />;
+}
+
+function NewContact({ studentId, onDone, onAdded, kept }: NewContactProps & { kept: Typed }) {
+  const [typed, setTyped] = useState(kept);
+  const draft = useFormDraft('contact', studentId);
+  const [asking, setAsking] = useState(false);
+  const { error, run } = useAction();
+  const isEmpty = (each: Typed) => JSON.stringify(each) === JSON.stringify(EMPTY);
+
+  const change = (next: Typed) => {
+    setTyped(next);
+    draft.keep(isEmpty(next) ? null : toFields(next));
   };
+  const save = (event: FormEvent) => {
+    event.preventDefault();
+    void run(async () => {
+      const { id } = await invoke('contacts:save', { id: null, studentId, ...typed });
+      await draft.drop();
+      onAdded(id);
+      onDone();
+    });
+  };
+  const discard = () =>
+    void run(async () => {
+      setAsking(false);
+      await draft.drop();
+      onDone();
+    });
+  const cancel = () => (isEmpty(typed) ? discard() : setAsking(true));
+
+  return (
+    <form className="people-note" aria-label="New family contact" onSubmit={save} onKeyDown={onEscape(cancel)} noValidate>
+      <ContactFields typed={typed} onChange={change} dayHelp="Leave empty for today." />
+      <ErrorText text={error ?? draft.error} />
+      {asking && (
+        <Question
+          text="Discard this contact? What you typed is lost."
+          yes="Discard"
+          no="Keep typing"
+          onYes={discard}
+          onNo={() => setAsking(false)}
+        />
+      )}
+      <div className="actions">
+        <button type="button" onClick={cancel}>
+          Cancel
+        </button>
+        <button type="submit" className="primary">
+          Save contact
+        </button>
+      </div>
+    </form>
+  );
+}
+
+/** Changes a contact that is there. Each change is saved as it is typed. */
+export function ContactEditor({ contact, onDone }: { contact: Contact; onDone(): void }) {
+  const { id, studentId } = contact;
+  const send = (typed: Typed) => invoke('contacts:save', { id, studentId, ...typed });
   const field = useAutoSave({
-    value: JSON.stringify(
-      contact ? { method: contact.method, topic: contact.topic, outcome: contact.outcome, day: contact.day } : EMPTY,
-    ),
-    target: contact?.id ?? studentId,
+    value: JSON.stringify({
+      method: contact.method,
+      topic: contact.topic,
+      outcome: contact.outcome,
+      day: contact.day,
+    }),
+    target: id,
+    // Without a topic, as while she types a new one, the contact stays as it was.
     save: (json) => {
       const typed = JSON.parse(json) as Typed;
       return typed.topic.trim() ? send(typed) : Promise.resolve();
     },
   });
   const typed = JSON.parse(field.text) as Typed;
-  const change = (next: Partial<Typed>) => field.setText(JSON.stringify({ ...typed, ...next }));
-  const [asking, setAsking] = useState(false);
   const { error, run } = useAction();
-  const methodId = useId();
-  const outcomeId = useId();
 
-  const save = (event?: FormEvent) => {
-    event?.preventDefault();
+  const done = () =>
     void run(async () => {
       await send(typed);
-      if (!contact) onAdded?.(id.current!);
       onDone();
     });
-  };
-  const discard = () =>
-    void run(async () => {
-      discarded.current = true;
-      await last.current.catch(() => {});
-      if (id.current) await invoke('contacts:delete', { id: id.current });
-      onDone();
-    });
-  const cancel = () => (JSON.stringify(typed) === JSON.stringify(EMPTY) ? discard() : setAsking(true));
-  // Closing an edit keeps it. Without a topic, the contact stays as it was.
-  const close = () => (typed.topic.trim() ? save() : onDone());
 
   return (
     <form
       className="people-note"
-      aria-label={contact ? 'Edit family contact' : 'New family contact'}
-      onSubmit={save}
-      onKeyDown={onEscape(contact ? close : cancel)}
+      aria-label="Edit family contact"
+      onSubmit={(event) => {
+        event.preventDefault();
+        done();
+      }}
+      onKeyDown={onEscape(() => (typed.topic.trim() ? done() : onDone()))}
       noValidate
     >
+      <ContactFields typed={typed} onChange={(next) => field.setText(JSON.stringify(next))} />
+      <ErrorText text={error ?? field.error} />
+      <div className="actions">
+        <button type="submit" className="primary">
+          Done
+        </button>
+      </div>
+    </form>
+  );
+}
+
+interface ContactFieldsProps {
+  typed: Typed;
+  onChange(next: Typed): void;
+  dayHelp?: string;
+}
+
+// The limits are those of the main process, which counts in characters and so never refuses what fits here.
+function ContactFields({ typed, onChange, dayHelp }: ContactFieldsProps): ReactNode {
+  const methodId = useId();
+  const outcomeId = useId();
+  const change = (next: Partial<Typed>) => onChange({ ...typed, ...next });
+  return (
+    <>
       <div className="field">
         <label htmlFor={methodId}>How</label>
         <select
@@ -121,35 +189,15 @@ export function ContactForm({ studentId, contact, onDone, onAdded }: ContactForm
       />
       <div className="field">
         <label htmlFor={outcomeId}>Outcome</label>
-        <textarea id={outcomeId} rows={2} value={typed.outcome} onChange={(event) => change({ outcome: event.target.value })} />
-      </div>
-      <Field
-        label="Day"
-        type="date"
-        help={contact ? undefined : 'Leave empty for today.'}
-        value={typed.day}
-        onChange={(day) => change({ day })}
-      />
-      <ErrorText text={error ?? field.error} />
-      {asking && (
-        <Question
-          text="Discard this contact? What you typed is lost."
-          yes="Discard"
-          no="Keep typing"
-          onYes={discard}
-          onNo={() => setAsking(false)}
+        <textarea
+          id={outcomeId}
+          rows={2}
+          maxLength={5000}
+          value={typed.outcome}
+          onChange={(event) => change({ outcome: event.target.value })}
         />
-      )}
-      <div className="actions">
-        {!contact && (
-          <button type="button" onClick={cancel}>
-            Cancel
-          </button>
-        )}
-        <button type="submit" className="primary">
-          {contact ? 'Done' : 'Save contact'}
-        </button>
       </div>
-    </form>
+      <Field label="Day" type="date" help={dayHelp} value={typed.day} onChange={(day) => change({ day })} />
+    </>
   );
 }

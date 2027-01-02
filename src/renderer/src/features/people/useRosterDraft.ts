@@ -40,7 +40,10 @@ export function useRosterDraft(classId: string | null) {
     },
     discard: () => {
       held.current = true;
-      return send(null);
+      return send(null).catch((thrown: unknown) => {
+        held.current = false; // the form stays, and what is typed in it is kept again
+        throw thrown;
+      });
     },
   };
 }

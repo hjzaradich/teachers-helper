@@ -144,6 +144,17 @@ export function dropRosterDrafts(db: Db): void {
   db.run('DELETE FROM draft WHERE instr(key, ?) = 1', [ROSTER_DRAFT]);
 }
 
+/**
+ * What is typed and names a made-up student or a practice class. To be called before the practice class is
+ * removed, which takes students and classes out without `deleteStudent` or `deleteClass`.
+ */
+export function dropPracticeDrafts(db: Db): void {
+  for (const { id } of db.all<{ id: string }>('SELECT id FROM student WHERE practice')) {
+    db.run('DELETE FROM draft WHERE instr(key, ?) > 0', [id]);
+  }
+  for (const { id } of db.all<{ id: string }>('SELECT id FROM class WHERE practice')) dropDraft(db, rosterDraftKey(id));
+}
+
 /** A class of her own. The practice classes are loaded elsewhere, and need no confirmation. */
 export function createClass(
   db: Db,

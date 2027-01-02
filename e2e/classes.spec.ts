@@ -252,6 +252,49 @@ test('what is typed into a roster is still there after a lock', async ({ launchA
   await expect(page.getByText('You have a new class that is not saved yet.')).toHaveCount(0);
 });
 
+test('a restored add-students form gives back the focus, and is still kept after a discard fails', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  const { app, page } = ctx;
+  await completeFirstRun(ctx, 'correct horse');
+  const open = async () => {
+    await goTo(page, 'Classes');
+    await page.getByRole('link', { name: 'Period 1', exact: true }).click();
+  };
+  const startAdding = async () => {
+    await button(page, 'Add students').click();
+    await paste(page).fill('Sam Le');
+    await button(page, 'Lock').click();
+    await unlock(page, 'correct horse');
+    await open();
+    await expect(paste(page)).toHaveValue('Sam Le');
+  };
+  await newClass(page, 'Period 1', 'Ana Ruiz', { first: true });
+  await save(page, 'Period 1');
+
+  await startAdding();
+  await button(page, 'Cancel').click();
+  await button(page, 'Discard').click();
+  await expect(button(page, 'Add students')).toBeFocused();
+
+  await startAdding();
+  // From here on a draft is refused, and it is counted how often one is sent.
+  await app.evaluate(({ ipcMain }) => {
+    (globalThis as any).draftsSent = 0;
+    ipcMain.removeHandler('classes:setDraft');
+    ipcMain.handle('classes:setDraft', () => {
+      (globalThis as any).draftsSent++;
+      return { ok: false, message: 'Something went wrong. Try again.' };
+    });
+  });
+  const sent = () => app.evaluate(() => (globalThis as any).draftsSent as number);
+  await button(page, 'Cancel').click();
+  await button(page, 'Discard').click();
+  await expect(page.getByRole('alert')).toHaveText('Something went wrong. Try again.');
+  expect(await sent()).toBe(1);
+  await paste(page).fill('Sam Lee');
+  await expect.poll(sent).toBe(2);
+});
+
 test('the code list puts names beside codes', async ({ launchApp }) => {
   const ctx = await launchApp();
   const { app, page } = ctx;

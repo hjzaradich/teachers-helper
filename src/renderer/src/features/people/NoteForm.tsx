@@ -104,8 +104,10 @@ function NewNote({ studentId, source, onDone, onSaved, kept }: NoteFormProps & {
 
 /** Changes a note that is there. Each change is saved as it is typed. */
 export function NoteEditor({ note, onDone }: { note: Note; onDone(): void }) {
+  // What it said when she began, for Cancel.
+  const [before] = useState<Typed>({ text: note.text, tagId: note.tag?.id ?? null });
   const field = useAutoSave({
-    value: JSON.stringify({ text: note.text, tagId: note.tag?.id ?? null }),
+    value: JSON.stringify(before),
     target: note.id,
     // While the field is empty, as when she starts over, the note keeps what it said.
     save: (json) => {
@@ -114,13 +116,18 @@ export function NoteEditor({ note, onDone }: { note: Note; onDone(): void }) {
     },
   });
   const typed = JSON.parse(field.text) as Typed;
+  const change = (next: Typed) => field.setText(JSON.stringify(next));
   const { error, run } = useAction();
 
-  const done = () =>
+  const keep = (what: Typed) =>
     void run(async () => {
-      await invoke('notes:update', { id: note.id, ...typed });
+      await invoke('notes:update', { id: note.id, ...what });
       onDone();
     });
+  const cancel = () => {
+    change(before); // takes the place of whatever still waits to be saved
+    keep(before);
+  };
 
   return (
     <form
@@ -128,13 +135,16 @@ export function NoteEditor({ note, onDone }: { note: Note; onDone(): void }) {
       aria-label="Edit note"
       onSubmit={(event) => {
         event.preventDefault();
-        done();
+        keep(typed);
       }}
-      onKeyDown={onEscape(() => (typed.text.trim() ? done() : onDone()))}
+      onKeyDown={onEscape(cancel)}
     >
-      <NoteFields typed={typed} onChange={(next) => field.setText(JSON.stringify(next))} />
+      <NoteFields typed={typed} onChange={change} />
       <ErrorText text={error ?? field.error} />
       <div className="actions">
+        <button type="button" onClick={cancel}>
+          Cancel
+        </button>
         <button type="submit" className="primary">
           Done
         </button>
@@ -148,12 +158,13 @@ function NoteFields({ typed, onChange }: { typed: Typed; onChange(next: Typed): 
   const { data: tags = [], error } = useQuery('tags:list', undefined, ['tag']);
   const toggle = (tagId: string) => onChange({ ...typed, tagId: typed.tagId === tagId ? null : tagId });
 
-  const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+  // From the text and from the tag buttons.
+  const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (event.nativeEvent.isComposing) return;
     const command = event.metaKey || event.ctrlKey;
     if (command && event.key === 'Enter') {
       event.preventDefault();
-      event.currentTarget.form?.requestSubmit();
+      event.currentTarget.closest('form')?.requestSubmit();
       return;
     }
     const tag = !typed.text && !command && !event.altKey && /^[1-9]$/.test(event.key) && tags[Number(event.key) - 1];
@@ -164,17 +175,17 @@ function NoteFields({ typed, onChange }: { typed: Typed; onChange(next: Typed): 
   };
 
   return (
-    <>
+    <div onKeyDown={onKeyDown}>
       <label className="field">
         Note
         <textarea
           rows={3}
           autoFocus
+          maxLength={5000}
           value={typed.text}
           // After what is there already, as when she comes back to a note she had started.
           onFocus={({ currentTarget: field }) => field.setSelectionRange(field.value.length, field.value.length)}
           onChange={(event) => onChange({ ...typed, text: event.target.value })}
-          onKeyDown={onKeyDown}
         />
       </label>
       <div className="people-tags" role="group" aria-label="Tag">
@@ -186,6 +197,6 @@ function NoteFields({ typed, onChange }: { typed: Typed; onChange(next: Typed): 
       </div>
       <p className="help">Write what you saw. Leave out health, accommodations and discipline.</p>
       <ErrorText text={error} />
-    </>
+    </div>
   );
 }

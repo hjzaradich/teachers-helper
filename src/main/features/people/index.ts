@@ -11,6 +11,7 @@ import {
   createClass,
   deleteClass,
   deleteStudent,
+  dropPracticeDrafts,
   getClass,
   getRosterDraft,
   getStudent,
@@ -25,6 +26,7 @@ import {
   setSeat,
   updateStudent,
 } from './classes';
+import { fieldsSchema, getFormDraft, setFormDraft } from './form-drafts';
 import {
   addNote,
   deleteContact,
@@ -211,7 +213,14 @@ export function registerPeople(context: FeatureContext): void {
     'practice:remove',
     z.void(),
     async () => {
-      await removeFiles(vault.write(removePractice, PRACTICE_TABLES));
+      const removed = vault.write(
+        (db) => {
+          dropPracticeDrafts(db);
+          return removePractice(db);
+        },
+        [...PRACTICE_TABLES, 'draft'],
+      );
+      await removeFiles(removed);
     },
     UNLOCKED,
   );
@@ -242,6 +251,20 @@ function registerNotes({ vault, clock }: FeatureContext): void {
         getStudent(db, req.id);
         return timeline(db, req.id);
       }),
+    UNLOCKED,
+  );
+
+  const draftOf = { form: z.enum(['contact', 'task', 'tag']), studentId: id.nullable() };
+  handle(
+    'people:getDraft',
+    z.strictObject(draftOf),
+    (req) => vault.read((db) => getFormDraft(db, req.form, req.studentId)),
+    UNLOCKED,
+  );
+  handle(
+    'people:setDraft',
+    z.strictObject({ ...draftOf, fields: fieldsSchema.nullable() }),
+    (input) => vault.write((db) => setFormDraft(db, input, clock.now()), ['draft']),
     UNLOCKED,
   );
 
