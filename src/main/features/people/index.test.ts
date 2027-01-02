@@ -1,0 +1,135 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { IpcInvoke, IpcReply } from '../../../shared/ipc-contract';
+import { configureIpc } from '../../ipc/register';
+import { resolvePaths } from '../../paths';
+import type { PrintDoc } from '../../printing/printer';
+import { Vault } from '../../vault/vault';
+import type { FeatureContext } from '../context';
+import { registerPeople } from '.';
+
+type Listener = (event: unknown, payload: unknown) => Promise<unknown>;
+const { listeners } = vi.hoisted(() => ({ listeners: new Map<string, Listener>() }));
+
+vi.mock('electron', () => ({
+  app: { isPackaged: true },
+  BrowserWindow: {},
+  nativeImage: {},
+  ipcMain: { handle: (channel: string, listener: Listener) => listeners.set(channel, listener) },
+}));
+
+let root: string;
+let vault: Vault;
+let changed: string[][];
+let steps: string[];
+let printed: { title: string; to: string }[];
+
+const ask = async <K extends keyof IpcInvoke>(channel: K, payload?: unknown) =>
+  (await listeners.get(channel)!({ senderFrame: { url: 'app://bundle/index.html' } }, payload)) as IpcReply<IpcInvoke[K][1]>;
+const value = async <K extends keyof IpcInvoke>(channel: K, payload?: unknown) => {
+  const reply = await ask(channel, payload);
+  if (!reply.ok) throw new Error(reply.message);
+  return reply.value;
+};
+
+beforeEach(async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  root = mkdtempSync(join(tmpdir(), 'th-people-'));
+  vault = new Vault(resolvePaths(join(root, 'user'), join(root, 'documents')), {
+    kdf: { name: 'scrypt', N: 1024, r: 8, p: 1 },
+  });
+  await vault.create('correct horse', 'AAAAAAAAAAAAAAAAAAAAAAAA');
+  changed = [];
+  steps = [];
+  printed = [];
+  const write = vault.write.bind(vault);
+  vi.spyOn(vault, 'write').mockImplementation((fn, tables) => {
+    changed.push(tables);
+    steps.push('rows');
+    return write(fn, tables);
+  });
+  const flush = vault.flush.bind(vault);
+  vi.spyOn(vault, 'flush').mockImplementation(async () => {
+    await flush();
+    steps.push('flushed');
+  });
+  configureIpc({ isUnlocked: () => true });
+  registerPeople({
+    vault,
+    clock: { now: () => new Date('2027-01-08T15:00:00') },
+    onDay: () => {},
+    attachments: { remove: async (ids: string[]) => void steps.push(`files ${ids.join()}`) },
+    printer: {
+      output: async (doc: PrintDoc, to: string) => {
+        printed.push({ title: doc.title, to });
+        return { savedAs: null };
+      },
+    },
+  } as unknown as FeatureContext);
+});
+
+afterEach(async () => {
+  await vault.lock();
+  rmSync(root, { recursive: true, force: true });
+  vi.restoreAllMocks();
+});
+
+const typed = { name: 'Ana Ruiz', sortName: 'Ruiz, Ana' };
+const makeClass = async (name = 'P1') =>
+  (await value('classes:create', { name, students: [typed], schoolOk: true })).id;
+const onlyStudent = async () => (await value('students:list'))[0]!.id;
+const addSample = (studentId: string) =>
+  vault.write(
+    (db) =>
+      db.run(
+        `INSERT INTO sample(id, student_id, title, type, bytes, day, at, key) VALUES('sm', ?, 'Graph', 'image/jpeg', 1, '', '', x'00')`,
+        [studentId],
+      ),
+    ['sample'],
+  );
+
+describe('the people channels', () => {
+  it('makes a class, tells the screens, and remembers the confirmation', async () => {
+    expect(await value('classes:schoolOk')).toBe(false);
+    const id = await makeClass();
+    expect(await value('classes:schoolOk')).toBe(true);
+    expect(changed[0]).toEqual(expect.arrayContaining(['class', 'student', 'enrolment', 'app_value']));
+    expect(await value('classes:get', { id })).toMatchObject({ info: { name: 'P1' }, students: [typed], former: [] });
+    expect(await value('classes:list')).toMatchObject([{ id, students: 1 }]);
+  });
+
+  it('enrols by id, removes, and renames', async () => {
+    const id = await makeClass();
+    const other = (await value('classes:create', { name: 'P2', students: [], schoolOk: false })).id;
+    const studentId = await onlyStudent();
+    await value('classes:addStudents', { id: other, students: [{ ...typed, studentId }] });
+    await value('classes:removeStudent', { id, studentId });
+    await value('classes:rename', { id, name: 'Period 1' });
+    await value('students:update', { id: studentId, name: 'Ana Ruiz', sortName: 'Ruiz, Ana', preferredName: 'Annie', pronunciation: '' });
+    expect(await value('students:get', { id: studentId })).toMatchObject({ preferredName: 'Annie', classes: [{ id: other, name: 'P2' }] });
+    // `former` is on its way into the contract.
+    expect(await value('classes:get', { id })).toHaveProperty('former.length', 1);
+  });
+
+  it.each(['classes:delete', 'students:delete'] as const)('%s removes rows, saves, and only then the files', async (channel) => {
+    const classId = await makeClass();
+    const studentId = await onlyStudent();
+    addSample(studentId);
+    steps.length = 0;
+    await value(channel, { id: channel === 'classes:delete' ? classId : studentId });
+    expect(steps).toEqual(['rows', 'flushed', 'files sm']);
+    expect(await value('students:list')).toEqual([]);
+  });
+
+  it('prints the code list', async () => {
+    const id = await makeClass();
+    expect(await value('classes:printCodes', { id, to: 'file' })).toEqual({ savedAs: null });
+    expect(printed).toEqual([{ title: 'Code list, P1', to: 'file' }]);
+  });
+
+  it('refuses a request of the wrong shape', async () => {
+    expect(await ask('classes:create', { name: 'P1', students: [{ name: 'A' }], schoolOk: true })).toMatchObject({ ok: false });
+  });
+});

@@ -1,1 +1,97 @@
-/* Loaded after base.css, so a rule here wins over an equal one there. */
+/* Loaded after base.css, so a rule here wins over an equal one there. It applies to every
+   screen, so the names start with "people". */
+
+.people-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
+}
+
+.people-heading h1 {
+  overflow-wrap: anywhere;
+}
+
+.people-heading h2 {
+  margin-bottom: 0;
+}
+
+.people-heading:has(h2) {
+  margin-top: var(--space-4);
+}
+
+.people-new {
+  margin-top: var(--space-4);
+}
+
+.people-buttons {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.people-links {
+  display: flex;
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
+}
+
+.people-quiet {
+  color: var(--ink-quiet);
+}
+
+.people-list {
+  margin: 0 0 var(--space-5);
+  padding: 0;
+  list-style: none;
+}
+
+.people-list li {
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.people-list li > .people-quiet {
+  margin-left: var(--space-4);
+}
+
+.people-row {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+}
+
+.people-row a {
+  flex: 1;
+}
+
+.people-paste textarea {
+  width: 100%;
+  padding: var(--space-2);
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius);
+  background: var(--field);
+  color: inherit;
+  font: inherit;
+}
+
+.people-read li {
+  margin-bottom: var(--space-2);
+}
+
+.people-read input[type='text'] {
+  width: min(100%, 360px);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius);
+  background: var(--field);
+}
+
+.people-read fieldset {
+  margin: var(--space-2) 0 0;
+}
+
+.people-read .check {
+  margin: var(--space-1) 0 0;
+}

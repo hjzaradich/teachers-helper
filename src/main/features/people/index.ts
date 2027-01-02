@@ -1,12 +1,25 @@
 import { nativeImage } from 'electron';
 import { z } from 'zod';
 import { localDate } from '../../../shared/dates';
-import type { ClassInfo } from '../../../shared/contract/people';
 import { practiceClasses } from '../../content/practice';
 import { handle } from '../../ipc/register';
 import { PlainError } from '../../plain-error';
-import type { Db } from '../../vault/db';
 import type { FeatureContext } from '../context';
+import {
+  addStudents,
+  codeListDoc,
+  createClass,
+  deleteClass,
+  deleteStudent,
+  getClass,
+  getStudent,
+  isSchoolOk,
+  listClasses,
+  listStudents,
+  removeStudent,
+  renameClass,
+  updateStudent,
+} from './classes';
 import { hasPractice, loadPractice, planSamples, removePractice } from './practice';
 import { isUnseeded, seedStarters } from './seed';
 
@@ -18,7 +31,20 @@ const PRACTICE_TABLES = [
   'assignment', 'assignment_class', 'rubric', 'criterion', 'level', 'score', 'criterion_score', 'comment_use',
   'sample', 'conference_sheet', 'task',
 ];
+// Everything that a change to a roster, or deleting a class or student, can touch.
+const ROSTER_TABLES = ['class', 'student', 'enrolment', 'seat', 'group_member', 'picked', 'app_value'];
+const DELETE_TABLES = [
+  ...ROSTER_TABLES, 'keep_apart', 'note', 'note_draft', 'contact', 'score', 'criterion_score', 'comment_use', 'sample',
+  'conference_sheet', 'task', 'draft',
+];
 const JPEG_QUALITY = 85;
+
+const id = z.string();
+const byId = z.strictObject({ id });
+const text = z.string().max(200);
+const className = z.string().max(100);
+// A whole year's students at once is far below this.
+const entries = z.array(z.strictObject({ name: text, sortName: text, studentId: id.optional() })).max(500);
 
 function toJpeg(png: Buffer): Buffer {
   const jpeg = nativeImage.createFromBuffer(png).toJPEG(JPEG_QUALITY);
@@ -26,25 +52,80 @@ function toJpeg(png: Buffer): Buffer {
   return jpeg;
 }
 
-// In her order. Students who have left are not counted.
-function listClasses(db: Db): ClassInfo[] {
-  return db
-    .all<Omit<ClassInfo, 'practice'> & { practice: number }>(
-      `SELECT id, name, practice, seat_rows AS seatRows, seat_cols AS seatCols,
-         (SELECT count(*) FROM enrolment WHERE class_id = class.id AND left_on IS NULL) AS students
-       FROM class ORDER BY position, rowid`,
-    )
-    .map((row) => ({ ...row, practice: row.practice !== 0 }));
-}
-
 /** Called once, at start-up. */
-export function registerPeople({ vault, clock, onDay, attachments }: FeatureContext): void {
+export function registerPeople({ vault, clock, onDay, attachments, printer }: FeatureContext): void {
   onDay(() => {
     if (!vault.read(isUnseeded)) return;
     vault.write((db) => seedStarters(db, clock.now()), STARTER_TABLES);
   });
 
+  /** Rows before files, and saved, so that a crash cannot bring back a row without its file. */
+  const removeFiles = async ({ sampleIds }: { sampleIds: string[] }) => {
+    await vault.flush();
+    await attachments.remove(sampleIds);
+  };
+
   handle('classes:list', z.void(), () => vault.read(listClasses), UNLOCKED);
+  handle('classes:get', byId, (req) => vault.read((db) => getClass(db, req.id)), UNLOCKED);
+  handle('classes:schoolOk', z.void(), () => vault.read(isSchoolOk), UNLOCKED);
+  handle(
+    'classes:create',
+    z.strictObject({ name: className, students: entries, schoolOk: z.boolean() }),
+    (input) => vault.write((db) => createClass(db, input, clock.now()), ROSTER_TABLES),
+    UNLOCKED,
+  );
+  handle(
+    'classes:rename',
+    z.strictObject({ id, name: className }),
+    (input) => vault.write((db) => renameClass(db, input.id, input.name), ['class']),
+    UNLOCKED,
+  );
+  handle(
+    'classes:delete',
+    byId,
+    (req) => removeFiles(vault.write((db) => deleteClass(db, req.id), DELETE_TABLES)),
+    UNLOCKED,
+  );
+  handle(
+    'classes:addStudents',
+    z.strictObject({ id, students: entries }),
+    (input) => vault.write((db) => addStudents(db, input.id, input.students, clock.now()), ROSTER_TABLES),
+    UNLOCKED,
+  );
+  handle(
+    'classes:removeStudent',
+    z.strictObject({ id, studentId: id }),
+    (input) => vault.write((db) => removeStudent(db, input.id, input.studentId, clock.now()), ROSTER_TABLES),
+    UNLOCKED,
+  );
+  handle(
+    'classes:printCodes',
+    z.strictObject({ id, to: z.enum(['printer', 'file']) }),
+    (input) => printer.output(vault.read((db) => codeListDoc(getClass(db, input.id))), input.to),
+    UNLOCKED,
+  );
+
+  handle('students:list', z.void(), () => vault.read(listStudents), UNLOCKED);
+  handle('students:get', byId, (req) => vault.read((db) => getStudent(db, req.id)), UNLOCKED);
+  handle(
+    'students:update',
+    z.strictObject({
+      id,
+      name: z.string().max(100),
+      sortName: text,
+      preferredName: z.string().max(100),
+      pronunciation: text,
+    }),
+    // A task shows the name of the student it is about.
+    (input) => vault.write((db) => updateStudent(db, input), ['student', 'task']),
+    UNLOCKED,
+  );
+  handle(
+    'students:delete',
+    byId,
+    (req) => removeFiles(vault.write((db) => deleteStudent(db, req.id), DELETE_TABLES)),
+    UNLOCKED,
+  );
 
   handle('practice:status', z.void(), () => ({ loaded: vault.read(hasPractice) }), UNLOCKED);
   handle(
@@ -75,10 +156,7 @@ export function registerPeople({ vault, clock, onDay, attachments }: FeatureCont
     'practice:remove',
     z.void(),
     async () => {
-      const { sampleIds } = vault.write(removePractice, PRACTICE_TABLES);
-      // Rows before files, and saved, so that a crash cannot bring back a row without its file.
-      await vault.flush();
-      await attachments.remove(sampleIds);
+      await removeFiles(vault.write(removePractice, PRACTICE_TABLES));
     },
     UNLOCKED,
   );

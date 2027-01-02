@@ -1,0 +1,184 @@
+import type { Page } from '@playwright/test';
+import { completeFirstRun, expect, goTo, lastPdfText, loadPractice, test } from './fixtures';
+
+const PRACTICE_LINE = 'Practice class: these students are made up.';
+
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+const heading = (page: Page, name: string) => page.getByRole('heading', { level: 1, name, exact: true });
+const roster = (page: Page) => page.getByRole('list', { name: 'Students', exact: true }).getByRole('link');
+const left = (page: Page) => page.getByRole('list', { name: 'Left this class', exact: true });
+const paste = (page: Page) => page.getByLabel('Names, one on a line');
+const read = (page: Page, n: number) => page.getByLabel(`Name ${n}`, { exact: true });
+
+async function search(page: Page, typed: string) {
+  await page.keyboard.press('ControlOrMeta+K');
+  await page.keyboard.type(typed);
+  return page.getByRole('dialog', { name: 'Search' });
+}
+
+/** From the list of classes. The box for the school is there only the first time. */
+async function newClass(page: Page, name: string, names: string, { first = false } = {}) {
+  await goTo(page, 'Classes');
+  await button(page, 'New class').click();
+  await page.getByLabel('Class name').fill(name);
+  await paste(page).fill(names);
+  if (first) await page.getByLabel('My school allows me to keep class records in this app').check();
+}
+
+const save = async (page: Page, name: string) => {
+  await button(page, 'Save class').click();
+  await expect(heading(page, name)).toBeVisible();
+};
+
+test('her first class: asked about the school once, names pasted and corrected, found in the search box', async ({
+  launchApp,
+}) => {
+  const ctx = await launchApp();
+  const { page } = ctx;
+  await completeFirstRun(ctx, 'correct horse');
+  await goTo(page, 'Classes');
+  await expect(page.getByText('No classes yet.')).toBeVisible();
+
+  await newClass(page, 'Period 4', '1. Ruiz, Ana\n2. Jorden Kim\n3. Sam Lee\nSam Lee');
+  await expect(page.getByText('Before you enter real students, check that your school allows it.')).toBeVisible();
+  await expect(page.getByText('These names are there twice: Sam Lee. Both are kept.')).toBeVisible();
+  await expect(read(page, 1)).toHaveValue('Ana Ruiz');
+  await read(page, 2).fill('Jordan Kim');
+  await button(page, 'Save class').click();
+  await expect(page.getByRole('alert')).toHaveText('Check with your school first, and tick the box.');
+  await page.getByLabel('My school allows me to keep class records in this app').check();
+  await save(page, 'Period 4');
+
+  await expect(roster(page)).toHaveText(['Jordan Kim', 'Sam Lee', 'Sam Lee', 'Ana Ruiz']);
+  await expect(page.getByText(PRACTICE_LINE)).toHaveCount(0);
+  for (const [name, path] of [['Seating', 'seating'], ['Conference sheets', 'conference']]) {
+    await expect(page.getByRole('link', { name, exact: true })).toHaveAttribute('href', new RegExp(`/classes/.+/${path}$`));
+  }
+  await expect(page.getByRole('main').getByRole('link', { name: 'Class view' })).toHaveAttribute('href', /\/class-view\/.+$/);
+  await page.getByRole('link', { name: 'Seating', exact: true }).click();
+  await expect(heading(page, 'Seating')).toBeVisible();
+
+  await goTo(page, 'Today');
+  const palette = await search(page, 'jordan');
+  await palette.getByRole('option', { name: 'Jordan Kim, Period 4', exact: true }).click();
+  await expect(heading(page, 'Student')).toBeVisible();
+  expect(page.url()).toContain('#/classes/students/');
+
+  // The two who are alike are told apart by their codes.
+  await expect((await search(page, 'sam')).getByRole('option', { name: /^Sam Lee, Period 4 \([A-Z2-9]{4}\)$/ })).toHaveCount(2);
+  await page.keyboard.press('Escape');
+
+  // The school is not asked about again.
+  await newClass(page, 'period 4', '');
+  await expect(page.getByLabel('My school allows me to keep class records in this app')).toHaveCount(0);
+  await button(page, 'Save class').click();
+  await expect(page.getByRole('alert')).toHaveText('You already have a class with that name. Type another name.');
+  await page.keyboard.press('Escape');
+  await button(page, 'Discard').click();
+  await expect(heading(page, 'Classes')).toBeVisible();
+});
+
+test('the practice class is loaded from the empty screen, says it is made up, and is removed in Settings', async ({
+  launchApp,
+}) => {
+  const ctx = await launchApp();
+  const { page } = ctx;
+  await completeFirstRun(ctx, 'correct horse');
+  await goTo(page, 'Classes');
+  await button(page, 'Load the practice class').click();
+  await expect(page.getByText(PRACTICE_LINE)).toBeVisible();
+  await page.getByRole('link', { name: 'Period 3 Biology', exact: true }).click();
+  await expect(page.getByText(PRACTICE_LINE)).toBeVisible();
+
+  // A student of hers with the name of a made-up one is another student, and is not asked about.
+  await newClass(page, 'Period 4', 'Jordan Kim', { first: true });
+  await expect(page.getByRole('group', { name: /You already have/ })).toHaveCount(0);
+  await save(page, 'Period 4');
+  await expect(page.getByText(PRACTICE_LINE)).toHaveCount(0);
+
+  await goTo(page, 'Settings');
+  await button(page, 'Remove the practice class').click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Remove it' }).click();
+  await expect(page.getByText('The practice class is not loaded.')).toBeVisible();
+  await goTo(page, 'Classes');
+  await expect(page.getByRole('link', { name: /Biology|Period 4/ })).toHaveText(['Period 4']);
+  await expect(page.getByText(PRACTICE_LINE)).toHaveCount(0);
+});
+
+test('a student in two classes, renaming, leaving and coming back, and deleting', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  const { page } = ctx;
+  await completeFirstRun(ctx, 'correct horse');
+  await newClass(page, 'Period 1', 'Ana Ruiz\nBo Lind', { first: true });
+  await save(page, 'Period 1');
+
+  await newClass(page, 'Period 2', 'ana ruiz\nBo Lind');
+  const questions = page.getByRole('group', { name: /You already have a student called/ });
+  await expect(questions).toHaveCount(2);
+  await button(page, 'Save class').click();
+  await expect(page.getByRole('alert')).toHaveText('Say for each student you already have whether it is the same one.');
+  await questions.first().getByLabel('The same student, in Period 1').check();
+  await questions.last().getByLabel('Someone else').check();
+  await save(page, 'Period 2');
+  await expect(roster(page)).toHaveText(['Bo Lind', 'Ana Ruiz']);
+  expect(await page.evaluate(async () => (await (window as any).th.invoke('students:list')).length)).toBe(3);
+
+  await button(page, 'Rename Bo Lind').click();
+  await page.getByLabel('Name', { exact: true }).fill('Bo van Dyke');
+  await expect(page.getByLabel('Sorted by (last name first)')).toHaveValue('Dyke, Bo van');
+  await page.getByLabel('Sorted by (last name first)').fill('van Dyke, Bo');
+  await button(page, 'Save name').click();
+  await expect(roster(page)).toHaveText(['Ana Ruiz', 'Bo van Dyke']);
+
+  await button(page, 'Remove Ana Ruiz').click();
+  await expect(page.getByRole('alertdialog')).toContainText('Notes and scores are kept.');
+  await page.keyboard.press('Escape');
+  await expect(button(page, 'Remove Ana Ruiz')).toBeFocused();
+  await button(page, 'Remove Ana Ruiz').click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Remove', exact: true }).click();
+  await expect(roster(page)).toHaveText(['Bo van Dyke']);
+  await expect(left(page).getByRole('link')).toHaveText(['Ana Ruiz']);
+  await button(page, 'Add back Ana Ruiz').click();
+  await expect(roster(page)).toHaveText(['Ana Ruiz', 'Bo van Dyke']);
+  await expect(left(page)).toHaveCount(0);
+
+  await button(page, 'Add students').click();
+  await paste(page).fill('Cy Zhou');
+  await page.keyboard.press('Escape');
+  await button(page, 'Keep typing').click();
+  await button(page, 'Add to class').click();
+  await expect(roster(page)).toHaveText(['Ana Ruiz', 'Bo van Dyke', 'Cy Zhou']);
+  await expect(paste(page)).toHaveCount(0);
+
+  await button(page, 'Rename class').click();
+  await page.getByLabel('Class name').fill('Period 1');
+  await button(page, 'Save name').click();
+  await expect(page.getByRole('alert')).toHaveText('You already have a class with that name. Type another name.');
+  await page.getByLabel('Class name').fill('Period 6');
+  await button(page, 'Save name').click();
+  await expect(heading(page, 'Period 6')).toBeVisible();
+
+  // Ana is in Period 1 too, so only the other two go.
+  await button(page, 'Delete class').click();
+  await expect(page.getByRole('alertdialog')).toContainText(
+    'Delete “Period 6”? 2 students are in no other class and are deleted with it',
+  );
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete class' }).click();
+  await expect(heading(page, 'Classes')).toBeVisible();
+  await expect(page.getByRole('link', { name: /Period/ })).toHaveText(['Period 1']);
+});
+
+test('the code list puts names beside codes', async ({ launchApp }) => {
+  const ctx = await launchApp();
+  const { app, page } = ctx;
+  await completeFirstRun(ctx, 'correct horse');
+  await loadPractice(page);
+  await goTo(page, 'Classes');
+  await page.getByRole('link', { name: 'Period 3 Biology', exact: true }).click();
+  const code = await page.getByRole('listitem').filter({ hasText: 'Jordan Kim' }).locator('.code').innerText();
+  await button(page, 'Print the code list').click();
+  await expect.poll(() => lastPdfText(app).catch(() => '')).toContain(code);
+  const text = await lastPdfText(app);
+  expect(text).toContain('Jordan Kim');
+  expect(text).toContain(PRACTICE_LINE);
+});
