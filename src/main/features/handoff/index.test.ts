@@ -106,7 +106,6 @@ it.each([
 
 it.each<[string, unknown]>([
   ['handoff:topicLabels', undefined],
-  ['handoff:importFile', undefined],
 ])('says that %s is not ready, and refuses what does not fit it', async (channel, payload) => {
   expect(await ask(channel, payload)).toEqual(NOT_READY);
   expect(await ask(channel, { more: 1 })).toEqual(REFUSED);

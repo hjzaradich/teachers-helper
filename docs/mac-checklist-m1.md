@@ -27,8 +27,6 @@ Watch for this during item 3. Your Mac may ask if the app can use your **Documen
 
 Should happen: the question appears and you can allow it.
 
-If you are curious, and only if you do not mind a detour, choose **Don't Allow** instead and open **Teaching**. The app should say that your library folder cannot be opened and how to turn it on. Then follow what it says.
-
 Yes ☐   No ☐
 
 Notes:
@@ -178,9 +176,9 @@ Notes:
 
 ## 16. Checklists
 
-On **Today**, choose **All checklists**. Pick one of the starter checklists and press **Start now**. Go back to **Today** and check off an item.
+On **Today**, choose **All checklists**. Pick one of the starter checklists and press **Start now**. Go back to **Today** and click the checklist's name. Check off an item, then go back to **Today**.
 
-Should happen: Today shows the checklist and how far along it is.
+Should happen: the name leads to that checklist, and Today shows the checklist and how far along it is.
 
 Yes ☐   No ☐
 
@@ -189,7 +187,7 @@ Notes:
 ## 17. A daily reminder
 
 1. Give a task on **Today** today's date: click its title, fill in **Due date** and press **Save**.
-2. In **Settings**, under **Reminders**, turn on **Remind me once a day** and set **Reminder time** to a few minutes from now. Your Mac may ask if the app can send notifications: choose **Allow**. Wait for the time.
+2. In **Settings**, under **Reminders**, turn on **Remind me once a day** and set **Reminder time** to a few minutes from now. Your Mac may ask if the app can send notifications: choose **Allow**. The app says **Saved.** Wait for the time.
 3. Click the notification.
 4. Another day, lock the app before the time.
 
@@ -256,6 +254,8 @@ Notes:
 Print or cancel a handout, a prep sheet, the teacher notes, and the page **For whoever approves apps at your school** under **School setup**. Save one of them as a PDF, in Downloads or on the Desktop.
 
 Should happen: the print window opens each time, the pages look right on paper, and the PDF is where you saved it. The page for your school is one page long. If your Mac asks about a folder, note which one.
+
+Afterwards, clear every step under **Before you print** again, unless you really did them for this lab. Then press **Delete** next to the planned run, so that its prep tasks leave **Today**.
 
 Yes ☐   No ☐
 

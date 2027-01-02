@@ -5,7 +5,9 @@ import type { Task } from '../../../shared/types';
 import { invoke } from '../api';
 import { ErrorText } from '../components/ErrorText';
 import { Field } from '../components/Field';
+import { PracticeNote } from '../components/PracticeNote';
 import { AskBeforeLeaving } from '../features/today/AskBeforeLeaving';
+import { showChecklist } from '../features/today/Checklists';
 import { KeepFocus } from '../features/today/KeepFocus';
 import { draftOf, isChanged, TaskEditor, type Draft } from '../features/today/TaskEditor';
 import { TaskRow } from '../features/today/TaskRow';
@@ -143,12 +145,14 @@ function Lists({ view, newTask }: { view: TodayView; newTask: RefObject<HTMLInpu
 
   const shown = [topThree, due, prep, later, done].flat();
   const none = shown.length === 0;
+  const madeUp = shown.some((task) => task.link?.practice && (showDone || !task.done));
   // Not of a task that is gone.
   const unsaved = shown.some(({ id }) => drafts[id] && isChanged(drafts[id]));
 
   return (
     <KeepFocus done={done.map((task) => task.id)} otherwise={newTask}>
       <>
+        {madeUp && <PracticeNote />}
         {none && <p className="help">No tasks yet. Type one above and press Enter.</p>}
         <Section title="Top three">
           {topThree.length > 0 ? rows(topThree) : <p className="help">Star a task to keep it here.</p>}
@@ -192,17 +196,21 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 
 // Always there, as the way to the checklists screen.
 function Checklists({ checklists, school }: Pick<TodayView, 'checklists' | 'school'>) {
-  const rows = checklists.map((list) => ({ ...list, to: '/today/checklists' }));
+  const rows = checklists.map(({ templateId, ...list }) => ({
+    ...list,
+    to: '/today/checklists',
+    state: templateId === null ? null : showChecklist(templateId),
+  }));
   if (school.answered < school.total) {
-    rows.push({ id: 'school', title: 'New school', done: school.answered, total: school.total, to: '/school-setup' });
+    rows.push({ id: 'school', title: 'New school', done: school.answered, total: school.total, to: '/school-setup', state: null });
   }
   return (
     <Section title="Checklists">
       {rows.length > 0 && (
         <ul className="progress">
-          {rows.map(({ id, to, title, done, total }) => (
+          {rows.map(({ id, to, state, title, done, total }) => (
             <li key={id}>
-              <Link to={to}>
+              <Link to={to} state={state}>
                 <span>{title}</span>{' '}
                 <span className="count">
                   {done} of {total}

@@ -312,7 +312,7 @@ CREATE TABLE handoff_job(id TEXT PRIMARY KEY, batch_id TEXT REFERENCES handoff_b
 CREATE TABLE claude_draft(id TEXT PRIMARY KEY, job_id TEXT NOT NULL REFERENCES handoff_job(id), type TEXT NOT NULL, unit_id TEXT REFERENCES unit(id) ON DELETE SET NULL,
   title TEXT NOT NULL, received TEXT NOT NULL, content TEXT NOT NULL, note TEXT NOT NULL, left_out TEXT NOT NULL DEFAULT '[]',
   state TEXT NOT NULL CHECK(state IN ('waiting','approved','discarded','replaced')), received_at TEXT NOT NULL, decided_at TEXT, became_id TEXT);
-CREATE TABLE lesson_outline(id TEXT PRIMARY KEY, unit_id TEXT REFERENCES unit(id) ON DELETE SET NULL, title TEXT NOT NULL, content TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+CREATE TABLE lesson_outline(id TEXT PRIMARY KEY, unit_id TEXT REFERENCES unit(id) ON DELETE SET NULL, title TEXT NOT NULL, class_minutes INTEGER, content TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
 CREATE TABLE question_set(id TEXT PRIMARY KEY, unit_id TEXT REFERENCES unit(id) ON DELETE SET NULL, title TEXT NOT NULL, content TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
 ```
 
@@ -330,7 +330,7 @@ interface JobInfo { id: string; type: JobTypeName; title: string; unitName: stri
 interface BatchInfo { id: string; sentAt: string; jobs: JobInfo[]; partlyAnswered: boolean }
 interface HandoffView { outbox: JobInfo[]; sent: BatchInfo[]; failed: JobInfo[]; folderOk: boolean; problem: string | null }
 interface DraftInfo { id: string; type: JobTypeName; title: string; unitName: string | null; receivedAt: string; state: 'waiting' | 'approved' | 'discarded' }
-interface Draft extends DraftInfo { unitId: string | null; content: unknown; leftOut: string[]; note: string; lookAt: string[]; edited: boolean; becameId: string | null }
+interface Draft extends DraftInfo { unitId: string | null; content: unknown; input: unknown; leftOut: string[]; note: string; lookAt: string[]; edited: boolean; becameId: string | null }
 'handoff:get': [void, HandoffView];
 'handoff:ask': [{ jobId: string | null; ask: Ask }, { jobId: string }];   // with a jobId it changes one that is still in the outbox
 'handoff:getAsk': [{ jobId: string }, Ask];  'handoff:askAgain': [{ jobId: string }, { jobId: string }];  'handoff:removeJob': [{ jobId: string }, void];
@@ -343,10 +343,12 @@ type ImportAnswer = { added: number; message: string | null };
 'drafts:approve': [{ id: string }, { becameId: string }];  'drafts:discard': [{ id: string }, void];  'drafts:bringBack': [{ id: string }, void];
 // contract/plans.ts
 interface PlanInfo { id: string; unitId: string | null; title: string; updatedAt: string }
-'outlines:list': [void, PlanInfo[]];  'outlines:get': [{ id: string }, PlanInfo & { content: LessonOutline }];  'outlines:save': [{ id: string; unitId: string | null; content: LessonOutline }, void];  'outlines:delete': [{ id: string }, void];
+'outlines:list': [void, PlanInfo[]];  'outlines:get': [{ id: string }, PlanInfo & { content: LessonOutline; unfinished: unknown; classMinutes: number | null }];  'outlines:save': [{ id: string; unitId: string | null; content: unknown }, { missing: string | null }];  'outlines:delete': [{ id: string }, void];
 'outlines:print': [{ id: string; to: 'printer' | 'file' }, { savedAs: string | null }];
-'questions:list' | 'questions:get' | 'questions:save' | 'questions:delete': the same with QuestionSet;  'questions:print': [{ id: string; answers: boolean; to: 'printer' | 'file' }, { savedAs: string | null }];
+'questions:list' | 'questions:get' | 'questions:save' | 'questions:delete': the same with QuestionSet and without classMinutes;  'questions:print': [{ id: string; answers: boolean; to: 'printer' | 'file' }, { savedAs: string | null }];
 ```
+
+Changed on 2027-01-01 for Track C. `input` is what was sent with the job, read from its row. An edit of a saved outline or question set that does not fit its schema is kept in the table `draft` as `unfinished`, and `missing` says what it needs. `content` stays the last whole version, which printing, slides and the export use.
 
 | Route or slot | Component | Track |
 |---|---|---|
@@ -354,8 +356,8 @@ interface PlanInfo { id: string; unitId: string | null; title: string; updatedAt
 | `/claude-drafts/ask/:type?unit=…&outline=…` | `features/handoff/ask/AskScreen` | A |
 | `/claude-drafts/:id` | `features/handoff/inbox/DraftPage` | B |
 | `AskLinks({ unitId })` on a unit page, the lab list, and Rubrics | `features/handoff/ask/AskLinks` | A |
-| `DraftViews: Record<JobTypeName, { View: ComponentType<{ content; leftOut; onChange: ((next: { content; leftOut }) => void) \| null }>; approveLabel: string; needsUnit: boolean }>` | lab and rubric; the other three | B; C |
-| `/teaching/outlines/:id`, `/teaching/questions/:id`, and `PlansPanel({ unitId })` on a unit page | `features/plans/…` | C |
+| `DraftViews: Record<JobTypeName, { View: ComponentType<{ content; leftOut; input; unitId; becameId; onChange: ((next: { content; leftOut }) => void) \| null }>; approveLabel: string; needsUnit: boolean }>` | lab and rubric; the other three | B; C |
+| `/teaching/outlines/:id`, `/teaching/questions/:id`, and `PlansPanel({ unitId })` on a unit page and, with null, under the units | `features/plans/…` | C |
 
 This task also puts `AskLinks` and `PlansPanel` in their places on the unit page and the lab list (Rubrics follows in F4), and takes over Milestone 2's hook for saving while she types, `useAutoSave` in `src/renderer/src/hooks/`.
 
@@ -397,7 +399,7 @@ class HandoffEngine { constructor(o: { ctx: FeatureContext; files: TeachingFiles
   send(jobIds: string[]): Promise<void>; take(bytes: Uint8Array): ImportAnswer; }
 // approve.ts only collects what each kind's owner exports: approve-lab, approve-rubric (B), features/plans/approve (C; stubs that refuse until then)
 interface Approver { prepare?(o: { content: unknown; unitId: string | null }): Promise<unknown>;            // writes a file, outside the transaction
-  approve(o: { db: Db; content: unknown; leftOut: string[]; unitId: string | null; prepared: unknown; now: Date }): string }   // gives becameId, inside one transaction
+  approve(o: { db: Db; content: unknown; input: unknown; leftOut: string[]; unitId: string | null; prepared: unknown; now: Date }): string }   // gives becameId, inside one transaction
 const APPROVERS: Record<JobTypeName, Approver>;
 function approveDraft(id: string): Promise<{ becameId: string }>;   // one at a time for each draft; looks at the state again before prepare and before approve
 ```
@@ -501,6 +503,8 @@ Questions: unit or topic, 3 hooks and 8 check-ins to start with. Slides: only fr
 Rubric: pasted directions, or a file from the library. A file with readable text goes as text in `directions`, so that a normal chat needs one file only. One without, such as a scan, goes along as an attachment of at most 20 MB, and so does one with more than 50,000 characters, because a rubric made from half the directions would be wrong. A box `Send the file itself too` is there for directions with a table or picture. Levels 4; total points empty.
 
 `topicLabels(db): string[]` is `SELECT DISTINCT topic FROM comment WHERE kind = 'misconception'`, sorted, and nothing more. Those of this unit come first in the form, by the `unit` word of the comment, which a second small query gives as labels too.
+
+No topic is ticked for her. Above the list: `Only these words go to Claude. Do not tick a topic that names a student.` The bank refuses a new topic with a student's name in it, but cannot tell a name in small letters from a word, and the request builder may not read the student tables to check again. The page of what Claude gets shows the topics word for word.
 
 - [ ] **Step 1: Write the failing tests:** a Word file goes as text and a scan as a file; a scan of 21 MB is refused with a sentence; the labels are texts and nothing else, each once; an entry she deletes from the bank is no longer offered. Extend F4's test with these two.
 - [ ] **Step 2 to 4:** see them fail, implement, see them pass.

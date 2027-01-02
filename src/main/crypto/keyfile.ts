@@ -82,7 +82,9 @@ function deriveKey(secret: string, salt: Buffer, { N, r, p }: KdfParams): Buffer
 
 function wrap(dataKey: Buffer, secret: string, kdf: KdfParams): WrappedKey {
   const salt = randomBytes(SALT_BYTES);
-  const wrapped = encryptBytes(deriveKey(secret, salt, kdf), dataKey, LABEL);
+  const kek = deriveKey(secret, salt, kdf);
+  const wrapped = encryptBytes(kek, dataKey, LABEL);
+  kek.fill(0);
   return { salt: salt.toString('base64'), wrapped: wrapped.toString('base64') };
 }
 
@@ -105,6 +107,8 @@ function unwrap(part: WrappedKey, secret: string, kdf: KdfParams): Buffer {
     if (!(error instanceof IntegrityError)) throw error;
     // Size and magic are right, so this is taken to be a wrong secret. Altered bytes look the same.
     throw new WrongSecretError('That passcode or recovery code is not right');
+  } finally {
+    kek.fill(0);
   }
 }
 

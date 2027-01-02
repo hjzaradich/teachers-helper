@@ -4,20 +4,15 @@ import { Labs } from '../features/labs/Labs';
 import { Library } from '../features/library/Library';
 import { OutlinePage } from '../features/plans/OutlinePage';
 import { QuestionsPage } from '../features/plans/QuestionsPage';
-
-const PLACES = [
-  { path: 'units', label: 'Units' },
-  { path: 'labs', label: 'Labs' },
-  { path: 'calculator', label: 'Solution calculator' },
-];
+import { TEACHING_PLACES } from '../routes';
 
 /** The links to the parts of Teaching, above the one that is open. */
 export function Teaching() {
   return (
     <>
       <nav className="parts" aria-label="Teaching">
-        {PLACES.map(({ path, label }) => (
-          <NavLink key={path} to={`/teaching/${path}`} draggable={false}>
+        {TEACHING_PLACES.map(({ path, label }) => (
+          <NavLink key={path} to={path} draggable={false}>
             {label}
           </NavLink>
         ))}

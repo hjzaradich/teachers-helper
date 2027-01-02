@@ -41,7 +41,7 @@ const setDrafts = (app: ElectronApplication, states: string[]) =>
       ok: true,
       value: all.map((state, i) => ({ id: String(i), type: 'lab-draft', title: 'Foam', unitName: null, receivedAt: '', state })),
     }));
-    BrowserWindow.getAllWindows()[0].webContents.send('data:changed', { tables: ['claude_draft'] });
+    for (const win of BrowserWindow.getAllWindows()) win.webContents.send('data:changed', { tables: ['claude_draft'] });
   }, states);
 
 test('each screen of the hand-off has its place, one heading with focus, and says what will be there', async ({ launchApp }) => {
@@ -52,8 +52,6 @@ test('each screen of the hand-off has its place, one heading with focus, and say
     ['/claude-drafts/ask/lab-draft', 'Ask Claude for a lab', 'Claude drafts'],
     ['/claude-drafts/ask/rubric-draft?unit=u1', 'Ask Claude for a rubric', 'Claude drafts'],
     ['/claude-drafts/ask/slide-deck?outline=o1', 'Ask Claude for slides', 'Claude drafts'],
-    ['/teaching/outlines/o1', 'Lesson outline', 'Teaching'],
-    ['/teaching/questions/q1', 'Question set', 'Teaching'],
   ] as const;
   for (const [address, title, area] of places) {
     await open(page, address);
@@ -141,7 +139,7 @@ test('Today follows too', async ({ launchApp }) => {
     };
     ipcMain.removeHandler('today:get');
     ipcMain.handle('today:get', () => ({ ok: true, value }));
-    BrowserWindow.getAllWindows()[0].webContents.send('data:changed', { tables: ['claude_draft'] });
+    for (const win of BrowserWindow.getAllWindows()) win.webContents.send('data:changed', { tables: ['claude_draft'] });
   });
   await expect(page.getByRole('link', { name: '2 drafts from Claude are waiting' })).toBeVisible();
 });

@@ -401,7 +401,7 @@ it.each(['ends', 'hangs'])('keeps the text of a file if the process %s while loa
     once = true;
     if (how === 'ends') setImmediate(() => self.exit());
     return 'hold';
-  }, 100).update(files);
+  }, 500).update(files);
   await allRead(index!);
   expect(started).toHaveLength(2);
   expect(await keys(index!, 'osmosis')).toEqual(['a.txt', 'b.txt']);

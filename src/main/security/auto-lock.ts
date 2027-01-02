@@ -4,6 +4,8 @@ interface AutoLockOptions {
   getIdleSeconds(): number;
   getMinutes(): number;
   isUnlocked(): boolean;
+  /** True while an idle lock has to wait, as for a timer on the projector. */
+  isHeld?(): boolean;
   lock(): void;
   pollMs?: number;
 }
@@ -40,7 +42,9 @@ export class AutoLock {
   }
 
   private poll(): void {
-    const { getIdleSeconds, getMinutes, isUnlocked, lock } = this.opts;
-    if (isUnlocked() && (this.owed || getIdleSeconds() >= getMinutes() * 60)) lock();
+    const { getIdleSeconds, getMinutes, isUnlocked, isHeld, lock } = this.opts;
+    if (!isUnlocked()) return;
+    // A sleep or screen lock that is still owed waits for nothing.
+    if (this.owed || (!isHeld?.() && getIdleSeconds() >= getMinutes() * 60)) lock();
   }
 }

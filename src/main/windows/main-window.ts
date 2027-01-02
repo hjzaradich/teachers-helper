@@ -2,6 +2,7 @@ import { BrowserWindow, screen, shell, type Rectangle } from 'electron';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { APP_ORIGIN } from '../security/app-protocol';
+import { APP_PARTITION } from '../security/app-session';
 import { installNavigationGuard } from '../security/navigation-guard';
 import type { SettingsStore } from '../settings';
 import { testHooks } from '../test-hooks';
@@ -14,8 +15,8 @@ const SAVE_BOUNDS_DELAY_MS = 500;
 const GRIP = { width: 100, height: 15 };
 const TITLE_BAR_HEIGHT = 30;
 
-// Tests record the address instead of starting a browser.
-function openExternal(url: string) {
+/** Hands a link to the browser or mail program. Tests record the address instead. */
+export function openExternal(url: string) {
   if (testHooks) testHooks.openExternalCalls.push(url);
   else shell.openExternal(url).catch((error) => console.error('Could not open a link', error));
 }
@@ -33,6 +34,7 @@ export function createMainWindow({ settings, mayClose }: MainWindowOptions): Bro
     minWidth: MIN_SIZE.width,
     minHeight: MIN_SIZE.height,
     webPreferences: {
+      partition: APP_PARTITION,
       preload: path.join(__dirname, '../preload/index.js'),
       contextIsolation: true,
       sandbox: true,

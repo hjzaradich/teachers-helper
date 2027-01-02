@@ -9,18 +9,33 @@ export interface PlanInfo {
   updatedAt: string;
 }
 
+/** One of them with its content. */
+export interface Plan<Content> extends PlanInfo {
+  /** The last whole version. Printing, slides and the export use this one. */
+  content: Content;
+  /** What she has typed since, if it does not fit the schema yet, such as a new segment without a title. Otherwise null. */
+  unfinished: unknown;
+}
+
+/**
+ * What fits becomes the new whole version, and `missing` is null. Anything else is kept as unfinished, and `missing`
+ * says in a sentence what it needs.
+ */
+export type PlanSaved = { missing: string | null };
+
 export interface PlansInvoke {
   /** By title. */
   'outlines:list': [void, PlanInfo[]];
-  'outlines:get': [{ id: string }, PlanInfo & { content: LessonOutline }];
-  'outlines:save': [{ id: string; unitId: string | null; content: LessonOutline }, void];
+  /** `classMinutes` is how long her class is, if the request said so. */
+  'outlines:get': [{ id: string }, Plan<LessonOutline> & { classMinutes: number | null }];
+  'outlines:save': [{ id: string; unitId: string | null; content: unknown }, PlanSaved];
   'outlines:delete': [{ id: string }, void];
   /** `savedAs` is null if it was printed, or if she closed the window without saving. */
   'outlines:print': [{ id: string; to: 'printer' | 'file' }, { savedAs: string | null }];
   /** By title. */
   'questions:list': [void, PlanInfo[]];
-  'questions:get': [{ id: string }, PlanInfo & { content: QuestionSet }];
-  'questions:save': [{ id: string; unitId: string | null; content: QuestionSet }, void];
+  'questions:get': [{ id: string }, Plan<QuestionSet>];
+  'questions:save': [{ id: string; unitId: string | null; content: unknown }, PlanSaved];
   'questions:delete': [{ id: string }, void];
   /** `savedAs` as above. Without `answers`, it is the copy for students. */
   'questions:print': [{ id: string; answers: boolean; to: 'printer' | 'file' }, { savedAs: string | null }];

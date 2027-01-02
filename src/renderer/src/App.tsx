@@ -1,14 +1,24 @@
-import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { createHashRouter, Navigate, Outlet, RouterProvider, useLocation, useNavigate } from 'react-router';
 import { invoke } from './api';
 import { Banners } from './components/Banners';
-import { CommandPalette, isPaletteShortcut, PALETTE_SHORTCUT } from './components/CommandPalette';
+import { CommandPalette, isPaletteShortcut, PALETTE_SHORTCUT, paletteIsOpen } from './components/CommandPalette';
 import { ErrorText } from './components/ErrorText';
 import { SHOW_EXPORT } from './components/ExportPanel';
 import { Sidebar } from './components/Sidebar';
+import { ClassView, ClassViewBoundary, ClassViewTrouble, EnterClassView } from './features/class-view/ClassView';
+import { GroupSettings } from './features/class-view/GroupSettings';
+import { findPlace, forgetPlace, usePlace } from './features/class-view/visit';
+import { Conference } from './features/conference/Conference';
+import { SheetPage } from './features/conference/SheetPage';
+import { Grading } from './features/grading/Grading';
+import { Palette as GradingPalette } from './features/grading/Palette';
 import { ClaudeDrafts } from './features/handoff/ClaudeDrafts';
 import { Palette as LabsPalette } from './features/labs/Palette';
 import { Palette as LibraryPalette } from './features/library/Palette';
+import { Classes } from './features/people/Classes';
+import { Palette as PeoplePalette } from './features/people/Palette';
+import { StudentPage } from './features/people/StudentPage';
 import { Checklists } from './features/today/Checklists';
 import { Palette as TodayPalette } from './features/today/Palette';
 import { SchoolSetup } from './features/today/SchoolSetup';
@@ -21,13 +31,27 @@ import { Teaching } from './screens/Teaching';
 import { Today } from './screens/Today';
 import { Unlock } from './screens/Unlock';
 
+const CANNOT_SHOW = (
+  <main className="card">
+    <h1>Teacher's Helper</h1>
+    <ErrorText text="Teacher's Helper could not show this. Quit it and open it again." />
+  </main>
+);
+
+const goToday = () => router.navigate('/today', { replace: true });
+
 export function App() {
   const status = useVaultStatus();
   const state = status === 'unknown' ? undefined : status?.state;
+  const classView = usePlace();
 
-  // Every unlock lands on Today.
+  // Every unlock lands on Today, or in class view if that is on. Until that is known nothing is drawn.
   useEffect(() => {
-    if (state === 'locked') void router.navigate('/today', { replace: true });
+    if (state === 'locked') {
+      forgetPlace();
+      void goToday();
+    }
+    if (state === 'unlocked') void findPlace();
   }, [state]);
 
   if (status === 'unknown') {
@@ -44,6 +68,15 @@ export function App() {
     case 'locked':
       return <Unlock />;
     case 'unlocked':
+      if (classView === 'unknown') return null;
+      if (classView && 'trouble' in classView) return <ClassViewTrouble text={classView.trouble} goToday={goToday} />;
+      if (classView) {
+        return (
+          <ClassViewBoundary goToday={goToday}>
+            <ClassView shown={classView} goToday={goToday} />
+          </ClassViewBoundary>
+        );
+      }
       return <RouterProvider router={router} onError={(error) => console.error('A screen could not be shown', error)} />;
     default:
       return null;
@@ -53,6 +86,8 @@ export function App() {
 /** The areas that are built. The others say that they arrive later. */
 const SCREENS: Record<string, ReactElement> = {
   '/today': <Today />,
+  '/classes': <Classes />,
+  '/grading': <Grading />,
   '/teaching': <Teaching />,
   '/claude-drafts': <ClaudeDrafts />,
   '/school-setup': <SchoolSetup />,
@@ -63,12 +98,7 @@ const SCREENS: Record<string, ReactElement> = {
 const router = createHashRouter([
   {
     element: <Shell />,
-    errorElement: (
-      <main className="card">
-        <h1>Teacher's Helper</h1>
-        <ErrorText text="Teacher's Helper could not show this. Quit it and open it again." />
-      </main>
-    ),
+    errorElement: CANNOT_SHOW,
     children: [
       {
         // Takes the place of a screen that fails. The sidebar and Lock stay.
@@ -84,10 +114,21 @@ const router = createHashRouter([
             element: SCREENS[path] ?? <Placeholder label={label} />,
           })),
           { path: '/today/checklists', element: <Checklists /> },
+          // These win over /classes/*.
+          { path: '/classes/students/:id', element: <StudentPage /> },
+          { path: '/classes/students/:id/conference', element: <SheetPage /> },
+          { path: '/classes/:id/conference', element: <Conference /> },
+          { path: '/classes/:id/groups', element: <GroupSettings /> },
           { path: '*', element: <Navigate to="/today" replace /> },
         ],
       },
     ],
+  },
+  {
+    // Outside the shell: no sidebar, search box or banners on the projector.
+    path: '/class-view/:classId',
+    element: <EnterClassView />,
+    errorElement: CANNOT_SHOW,
   },
 ]);
 
@@ -96,7 +137,12 @@ const lock = () => void invoke('vault:lock', undefined);
 
 /** The frame around every screen. It is on the page only while the vault is unlocked. */
 function Shell() {
-  const [searching, setSearching] = useState(false);
+  // The number of the search box that is open. It changes each time, so that a box that has closed, which the page hears
+  // of a little later, cannot take away the next one.
+  const [searching, setSearching] = useState<number | null>(null);
+  const search = useCallback(() => {
+    if (!paletteIsOpen()) setSearching((last) => (last ?? 0) + 1);
+  }, []);
   const content = useRef<HTMLDivElement>(null);
   const { pathname } = useLocation();
   const navigate = useNavigate();
@@ -127,11 +173,11 @@ function Shell() {
     const onKeyDown = (event: KeyboardEvent) => {
       if (!isPaletteShortcut(event)) return;
       event.preventDefault();
-      setSearching(true);
+      search();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [search]);
 
   useEffect(() => {
     content.current?.scrollTo(0, 0);
@@ -144,7 +190,7 @@ function Shell() {
       <Sidebar />
       <div className="shell-main">
         <header className="top-bar">
-          <button type="button" className="search" onClick={() => setSearching(true)}>
+          <button type="button" className="search" onClick={search}>
             Search <kbd aria-hidden="true">{PALETTE_SHORTCUT}</kbd>
           </button>
           <button type="button" onClick={lock}>
@@ -159,7 +205,15 @@ function Shell() {
       <TodayPalette />
       <LibraryPalette />
       <LabsPalette />
-      {searching && <CommandPalette onLock={lock} onClose={() => setSearching(false)} />}
+      <PeoplePalette />
+      <GradingPalette />
+      {searching !== null && (
+        <CommandPalette
+          key={searching}
+          onLock={lock}
+          onClose={() => setSearching((open) => (open === searching ? null : open))}
+        />
+      )}
     </div>
   );
 }
